@@ -1,4 +1,4 @@
-import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod} from './fixtures.mjs';
+import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod,atCounterWithGoods} from './fixtures.mjs';
 import {test,expect} from '@playwright/test';
 const path=process.env.PAGES==='1'?'/clean-room-Animal-Crossing-New-Horizons-rust-OpenAI-ChatGPT-dot/':'/';
 test('world loads and renders; keyboard movement and interaction work',async({page})=>{
@@ -34,7 +34,7 @@ test('local save survives reload, and a corrupt save is preserved',async({page})
  await expect(page.locator('#message')).toHaveText('Island saved on this device.');
  const key='driftwillow:island:v1';
  const saved=await page.evaluate(k=>localStorage.getItem(k),key);
- expect(saved).toMatch(/^[0-9a-f]{330}$/);
+ expect(saved).toMatch(/^[0-9a-f]{342}$/);
  await page.reload();await expect(page.locator('#message')).toHaveText('Welcome back to your island.');
  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe(saved);
  await page.evaluate(k=>localStorage.setItem(k,'damaged'),key);
@@ -42,7 +42,7 @@ test('local save survives reload, and a corrupt save is preserved',async({page})
  await page.keyboard.down('d');await page.waitForTimeout(1100);await page.keyboard.up('d');
  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe('damaged');
  await page.getByRole('button',{name:'Replace damaged save'}).click();
- expect(await page.evaluate(k=>localStorage.getItem(k),key)).toMatch(/^[0-9a-f]{330}$/);
+ expect(await page.evaluate(k=>localStorage.getItem(k),key)).toMatch(/^[0-9a-f]{342}$/);
 });
 test('service worker caches the exact app and reloads offline with saved state',async({page,context})=>{
  await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
@@ -244,4 +244,16 @@ test('undiscovered journal entry hides original fish art and pauses controls',as
  await page.keyboard.down('d');await page.waitForTimeout(200);await page.keyboard.up('d');
  await page.keyboard.press('Escape');await page.getByRole('button',{name:'Save island'}).click();
  expect((await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'))).slice(16,32)).toBe('7440000074400000');
+});
+
+test('cottage drop-off sells collected shells and caught fish once, preserving coins and journal',async({page})=>{
+ const saved=await atCounterWithGoods();
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},saved);
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await expect(page.locator('#shells')).toHaveText('1');await expect(page.locator('#fish-count')).toHaveText('1');
+ await page.keyboard.press('e');await page.getByRole('button',{name:'Sell shell · 40'}).click();await expect(page.locator('#balance')).toHaveText('40');
+ await page.getByRole('button',{name:'Sell silverfin · 120'}).click();await expect(page.locator('#balance')).toHaveText('160');
+ await page.getByRole('button',{name:'Sell silverfin · 120'}).click();await expect(page.locator('#balance')).toHaveText('160');
+ await page.reload();await expect(page.locator('#balance')).toHaveText('160');await expect(page.locator('#shells')).toHaveText('0');await expect(page.locator('#fish-count')).toHaveText('0');
+ await page.keyboard.press('j');await expect(page.locator('#journal-count')).toHaveText('Caught: 1 · In pockets: 0');
 });

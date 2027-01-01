@@ -6,6 +6,7 @@ pub const WALK: i32 = 60;
 pub const RUN: i32 = 100;
 pub mod calendar;
 pub mod crafting;
+pub mod economy;
 pub mod fishing;
 pub mod pockets;
 pub mod save;
@@ -60,6 +61,8 @@ pub struct World {
     rod_equipped: bool,
     fishing: fishing::Fishing,
     fish_caught: u32,
+    sold_shells: u16,
+    sold_fish: u32,
     seed: u32,
     harvested: [bool; (SIZE * SIZE) as usize],
 }
@@ -74,6 +77,8 @@ impl World {
             rod_equipped: false,
             fishing: fishing::Fishing::Idle,
             fish_caught: 0,
+            sold_shells: 0,
+            sold_fish: 0,
             seed,
             harvested: [false; (SIZE * SIZE) as usize],
         }

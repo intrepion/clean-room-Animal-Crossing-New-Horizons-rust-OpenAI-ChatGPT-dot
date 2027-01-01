@@ -93,6 +93,16 @@ impl Pockets {
             }
         }
     }
+    pub(super) fn remove_shell(&mut self) -> bool {
+        if self.shells == 0 {
+            return false;
+        }
+        self.shells -= 1;
+        true
+    }
+    pub(super) fn remove_fish(&mut self) {
+        self.fish -= 1;
+    }
     pub fn insert_shells(&mut self, count: u16) -> bool {
         self.insert(Item::Shell, count)
     }

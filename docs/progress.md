@@ -123,3 +123,9 @@ WASM size: 20130 bytes
 - Nature journal (J or button) reveals the original silverfin entry and fish illustration on discovery; lifetime successful reels count even if pockets are too full to retain the fish. Modal pauses movement, hidden art remains hidden until discovery.
 - DW05 persists lifetime catch count independent of current pockets; prior DW04 counts migrate conservatively from retained fish, and invalid history is rejected atomically.
 - 36 Rust, 15 Node, and 19 browser checks per root/Pages. Both Rust components maintain 100% line and branch coverage, and the actual fishing-to-reload route verifies the unlocked journal.
+
+## v0.21.0 — first fictional island currency and drop-off sale (21/1024)
+
+- Face the cottage counter to sell shells for 40 or coastal silverfin for 120 original island coins. Each sale removes one item, credits an integer ledger, rejects empty/remote/overflowed sales, and preserves wildlife history. No real-world currency or payment.
+- DW06 persists sold counts and validates sales against gathered shells and lifetime catch totals, reconstructing remaining pockets with exact balance; prior versions still load.
+- 40 Rust, 15 Node, and 20 browser checks per root/Pages. Both Rust components 100% line and branch coverage. Actual browser path catches, gathers, sells, reloads, and verifies the journal is unchanged.

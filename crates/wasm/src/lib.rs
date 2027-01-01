@@ -157,8 +157,20 @@ pub extern "C" fn clock_weather() -> u32 {
 pub extern "C" fn fish_caught() -> u32 {
     WORLD.with(|w| w.borrow().fish_caught())
 }
+#[unsafe(no_mangle)]
+pub extern "C" fn balance() -> u64 {
+    WORLD.with(|w| w.borrow().balance())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn sell_shell() -> u32 {
+    WORLD.with(|w| w.borrow_mut().sell_shell() as u32)
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn sell_fish() -> u32 {
+    WORLD.with(|w| w.borrow_mut().sell_fish() as u32)
+}
 // Copy through indexed bytes, avoiding unchecked host pointers or variable lengths.
-use driftwillow_world::save::{OLD_LEN, SAVE_LEN, V3_LEN, V4_LEN};
+use driftwillow_world::save::{OLD_LEN, SAVE_LEN, V3_LEN, V4_LEN, V5_LEN};
 thread_local! { static SNAPSHOT: RefCell<[u8; SAVE_LEN]> = const { RefCell::new([0; SAVE_LEN]) }; static SNAPSHOT_LEN: std::cell::Cell<usize> = const { std::cell::Cell::new(SAVE_LEN) }; }
 #[unsafe(no_mangle)]
 pub extern "C" fn save_len() -> u32 {
@@ -181,7 +193,7 @@ pub extern "C" fn save_byte(index: u32) -> i32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn restore_prepare(len: u32) -> u32 {
     let n = len as usize;
-    if n != SAVE_LEN && n != V4_LEN && n != V3_LEN && n != OLD_LEN {
+    if n != SAVE_LEN && n != V5_LEN && n != V4_LEN && n != V3_LEN && n != OLD_LEN {
         return 0;
     }
     SNAPSHOT_LEN.with(|l| l.set(n));
@@ -341,6 +353,7 @@ mod tests {
         assert_eq!(restore_prepare(SAVE_LEN as u32), 1);
         assert_eq!(restore_prepare(V3_LEN as u32), 1);
         assert_eq!(restore_prepare(V4_LEN as u32), 1);
+        assert_eq!(restore_prepare(V5_LEN as u32), 1);
         assert_eq!(fish_caught(), 0);
         assert_eq!(fish_count(), 0);
     }
@@ -386,5 +399,23 @@ mod tests {
         assert_eq!(clock_season(), 2);
         assert!(clock_weather() < 4);
         assert_eq!(clock_phase(), 3);
+    }
+    #[test]
+    fn trade_bridge() {
+        reset(42);
+        assert_eq!(balance(), 0);
+        assert_eq!(sell_shell(), 2);
+        assert_eq!(sell_fish(), 2);
+        WORLD.with(|w| {
+            let mut w = w.borrow_mut();
+            w.x = 13500;
+            w.z = 14250;
+            w.facing = (0, -1);
+            assert!(w.pockets.insert_shells(1));
+        });
+        assert_eq!(sell_shell(), 1);
+        assert_eq!(sell_shell(), 3);
+        assert_eq!(balance(), 40);
+        assert_eq!(sell_fish(), 3);
     }
 }

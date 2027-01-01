@@ -1,0 +1,87 @@
+//! Fictional island currency; deterministic cottage drop-off transactions.
+use super::{Action, World};
+pub const SHELL_VALUE: u64 = 40;
+pub const FISH_VALUE: u64 = 120;
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u32)]
+pub enum Sale {
+    Sold = 1,
+    NotAtCounter = 2,
+    Empty = 3,
+    LedgerFull = 4,
+}
+impl World {
+    pub fn balance(&self) -> u64 {
+        u64::from(self.sold_shells) * SHELL_VALUE + u64::from(self.sold_fish) * FISH_VALUE
+    }
+    pub fn sell_shell(&mut self) -> Sale {
+        if self.interact() != Action::House {
+            return Sale::NotAtCounter;
+        }
+        if self.sold_shells >= 180 {
+            return Sale::LedgerFull;
+        }
+        if !self.pockets.remove_shell() {
+            return Sale::Empty;
+        }
+        self.sold_shells += 1;
+        Sale::Sold
+    }
+    pub fn sell_fish(&mut self) -> Sale {
+        if self.interact() != Action::House {
+            return Sale::NotAtCounter;
+        }
+        if self.pockets.fish() == 0 {
+            return Sale::Empty;
+        }
+        if self.sold_fish >= self.fish_caught {
+            return Sale::LedgerFull;
+        }
+        self.pockets.remove_fish();
+        self.sold_fish += 1;
+        Sale::Sold
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Feature, SIZE, TILE, pockets::Item};
+    fn counter(w: &mut World) {
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+    }
+    #[test]
+    fn shell_sale_removes_once_and_persists() {
+        let mut w = World::new(42);
+        assert_eq!(w.sell_shell(), Sale::NotAtCounter);
+        let (x, z) = (0..SIZE)
+            .flat_map(|x| (0..SIZE).map(move |z| (x, z)))
+            .find(|&(x, z)| w.cell(x, z).feature == Feature::Shell)
+            .unwrap();
+        w.x = x * TILE + 500;
+        w.z = z * TILE + 500;
+        assert_eq!(w.pickup(), crate::Pickup::Collected);
+        counter(&mut w);
+        assert_eq!(w.sell_shell(), Sale::Sold);
+        assert_eq!(w.sell_shell(), Sale::Empty);
+        assert_eq!(w.balance(), 40);
+        assert_eq!(World::load(&w.save()), Ok(w.clone()));
+        w.sold_shells = 180;
+        assert_eq!(w.sell_shell(), Sale::LedgerFull);
+    }
+    #[test]
+    fn fish_sale_preserves_journal_and_uses_exact_ledger() {
+        let mut w = World::new(42);
+        assert_eq!(w.sell_fish(), Sale::NotAtCounter);
+        counter(&mut w);
+        assert_eq!(w.sell_fish(), Sale::Empty);
+        assert!(w.pockets.insert(Item::Fish, 1));
+        assert_eq!(w.sell_fish(), Sale::LedgerFull);
+        w.fish_caught = 1;
+        assert_eq!(w.sell_fish(), Sale::Sold);
+        assert_eq!(w.balance(), 120);
+        assert_eq!(w.fish_caught(), 1);
+        assert_eq!(w.pockets.fish(), 0);
+    }
+}

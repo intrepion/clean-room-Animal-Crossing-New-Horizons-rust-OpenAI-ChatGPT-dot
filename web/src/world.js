@@ -17,7 +17,7 @@ export async function start(root) {
   const {instance}=await WebAssembly.instantiate(await response.arrayBuffer());
   const world=instance.exports;
   world.reset(42);
-  const ready=root.querySelector('#ready'),shells=root.querySelector('#shells'),twigs=root.querySelector('#twigs'),fishCount=root.querySelector('#fish-count'),message=root.querySelector('#message');
+  const ready=root.querySelector('#ready'),shells=root.querySelector('#shells'),twigs=root.querySelector('#twigs'),fishCount=root.querySelector('#fish-count'),balance=root.querySelector('#balance'),message=root.querySelector('#message');
   const saveButton=root.querySelector('#save');
   let saveAllowed=true,lastX=world.x(),lastZ=world.z(),lastCollected=world.collected_count(),lastFx=world.facing_x(),lastFz=world.facing_z();
   try {
@@ -27,7 +27,7 @@ export async function start(root) {
       message.textContent='Your old island save is damaged. It has not been overwritten.';
     }else if(stored!==null){message.textContent='Welcome back to your island.';}
   }catch{saveAllowed=false;message.textContent='Local storage is unavailable. You can still explore.';}
-  shells.textContent=String(world.shells());twigs.textContent=String(world.twigs());fishCount.textContent=String(world.fish_count());
+  shells.textContent=String(world.shells());twigs.textContent=String(world.twigs());fishCount.textContent=String(world.fish_count());balance.textContent=String(world.balance());
   lastX=world.x();lastZ=world.z();lastCollected=world.collected_count();lastFx=world.facing_x();lastFz=world.facing_z();
   function persist(explicit=false){
     if(!explicit&&!saveAllowed)return;
@@ -112,13 +112,13 @@ export async function start(root) {
   cameraButton.addEventListener('click',cycleCamera);
   function resize(){const box=canvas.getBoundingClientRect(),ratio=Math.min(devicePixelRatio||1,2);width=box.width;height=box.height;canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);viewportRevision++;}
   new ResizeObserver(resize).observe(canvas);resize();
-  const craftButton=root.querySelector('#craft'),rodButton=root.querySelector('#rod');
+  const craftButton=root.querySelector('#craft'),rodButton=root.querySelector('#rod'),sellOptions=root.querySelector('#sell-options');
   function refreshRod(){rodButton.hidden=!world.has_rod();rodButton.textContent=world.equipped()?'Stow rod':'Equip rod';rodButton.setAttribute('aria-pressed',String(!!world.equipped()));}
   function toggleRod(){if(paused||anyModal())return;const result=world.toggle_rod();refreshRod();message.textContent=['Make a twig rod first.','Rod equipped. Face the sea from the shore.','Rod stowed.'][result];lastFishing=world.fishing_status();viewportRevision++;}
   rodButton.addEventListener('click',toggleRod);refreshRod();
   function fish(){const result=world.fish_action();message.textContent=['Equip a rod first.','Stand on the beach and face open water.','Cast out. Watch for a bite.','Too early! Try another cast.','You caught a coastal silverfin!','Your pockets are full. The fish was released.'][result];fishCount.textContent=String(world.fish_count());if(result===4||result===5)persist();lastFishing=world.fishing_status();viewportRevision++;}
 
-  function interact(){if(paused||anyModal())return;if(world.equipped()){fish();return;}const result=world.interact();craftButton.hidden=result!==4;message.textContent=['Nothing close enough yet.','A shell! Use Pick up to collect it.','A sturdy coastal tree.','A smooth weathered stone.','Here is your workbench. Five twigs make a fishing rod.','A fallen twig. Pick it up for later.'][result];}
+  function interact(){if(paused||anyModal())return;if(world.equipped()){fish();return;}const result=world.interact();craftButton.hidden=result!==4;sellOptions.hidden=result!==4;message.textContent=['Nothing close enough yet.','A shell! Use Pick up to collect it.','A sturdy coastal tree.','A smooth weathered stone.','Your workbench and drop-off counter. Craft or sell a find.','A fallen twig. Pick it up for later.'][result];}
   function pickup(){if(paused||anyModal())return;const result=world.pickup();message.textContent=result===1?'A pretty shell! You tucked it safely away.':result===2?'Your pockets are full.':result===3?'A fallen twig! You tucked it away.':'There is nothing loose within reach.';shells.textContent=String(world.shells());twigs.textContent=String(world.twigs());fishCount.textContent=String(world.fish_count());if(result===1||result===3)persist();}
   addEventListener('keydown',e=>{
     const key=e.key.toLowerCase();
@@ -140,6 +140,14 @@ export async function start(root) {
   });
   root.querySelector('#action').addEventListener('click',interact);
   root.querySelector('#pickup').addEventListener('click',pickup);
+  function sell(kind){if(paused||anyModal())return;
+    const result=kind==='shell'?world.sell_shell():world.sell_fish(),price=kind==='shell'?40:120;
+    message.textContent=['','Sold! '+price+' island coins added.','Face the cottage drop-off counter.','You have none of that item to sell.','The sales ledger is full.'][result];
+    if(result===1){shells.textContent=String(world.shells());fishCount.textContent=String(world.fish_count());balance.textContent=String(world.balance());persist();}
+    else if(result===2)sellOptions.hidden=true;
+  }
+  root.querySelector('#sell-shell').addEventListener('click',()=>sell('shell'));
+  root.querySelector('#sell-fish').addEventListener('click',()=>sell('fish'));
   craftButton.addEventListener('click',()=>{
     if(paused||anyModal())return;
     const result=world.craft_rod();

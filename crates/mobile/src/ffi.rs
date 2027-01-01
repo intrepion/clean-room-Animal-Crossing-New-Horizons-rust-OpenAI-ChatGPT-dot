@@ -1,5 +1,6 @@
 //! Bounded C ABI for native Swift and Kotlin/JNI adapters. No pointer is retained.
-use super::{Frame, Sessions};
+use super::{ClockFrame, Frame, Sessions};
+use driftwillow_world::calendar::CivilTime;
 use std::sync::{Mutex, MutexGuard, OnceLock};
 static REGISTRY: OnceLock<Mutex<Sessions>> = OnceLock::new();
 fn lock(sessions: &Mutex<Sessions>) -> Option<MutexGuard<'_, Sessions>> {
@@ -46,6 +47,58 @@ impl From<Frame> for MobileFrameV1 {
             resting: u32::from(f.resting),
         }
     }
+}
+#[repr(C)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct MobileClockV1 {
+    pub valid: u32,
+    pub date: u32,
+    pub minute: u32,
+    pub gameplay_day: u32,
+    pub phase: u32,
+    pub season: u32,
+    pub weather: u32,
+    pub advanced: u32,
+    pub watered: u32,
+}
+impl From<ClockFrame> for MobileClockV1 {
+    fn from(f: ClockFrame) -> Self {
+        Self {
+            valid: 1,
+            date: f.date,
+            minute: f.minute,
+            gameplay_day: f.gameplay_day,
+            phase: f.phase,
+            season: f.season,
+            weather: f.weather,
+            advanced: u32::from(f.advanced),
+            watered: f.watered,
+        }
+    }
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_clock(id: u64) -> MobileClockV1 {
+    access(MobileClockV1::default(), |s| {
+        s.clock(id)
+            .map_or_else(MobileClockV1::default, MobileClockV1::from)
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_set_clock(
+    id: u64,
+    year: u32,
+    month: u32,
+    day: u32,
+    hour: u32,
+    minute: u32,
+) -> MobileClockV1 {
+    let Some(time) = CivilTime::new(year, month, day, hour, minute) else {
+        return MobileClockV1::default();
+    };
+    access(MobileClockV1::default(), |s| {
+        s.sync_clock(id, time)
+            .map_or_else(MobileClockV1::default, MobileClockV1::from)
+    })
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn dw_mobile_abi_version() -> u32 {
@@ -180,6 +233,23 @@ mod tests {
         assert_eq!(dw_mobile_pickup(0), u32::MAX);
         assert_eq!(dw_mobile_cycle_tool(0, 1), u32::MAX);
         assert_eq!(dw_mobile_frame(b), other);
+        assert_eq!(dw_mobile_clock(a).date, 20000101);
+        let early = dw_mobile_set_clock(a, 2027, 1, 1, 4, 59);
+        assert_eq!(
+            (early.valid, early.gameplay_day, early.advanced),
+            (1, 20261231, 1)
+        );
+        let morning = dw_mobile_set_clock(a, 2027, 1, 1, 5, 0);
+        assert_eq!(
+            (morning.gameplay_day, morning.phase, morning.advanced),
+            (20270101, 1, 1)
+        );
+        assert_eq!(dw_mobile_set_clock(a, 2027, 13, 1, 5, 0).valid, 0);
+        assert_eq!(dw_mobile_clock(a).gameplay_day, 20270101);
+        assert_eq!(dw_mobile_clock(b).date, 20000101);
+        assert_eq!(dw_mobile_clock(0).valid, 0);
+        assert_eq!(dw_mobile_set_clock(0, 2027, 1, 1, 5, 0).valid, 0);
+
         assert_ne!(dw_mobile_tile(a, 16, 16), u32::MAX);
         assert_eq!(dw_mobile_tile(a, -1, 0), u32::MAX);
         // SAFETY: exact valid buffer lengths, null only queries size.

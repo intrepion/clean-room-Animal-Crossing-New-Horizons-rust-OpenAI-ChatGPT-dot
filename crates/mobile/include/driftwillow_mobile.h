@@ -11,7 +11,12 @@ typedef struct DwMobileFrameV1 {
     uint64_t tick, coins;
     uint32_t pockets, capacity, active_tool, resting;
 } DwMobileFrameV1;
+typedef struct DwMobileClockV1 {
+    uint32_t valid, date, minute, gameplay_day, phase, season, weather, advanced, watered;
+} DwMobileClockV1;
 uint32_t dw_mobile_abi_version(void);
+DwMobileClockV1 dw_mobile_clock(uint64_t id);
+DwMobileClockV1 dw_mobile_set_clock(uint64_t id,uint32_t year,uint32_t month,uint32_t day,uint32_t hour,uint32_t minute);
 uint64_t dw_mobile_create(uint32_t seed);
 uint32_t dw_mobile_destroy(uint64_t id);
 uint32_t dw_mobile_step(uint64_t id, int32_t dx, int32_t dz, uint32_t run);

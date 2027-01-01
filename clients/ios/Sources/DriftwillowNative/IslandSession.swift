@@ -54,6 +54,26 @@ public final class IslandSession {
         return result==UInt32.max ? nil : result
     }
 
+    public var clock: DwMobileClockV1? {
+        let clock=dw_mobile_clock(handle)
+        return clock.valid==1 ? clock : nil
+    }
+    @discardableResult
+    public func setClock(year:UInt32,month:UInt32,day:UInt32,hour:UInt32,minute:UInt32)->DwMobileClockV1? {
+        let clock=dw_mobile_set_clock(handle,year,month,day,hour,minute)
+        return clock.valid==1 ? clock : nil
+    }
+    @discardableResult
+    public func observeLocalClock(_ date:Date=Date(),timeZone:TimeZone = .current)->DwMobileClockV1? {
+        var calendar=Calendar(identifier:.gregorian)
+        calendar.timeZone=timeZone
+        let c=calendar.dateComponents([.year,.month,.day,.hour,.minute],from:date)
+        guard let y=c.year.flatMap(UInt32.init(exactly:)),let m=c.month.flatMap(UInt32.init(exactly:)),
+              let d=c.day.flatMap(UInt32.init(exactly:)),let h=c.hour.flatMap(UInt32.init(exactly:)),
+              let min=c.minute.flatMap(UInt32.init(exactly:)) else {return nil}
+        return setClock(year:y,month:m,day:d,hour:h,minute:min)
+    }
+
     public func snapshot() -> Data? {
         let length = dw_mobile_snapshot(handle, nil, 0)
         guard length > 0, length <= 8192 else { return nil }

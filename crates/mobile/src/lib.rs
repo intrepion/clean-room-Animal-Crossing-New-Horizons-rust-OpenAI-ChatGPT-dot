@@ -1,7 +1,7 @@
 //! Platform-neutral mobile session state. Native UI and FFI adapters remain separate.
 //! No global single-world assumption: each bounded handle has its own authoritative island.
 pub mod ffi;
-use driftwillow_world::{SIZE, World};
+use driftwillow_world::{SIZE, World, calendar::CivilTime};
 pub const MAX_SESSIONS: usize = 8;
 pub const TILE_COUNT: usize = (SIZE * SIZE) as usize;
 pub type Handle = u64;
@@ -65,9 +65,36 @@ impl Frame {
         }
     }
 }
+/// Explicit local civil observation; daily_key is the authoritative, forward-only game day.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ClockFrame {
+    pub date: u32,
+    pub minute: u32,
+    pub gameplay_day: u32,
+    pub phase: u32,
+    pub season: u32,
+    pub weather: u32,
+    pub advanced: bool,
+    pub watered: u32,
+}
+impl ClockFrame {
+    fn of(w: &World, time: CivilTime, advanced: bool, watered: u32) -> Self {
+        Self {
+            date: time.date_key(),
+            minute: time.minute_of_day(),
+            gameplay_day: w.daily_key(),
+            phase: time.phase() as u32,
+            season: time.season() as u32,
+            weather: w.weather(time) as u32,
+            advanced,
+            watered,
+        }
+    }
+}
 struct Slot {
     id: Handle,
     world: Box<World>,
+    time: CivilTime,
 }
 pub struct Sessions {
     slots: [Option<Slot>; MAX_SESSIONS],
@@ -89,6 +116,7 @@ impl Sessions {
         *vacant = Some(Slot {
             id,
             world: Box::new(World::new(seed)),
+            time: CivilTime::default_epoch(),
         });
         Some(id)
     }
@@ -116,6 +144,18 @@ impl Sessions {
             .get_mut(i)?
             .as_mut()
             .map(|slot| slot.world.as_mut())
+    }
+    pub fn clock(&self, id: Handle) -> Option<ClockFrame> {
+        let slot = self.slots.get(self.index(id)?)?.as_ref()?;
+        Some(ClockFrame::of(&slot.world, slot.time, false, 0))
+    }
+    pub fn sync_clock(&mut self, id: Handle, time: CivilTime) -> Option<ClockFrame> {
+        let i = self.index(id)?;
+        let slot = self.slots.get_mut(i)?.as_mut()?;
+        slot.time = time;
+        let advanced = slot.world.refresh_day(time);
+        let watered = slot.world.rain_water(time);
+        Some(ClockFrame::of(&slot.world, time, advanced, watered))
     }
     pub fn frame(&self, id: Handle) -> Option<Frame> {
         self.world(id).map(Frame::of)
@@ -296,5 +336,63 @@ mod tests {
         assert_eq!(sessions.hint(0), None);
         assert_eq!(sessions.pickup(0), None);
         assert_eq!(sessions.cycle_tool(0, 1), None);
+    }
+    #[test]
+    fn independent_civil_clocks_observe_the_actual_forward_only_day_and_rain() {
+        use driftwillow_world::{calendar::CivilTime, weather::Weather};
+        let mut s = Sessions::default();
+        let a = s.create(42).unwrap();
+        let b = s.create(7).unwrap();
+        assert_eq!(s.clock(a).unwrap().date, 20000101);
+        let dawn = CivilTime::new(2027, 1, 1, 4, 59).unwrap();
+        let early = s.sync_clock(a, dawn).unwrap();
+        assert_eq!(
+            (
+                early.date,
+                early.gameplay_day,
+                early.minute,
+                early.phase,
+                early.advanced
+            ),
+            (20270101, 20261231, 299, 0, true)
+        );
+        let next = CivilTime::new(2027, 1, 1, 5, 0).unwrap();
+        let day = s.sync_clock(a, next).unwrap();
+        assert_eq!(
+            (day.gameplay_day, day.phase, day.advanced),
+            (20270101, 1, true)
+        );
+        let exact = s.snapshot(a).unwrap();
+        assert!(!s.sync_clock(a, next).unwrap().advanced);
+        assert!(!s.sync_clock(a, dawn).unwrap().advanced);
+        assert_eq!(s.clock(a).unwrap().gameplay_day, 20270101);
+        assert_eq!(s.snapshot(a), Some(exact));
+        assert_eq!(s.clock(b).unwrap().date, 20000101);
+        assert_eq!(s.clock(0), None);
+        assert_eq!(s.sync_clock(0, next), None);
+        // Create a genuine rainwaterable dawnbell on a deterministic wet island day.
+        let wet = CivilTime::new(2027, 6, 2, 6, 0).unwrap();
+        let mut w = World::new(42);
+        w.refresh_day(wet);
+        w.x = 15500;
+        w.z = 16500;
+        w.facing = (0, 1);
+        assert_eq!(w.weather(wet), Weather::Rain);
+        assert_eq!(w.tend_garden(), 1);
+        assert!(s.restore(a, &w.save_hex()));
+        let rain = s.sync_clock(a, wet).unwrap();
+        assert_eq!(
+            (rain.advanced, rain.watered, rain.weather, rain.season),
+            (false, 1, 2, 2)
+        );
+        assert_eq!(w.rain_water(wet), 1);
+        assert_eq!(s.snapshot(a), Some(w.save_hex()));
+        assert_eq!(s.sync_clock(a, wet).unwrap().watered, 0);
+        let future = CivilTime::new(2027, 6, 3, 5, 0).unwrap();
+        assert!(s.sync_clock(a, future).unwrap().advanced);
+        assert!(w.refresh_day(future));
+        let _ = w.rain_water(future);
+        assert_eq!(s.snapshot(a), Some(w.save_hex()));
+        assert_eq!(w.garden_at(15, 17), 4);
     }
 }

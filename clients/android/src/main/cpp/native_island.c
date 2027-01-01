@@ -47,6 +47,20 @@ JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_pickup(JNIEnv
 JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_cycleTool(JNIEnv *env,jclass cls,jlong handle,jint direction){
     (void)env;(void)cls;uint32_t value=dw_mobile_cycle_tool((uint64_t)handle,direction);return value==UINT32_MAX?-1:(jint)value;
 }
+static jboolean store_clock(JNIEnv *env,jintArray output,DwMobileClockV1 f){
+    if(!f.valid)return JNI_FALSE;
+    jint values[9]={(jint)f.valid,(jint)f.date,(jint)f.minute,(jint)f.gameplay_day,(jint)f.phase,(jint)f.season,(jint)f.weather,(jint)f.advanced,(jint)f.watered};
+    (*env)->SetIntArrayRegion(env,output,0,9,values);
+    return (*env)->ExceptionCheck(env)?JNI_FALSE:JNI_TRUE;
+}
+JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_clock(JNIEnv *env,jclass cls,jlong handle,jintArray output){
+    (void)cls;if(output==NULL||(*env)->GetArrayLength(env,output)<9)return JNI_FALSE;
+    return store_clock(env,output,dw_mobile_clock((uint64_t)handle));
+}
+JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_setClock(JNIEnv *env,jclass cls,jlong handle,jint year,jint month,jint day,jint hour,jint minute,jintArray output){
+    (void)cls;if(output==NULL||(*env)->GetArrayLength(env,output)<9)return JNI_FALSE;
+    return store_clock(env,output,dw_mobile_set_clock((uint64_t)handle,(uint32_t)year,(uint32_t)month,(uint32_t)day,(uint32_t)hour,(uint32_t)minute));
+}
 JNIEXPORT jbyteArray JNICALL Java_org_intrepion_driftwillow_NativeIsland_snapshot(JNIEnv *env,jclass cls,jlong handle){
     (void)cls;
     size_t length=dw_mobile_snapshot((uint64_t)handle,NULL,0);

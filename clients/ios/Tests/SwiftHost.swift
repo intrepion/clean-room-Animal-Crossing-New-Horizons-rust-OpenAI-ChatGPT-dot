@@ -19,6 +19,13 @@ struct SwiftHost {
         var tooShort = [UInt32](repeating: 55,count: 1023)
         precondition(!a.fillTiles(&tooShort) && tooShort.allSatisfy { $0==55 })
         precondition(a.contextHint != nil && a.pickup()==0 && a.cycleTool(direction:1)==0)
+        let utc=TimeZone(secondsFromGMT:0)!
+        var calendar=Calendar(identifier:.gregorian);calendar.timeZone=utc
+        let instant=calendar.date(from:DateComponents(year:2027,month:1,day:1,hour:4,minute:59))!
+        precondition(a.observeLocalClock(instant,timeZone:utc)?.gameplay_day==20261231)
+        precondition(a.observeLocalClock(instant.addingTimeInterval(60),timeZone:utc)?.gameplay_day==20270101)
+        precondition(a.setClock(year:2027,month:13,day:1,hour:5,minute:0)==nil)
+        precondition(a.clock?.gameplay_day==20270101 && b.clock?.date==20000101)
         guard let snapshot = a.snapshot() else { fatalError("Missing snapshot") }
         precondition(b.restore(snapshot))
         precondition(a.frame.x == b.frame.x && a.frame.tick == b.frame.tick)

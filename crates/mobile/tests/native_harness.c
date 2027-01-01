@@ -22,6 +22,12 @@ int main(void) {
     assert(dw_mobile_tiles(a,tiles,1023)==1024 && tiles[0]==UINT32_MAX);
     assert(dw_mobile_tiles(a,tiles,1024)==1024 && tiles[1024]==UINT32_MAX);
     for(size_t i=0;i<1024;i++) assert(tiles[i]==dw_mobile_tile(a,(int32_t)(i%32),(int32_t)(i/32)));
+    DwMobileClockV1 early=dw_mobile_set_clock(a,2027,1,1,4,59);
+    assert(early.valid && early.gameplay_day==20261231 && early.advanced);
+    DwMobileClockV1 dawn=dw_mobile_set_clock(a,2027,1,1,5,0);
+    assert(dawn.gameplay_day==20270101 && dawn.phase==1 && dawn.advanced);
+    assert(dw_mobile_set_clock(a,2027,13,1,5,0).valid==0);
+    assert(dw_mobile_clock(a).gameplay_day==20270101 && dw_mobile_clock(b).date==20000101);
     size_t len = dw_mobile_snapshot(a,NULL,0);
     assert(len > 0 && len <= 8192);
     uint8_t *save = malloc(len+1);

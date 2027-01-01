@@ -1,5 +1,7 @@
 package org.intrepion.driftwillow
 
+import java.time.LocalDateTime
+
 fun main() {
     check(NativeIsland.abiVersion() == 1)
     val a = checkNotNull(IslandSession.open(42))
@@ -23,6 +25,15 @@ fun main() {
             val shortTiles = IntArray(1023) { 55 }
             check(!a.fillTiles(shortTiles) && shortTiles.all { it == 55 })
             check(a.contextHint != null && a.pickup()==0 && a.cycleTool(1)==0)
+            val clock=IntArray(IslandClock.SIZE)
+            val early=LocalDateTime.of(2027,1,1,4,59)
+            check(a.observeLocalClock(clock,early) && clock[IslandClock.GAMEPLAY_DAY]==20261231)
+            check(a.observeLocalClock(clock,early.plusMinutes(1)) && clock[IslandClock.GAMEPLAY_DAY]==20270101)
+            check(!a.setClock(2027,13,1,5,0,clock) && clock[IslandClock.GAMEPLAY_DAY]==20270101)
+            val shortClock=IntArray(8){77}
+            check(!a.observeLocalClock(shortClock,early.plusDays(1)) && shortClock.all{it==77})
+            check(a.fillClock(clock) && clock[IslandClock.GAMEPLAY_DAY]==20270101)
+            check(b.fillClock(clock) && clock[IslandClock.DATE]==20000101)
             val save = checkNotNull(a.snapshot())
             check(b.restore(save))
             check(b.fillFrame(other) && frame.contentEquals(other))

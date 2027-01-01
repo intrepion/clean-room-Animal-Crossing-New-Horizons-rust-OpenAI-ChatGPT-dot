@@ -1,5 +1,7 @@
 package org.intrepion.driftwillow
 
+import java.time.LocalDateTime
+
 /** The native methods use the versioned, shared Rust session ABI. */
 internal object NativeIsland {
     init { System.loadLibrary("driftwillow_jni") }
@@ -13,6 +15,8 @@ internal object NativeIsland {
     @JvmStatic external fun hint(handle: Long): Int
     @JvmStatic external fun pickup(handle: Long): Int
     @JvmStatic external fun cycleTool(handle: Long, direction: Int): Int
+    @JvmStatic external fun clock(handle: Long, output:IntArray):Boolean
+    @JvmStatic external fun setClock(handle:Long,year:Int,month:Int,day:Int,hour:Int,minute:Int,output:IntArray):Boolean
     @JvmStatic external fun snapshot(handle: Long): ByteArray?
     @JvmStatic external fun restore(handle: Long, snapshot: ByteArray): Boolean
 }
@@ -34,6 +38,19 @@ object IslandFrame {
     const val CAPACITY = 11
     const val ACTIVE_TOOL = 12
     const val RESTING = 13
+}
+
+object IslandClock {
+    const val SIZE=9
+    const val VALID=0
+    const val DATE=1
+    const val MINUTE=2
+    const val GAMEPLAY_DAY=3
+    const val PHASE=4
+    const val SEASON=5
+    const val WEATHER=6
+    const val ADVANCED=7
+    const val WATERED=8
 }
 
 /** Owns one independent Rust island; keep the owner on the UI's serial thread. */
@@ -62,6 +79,12 @@ class IslandSession private constructor(private var handle: Long) : AutoCloseabl
     val contextHint: Int? get() = NativeIsland.hint(handle).takeIf { it >= 0 }
     fun pickup(): Int? = NativeIsland.pickup(handle).takeIf { it >= 0 }
     fun cycleTool(direction: Int): Int? = NativeIsland.cycleTool(handle,direction).takeIf { it >= 0 }
+
+    fun fillClock(output:IntArray):Boolean = NativeIsland.clock(handle,output)
+    fun setClock(year:Int,month:Int,day:Int,hour:Int,minute:Int,output:IntArray):Boolean =
+        NativeIsland.setClock(handle,year,month,day,hour,minute,output)
+    fun observeLocalClock(output:IntArray,now:LocalDateTime = LocalDateTime.now()):Boolean =
+        setClock(now.year,now.monthValue,now.dayOfMonth,now.hour,now.minute,output)
 
     fun snapshot(): ByteArray? = NativeIsland.snapshot(handle)
 

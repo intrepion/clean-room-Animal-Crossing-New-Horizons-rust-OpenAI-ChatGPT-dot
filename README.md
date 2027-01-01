@@ -34,6 +34,8 @@ Build or run the initial raw-wgpu/winit graphical client on a supported desktop:
 
 ```sh
 cargo run --locked -p driftwillow-desktop --features native --bin driftwillow
+# Offscreen-only GPU verification (no window):
+cargo run --locked -p driftwillow-desktop --features native --bin driftwillow -- --render-test
 ```
 
 The native preview uses the shared world, a fixed-seed island, a rolling-ground camera, original simplified geometry, WASD/arrows and Shift, E for tree shaking, F for picking up finds, C to change camera, and Escape to pause/resume. Native cottage gameplay, menus, settings, and portable save integration are not implemented yet; use the web client for the full current game.

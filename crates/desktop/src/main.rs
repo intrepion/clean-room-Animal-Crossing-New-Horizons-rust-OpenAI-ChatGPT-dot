@@ -41,12 +41,7 @@ fn depth(device: &wgpu::Device, size: PhysicalSize<u32>) -> wgpu::TextureView {
         })
         .create_view(&Default::default())
 }
-struct Graphics {
-    window: Arc<Window>,
-    surface: wgpu::Surface<'static>,
-    device: wgpu::Device,
-    queue: wgpu::Queue,
-    config: wgpu::SurfaceConfiguration,
+struct GpuScene {
     size: PhysicalSize<u32>,
     pipeline: wgpu::RenderPipeline,
     depth: wgpu::TextureView,
@@ -57,27 +52,13 @@ struct Graphics {
     uniforms: [wgpu::Buffer; 2],
     groups: [wgpu::BindGroup; 2],
 }
-impl Graphics {
-    async fn new(window: Arc<Window>, event: &ActiveEventLoop, world: &World) -> Result<Self> {
-        let instance =
-            wgpu::Instance::new(wgpu::InstanceDescriptor::new_with_display_handle_from_env(
-                Box::new(event.owned_display_handle()),
-            ));
-        let surface = instance.create_surface(window.clone())?;
-        let adapter = instance
-            .request_adapter(&wgpu::RequestAdapterOptions {
-                compatible_surface: Some(&surface),
-                ..Default::default()
-            })
-            .await?;
-        let (device, queue) = adapter
-            .request_device(&wgpu::DeviceDescriptor::default())
-            .await?;
-        let size = window.inner_size();
-        let config = surface
-            .get_default_config(&adapter, size.width.max(1), size.height.max(1))
-            .ok_or("No surface format")?;
-        surface.configure(&device, &config);
+impl GpuScene {
+    fn new(
+        device: &wgpu::Device,
+        format: wgpu::TextureFormat,
+        size: PhysicalSize<u32>,
+        world: &World,
+    ) -> Self {
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("Rolling island"),
             source: wgpu::ShaderSource::Wgsl(include_str!("island.wgsl").into()),
@@ -108,7 +89,7 @@ impl Graphics {
                 module: &shader,
                 entry_point: Some("fs"),
                 targets: &[Some(wgpu::ColorTargetState {
-                    format: config.format,
+                    format,
                     blend: None,
                     write_mask: wgpu::ColorWrites::ALL,
                 })],
@@ -137,17 +118,13 @@ impl Graphics {
         });
         let m = terrain(world);
         let count = m.count();
-        let mesh = buffer(&device, &m);
+        let mesh = buffer(device, &m);
         let a = actor();
         let actor_count = a.count();
-        let actor = buffer(&device, &a);
-        let depth = depth(&device, size);
-        Ok(Self {
-            window,
-            surface,
-            device,
-            queue,
-            config,
+        let actor = buffer(device, &a);
+
+        let depth = depth(device, size);
+        Self {
             size,
             pipeline,
             depth,
@@ -157,48 +134,32 @@ impl Graphics {
             actor_count,
             uniforms,
             groups,
-        })
-    }
-    fn resize(&mut self, size: PhysicalSize<u32>) {
-        self.size = size;
-        if size.width == 0 || size.height == 0 {
-            return;
         }
-        self.config.width = size.width;
-        self.config.height = size.height;
-        self.surface.configure(&self.device, &self.config);
-        self.depth = depth(&self.device, size);
-        self.window.request_redraw();
     }
-    fn rebuild(&mut self, world: &World) {
+    fn resize(&mut self, device: &wgpu::Device, size: PhysicalSize<u32>) {
+        self.size = size;
+        self.depth = depth(device, size);
+    }
+    fn rebuild(&mut self, device: &wgpu::Device, world: &World) {
         let m = terrain(world);
         self.count = m.count();
-        self.mesh = buffer(&self.device, &m);
+        self.mesh = buffer(device, &m);
     }
-    fn draw(&mut self, world: &World, view: View) -> Result<()> {
-        if self.size.width == 0 || self.size.height == 0 {
-            return Ok(());
-        }
-        let frame = match self.surface.get_current_texture() {
-            wgpu::CurrentSurfaceTexture::Success(t)
-            | wgpu::CurrentSurfaceTexture::Suboptimal(t) => t,
-            wgpu::CurrentSurfaceTexture::Outdated => {
-                self.surface.configure(&self.device, &self.config);
-                self.window.request_redraw();
-                return Ok(());
-            }
-            wgpu::CurrentSurfaceTexture::Timeout | wgpu::CurrentSurfaceTexture::Occluded => {
-                return Ok(());
-            }
-            _ => return Err("Island surface unavailable".into()),
-        };
+    fn render(
+        &self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        target: &wgpu::TextureView,
+        world: &World,
+        view: View,
+    ) {
         let camera = [world.x as f32 / 1000., world.z as f32 / 1000.];
-        self.queue.write_buffer(
+        queue.write_buffer(
             &self.uniforms[0],
             0,
             &view.uniform(self.size.width, self.size.height, camera, [0., 0., 0.]),
         );
-        self.queue.write_buffer(
+        queue.write_buffer(
             &self.uniforms[1],
             0,
             &view.uniform(
@@ -208,13 +169,12 @@ impl Graphics {
                 [camera[0], 0., camera[1]],
             ),
         );
-        let target = frame.texture.create_view(&Default::default());
-        let mut encoder = self.device.create_command_encoder(&Default::default());
+        let mut encoder = device.create_command_encoder(&Default::default());
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("Island frame"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &target,
+                    view: target,
                     depth_slice: None,
                     resolve_target: None,
                     ops: wgpu::Operations {
@@ -249,10 +209,196 @@ impl Graphics {
                 pass.draw(0..count, 0..1);
             }
         }
-        self.queue.submit([encoder.finish()]);
+        queue.submit([encoder.finish()]);
+    }
+}
+struct Graphics {
+    window: Arc<Window>,
+    surface: wgpu::Surface<'static>,
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+    config: wgpu::SurfaceConfiguration,
+    scene: GpuScene,
+    size: PhysicalSize<u32>,
+}
+impl Graphics {
+    async fn new(window: Arc<Window>, event: &ActiveEventLoop, world: &World) -> Result<Self> {
+        let instance =
+            wgpu::Instance::new(wgpu::InstanceDescriptor::new_with_display_handle_from_env(
+                Box::new(event.owned_display_handle()),
+            ));
+        let surface = instance.create_surface(window.clone())?;
+        let adapter = instance
+            .request_adapter(&wgpu::RequestAdapterOptions {
+                compatible_surface: Some(&surface),
+                ..Default::default()
+            })
+            .await?;
+        let (device, queue) = adapter
+            .request_device(&wgpu::DeviceDescriptor::default())
+            .await?;
+        let size = window.inner_size();
+        let config = surface
+            .get_default_config(&adapter, size.width.max(1), size.height.max(1))
+            .ok_or("No surface format")?;
+        surface.configure(&device, &config);
+
+        let scene = GpuScene::new(&device, config.format, size, world);
+        Ok(Self {
+            window,
+            surface,
+            device,
+            queue,
+            config,
+            scene,
+            size,
+        })
+    }
+    fn resize(&mut self, size: PhysicalSize<u32>) {
+        self.size = size;
+        if size.width == 0 || size.height == 0 {
+            return;
+        }
+        self.config.width = size.width;
+        self.config.height = size.height;
+        self.surface.configure(&self.device, &self.config);
+        self.scene.resize(&self.device, size);
+        self.window.request_redraw();
+    }
+    fn rebuild(&mut self, world: &World) {
+        self.scene.rebuild(&self.device, world);
+    }
+    fn draw(&mut self, world: &World, view: View) -> Result<()> {
+        if self.size.width == 0 || self.size.height == 0 {
+            return Ok(());
+        }
+        let frame = match self.surface.get_current_texture() {
+            wgpu::CurrentSurfaceTexture::Success(t)
+            | wgpu::CurrentSurfaceTexture::Suboptimal(t) => t,
+            wgpu::CurrentSurfaceTexture::Outdated => {
+                self.surface.configure(&self.device, &self.config);
+                self.window.request_redraw();
+                return Ok(());
+            }
+            wgpu::CurrentSurfaceTexture::Timeout | wgpu::CurrentSurfaceTexture::Occluded => {
+                return Ok(());
+            }
+            _ => return Err("Island surface unavailable".into()),
+        };
+
+        self.scene.render(
+            &self.device,
+            &self.queue,
+            &frame.texture.create_view(&Default::default()),
+            world,
+            view,
+        );
         self.queue.present(frame);
         Ok(())
     }
+}
+fn readback(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    target: &wgpu::Texture,
+    size: PhysicalSize<u32>,
+) -> Result<Vec<u8>> {
+    let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("Offscreen island readback"),
+        size: u64::from(size.width) * u64::from(size.height) * 4,
+        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+        mapped_at_creation: false,
+    });
+    let mut encoder = device.create_command_encoder(&Default::default());
+    encoder.copy_texture_to_buffer(
+        target.as_image_copy(),
+        wgpu::TexelCopyBufferInfo {
+            buffer: &buffer,
+            layout: wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(size.width * 4),
+                rows_per_image: Some(size.height),
+            },
+        },
+        wgpu::Extent3d {
+            width: size.width,
+            height: size.height,
+            depth_or_array_layers: 1,
+        },
+    );
+    queue.submit([encoder.finish()]);
+    let slice = buffer.slice(..);
+    let (send, receive) = std::sync::mpsc::channel();
+    slice.map_async(wgpu::MapMode::Read, move |result| {
+        let _ = send.send(result);
+    });
+    device.poll(wgpu::PollType::wait_indefinitely())?;
+    receive.recv()??;
+    let mapped = slice.get_mapped_range()?;
+    Ok(mapped.to_vec())
+}
+async fn render_test() -> Result<()> {
+    let instance =
+        wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
+    let adapter = instance
+        .request_adapter(&wgpu::RequestAdapterOptions::default())
+        .await?;
+    let (device, queue) = adapter
+        .request_device(&wgpu::DeviceDescriptor::default())
+        .await?;
+    let size = PhysicalSize::new(256, 192);
+    let format = wgpu::TextureFormat::Rgba8Unorm;
+    let target = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("Offscreen island scene"),
+        size: wgpu::Extent3d {
+            width: size.width,
+            height: size.height,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+        view_formats: &[],
+        texture_binding_view_dimension: None,
+    });
+    let target_view = target.create_view(&Default::default());
+    let mut world = World::new(42);
+    let scene = GpuScene::new(&device, format, size, &world);
+    scene.render(&device, &queue, &target_view, &world, View::Island);
+    let first = readback(&device, &queue, &target, size)?;
+    scene.render(&device, &queue, &target_view, &world, View::Island);
+    let repeat = readback(&device, &queue, &target, size)?;
+    scene.render(&device, &queue, &target_view, &world, View::Overhead);
+    let overhead = readback(&device, &queue, &target, size)?;
+    for _ in 0..10 {
+        world.step(100, 0, true);
+    }
+    scene.render(&device, &queue, &target_view, &world, View::Island);
+    let moved = readback(&device, &queue, &target, size)?;
+    let distinct = first
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .copied()
+        .collect::<std::collections::BTreeSet<_>>()
+        .len();
+    if distinct < 10
+        || first != repeat
+        || first == overhead
+        || first == moved
+        || !first.as_chunks::<4>().0.iter().all(|pixel| pixel[3] == 255)
+    {
+        return Err("Offscreen island frames failed image invariants".into());
+    }
+    println!(
+        "Offscreen island verified: backend={:?}, device_type={:?}, {} opaque colors, repeat/camera/movement checks passed",
+        adapter.get_info().backend,
+        adapter.get_info().device_type,
+        distinct
+    );
+    Ok(())
 }
 struct App {
     world: World,
@@ -377,6 +523,13 @@ impl ApplicationHandler for App {
     }
 }
 fn main() -> Result<()> {
+    if let Some(arg) = std::env::args().nth(1) {
+        if arg == "--render-test" {
+            return pollster::block_on(render_test());
+        }
+        return Err("Unknown command; use --render-test or no arguments".into());
+    }
+
     let mut world = World::new(42);
     world.refresh_day(CivilTime::new(2027, 1, 1, 5, 0).expect("valid preview day"));
     let mut app = App {

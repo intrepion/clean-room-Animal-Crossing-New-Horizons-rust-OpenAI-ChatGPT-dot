@@ -60,3 +60,4 @@ The native preview uses the same authoritative world, local civil time, seasonal
 | F5 / F12 | Save / export a separate draft |
 
 . Browser pads must report Standard Gamepad mapping. These are positional fixtures, not physical-controller validation.
+Browser controllers (Standard Gamepad API): choose Switch-style or Xbox-style in the explorer panel. D-pad up opens the atlas outdoors, Select opens the journal, and Start pauses/resumes. In gameplay dialogs, D-pad moves focus (or inspects atlas tiles), the configured interact button confirms, and Back/Pockets/Start closes. Portable backup and photo file operations remain deliberate pointer/keyboard choices; controller input may close them.

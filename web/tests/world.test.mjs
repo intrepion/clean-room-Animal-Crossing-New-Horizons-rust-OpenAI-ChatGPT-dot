@@ -527,3 +527,18 @@ test('controller profile roles follow physical positions and nonstandard pads ar
  assert.equal(standardPad([{mapping:'custom'},null]),undefined);
  const p=press(0);assert.equal(standardPad([null,{mapping:''},p]),p);
 });
+
+
+test('controller panel gate maps physical profiles, action priority, and neutral fresh presses',async()=>{
+ const {PanelGate}=await import('../src/input.js');
+ const gate=new PanelGate(),pad=(...indices)=>({buttons:Array.from({length:16},(_,i)=>({pressed:indices.includes(i)}))});
+ for(const [profile,pockets,run,confirm] of [['switch',3,0,1],['standard',2,1,0]]){
+   gate.reset();
+   for(const [buttons,modal,expected] of [[[9],false,'pause'],[[8],false,'journal'],[[12],false,'atlas'],[[pockets],false,'pockets'],[[run,confirm],true,'close'],[[pockets],true,'close'],[[9],true,'close'],[[confirm],true,'confirm'],[[12],true,'up'],[[13],true,'down'],[[14],true,'left'],[[15],true,'right'],[[12,13],true,null],[[14,15],true,null]]){
+     assert.equal(gate.read(pad(...buttons),profile,modal),expected);
+     assert.equal(gate.read(pad(...buttons),profile,modal),null);
+     assert.equal(gate.read(pad(),profile,modal),null);
+   }
+ }
+ assert.equal(gate.read(null,'switch',true),null);
+});

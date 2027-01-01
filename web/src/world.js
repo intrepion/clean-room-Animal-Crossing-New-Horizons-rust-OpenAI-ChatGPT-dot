@@ -3,7 +3,7 @@ import {createSaveLease,saveIssue} from './save-lease.js';
 import {VIEWS,nextView,viewUnit,project,follow} from './camera.js';
 export {project} from './camera.js';
 // Original procedural art; all world rules are in Rust.
-import {InputGate,ToolCycleGate,inputVector,controllerProfile,rolePressed,standardPad} from './input.js';
+import {InputGate,ToolCycleGate,PanelGate,inputVector,controllerProfile,rolePressed,standardPad} from './input.js';
 import {photoFilename,photoData} from './photo.js';
 import {outfitPalette,OUTFIT_NAMES} from './outfit-art.js';
 import {lanternParts,lanternLight} from './lantern-art.js';
@@ -74,8 +74,8 @@ export async function start(root) {
   ready.textContent='Island ready';
   const keys=new Set(); const pointers=new Map(); let cx=world.x()/1000,cz=world.z()/1000,previous=performance.now(),acc=0,lastAction=false,phase=0,moving=false;
   let netAimSource=null,netPointerId=null,netStrikeUntil=0;
-  let width=1,height=1,viewportRevision=0,viewIndex=0,lastCamera=false,lastPickup=false,lastPocket=false,paused=false,lastFishing=0;
-  const gate=new InputGate(),toolGate=new ToolCycleGate(),frameGate=new FrameGate();
+  let width=1,height=1,viewportRevision=0,viewIndex=0,lastCamera=false,lastPickup=false,paused=false,lastFishing=0;
+  const gate=new InputGate(),toolGate=new ToolCycleGate(),panelGate=new PanelGate(),frameGate=new FrameGate();
   // The controller preference is separate from portable island progress.
   let padProfile='switch';
   try{const storedProfile=localStorage.getItem('driftwillow:controller-profile');if(storedProfile!==null)padProfile=controllerProfile(storedProfile);}catch{}
@@ -327,7 +327,7 @@ export async function start(root) {
   pocketsButton.addEventListener('click',togglePockets);
   pockets.addEventListener('close',()=>{clearInput();previous=performance.now();if(!paused)pocketsButton.focus();});
   pockets.querySelector('button').addEventListener('click',()=>pockets.close());
-  const clearInput=()=>{cancelNetAim();if(netStrikeUntil){netStrikeUntil=0;viewportRevision++;}keys.clear();pointers.clear();gate.reset();toolGate.reset();lastAction=false;lastCamera=false;lastPickup=false;lastPocket=false;acc=0;};
+  const clearInput=()=>{cancelNetAim();if(netStrikeUntil){netStrikeUntil=0;viewportRevision++;}keys.clear();pointers.clear();gate.reset();toolGate.reset();panelGate.reset();lastAction=false;lastCamera=false;lastPickup=false;acc=0;};
   function setPaused(value){
     if(paused===value)return;
     paused=value;if(value&&pockets.open)pockets.close();if(value&&journal.open)journal.close();if(value&&backup.open)closeBackup();if(value&&conversation.open)closeConversation();if(value&&collection.open)closeCollection();if(value&&saleTray.open)closeSale();if(value&&storageDialog.open)closeStorage();clearInput();previous=performance.now();
@@ -686,14 +686,46 @@ export async function start(root) {
     const inside=world.inside();
     if(frameGate.dirty(inside?world.room_x():world.x(),inside?world.room_z():world.z(),cx,cz,inside?world.room_fx():world.facing_x(),inside?world.room_fz():world.facing_z(),viewIndex,moving?phase:0,world.collected_count(),viewportRevision+gardenRevision,world.clock_phase()+world.clock_season()*4+world.clock_weather()*16+world.gameplay_day()*64)){refreshContext();if(gpuActive&&!inside&&width>0&&height>0){try{gpuCanvas.hidden=false;gpu.draw(world,width,height,cx,cz,VIEWS[viewIndex],sceneRevision+gardenRevision,moving?phase:0,!!netStrikeUntil);return;}catch{stopGpu('3D rendering failed. Returned to the original view.');}}gpuCanvas.hidden=true;draw(moving);}
   }
+  // Only gameplay dialogs allow controller activation. Portable backup/file and
+  // photo operations may be closed by the controller but remain explicit pointer/keyboard actions.
+  function controllerPanel(command){
+    if(!command)return;
+    const dialog=[pockets,journal,conversation,collection,saleTray,atlas,storageDialog,backup,photoDialog].find(d=>d.open);
+    if(!dialog)return;
+    if(command==='close'){dialog.querySelector('button').click();return;}
+    if(dialog===backup||dialog===photoDialog)return;
+    if(dialog===atlas&&command!=='confirm'){
+      const [dx,dz]={left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]}[command]||[0,0];
+      inspectAtlas(Math.max(0,Math.min(31,atlasSelection[0]+dx)),Math.max(0,Math.min(31,atlasSelection[1]+dz)));
+      atlasCanvas.focus();return;
+    }
+    const controls=[...dialog.querySelectorAll('button:not(:disabled),input[type="checkbox"]:not(:disabled),summary')].filter(el=>!el.closest('[hidden]')&&el.getClientRects().length);
+    const active=controls.indexOf(document.activeElement);
+    if(command==='confirm'){
+      if(active>=0)controls[active].click();return;
+    }
+    const direction=command==='up'||command==='left'?-1:1;
+    if(controls.length)controls[Math.max(0,Math.min(controls.length-1,active+direction))].focus();
+  }
   function frame(now){
     const elapsed=Math.max(0,Math.min(100,now-previous));previous=now;
     if(netStrikeUntil&&now>=netStrikeUntil){netStrikeUntil=0;viewportRevision++;}
-    if(paused){render(false);requestAnimationFrame(frame);return;}
-    const gamepad=gate.read(standardPad(navigator.getGamepads?.()));
-    if(rolePressed(gamepad,'pockets',padProfile)&&!lastPocket){togglePockets();lastPocket=true;render(false);requestAnimationFrame(frame);return;}
-    lastPocket=!!rolePressed(gamepad,'pockets',padProfile);
-    if(anyModal()){acc=0;render(false);requestAnimationFrame(frame);return;}
+    const gamepad=gate.read(paused&&!document.hasFocus()?null:standardPad(navigator.getGamepads?.()));
+    const panelCommand=panelGate.read(gamepad,padProfile,anyModal());
+    if(paused){
+      if(panelCommand==='pause'&&document.hasFocus())setPaused(false);
+      render(false);requestAnimationFrame(frame);return;
+    }
+    if(anyModal()){
+      controllerPanel(panelCommand);acc=0;render(false);requestAnimationFrame(frame);return;
+    }
+    if(panelCommand){
+      if(panelCommand==='pockets')togglePockets();
+      else if(panelCommand==='journal')showJournal();
+      else if(panelCommand==='atlas')atlasButton.click();
+      else if(panelCommand==='pause')setPaused(true);
+      render(false);requestAnimationFrame(frame);return;
+    }
     const toolDirection=toolGate.read(gamepad);if(toolDirection)cycleTool(toolDirection);
     acc+=elapsed;
     const touch=[...pointers.values()].reduce((a,b)=>[a[0]+b[0],a[1]+b[1]],[0,0]);

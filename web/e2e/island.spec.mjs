@@ -1403,3 +1403,46 @@ test('switching controller layout cancels a held net and requires neutral and a 
  await page.evaluate(()=>window.__profileNet[0]=false);
  await expect(page.locator('#message')).toContainText('Caught a cedarwing');
 });
+
+
+test('controller opens atlas and journal, inspects without motion, and pauses/resumes on fresh input',async({page})=>{
+ await page.addInitScript(()=>{
+  window.__panelButtons=Array(16).fill(false);
+  Object.defineProperty(navigator,'getGamepads',{value:()=>[{id:'panel pad',mapping:'standard',index:0,axes:[0,0,0,0],buttons:window.__panelButtons.map(pressed=>({pressed}))}]});
+ });
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ const press=async n=>{await page.evaluate(i=>window.__panelButtons[i]=true,n);};
+ const release=async()=>{await page.evaluate(()=>window.__panelButtons.fill(false));await page.waitForTimeout(120);};
+ await release();await press(12);
+ const atlas=page.getByRole('dialog',{name:'Island atlas'});await expect(atlas).toBeVisible();
+ const map=atlas.locator('canvas');const before=await map.evaluate(c=>c.toDataURL());
+ await page.waitForTimeout(150);expect(await map.evaluate(c=>c.toDataURL())).toBe(before);
+ await release();await press(15);await expect.poll(()=>map.evaluate(c=>c.toDataURL())).not.toBe(before);
+ await release();await press(0);await expect(atlas).not.toBeVisible();
+ await release();await press(8);const journal=page.getByRole('dialog',{name:'Nature journal'});await expect(journal).toBeVisible();
+ await release();await press(0);await expect(journal).not.toBeVisible();
+ await release();await press(9);await expect(page.locator('#pause-screen')).toBeVisible();
+ await page.waitForTimeout(160);await expect(page.locator('#pause-screen')).toBeVisible();
+ await release();await press(9);await expect(page.locator('#pause-screen')).not.toBeVisible();
+});
+
+test('controller navigates focus and places a real bench once from pockets',async({page})=>{
+ const save=await atBenchSite();
+ await page.addInitScript(value=>{
+   if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);
+   window.__menuButtons=Array(16).fill(false);
+   Object.defineProperty(navigator,'getGamepads',{value:()=>[{id:'menu pad',mapping:'standard',index:0,axes:[0,0,0,0],buttons:window.__menuButtons.map(pressed=>({pressed}))}]});
+ },save);
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ const release=async()=>{await page.evaluate(()=>window.__menuButtons.fill(false));await page.waitForTimeout(120);};
+ const press=async n=>{await page.evaluate(i=>window.__menuButtons[i]=true,n);};
+ await release();await press(3);
+ const pocket=page.getByRole('dialog',{name:'Pockets'});await expect(pocket).toBeVisible();
+ await release();await press(13);
+ await expect(page.getByRole('button',{name:'Place cedar bench'})).toBeFocused();
+ await release();await press(1);await expect(page.locator('#bench-status')).toHaveText('Cedar bench placed on the island.');
+ await page.waitForTimeout(160);await expect(page.locator('#bench-status')).toHaveText('Cedar bench placed on the island.');
+ await release();await press(0);await expect(pocket).not.toBeVisible();
+ await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('i');await expect(page.getByRole('button',{name:'Place cedar bench'})).not.toBeVisible();
+});

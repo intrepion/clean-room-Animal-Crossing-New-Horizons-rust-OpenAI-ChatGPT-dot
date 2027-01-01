@@ -47,3 +47,35 @@ export class ToolCycleGate {
   return mask===3?0:fresh===1?-1:fresh===2?1:0;
  }
 }
+
+
+// One fresh semantic menu command per snapshot. The enclosing InputGate requires
+// neutral after focus, profile, device, or modal changes before any command.
+export class PanelGate {
+ #previous=0;
+ reset(){this.#previous=0;}
+ read(gamepad,profile,modal){
+   const buttons=CONTROLLER_PROFILES[controllerProfile(profile)];
+   if(!gamepad){this.reset();return null;}
+   let mask=0;
+   for(let i=0;i<Math.min(16,gamepad.buttons?.length||0);i++)if(gamepad.buttons[i]?.pressed)mask|=1<<i;
+   const fresh=mask&~this.#previous;this.#previous=mask;
+   const has=i=>!!(fresh&(1<<i));
+   if(modal){
+     if(has(9)||has(buttons.run)||has(buttons.pockets))return 'close';
+     if(has(buttons.interact))return 'confirm';
+     const vertical=(mask&((1<<12)|(1<<13)))!==((1<<12)|(1<<13));
+     const horizontal=(mask&((1<<14)|(1<<15)))!==((1<<14)|(1<<15));
+     if(vertical&&has(12))return 'up';
+     if(vertical&&has(13))return 'down';
+     if(horizontal&&has(14))return 'left';
+     if(horizontal&&has(15))return 'right';
+   }else{
+     if(has(9))return 'pause';
+     if(has(buttons.pockets))return 'pockets';
+     if(has(8))return 'journal';
+     if(has(12))return 'atlas';
+   }
+   return null;
+ }
+}

@@ -76,6 +76,7 @@ pub struct World {
     can_equipped: bool,
     shovel_equipped: bool,
     net_equipped: bool,
+    net_aiming: bool,
     insect_captured: [bool; (SIZE * SIZE) as usize],
     insect_fled: [bool; (SIZE * SIZE) as usize],
     insect_fled_count: u16,
@@ -127,6 +128,7 @@ impl World {
             can_equipped: false,
             shovel_equipped: false,
             net_equipped: false,
+            net_aiming: false,
             insect_captured: [false; (SIZE * SIZE) as usize],
             insect_fled: [false; (SIZE * SIZE) as usize],
             insect_fled_count: 0,
@@ -269,7 +271,14 @@ impl World {
             return;
         }
         let facing = (dx.signum(), dz.signum());
-        let speed = if run { RUN } else { WALK };
+        let run = run && !self.net_aiming;
+        let speed = if self.net_aiming {
+            25
+        } else if run {
+            RUN
+        } else {
+            WALK
+        };
         let square = (dx * dx + dz * dz) as u32;
         let floor = integer_sqrt(square);
         let norm = (floor + u32::from(floor * floor < square)).max(100) as i32;

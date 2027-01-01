@@ -13,6 +13,7 @@ impl World {
         self.rod_equipped = false;
         self.can_equipped = false;
         self.net_equipped = false;
+        self.net_aiming = false;
         self.fishing = super::fishing::Fishing::Idle;
         if self.shovel_equipped { 1 } else { 2 }
     }

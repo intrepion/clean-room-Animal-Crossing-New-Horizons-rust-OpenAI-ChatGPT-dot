@@ -334,3 +334,8 @@ WASM size: 20130 bytes
 
 - Running within 1.35 m of a perched cedarwing scares it away until the next forward island day, while walking does not. The simulation checks only a bounded neighborhood after actual running movement. The renderer removes the beetle, reports the scare, and saves the new state; flight never counts as a capture.
 - DW25 packs fled perches separately from captured perches and rejects impossible or overlapping outcomes. Genuine DW24 exhibit saves migrate. 122 Rust, 29 Node, and 68 browser checks per URL layout passed. World coverage 4,580/4,580 lines, 1,008/1,008 branches; WASM 1,092/1,092 and 60/60.
+
+## v0.59.0 — hold the net to creep, release to swing
+
+- Holding keyboard Interact, the standard controller action button, or a pointer action braces the net. The Rust fixed-step engine slows movement to 25 mm/tick and does not frighten wildlife while braced, even if run is held. Release swings once; focus loss, modal opening, pause, or switching tools cancels the transient aim without catching. The aim is intentionally not saved. The 3D held-tool pose changes without uploading island terrain.
+- 123 Rust, 29 Node, and 69 browser checks per path passed. Rust coverage 4,650/4,650 lines and 1,020/1,020 branches; WASM 1,112/1,112 and 60/60. Browser verifies hold, pause, fresh resume/release, and actual capture.

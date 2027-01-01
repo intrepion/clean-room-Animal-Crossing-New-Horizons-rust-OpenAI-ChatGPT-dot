@@ -10,6 +10,7 @@ impl World {
             return 0;
         }
         self.net_equipped = !self.net_equipped;
+        self.net_aiming = false;
         self.rod_equipped = false;
         self.can_equipped = false;
         self.shovel_equipped = false;
@@ -36,6 +37,27 @@ impl World {
         self.pockets.remove_insect();
         self.insects_released += 1;
         1
+    }
+    pub fn net_aiming(&self) -> bool {
+        self.net_aiming
+    }
+    /// A held swing action braces the net and slows the fixed-step explorer.
+    pub fn begin_net_aim(&mut self) -> bool {
+        if !self.net_equipped || self.room().is_some() {
+            return false;
+        }
+        self.net_aiming = true;
+        true
+    }
+    pub fn cancel_net_aim(&mut self) {
+        self.net_aiming = false;
+    }
+    pub fn release_net_aim(&mut self) -> u32 {
+        if !self.net_aiming {
+            return 0;
+        }
+        self.net_aiming = false;
+        self.catch_insect()
     }
     pub fn insects_caught(&self) -> u32 {
         self.insects_caught
@@ -111,6 +133,46 @@ mod tests {
         w.facing = (0, -1);
         assert_eq!(w.craft_net(), Craft::Built);
         w
+    }
+    #[test]
+    fn held_net_brace_slows_and_release_swings_once() {
+        let mut w = net_world();
+        assert!(!w.begin_net_aim());
+        assert_eq!(w.release_net_aim(), 0);
+        w.toggle_net();
+        w.refresh_day(day(1));
+        let (x, z) = (0..SIZE)
+            .flat_map(|x| (0..SIZE).map(move |z| (x, z)))
+            .find(|&(x, z)| w.insect_at(x, z) && w.passable(x * TILE + 500, z * TILE - 250))
+            .unwrap();
+        w.x = x * TILE + 500;
+        w.z = z * TILE - 250;
+        w.facing = (0, 1);
+        assert!(w.begin_net_aim());
+        assert!(w.net_aiming());
+        let old = w.z;
+        w.step(0, -100, true);
+        assert_eq!(old - w.z, 25);
+        assert!(w.insect_at(x, z));
+        w.step(0, 100, true);
+        assert!(w.insect_at(x, z));
+        let restored = World::load(&w.save()).unwrap();
+        assert!(!restored.net_aiming());
+        w.cancel_net_aim();
+        assert_eq!(w.release_net_aim(), 0);
+        assert!(w.insect_at(x, z));
+        assert!(w.begin_net_aim());
+        assert_eq!(w.release_net_aim(), 1);
+        assert_eq!(w.release_net_aim(), 0);
+        assert!(w.begin_net_aim());
+        w.toggle_net();
+        assert!(!w.net_aiming());
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        w.enter_cottage();
+        w.net_equipped = true;
+        assert!(!w.begin_net_aim());
     }
     #[test]
     fn running_startles_beetles_but_walking_does_not() {

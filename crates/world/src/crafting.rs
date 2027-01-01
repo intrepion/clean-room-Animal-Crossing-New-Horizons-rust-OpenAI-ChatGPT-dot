@@ -163,6 +163,7 @@ impl World {
         self.can_equipped = next == 2;
         self.shovel_equipped = next == 3;
         self.net_equipped = next == 4;
+        self.net_aiming = false;
         self.fishing = super::fishing::Fishing::Idle;
         next as u32
     }

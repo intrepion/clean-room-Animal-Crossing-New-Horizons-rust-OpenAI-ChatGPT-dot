@@ -231,6 +231,22 @@ pub extern "C" fn sell_fossil() -> u32 {
     WORLD.with(|w| w.borrow_mut().sell_fossil() as u32)
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn net_aiming() -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().net_aiming()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn begin_net_aim() -> u32 {
+    WORLD.with(|w| u32::from(w.borrow_mut().begin_net_aim()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn cancel_net_aim() {
+    WORLD.with(|w| w.borrow_mut().cancel_net_aim());
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn release_net_aim() -> u32 {
+    WORLD.with(|w| w.borrow_mut().release_net_aim())
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn net_preview() -> u32 {
     WORLD.with(|w| craft_code(w.borrow().net_preview()))
 }
@@ -1118,5 +1134,9 @@ mod tests {
         assert_eq!(craft_net(), 1);
         assert_eq!(toggle_net(), 1);
         assert_eq!(net_equipped(), 1);
+        assert_eq!(begin_net_aim(), 1);
+        assert_eq!(net_aiming(), 1);
+        cancel_net_aim();
+        assert_eq!(release_net_aim(), 0);
     }
 }

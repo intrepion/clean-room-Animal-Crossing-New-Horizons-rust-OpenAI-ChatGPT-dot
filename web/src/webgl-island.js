@@ -89,8 +89,8 @@ export function createIslandRenderer(canvas){
    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
    const season=world.clock_season(),key=[season,world.gameplay_day(),revision].join(':');
    if(key!==cached){const mesh=buildIslandMesh(world,season);gl.bindBuffer(gl.ARRAY_BUFFER,terrain);gl.bufferData(gl.ARRAY_BUFFER,mesh,gl.STATIC_DRAW);count=mesh.length/6;cached=key;canvas.dataset.geometryUploads=String(++uploads);canvas.dataset.vertices=String(count);}
-   const tool=world.active_tool();
-   if(tool!==actorKey){const mesh=buildExplorerMesh(tool);gl.bindBuffer(gl.ARRAY_BUFFER,explorer);gl.bufferData(gl.ARRAY_BUFFER,mesh,gl.STATIC_DRAW);characterCount=mesh.length/6;actorKey=tool;canvas.dataset.actorUploads=String(++actorUploads);}
+   const tool=world.active_tool(),aiming=!!world.net_aiming(),nextActor=tool+(aiming?10:0);
+   if(nextActor!==actorKey){const mesh=buildExplorerMesh(tool,aiming);gl.bindBuffer(gl.ARRAY_BUFFER,explorer);gl.bufferData(gl.ARRAY_BUFFER,mesh,gl.STATIC_DRAW);characterCount=mesh.length/6;actorKey=nextActor;canvas.dataset.actorUploads=String(++actorUploads);}
    const status=world.fishing_status(),nextCast=status===1||status===2?[status,world.fishing_x(),world.fishing_z(),world.x(),world.z(),world.facing_x(),world.facing_z()].join(':'):'';
    if(nextCast!==castKey){const mesh=buildFishingMesh(world);gl.bindBuffer(gl.ARRAY_BUFFER,fishing);gl.bufferData(gl.ARRAY_BUFFER,mesh,gl.DYNAMIC_DRAW);castCount=mesh.length/6;castKey=nextCast;canvas.dataset.lineVertices=String(castCount);}
    const phase=world.clock_phase(),weather=world.clock_weather(),atmosphere=islandAtmosphere(phase,weather),sky=rgb(lightPalette(phase).sky[0]).map((v,i)=>v*(1-atmosphere.skyBlend)+atmosphere.fog[i]*atmosphere.skyBlend);gl.viewport(0,0,w,h);gl.clearColor(...sky,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);gl.bindVertexArray(vao);

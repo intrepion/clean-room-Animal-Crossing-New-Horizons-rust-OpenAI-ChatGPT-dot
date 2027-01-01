@@ -857,3 +857,17 @@ test('running near a cedarwing frightens it and persists the empty perch without
  await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('j');
  await expect(page.locator('#field-insect-count')).toHaveText('Not yet discovered');
 });
+
+test('hold and release a net swing, with pause cancellation and no stale catch',async({page})=>{
+ const save=await atCedarwing();
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.setFixedTime(new Date(2027,0,1,12,0));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('n');await page.keyboard.down('e');await expect(page.locator('#action')).toHaveAttribute('data-net-aiming','true');
+ await expect(page.locator('#message')).toContainText('Net raised');
+ await page.keyboard.press('Escape');await page.keyboard.up('e');await expect(page.locator('#action')).toHaveAttribute('data-net-aiming','false');
+ await page.getByRole('button',{name:'Resume island'}).click();
+ await expect(page.locator('#context-hint')).toContainText('Catch cedarwing');
+ await page.keyboard.down('e');await expect(page.locator('#action')).toHaveAttribute('data-net-aiming','true');
+ await page.keyboard.up('e');await expect(page.locator('#message')).toHaveText('Caught a cedarwing beetle!');
+ await expect(page.locator('#action')).toHaveAttribute('data-net-aiming','false');
+});

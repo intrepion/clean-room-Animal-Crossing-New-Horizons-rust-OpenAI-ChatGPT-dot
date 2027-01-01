@@ -622,3 +622,8 @@ WASM size: 20130 bytes
 
 - E at the actual expanded cottage chest opens transfer review: eleven material kinds, retained and stored counts, total 100-item capacity, selected quantity, direction, and actual readiness. Up/Down selects; Left/Right adjust by one, PageUp/PageDown by ten, Tab switches direction, and only Enter transfers. Shared location, source, storage, and pocket capacity rules remain authoritative.
 - Authentic shell, garden, and wildlife cupboard receipts exercised withdrawals and redeposits with exact save equality and previews without mutation. The GL integrated GPU readback verified a visible chest count change. All 220 workspace Rust, native Clippy/tests/build, 66 Node, and 122 browser tests per path passed; all four default Rust coverage gates remain 100% (desktop 1,884/1,884 lines,100/100 branches).
+
+## v0.116.0 — native neighbor conversations and errands
+
+- E opens an original contextual conversation with the actual facing Alder or Mira, earning the shared greeting once per forward day. The panel displays friendship, selectable shell/dawnbell/sunpear gifts, and Mira's offered/accepted/completed errand, kind, and exact reward; the shared engine validates all gifts and deliveries. The improvement counter also offers a free, explicitly selected invitation after cottage expansion.
+- Tests used real collected shell gifts, both residents' authentic historical saves, a fresh accepted shell errand with the exact 100-coin delivery, one-time reward checks, and invitation without a balance debit. Native feature and genuine GL GPU readback confirmed the greeting state redraw. All 221 workspace Rust, 66 Node, and 122 browser checks per path passed; all four default Rust gates remain 100% (desktop 2,064/2,064 lines,122/122 branches).

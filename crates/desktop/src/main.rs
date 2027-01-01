@@ -3,6 +3,7 @@ use driftwillow_desktop::clock::{Clock, Visual};
 use driftwillow_desktop::hud::Hud;
 use driftwillow_desktop::journal::JournalPanel;
 use driftwillow_desktop::pocket::PocketPanel;
+use driftwillow_desktop::resident::ResidentPanel;
 use driftwillow_desktop::room::{camera as room_camera, cottage};
 use driftwillow_desktop::savefile::SaveSlot;
 use driftwillow_desktop::shop::ShopPanel;
@@ -696,6 +697,36 @@ async fn render_test() -> Result<()> {
     if stored == withdrawn {
         return Err("Native chest transfer failed redraw".into());
     }
+    let mut neighbor = World::new(42);
+    neighbor.x = 18500;
+    neighbor.z = 15250;
+    neighbor.facing = (0, -1);
+    neighbor.refresh_day(time);
+    let before = ResidentPanel::new(&neighbor, time, 0);
+    scene.update_hud(
+        &device,
+        Hud {
+            resident: Some(before),
+            ..hud
+        },
+    );
+    scene.render(&device, &queue, &target_view, &world, View::Island);
+    let greeting = readback(&device, &queue, &target, size)?;
+    if ResidentPanel::greet(&mut neighbor) != 1 {
+        return Err("Native greeting failed".into());
+    }
+    scene.update_hud(
+        &device,
+        Hud {
+            resident: Some(ResidentPanel::new(&neighbor, time, 0)),
+            ..hud
+        },
+    );
+    scene.render(&device, &queue, &target_view, &world, View::Island);
+    let greeted = readback(&device, &queue, &target, size)?;
+    if greeted == greeting {
+        return Err("Resident greeting status did not redraw".into());
+    }
     let distinct = first
         .as_chunks::<4>()
         .0
@@ -712,7 +743,7 @@ async fn render_test() -> Result<()> {
         return Err("Offscreen island frames failed image invariants".into());
     }
     println!(
-        "Offscreen island verified: backend={:?}, device_type={:?}, {} opaque colors, repeat/camera/movement/night/HUD/pockets/workbench/cottage/trade/shop/journal/donation/chest checks passed",
+        "Offscreen island verified: backend={:?}, device_type={:?}, {} opaque colors, repeat/camera/movement/night/HUD/pockets/workbench/cottage/trade/shop/journal/donation/chest/resident checks passed",
         adapter.get_info().backend,
         adapter.get_info().device_type,
         distinct
@@ -737,6 +768,7 @@ struct App {
     shop: Option<usize>,
     journal: Option<(usize, bool)>,
     storage: Option<(usize, u32, bool)>,
+    resident: Option<usize>,
     next: Instant,
     error: Option<String>,
 }
@@ -794,6 +826,7 @@ impl ApplicationHandler for App {
                 self.shop = None;
                 self.journal = None;
                 self.storage = None;
+                self.resident = None;
                 self.motion = Motion::default();
                 g.window.set_title("Driftwillow • Paused · Esc resumes");
                 if self.dirty {
@@ -810,6 +843,33 @@ impl ApplicationHandler for App {
                     return;
                 };
                 let pressed = key.state == ElementState::Pressed;
+                if let Some(cursor) = self.resident {
+                    if !pressed || key.repeat {
+                        return;
+                    }
+                    let panel = ResidentPanel::new(&self.world, self.civil, cursor);
+                    match code {
+                        KeyCode::Escape => {
+                            self.resident = None;
+                            self.motion = Motion::default();
+                            self.next = Instant::now();
+                        }
+                        KeyCode::ArrowUp => self.resident = Some(panel.moved(-1)),
+                        KeyCode::ArrowDown => self.resident = Some(panel.moved(1)),
+                        KeyCode::Enter => {
+                            if panel.activate(&mut self.world) == 1 {
+                                self.dirty = true;
+                                self.close_armed = false;
+                            }
+                        }
+                        KeyCode::F5 | KeyCode::F12 => {}
+                        _ => return,
+                    }
+                    g.window.request_redraw();
+                    if !matches!(code, KeyCode::F5 | KeyCode::F12) {
+                        return;
+                    }
+                }
                 if let Some((cursor, amount, deposit)) = self.storage {
                     if !pressed || key.repeat {
                         return;
@@ -1122,6 +1182,12 @@ impl ApplicationHandler for App {
                     }
                     KeyCode::KeyE if pressed && !key.repeat => {
                         let changed = match self.world.context_hint() {
+                            7 | 45 => {
+                                self.resident = Some(0);
+                                self.motion = Motion::default();
+                                matches!(ResidentPanel::greet(&mut self.world), 1 | 3)
+                            }
+
                             44 => {
                                 self.storage = Some((0, 1, true));
                                 self.motion = Motion::default();
@@ -1183,6 +1249,9 @@ impl ApplicationHandler for App {
                     &self.world,
                     self.view,
                     Hud {
+                        resident: self
+                            .resident
+                            .map(|cursor| ResidentPanel::new(&self.world, self.civil, cursor)),
                         storage: self.storage.map(|(cursor, amount, deposit)| {
                             StoragePanel::new(&self.world, cursor, amount, deposit)
                         }),
@@ -1247,6 +1316,7 @@ impl ApplicationHandler for App {
             || self.shop.is_some()
             || self.journal.is_some()
             || self.storage.is_some()
+            || self.resident.is_some()
             || (!self.motion.active() && !matches!(self.world.fishing().status(), 1 | 2))
         {
             event.set_control_flow(ControlFlow::WaitUntil(self.next_clock));
@@ -1366,6 +1436,7 @@ fn main() -> Result<()> {
         shop: None,
         journal: None,
         storage: None,
+        resident: None,
         next: Instant::now(),
         error: None,
     };

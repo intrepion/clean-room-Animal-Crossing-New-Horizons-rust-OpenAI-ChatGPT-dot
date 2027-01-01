@@ -6,7 +6,7 @@ use driftwillow_world::{
     paths::PATH_PERMIT_COST,
     room::{DECOR_COST, EXPANSION_COST},
 };
-const N: usize = 6;
+const N: usize = 7;
 const LABELS: [&str; N] = [
     "CEDAR BENCH",
     "COTTAGE EXPANSION",
@@ -14,6 +14,7 @@ const LABELS: [&str; N] = [
     "LANDSCAPE PERMIT",
     "WARDROBE",
     "POCKET EXPANSION",
+    "INVITE MIRA",
 ];
 const COST: [u64; N] = [
     BENCH_COST,
@@ -22,6 +23,7 @@ const COST: [u64; N] = [
     PATH_PERMIT_COST,
     1,
     2,
+    0,
 ];
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ShopPanel {
@@ -51,13 +53,21 @@ impl ShopPanel {
             format!("COINS {}  STAMPS {}", self.balance, self.stamps),
         ];
         for (i, label) in LABELS.iter().enumerate() {
-            let unit = if i < 4 { "COINS" } else { "STAMPS" };
+            let unit = if i < 4 {
+                "COINS"
+            } else if i == 6 {
+                "FREE"
+            } else {
+                "STAMPS"
+            };
             let marker = if i == self.cursor { "-" } else { " " };
             let price = COST[i];
             let status = match self.status[i] {
                 1 => "READY",
                 2 => "UNAVAILABLE",
                 3 => "OWNED",
+                4 if i == 6 => "NO SITE",
+                5 if i == 6 => "EXPAND FIRST",
                 4 => "NEED FUNDS",
                 5 => "POCKET FULL",
                 _ => "UNAVAILABLE",
@@ -75,6 +85,7 @@ impl ShopPanel {
             3 => w.buy_path_permit(),
             4 => w.redeem_wardrobe(),
             5 => w.redeem_pocket_upgrade(),
+            6 => w.invite_mira(),
             _ => 0,
         }
     }
@@ -87,16 +98,17 @@ mod tests {
     fn real_earned_coins_spent_once_and_preview_never_changes_state() {
         let mut w = World::new(42);
         assert!(!ShopPanel::can_open(&w));
-        assert_eq!(ShopPanel::activate(&mut w, 6), 0);
+        assert_eq!(ShopPanel::activate(&mut w, 7), 0);
         assert_eq!(ShopPanel::activate(&mut w, 0), 2);
         w.x = 13500;
         w.z = 14250;
         w.facing = (0, -1);
         assert!(ShopPanel::can_open(&w));
         let poor = ShopPanel::new(&w, 99);
-        assert_eq!(poor.cursor, 5);
+        assert_eq!(poor.cursor, 6);
         assert_eq!(poor.moved(1), 0);
         assert!(poor.lines()[2].contains("NEED FUNDS"));
+        assert!(poor.lines()[8].contains("EXPAND FIRST"));
         for day in 1..=3 {
             w.refresh_day(driftwillow_world::calendar::CivilTime::new(2027, 1, day, 5, 0).unwrap());
             for z in 0..32 {
@@ -132,6 +144,11 @@ mod tests {
         assert_eq!(ShopPanel::activate(&mut w, 4), 1);
         assert_eq!(ShopPanel::activate(&mut w, 4), 3);
         assert_eq!(w.island_stamps(), 0);
+        let before = w.balance();
+        assert_eq!(ShopPanel::activate(&mut w, 6), 1);
+        assert_eq!(ShopPanel::activate(&mut w, 6), 3);
+        assert_eq!(w.balance(), before);
+        assert_ne!(w.mira_site(), 0);
         assert!(ShopPanel::new(&w, 0).lines()[2].contains("OWNED"));
         let mut expanded = World::load_hex(
             include_str!("../../../web/tests/fixtures/dw51-earned-milestones.hex").trim(),
@@ -146,7 +163,7 @@ mod tests {
         assert_eq!(ShopPanel::activate(&mut expanded, 5), 1);
         assert_eq!(expanded.pockets.capacity(), 30);
         let mut synthetic = ShopPanel::new(&w, 0);
-        synthetic.status = [0, 2, 5, 1, 3, 4];
-        assert_eq!(synthetic.lines().len(), 9);
+        synthetic.status = [0, 2, 5, 1, 3, 4, 4];
+        assert_eq!(synthetic.lines().len(), 10);
     }
 }

@@ -5,6 +5,7 @@ pub mod clock;
 pub mod hud;
 pub mod journal;
 pub mod pocket;
+pub mod resident;
 pub mod room;
 pub mod savefile;
 pub mod shop;

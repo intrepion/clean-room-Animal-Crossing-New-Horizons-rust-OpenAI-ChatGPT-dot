@@ -99,6 +99,7 @@ pub extern "C" fn interact() -> u32 {
         Action::LooseTwig => 5,
         Action::Resident => 6,
         Action::Garden => 7,
+        Action::Sapling => 8,
     })
 }
 #[unsafe(no_mangle)]
@@ -116,6 +117,22 @@ pub extern "C" fn flower_count() -> u32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn sell_flower() -> u32 {
     WORLD.with(|w| w.borrow_mut().sell_flower() as u32)
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn orchard_stage(x: i32, z: i32) -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().orchard_stage(x, z)))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn fruit_planted() -> u32 {
+    WORLD.with(|w| w.borrow().fruit_planted())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn plant_preview() -> u32 {
+    WORLD.with(|w| w.borrow().plant_preview())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn plant_fruit() -> u32 {
+    WORLD.with(|w| w.borrow_mut().plant_fruit())
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn fruit_status(x: i32, z: i32) -> u32 {
@@ -545,7 +562,7 @@ pub extern "C" fn gift_alder_flower() -> u32 {
 use driftwillow_world::save::{
     OLD_LEN, SAVE_LEN, V3_LEN, V4_LEN, V5_LEN, V6_LEN, V7_LEN, V8_LEN, V9_LEN, V10_LEN, V11_LEN,
     V12_LEN, V13_LEN, V14_LEN, V15_LEN, V16_LEN, V17_LEN, V18_LEN, V19_LEN, V20_LEN, V21_LEN,
-    V22_LEN, V23_LEN, V24_LEN, V25_LEN, V26_LEN, V27_LEN,
+    V22_LEN, V23_LEN, V24_LEN, V25_LEN, V26_LEN, V27_LEN, V28_LEN,
 };
 thread_local! { static SNAPSHOT: RefCell<[u8; SAVE_LEN]> = const { RefCell::new([0; SAVE_LEN]) }; static SNAPSHOT_LEN: std::cell::Cell<usize> = const { std::cell::Cell::new(SAVE_LEN) }; }
 #[unsafe(no_mangle)]
@@ -570,6 +587,7 @@ pub extern "C" fn save_byte(index: u32) -> i32 {
 pub extern "C" fn restore_prepare(len: u32) -> u32 {
     let n = len as usize;
     if n != SAVE_LEN
+        && n != V28_LEN
         && n != V27_LEN
         && n != V26_LEN
         && n != V25_LEN
@@ -793,6 +811,7 @@ mod tests {
         assert_eq!(restore_prepare(V25_LEN as u32), 1);
         assert_eq!(restore_prepare(V26_LEN as u32), 1);
         assert_eq!(restore_prepare(V27_LEN as u32), 1);
+        assert_eq!(restore_prepare(V28_LEN as u32), 1);
         assert_eq!(moonstripe_count(), 0);
         assert_eq!(moonstripe_caught(), 0);
         assert_eq!(sell_moonstripe(), 3);
@@ -1118,7 +1137,30 @@ mod tests {
         assert_eq!(shake_tree(), 5);
         assert_eq!(pickup(), 5);
         assert_eq!(fruit_count(), 1);
+        assert_eq!(orchard_stage(0, 0), 0);
+        assert_eq!(fruit_planted(), 0);
+        assert_eq!(plant_preview(), 2);
+        assert_eq!(plant_fruit(), 2);
         assert_eq!(fruit_gathered(), 1);
+        WORLD.with(|w| {
+            let mut w = w.borrow_mut();
+            w.x = 13500;
+            w.z = 14250;
+            w.facing = (0, -1);
+            w.pockets.insert(driftwillow_world::pockets::Item::Twig, 4);
+        });
+        assert_eq!(craft_shovel(), 1);
+        toggle_shovel();
+        WORLD.with(|w| {
+            let mut w = w.borrow_mut();
+            w.x = 16500;
+            w.z = 16500;
+            w.facing = (0, -1);
+        });
+        assert_eq!(dig_action(), 1);
+        toggle_shovel();
+        assert_eq!(plant_fruit(), 1);
+        assert_eq!(interact(), 8);
     }
 
     #[test]

@@ -24,7 +24,7 @@ impl World {
         let c = self.cell(x, z);
         c.ground == Ground::Grass && c.feature == Feature::Empty && (x, z) != (13, 14)
     }
-    fn dig_index(&self) -> Option<usize> {
+    pub(super) fn dig_index(&self) -> Option<usize> {
         let x = (self.x + self.facing.0 * 750).div_euclid(TILE);
         let z = (self.z + self.facing.1 * 750).div_euclid(TILE);
         if !self.diggable_tile(x, z) {

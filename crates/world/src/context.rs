@@ -72,6 +72,7 @@ impl World {
             Action::House => 6,
             Action::Resident => 7,
             Action::Garden => 7 + self.garden_at(x, z),
+            Action::Sapling => 34,
         }
     }
 }

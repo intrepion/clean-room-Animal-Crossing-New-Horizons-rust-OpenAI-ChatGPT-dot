@@ -208,3 +208,18 @@ export async function besideCollection(){
  if(w.context_hint()!==33)throw Error('not beside collection shelf');
  return encodeSnapshot(w);
 }
+export async function atOrchardHole(){
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ if(!restoreSnapshot(w,await atWorkbenchWithTwigs())||w.craft_shovel()!==1)throw Error('orchard tool');
+ w.clock_set(2027,1,1,5,0);w.refresh_day();const start=encodeSnapshot(w),candidates=[];
+ for(let z=1;z<31;z++)for(let x=1;x<31;x++)if(w.fruit_status(x,z)===1)for(const [dx,dz]of[[1,0],[-1,0],[0,1],[0,-1]]){
+  const c=w.cell(x-dx,z-dz);if(c%8&&![1,2,4].includes(Math.floor(c/8)))candidates.push([x-dx,z-dz,dx,dz]);
+ }
+ for(const [x,z,dx,dz]of candidates){
+  restoreSnapshot(w,start);try{walkTo(w,x,z,false);w.step(dx*100,dz*100,0);if(w.shake_tree()!==5||w.pickup()!==5)continue;
+   walkTo(w,16,16,false);w.step(0,-100,0);w.toggle_shovel();if(w.dig_action()!==1)continue;w.toggle_shovel();
+   if(w.plant_preview()===1)return encodeSnapshot(w);
+  }catch{}
+ }
+ throw Error('no orchard site');
+}

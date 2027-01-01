@@ -369,3 +369,8 @@ WASM size: 20130 bytes
 
 - Select any combination of eight sellable find kinds, review the exact coin quote, and explicitly confirm a single atomic transaction. Unselected finds, tools, and twigs are retained; invalid provenance aborts the entire sale. The sale tray pauses movement, validates the actual counter, and closes after a successful sale.
 - 134 Rust, 32 Node, and 80 browser checks per path passed. World coverage 5,175/5,175 and 1,106/1,106; WASM 1,178/1,178 and 66/66. Browser reviews two separate chosen kinds and confirms their saved 160-coin total without losing the rod.
+
+## v0.66.0 — plant and grow new sunpear trees
+
+- Plant a retained sunpear into the facing grass hole through pockets. The seedling occupies an actual collision tile, respects original tree and reserved-feature spacing, and progresses through three growth stages over three forward island days. A mature tree produces renewable fruit using the existing drop and regrowth rules. Up to 32 player-planted trees fit the compact orchard.
+- DW29 stores sorted two-byte tile/stage entries and a planting ledger; rejects forged stages, gaps, duplicates, spacing violations, overlap with the explorer, and impossible inventory. Genuine DW28 fish donations migrate. 136 Rust, 33 Node, and 81 browser checks per path passed; world 5,430/5,430 lines, 1,166/1,166 branches; WASM 1,222/1,222 and 68/68.

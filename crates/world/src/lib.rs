@@ -13,6 +13,7 @@ pub mod fishing;
 pub mod fruit;
 pub mod garden;
 pub mod insects;
+pub mod orchard;
 pub mod pockets;
 pub mod resident;
 pub mod room;
@@ -39,6 +40,7 @@ pub enum Feature {
     Twig = 5,
     Resident = 6,
     Garden = 7,
+    Sapling = 8,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Cell {
@@ -64,6 +66,7 @@ pub enum Action {
     Tree,
     Stone,
     House,
+    Sapling,
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct World {
@@ -113,6 +116,8 @@ pub struct World {
     flowers_gathered: u32,
     tree_twigs_gathered: u32,
     fruit_gathered: u32,
+    fruit_planted: u32,
+    orchard: [u8; (SIZE * SIZE) as usize],
     sold_fruit: u32,
     gifted_fruit: u32,
     fruit_states: [u8; (SIZE * SIZE) as usize],
@@ -170,6 +175,8 @@ impl World {
             flowers_gathered: 0,
             tree_twigs_gathered: 0,
             fruit_gathered: 0,
+            fruit_planted: 0,
+            orchard: [0; (SIZE * SIZE) as usize],
             sold_fruit: 0,
             gifted_fruit: 0,
             fruit_states: [0; (SIZE * SIZE) as usize],
@@ -193,7 +200,9 @@ impl World {
             return false;
         }
         if self.daily_key != 0 {
-            self.advance_fruit(calendar::day_ordinal(day) - calendar::day_ordinal(self.daily_key));
+            let elapsed = calendar::day_ordinal(day) - calendar::day_ordinal(self.daily_key);
+            self.advance_fruit(elapsed);
+            self.advance_orchard(elapsed);
             for i in 0..self.harvested.len() {
                 if self.harvested[i]
                     && self.cell(i as i32 % SIZE, i as i32 / SIZE).ground == Ground::Sand
@@ -222,6 +231,15 @@ impl World {
         u32::from(self.pockets.count())
     }
     pub fn cell(&self, x: i32, z: i32) -> Cell {
+        let mut c = self.base_cell(x, z);
+        match self.orchard_stage(x, z) {
+            0 => {}
+            4 => c.feature = Feature::Tree,
+            _ => c.feature = Feature::Sapling,
+        }
+        c
+    }
+    fn base_cell(&self, x: i32, z: i32) -> Cell {
         if !(0..SIZE).contains(&x) || !(0..SIZE).contains(&z) {
             return Cell {
                 ground: Ground::Sea,
@@ -268,7 +286,10 @@ impl World {
             [-180, 180].into_iter().all(|dz| {
                 let c = self.cell((x + dx).div_euclid(TILE), (z + dz).div_euclid(TILE));
                 c.ground != Ground::Sea
-                    && !matches!(c.feature, Feature::Tree | Feature::Stone | Feature::House)
+                    && !matches!(
+                        c.feature,
+                        Feature::Tree | Feature::Stone | Feature::House | Feature::Sapling
+                    )
                     && !self.hole_at((x + dx).div_euclid(TILE), (z + dz).div_euclid(TILE))
             })
         })
@@ -325,6 +346,7 @@ impl World {
             Feature::Stone => Action::Stone,
             Feature::House => Action::House,
             Feature::Empty => Action::Nothing,
+            Feature::Sapling => Action::Sapling,
         }
     }
     /// Collect a loose shell in reach. Prefer the nearest item, then tile order.

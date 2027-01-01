@@ -1,7 +1,8 @@
 //! Fixed-size, versioned local snapshots, independent of platform storage.
 use super::{Feature, SIZE, TILE, World};
 
-const HEADER: [u8; 4] = *b"DW28";
+const HEADER: [u8; 4] = *b"DW29";
+const V28: [u8; 4] = *b"DW28";
 const V27: [u8; 4] = *b"DW27";
 const V26: [u8; 4] = *b"DW26";
 const V25: [u8; 4] = *b"DW25";
@@ -56,7 +57,8 @@ pub const V24_LEN: usize = V23_LEN + 5;
 pub const V25_LEN: usize = V24_LEN + BIT_BYTES;
 pub const V26_LEN: usize = V25_LEN + 8;
 pub const V27_LEN: usize = V26_LEN + 5;
-pub const SAVE_LEN: usize = V27_LEN + 1;
+pub const V28_LEN: usize = V27_LEN + 1;
+pub const SAVE_LEN: usize = V28_LEN + 4 + super::orchard::MAX_ORCHARD_TREES * 2;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {
     Length,
@@ -79,6 +81,7 @@ pub enum SaveError {
     Hole,
     Fossil,
     Insect,
+    Orchard,
 }
 fn checksum(bytes: &[u8]) -> u32 {
     bytes.iter().fold(2166136261u32, |h, &b| {
@@ -175,6 +178,16 @@ impl World {
         out[V26_LEN - 4] = u8::from(self.moth_donated);
         out[V26_LEN - 3..V26_LEN + 1].copy_from_slice(&self.moths_released.to_le_bytes());
         out[V27_LEN - 4] = self.fish_donations;
+        out[V28_LEN - 4..V28_LEN].copy_from_slice(&self.fruit_planted.to_le_bytes());
+        let mut entry = 0;
+        for (i, stage) in self.orchard.iter().enumerate() {
+            if *stage != 0 {
+                let word = i as u16 | (u16::from(*stage) << 10);
+                let at = V28_LEN + entry * 2;
+                out[at..at + 2].copy_from_slice(&word.to_le_bytes());
+                entry += 1;
+            }
+        }
         let hash = checksum(&out[..SAVE_LEN - 4]);
         out[SAVE_LEN - 4..].copy_from_slice(&hash.to_le_bytes());
         out
@@ -182,6 +195,7 @@ impl World {
     pub fn load(bytes: &[u8]) -> Result<Self, SaveError> {
         let len = bytes.len();
         if len != SAVE_LEN
+            && len != V28_LEN
             && len != V27_LEN
             && len != V26_LEN
             && len != V25_LEN
@@ -228,6 +242,7 @@ impl World {
             || (len == V15_LEN && bytes[..4] != V15)
             || (len == V16_LEN && bytes[..4] != V16)
             || (len == V17_LEN && bytes[..4] != V17)
+            || (len == V28_LEN && bytes[..4] != V28)
             || (len == V27_LEN && bytes[..4] != V27)
             || (len == V26_LEN && bytes[..4] != V26)
             || (len == V25_LEN && bytes[..4] != V25)
@@ -329,7 +344,7 @@ impl World {
         if w.moonstripe_caught > 0 && !rod {
             return Err(SaveError::Journal);
         }
-        if len == SAVE_LEN {
+        if len >= V28_LEN {
             w.fish_donations = bytes[V27_LEN - 4];
             if w.fish_donations > 3 {
                 return Err(SaveError::Trade);
@@ -373,6 +388,34 @@ impl World {
                     _ => return Err(SaveError::Harvest),
                 }
                 w.harvested[i] = true;
+            }
+        }
+        if len == SAVE_LEN {
+            w.fruit_planted = at(V28_LEN - 4);
+            let mut count = 0u32;
+            let mut last = None;
+            for entry in 0..super::orchard::MAX_ORCHARD_TREES {
+                let pos = V28_LEN + entry * 2;
+                let word = u16::from_le_bytes([bytes[pos], bytes[pos + 1]]);
+                if word == 0 {
+                    continue;
+                }
+                let i = usize::from(word & 1023);
+                let stage = (word >> 10) as u8;
+                if !(1..=4).contains(&stage)
+                    || entry != count as usize
+                    || last.is_some_and(|prior| i <= prior)
+                    || w.daily_key == 0
+                    || !w.plantable_tile(i as i32 % SIZE, i as i32 / SIZE)
+                {
+                    return Err(SaveError::Orchard);
+                }
+                w.orchard[i] = stage;
+                count += 1;
+                last = Some(i);
+            }
+            if count != w.fruit_planted || !w.passable(w.x, w.z) {
+                return Err(SaveError::Orchard);
             }
         }
         if len >= V15_LEN {
@@ -506,7 +549,11 @@ impl World {
         }
         let fruit = u16::try_from(
             u64::from(w.fruit_gathered)
-                .checked_sub(u64::from(w.sold_fruit) + u64::from(w.gifted_fruit))
+                .checked_sub(
+                    u64::from(w.sold_fruit)
+                        + u64::from(w.gifted_fruit)
+                        + u64::from(w.fruit_planted),
+                )
                 .ok_or(SaveError::Fruit)?,
         )
         .map_err(|_| SaveError::Fruit)?;
@@ -1673,5 +1720,47 @@ mod tests {
         bad[V9_LEN + 2] = 1;
         resign(&mut bad);
         assert_eq!(World::load(&bad), Err(SaveError::Trade));
+    }
+    #[test]
+    fn orchard_snapshot_validates_sorted_compact_entries_and_occupancy() {
+        let w = World::new(42);
+        let mut old = w.save()[..V28_LEN].to_vec();
+        old[..4].copy_from_slice(&V28);
+        resign(&mut old);
+        assert_eq!(World::load(&old), Ok(w.clone()));
+        old[0] = 0;
+        resign(&mut old);
+        assert_eq!(World::load(&old), Err(SaveError::Version));
+        let entry = |b: &mut [u8], n: usize, x: usize, z: usize, stage: u16| {
+            let word = (z * SIZE as usize + x) as u16 | (stage << 10);
+            let p = V28_LEN + n * 2;
+            b[p..p + 2].copy_from_slice(&word.to_le_bytes());
+            resign(b);
+        };
+        let mut bad = w.save();
+        entry(&mut bad, 0, 16, 15, 5);
+        assert_eq!(World::load(&bad), Err(SaveError::Orchard));
+        bad = w.save();
+        entry(&mut bad, 0, 16, 15, 1);
+        assert_eq!(World::load(&bad), Err(SaveError::Orchard));
+        let mut w = World::new(42);
+        w.refresh_day(crate::calendar::CivilTime::new(2027, 1, 1, 5, 0).unwrap());
+        bad = w.save();
+        entry(&mut bad, 1, 16, 15, 1);
+        assert_eq!(World::load(&bad), Err(SaveError::Orchard));
+        bad = w.save();
+        entry(&mut bad, 0, 16, 15, 1);
+        entry(&mut bad, 1, 16, 15, 2);
+        assert_eq!(World::load(&bad), Err(SaveError::Orchard));
+        bad = w.save();
+        entry(&mut bad, 0, 13, 13, 1);
+        assert_eq!(World::load(&bad), Err(SaveError::Orchard));
+        bad = w.save();
+        entry(&mut bad, 0, 16, 15, 1);
+        assert_eq!(World::load(&bad), Err(SaveError::Orchard));
+        bad = w.save();
+        bad[V28_LEN - 4] = 1;
+        entry(&mut bad, 0, 16, 16, 1);
+        assert_eq!(World::load(&bad), Err(SaveError::Orchard));
     }
 }

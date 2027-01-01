@@ -63,7 +63,7 @@ impl World {
         if gate != 0 {
             return gate;
         }
-        if u64::from(self.sold_fruit) + u64::from(self.gifted_fruit)
+        if u64::from(self.sold_fruit) + u64::from(self.gifted_fruit) + u64::from(self.fruit_planted)
             >= u64::from(self.fruit_gathered)
             || !self.pockets.remove_fruit()
         {

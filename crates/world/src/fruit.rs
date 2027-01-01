@@ -7,7 +7,8 @@ impl World {
     }
     pub fn fruit_tree(&self, x: i32, z: i32) -> bool {
         self.cell(x, z).feature == Feature::Tree
-            && (x * 3 + z * 7 + (self.seed % 11) as i32).rem_euclid(4) == 1
+            && (self.orchard_stage(x, z) == 4
+                || (x * 3 + z * 7 + (self.seed % 11) as i32).rem_euclid(4) == 1)
     }
     /// 0 non-fruit tree, 1 ripe, 2 growing, 3 dropped fruit waiting for collection.
     pub fn fruit_status(&self, x: i32, z: i32) -> u32 {

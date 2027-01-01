@@ -1,0 +1,174 @@
+//! Player-planted sunpears occupy genuine island tiles, growing over three
+//! forward civil days. Compact sorted save entries bound new trees to 32.
+use super::{Feature, Ground, SIZE, World};
+pub const MAX_ORCHARD_TREES: usize = 32;
+impl World {
+    pub fn orchard_stage(&self, x: i32, z: i32) -> u8 {
+        if !(0..SIZE).contains(&x) || !(0..SIZE).contains(&z) {
+            return 0;
+        }
+        self.orchard[(z * SIZE + x) as usize]
+    }
+    pub fn fruit_planted(&self) -> u32 {
+        self.fruit_planted
+    }
+    pub(super) fn plantable_tile(&self, x: i32, z: i32) -> bool {
+        let c = self.base_cell(x, z);
+        if c.ground != Ground::Grass
+            || c.feature != Feature::Empty
+            || (x, z) == (13, 14)
+            || matches!((x, z), (14, 16) | (18, 16) | (16, 14) | (16, 18) | (15, 15))
+            || self.orchard_stage(x, z) != 0
+        {
+            return false;
+        }
+        for nz in z - 1..=z + 1 {
+            for nx in x - 1..=x + 1 {
+                if matches!(self.cell(nx, nz).feature, Feature::Tree | Feature::Sapling) {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+    /// 1 ready, 2 no facing hole, 3 no fruit, 4 orchard cap, 5 spacing/ledger invalid.
+    pub fn plant_preview(&self) -> u32 {
+        if self.room().is_some() || self.daily_key == 0 {
+            return 2;
+        }
+        let Some(i) = self.dig_index() else {
+            return 2;
+        };
+        if !self.holes[i] {
+            return 2;
+        }
+        if self.pockets.fruit() == 0 {
+            return 3;
+        }
+        if self.fruit_planted >= MAX_ORCHARD_TREES as u32 {
+            return 4;
+        }
+        if !self.plantable_tile(i as i32 % SIZE, i as i32 / SIZE)
+            || u64::from(self.sold_fruit)
+                + u64::from(self.gifted_fruit)
+                + u64::from(self.fruit_planted)
+                >= u64::from(self.fruit_gathered)
+        {
+            return 5;
+        }
+        1
+    }
+    pub fn plant_fruit(&mut self) -> u32 {
+        let status = self.plant_preview();
+        if status == 1 {
+            let i = self.dig_index().expect("validated facing hole");
+            self.pockets.remove_fruit();
+            self.holes[i] = false;
+            self.orchard[i] = 1;
+            self.fruit_planted += 1;
+        }
+        status
+    }
+    pub(super) fn advance_orchard(&mut self, days: u32) {
+        for stage in &mut self.orchard {
+            if *stage != 0 {
+                *stage = (*stage + days.min(3) as u8).min(4);
+            }
+        }
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{calendar::CivilTime, crafting::Craft, pockets::Item};
+    fn day(d: u32) -> CivilTime {
+        CivilTime::new(2027, 1, d, 5, 0).unwrap()
+    }
+    fn prepared() -> World {
+        let mut w = World::new(42);
+        for (x, z) in [(14, 16), (18, 16), (16, 14), (16, 18)] {
+            w.x = x * 1000 + 500;
+            w.z = z * 1000 + 500;
+            w.pickup();
+        }
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        assert_eq!(w.craft_shovel(), Craft::Built);
+        w.refresh_day(day(1));
+        w.x = 16500;
+        w.z = 16500;
+        w.facing = (0, -1);
+        w.toggle_shovel();
+        assert_eq!(w.dig_action(), 1);
+        w.toggle_shovel();
+        w
+    }
+    #[test]
+    fn plant_grow_harvest_and_restore() {
+        let w = World::new(42);
+        assert_eq!(w.plant_preview(), 2);
+        let mut w = prepared();
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        assert_eq!(w.plant_preview(), 2);
+        w.x = 16500;
+        w.z = 16500;
+        w.facing = (1, 0);
+        assert_eq!(w.plant_preview(), 2);
+        w.facing = (0, -1);
+        assert_eq!(w.plant_fruit(), 3);
+        w.pockets.insert(Item::Sunpear, 1);
+        assert_eq!(w.plant_fruit(), 5);
+        w.fruit_gathered = 1;
+        w.x = 16500;
+        w.z = 15250;
+        w.toggle_shovel();
+        assert_eq!(w.dig_action(), 1);
+        w.toggle_shovel();
+        assert_eq!(w.plant_preview(), 5);
+        w.x = 16500;
+        w.z = 16500;
+        w.fruit_planted = 32;
+        assert_eq!(w.plant_fruit(), 4);
+        w.fruit_planted = 0;
+        assert_eq!(w.plant_preview(), 1);
+        assert_eq!(w.plant_fruit(), 1);
+        assert_eq!(w.fruit_planted(), 1);
+        assert_eq!(w.pockets.fruit(), 0);
+        assert_eq!(w.orchard_stage(16, 15), 1);
+        assert_eq!(w.orchard_stage(-1, 15), 0);
+        assert_eq!(w.orchard_stage(16, -1), 0);
+        assert_eq!(w.context_hint(), 34);
+        assert_eq!(w.cell(16, 15).feature, Feature::Sapling);
+        assert!(!w.passable(16500, 15500));
+        assert!(!w.hole_at(16, 15));
+        assert_eq!(World::load(&w.save()), Ok(w.clone()));
+        w.refresh_day(day(2));
+        assert_eq!(w.orchard_stage(16, 15), 2);
+        w.refresh_day(day(3));
+        assert_eq!(w.orchard_stage(16, 15), 3);
+        w.refresh_day(day(2));
+        assert_eq!(w.orchard_stage(16, 15), 3);
+        w.refresh_day(day(4));
+        assert_eq!(w.orchard_stage(16, 15), 4);
+        assert_eq!(w.cell(16, 15).feature, Feature::Tree);
+        assert_eq!(w.fruit_status(16, 15), 1);
+        assert_eq!(w.shake_tree(), 5);
+        assert_eq!(w.pickup(), crate::Pickup::CollectedFruit);
+        assert_eq!(w.pockets.fruit(), 1);
+        assert_eq!(World::load(&w.save()), Ok(w.clone()));
+        assert!(!w.plantable_tile(17, 15));
+        assert!(!w.plantable_tile(16, 15));
+        assert!(!w.plantable_tile(13, 13));
+        assert!(!w.plantable_tile(13, 14));
+        assert!(!w.plantable_tile(14, 16));
+        assert!(!w.plantable_tile(0, 0));
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        assert!(w.enter_cottage());
+        assert_eq!(w.plant_preview(), 2);
+    }
+}

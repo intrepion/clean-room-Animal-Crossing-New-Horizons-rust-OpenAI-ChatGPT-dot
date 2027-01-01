@@ -2,6 +2,7 @@
 use driftwillow_world::{Feature, Ground, World};
 pub mod avatar;
 pub mod bench;
+pub mod benchmark;
 pub mod clock;
 pub mod gesture;
 pub mod hud;

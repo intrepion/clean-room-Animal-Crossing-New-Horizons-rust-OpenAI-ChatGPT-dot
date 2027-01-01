@@ -833,6 +833,119 @@ async fn render_test() -> Result<()> {
     );
     Ok(())
 }
+
+/// Deterministic, uninstrumented native release workload. Separate CPU submit
+/// time from command completion wall time; no swapchain, input injection, or
+/// display capture. The same GPU scene renders a 1280x720 synthetic island.
+async fn benchmark_native() -> Result<()> {
+    if cfg!(debug_assertions) {
+        return Err("Use an uninstrumented release build for the benchmark".into());
+    }
+    use driftwillow_desktop::benchmark::Stats;
+    let instance =
+        wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
+    let adapter = instance
+        .request_adapter(&wgpu::RequestAdapterOptions::default())
+        .await?;
+    let (device, queue) = adapter
+        .request_device(&wgpu::DeviceDescriptor::default())
+        .await?;
+    let size = PhysicalSize::new(1280, 720);
+    let format = wgpu::TextureFormat::Rgba8Unorm;
+    let target = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("Deterministic benchmark island"),
+        size: wgpu::Extent3d {
+            width: size.width,
+            height: size.height,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+        view_formats: &[],
+        texture_binding_view_dimension: None,
+    });
+    let view = target.create_view(&Default::default());
+    let mut world = World::new(42);
+    let time = CivilTime::new(2027, 1, 1, 12, 0).expect("benchmark date");
+    world.refresh_day(time);
+    let mut scene = GpuScene::new(&device, format, size, &world);
+    scene.visual = Visual::at(&world, time);
+    scene.rebuild(&device, &world);
+    let mut submit = Vec::with_capacity(240);
+    let mut complete = Vec::with_capacity(240);
+    for i in 0..272 {
+        let (dx, dz) = [(100, 0), (0, 100), (-100, 0), (0, -100)][(i / 24) % 4];
+        world.step(dx, dz, false);
+        let start = Instant::now();
+        scene.update_actor(&device, &world);
+        scene.update_hud(
+            &device,
+            Hud {
+                controller: Some(pad::Profile::Switch),
+                ..Hud::new(&world, time, View::Island, false, true)
+            },
+        );
+        scene.render(&device, &queue, &view, &world, View::Island);
+        let submitted = start.elapsed();
+        device.poll(wgpu::PollType::wait_indefinitely())?;
+        let completed = start.elapsed();
+        if i >= 32 {
+            submit.push(submitted.as_micros() as u64);
+            complete.push(completed.as_micros() as u64);
+        }
+    }
+    let pixels = readback(&device, &queue, &target, size)?;
+    let colors = pixels
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .copied()
+        .collect::<std::collections::BTreeSet<_>>()
+        .len();
+    if colors < 10 {
+        return Err("Benchmark target was blank".into());
+    }
+    println!(
+        "backend={:?} device_type={:?} size={}x{} colors={} exe_bytes={}",
+        adapter.get_info().backend,
+        adapter.get_info().device_type,
+        size.width,
+        size.height,
+        colors,
+        std::fs::metadata(std::env::current_exe()?)?.len()
+    );
+    println!(
+        "{}",
+        Stats::from_microseconds(submit)
+            .expect("240 samples")
+            .line("CPU encode + submit")
+    );
+    println!(
+        "{}",
+        Stats::from_microseconds(complete)
+            .expect("240 samples")
+            .line("Command completion wall")
+    );
+    println!(
+        "terrain_vertices={} actor_vertices={} hud_vertices={}",
+        scene.count,
+        scene.actor_count,
+        scene.hud.as_ref().map_or(0, |(_, _, count)| *count)
+    );
+    #[cfg(target_os = "linux")]
+    if let Ok(status) = std::fs::read_to_string("/proc/self/status") {
+        for line in status
+            .lines()
+            .filter(|l| l.starts_with("VmHWM:") || l.starts_with("VmRSS:"))
+        {
+            println!("{line}");
+        }
+    }
+    Ok(())
+}
 struct App {
     world: World,
     clock: Clock,
@@ -1412,6 +1525,9 @@ fn main() -> Result<()> {
         Some(arg) if arg == "--render-test" && args.next().is_none() => {
             return pollster::block_on(render_test());
         }
+        Some(arg) if arg=="--benchmark-native" && args.next().is_none()=>{
+            return pollster::block_on(benchmark_native());
+        }
         Some(arg) if arg == "--controller-probe" && args.next().is_none() => {
             println!(
                 "Controller backend ready; {} connected",
@@ -1437,7 +1553,7 @@ fn main() -> Result<()> {
             path.into()
         }
         _ => return Err(
-            "Use --render-test, --clock-test, --controller-probe, --island FILE, or no arguments"
+            "Use --render-test, --clock-test, --controller-probe, --benchmark-native, --island FILE, or no arguments"
                 .into(),
         ),
     };

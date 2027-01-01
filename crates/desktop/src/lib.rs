@@ -2,6 +2,7 @@
 use driftwillow_world::{Feature, Ground, World};
 pub mod bench;
 pub mod clock;
+pub mod gesture;
 pub mod hud;
 pub mod journal;
 pub mod menu;
@@ -286,6 +287,32 @@ pub fn actor_for(outfit: u8) -> Mesh {
     mesh.block(0., 1.18, -0.035, [0.58, 0.16, 0.57], [0.4, 0.28, 0.25]);
     mesh
 }
+/// Original held-net geometry with distinct carry and brace silhouettes.
+pub fn actor_net(outfit: u8, equipped: bool, aiming: bool) -> Mesh {
+    let mut mesh = actor_for(outfit);
+    if equipped {
+        let (x, y, z) = if aiming {
+            (0.46, 0.96, 0.26)
+        } else {
+            (0.45, 0.55, 0.)
+        };
+        mesh.block(x, y - 0.4, z, [0.07, 0.72, 0.07], [0.55, 0.39, 0.26]);
+        for dx in [-0.21, 0.21] {
+            mesh.block(x + dx, y + 0.26, z, [0.055, 0.44, 0.06], [0.34, 0.63, 0.52]);
+        }
+        for dy in [0.24, 0.68] {
+            mesh.block(x, y + dy, z, [0.47, 0.055, 0.06], [0.34, 0.63, 0.52]);
+        }
+        mesh.block(
+            x,
+            y + 0.42,
+            z - 0.055,
+            [0.34, 0.24, 0.04],
+            [0.65, 0.78, 0.72],
+        );
+    }
+    mesh
+}
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum View {
     #[default]
@@ -366,6 +393,14 @@ impl Motion {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn original_held_net_differs_without_touching_terrain() {
+        assert_eq!(actor_net(0, false, false).bytes, actor_for(0).bytes);
+        let carried = actor_net(0, true, false);
+        let braced = actor_net(0, true, true);
+        assert_eq!(carried.count(), braced.count());
+        assert_ne!(carried.bytes, braced.bytes);
+    }
     #[test]
     fn static_mesh_is_deterministic_and_bounded() {
         let w = World::new(42);

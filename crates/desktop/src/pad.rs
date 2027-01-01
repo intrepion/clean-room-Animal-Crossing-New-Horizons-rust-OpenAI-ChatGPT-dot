@@ -68,8 +68,12 @@ pub struct Frame {
     pub vector: (i32, i32, bool),
     fresh: u32,
     held: u32,
+    released: u32,
 }
 impl Frame {
+    pub fn released(self, button: u32) -> bool {
+        self.released & button != 0
+    }
     pub fn action(self, menu: bool) -> Option<Action> {
         use Action::*;
         let map: &[(u32, Action)] = if menu {
@@ -139,11 +143,13 @@ impl Gate {
             return None;
         }
         let fresh = p.buttons & !self.prior;
+        let released = self.prior & !p.buttons;
         self.prior = p.buttons;
         Some(Frame {
             vector: (p.axes[0], p.axes[1], p.buttons & EAST != 0),
             fresh,
             held: p.buttons,
+            released,
         })
     }
 }
@@ -175,6 +181,9 @@ mod tests {
         assert_eq!(f.vector, (90, -50, true));
         assert_eq!(f.action(false), Some(Action::Interact));
         assert_eq!(gate.read(Some(held)).unwrap().action(false), None);
+        let release = gate.read(Some(n)).unwrap();
+        assert!(release.released(SOUTH));
+        assert!(!release.released(NORTH));
         gate.reset();
         assert_eq!(gate.read(Some(held)), None);
         assert_eq!(gate.read(Some(n)), None);
@@ -215,7 +224,8 @@ mod tests {
                 Frame {
                     vector: (0, 0, false),
                     fresh: b,
-                    held: b
+                    held: b,
+                    released: 0,
                 }
                 .action(false),
                 Some(a)
@@ -239,7 +249,8 @@ mod tests {
                 Frame {
                     vector: (0, 0, false),
                     fresh: b,
-                    held: b
+                    held: b,
+                    released: 0,
                 }
                 .action(true),
                 Some(a)
@@ -249,7 +260,8 @@ mod tests {
             Frame {
                 vector: (0, 0, false),
                 fresh: LEFT,
-                held: LEFT | RIGHT
+                held: LEFT | RIGHT,
+                released: 0,
             }
             .action(false),
             None
@@ -258,7 +270,8 @@ mod tests {
             Frame {
                 vector: (0, 0, false),
                 fresh: OTHER,
-                held: OTHER
+                held: OTHER,
+                released: 0,
             }
             .action(true),
             None

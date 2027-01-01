@@ -16,6 +16,7 @@ pub struct Hud {
     pub hint: u32,
     pub view: View,
     pub inside: bool,
+    pub aiming: bool,
     pub path: u8,
     pub paused: bool,
     pub dirty: bool,
@@ -37,6 +38,7 @@ impl Hud {
             hint: world.context_hint(),
             view,
             inside: world.room().is_some(),
+            aiming: world.net_aiming(),
             path: if world.path_mode() {
                 world.path_material()
             } else {
@@ -65,6 +67,8 @@ impl Hud {
         };
         let action = if self.paused {
             "PAUSED - ESC RESUME"
+        } else if self.aiming {
+            "RELEASE ACTION TO SWING"
         } else {
             match self.hint {
                 1 | 3 | 11 | 23 | 47 | 50 => "F PICK UP",
@@ -72,7 +76,7 @@ impl Hud {
                 18 => "WAIT FOR BITE",
                 19 => "E REEL NOW",
                 25..=28 | 35..=37 | 46 | 48 => "E DIG",
-                30 | 32 => "E CATCH",
+                30 | 32 => "HOLD ACTION TO BRACE",
                 49 => "E CHOP",
                 2 | 22 => "E SHAKE",
                 6 => "E ENTER  B CRAFT  T TRADE  U SHOP",
@@ -294,6 +298,9 @@ mod tests {
         assert_eq!(land.path_action(), 4);
         assert_eq!(land.path_style(16, 15), 3);
         h.path = 0;
+        h.aiming = true;
+        assert!(h.lines()[2].starts_with("RELEASE ACTION"));
+        h.aiming = false;
         h.inside = true;
         assert!(h.lines()[1].ends_with("COTTAGE"));
         h.inside = false;

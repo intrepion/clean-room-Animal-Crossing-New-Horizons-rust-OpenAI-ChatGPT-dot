@@ -2,6 +2,7 @@ mod controller;
 use controller::{Controller, PadEvent};
 use driftwillow_desktop::bench::BenchPanel;
 use driftwillow_desktop::clock::{Clock, Visual};
+use driftwillow_desktop::gesture::{NetGesture, Source};
 use driftwillow_desktop::hud::Hud;
 use driftwillow_desktop::journal::JournalPanel;
 use driftwillow_desktop::menu::{Menu, MenuCommand};
@@ -14,7 +15,7 @@ use driftwillow_desktop::shop::ShopPanel;
 use driftwillow_desktop::storage::StoragePanel;
 use driftwillow_desktop::terrain_season;
 use driftwillow_desktop::trade::TradePanel;
-use driftwillow_desktop::{Mesh, Motion, View, actor_for};
+use driftwillow_desktop::{Mesh, Motion, View, actor_net};
 use driftwillow_world::{Action, Pickup, World, calendar::CivilTime};
 use std::{
     sync::Arc,
@@ -69,6 +70,7 @@ struct GpuScene {
     actor: wgpu::Buffer,
     actor_count: u32,
     outfit: u8,
+    net_pose: (bool, bool),
     uniforms: [wgpu::Buffer; 2],
     groups: [wgpu::BindGroup; 2],
 }
@@ -180,7 +182,7 @@ impl GpuScene {
         };
         let count = m.count();
         let mesh = buffer(device, &m);
-        let a = actor_for(world.wardrobe());
+        let a = actor_net(world.wardrobe(), world.net_equipped(), world.net_aiming());
         let actor_count = a.count();
         let actor = buffer(device, &a);
 
@@ -197,6 +199,7 @@ impl GpuScene {
             actor,
             actor_count,
             outfit: world.wardrobe(),
+            net_pose: (world.net_equipped(), world.net_aiming()),
             uniforms,
             groups,
         }
@@ -214,9 +217,14 @@ impl GpuScene {
         };
         self.count = m.count();
         self.mesh = buffer(device, &m);
-        if self.outfit != world.wardrobe() {
+        self.update_actor(device, world);
+    }
+    fn update_actor(&mut self, device: &wgpu::Device, world: &World) {
+        let pose = (world.net_equipped(), world.net_aiming());
+        if self.outfit != world.wardrobe() || self.net_pose != pose {
             self.outfit = world.wardrobe();
-            let a = actor_for(self.outfit);
+            self.net_pose = pose;
+            let a = actor_net(self.outfit, pose.0, pose.1);
             self.actor_count = a.count();
             self.actor = buffer(device, &a);
         }
@@ -421,6 +429,7 @@ impl Graphics {
             _ => return Err("Island surface unavailable".into()),
         };
 
+        self.scene.update_actor(&self.device, world);
         self.scene.update_hud(&self.device, hud);
         self.scene.render(
             &self.device,
@@ -731,6 +740,36 @@ async fn render_test() -> Result<()> {
     if greeted == greeting {
         return Err("Resident greeting status did not redraw".into());
     }
+    let mut net = World::new(42);
+    net.x = 13500;
+    net.z = 14250;
+    net.facing = (0, -1);
+    net.pockets
+        .insert(driftwillow_world::pockets::Item::Twig, 5);
+    if net.craft_net() != driftwillow_world::crafting::Craft::Built || net.toggle_net() != 1 {
+        return Err("Net fixture invalid".into());
+    }
+    let mut net_scene = GpuScene::new(&device, format, size, &net);
+    let terrain = net_scene.mesh.clone();
+    net_scene.render(&device, &queue, &target_view, &net, View::Island);
+    let carrying = readback(&device, &queue, &target, size)?;
+    let mut gesture = NetGesture::default();
+    if !gesture.press(&mut net, Source::Keyboard) {
+        return Err("Net brace failed".into());
+    }
+    net_scene.update_actor(&device, &net);
+    net_scene.render(&device, &queue, &target_view, &net, View::Island);
+    let braced = readback(&device, &queue, &target, size)?;
+    if carrying == braced || terrain != net_scene.mesh {
+        return Err("Net brace did not update actor only".into());
+    }
+    gesture.cancel(&mut net);
+    net_scene.update_actor(&device, &net);
+    net_scene.render(&device, &queue, &target_view, &net, View::Island);
+    let cancelled = readback(&device, &queue, &target, size)?;
+    if carrying != cancelled {
+        return Err("Cancelled net pose differs".into());
+    }
     let distinct = first
         .as_chunks::<4>()
         .0
@@ -747,7 +786,7 @@ async fn render_test() -> Result<()> {
         return Err("Offscreen island frames failed image invariants".into());
     }
     println!(
-        "Offscreen island verified: backend={:?}, device_type={:?}, {} opaque colors, repeat/camera/movement/night/HUD/pockets/workbench/cottage/trade/shop/journal/donation/chest/resident checks passed",
+        "Offscreen island verified: backend={:?}, device_type={:?}, {} opaque colors, repeat/camera/movement/night/HUD/pockets/workbench/cottage/trade/shop/journal/donation/chest/resident/net pose checks passed",
         adapter.get_info().backend,
         adapter.get_info().device_type,
         distinct
@@ -764,6 +803,7 @@ struct App {
     close_armed: bool,
     graphics: Option<Graphics>,
     motion: Motion,
+    gesture: NetGesture,
     pad_gate: Gate,
     pad_last: Option<Snapshot>,
     pad_vector: (i32, i32, bool),
@@ -775,7 +815,18 @@ struct App {
     error: Option<String>,
 }
 impl App {
+    fn cancel_gesture(&mut self, source: Option<Source>) {
+        let changed = if let Some(source) = source {
+            self.gesture.cancel_source(&mut self.world, source)
+        } else {
+            self.gesture.cancel(&mut self.world)
+        };
+        if changed && let Some(g) = self.graphics.as_ref() {
+            g.window.request_redraw();
+        }
+    }
     fn clear_pad(&mut self) {
+        self.cancel_gesture(Some(Source::Controller));
         self.pad_vector = (0, 0, false);
         self.pad_gate.reset();
         if self.focused {
@@ -792,10 +843,17 @@ impl App {
         x != 0 || z != 0
     }
     fn dispatch_key(&mut self, code: KeyCode, pressed: bool, repeat: bool) {
+        self.dispatch_from(code, pressed, repeat, Source::Keyboard);
+    }
+    fn dispatch_from(&mut self, code: KeyCode, pressed: bool, repeat: bool, source: Source) {
         let previous = (self.menu.is_open(), self.paused);
-        self.handle_key(code, pressed, repeat);
+        let tool = self.world.active_tool();
+        self.handle_key(code, pressed, repeat, source);
         if previous != (self.menu.is_open(), self.paused) {
+            self.cancel_gesture(None);
             self.clear_pad();
+        } else if tool != self.world.active_tool() {
+            self.cancel_gesture(None);
         }
     }
     fn handle_pad(&mut self, snapshot: Option<Snapshot>) {
@@ -807,8 +865,12 @@ impl App {
         let was_moving = self.moving();
         let Some(frame) = self.pad_gate.read(snapshot) else {
             self.pad_vector = (0, 0, false);
+            self.cancel_gesture(Some(Source::Controller));
             return;
         };
+        if frame.released(pad::SOUTH) {
+            self.dispatch_from(KeyCode::KeyE, false, false, Source::Controller);
+        }
         self.pad_vector = if self.paused || self.menu.is_open() {
             (0, 0, false)
         } else {
@@ -840,12 +902,12 @@ impl App {
                 pad::Action::PageUp => KeyCode::PageUp,
                 pad::Action::PageDown => KeyCode::PageDown,
             };
-            self.dispatch_key(key, true, false);
+            self.dispatch_from(key, true, false, Source::Controller);
         }
     }
 
     /// One keyboard-equivalent command path, suitable for event-based controller input too.
-    fn handle_key(&mut self, code: KeyCode, pressed: bool, repeat: bool) {
+    fn handle_key(&mut self, code: KeyCode, pressed: bool, repeat: bool, source: Source) {
         let Some(g) = self.graphics.as_mut() else {
             return;
         };
@@ -896,6 +958,21 @@ impl App {
         if self.paused
             && !(matches!(code, KeyCode::Escape | KeyCode::F5 | KeyCode::F12) && pressed && !repeat)
         {
+            return;
+        }
+        if code == KeyCode::KeyE && self.world.net_equipped() {
+            if pressed {
+                if self.gesture.press(&mut self.world, source) {
+                    g.window.request_redraw();
+                }
+            } else if let Some(result) = self.gesture.release(&mut self.world, source) {
+                if matches!(result, 1 | 4) {
+                    self.dirty = true;
+                    self.close_armed = false;
+                    g.rebuild(&self.world);
+                }
+                g.window.request_redraw();
+            }
             return;
         }
         match code {
@@ -1113,6 +1190,7 @@ impl ApplicationHandler<PadEvent> for App {
                     self.close_armed = true;
                     self.paused = true;
                     self.menu = Menu::None;
+                    self.gesture.cancel(&mut self.world);
                     self.motion = Motion::default();
                     g.window.set_title(
                         "Save failed. F12 exports draft; close again to discard unsaved changes.",
@@ -1128,6 +1206,7 @@ impl ApplicationHandler<PadEvent> for App {
                 self.focused = false;
                 self.pad_vector = (0, 0, false);
                 self.pad_gate.reset();
+                self.gesture.cancel(&mut self.world);
                 g.window.request_redraw();
                 self.paused = true;
                 self.menu = Menu::None;
@@ -1324,6 +1403,7 @@ fn main() -> Result<()> {
         close_armed: false,
         graphics: None,
         motion: Motion::default(),
+        gesture: NetGesture::default(),
         pad_gate: Gate::default(),
         pad_last: None,
         pad_vector: (0, 0, false),

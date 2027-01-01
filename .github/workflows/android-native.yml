@@ -1,0 +1,65 @@
+name: Native Android assembly
+on:
+  push:
+    branches: [dev/v0.1024]
+    paths:
+      - '.github/workflows/android-native.yml'
+      - 'clients/android/settings.gradle.kts'
+      - 'clients/android/build.gradle.kts'
+      - 'clients/android/src/main/AndroidManifest.xml'
+      - 'clients/android/src/main/java/org/intrepion/driftwillow/IslandActivity.kt'
+      - 'clients/android/src/main/java/org/intrepion/driftwillow/IslandRenderer.kt'
+      - 'scripts/build-android.sh'
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Pinned SDK and Rust targets on hosted x64 Linux
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$ANDROID_HOME"
+          test -n "$JAVA_HOME_17_X64"
+          printf 'JAVA_HOME=%s\n' "$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          printf '%s/bin\n' "$JAVA_HOME_17_X64" >> "$GITHUB_PATH"
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          sdkmanager --install 'platforms;android-37' 'build-tools;36.0.0' 'ndk;30.0.16248370'
+          rustup target add aarch64-linux-android x86_64-linux-android
+      - name: Checksum-pinned Gradle
+        shell: bash
+        run: |
+          set -euo pipefail
+          scratch="$RUNNER_TEMP/driftwillow-gradle"
+          mkdir -p "$scratch"
+          curl --fail --location --retry 3 https://services.gradle.org/distributions/gradle-9.6.0-bin.zip -o "$scratch/gradle.zip"
+          echo "bbaeb2fef8710818cf0e261201dab964c572f92b942812df0c3620d62a529a01  $scratch/gradle.zip" | sha256sum -c -
+          unzip -q "$scratch/gradle.zip" -d "$scratch"
+          printf 'GRADLE=%s/gradle-9.6.0/bin/gradle\n' "$scratch" >> "$GITHUB_ENV"
+      - name: Assemble debug APK and verify packaged native ABIs
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/build-android.sh
+          shopt -s nullglob
+          candidates=(clients/android/build/outputs/apk/debug/*.apk)
+          test "${#candidates[@]}" = 1
+          apk="${candidates[0]}"
+          python3 - "$apk" <<'PY'
+          import sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as apk:
+              names=set(apk.namelist())
+              for abi in ("arm64-v8a","x86_64"):
+                  for lib in ("libdriftwillow_mobile.so","libdriftwillow_jni.so"):
+                      assert f"lib/{abi}/{lib}" in names, (abi,lib)
+              for shader in ("island.vert","island.frag"):
+                  assert f"assets/{shader}" in names
+              assert "classes.dex" in names
+          PY
+          sha256sum "$apk"
+          ls -lh "$apk"

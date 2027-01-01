@@ -10,3 +10,10 @@
 .env
 
 /web/src/generated-wasm.mjs
+
+# Generated native Android artifacts and local Gradle state
+/clients/android/build/
+/clients/android/.gradle/
+/clients/android/.kotlin/
+/clients/android/local.properties
+/clients/android/src/main/jniLibs/

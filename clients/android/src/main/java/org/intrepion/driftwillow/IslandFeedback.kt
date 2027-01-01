@@ -43,6 +43,9 @@ object IslandFeedback {
             else->"Look around and try another action."
         }
     }
+    fun recipe(code:Int):String=when(code){
+        1->"Ready to craft";2->"Already owned";3->"Missing ingredients";4->"Face the cottage workbench";5->"Pockets full";else->"Recipe unavailable"
+    }
     fun pocket(item:Int,code:Int):String=when(item){
         3,7,9,11,17->when(code){1->"${itemName(item)} equipped.";2->"${itemName(item)} stowed.";else->"That tool is unavailable."}
         15,19->if(code==1)"Placed the ${itemName(item).lowercase()}." else "Cannot place that item here."

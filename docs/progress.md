@@ -844,3 +844,8 @@ mobile branches: 150/150 (100.00%)
 
 - Native Android presentation translates stable authoritative item, pickup, fishing, digging, watering, net, path, neighbor, furniture, and pocket results into concise original player-facing language. The strings remain presentation-only; no game rules are duplicated. Tool and placement failures are not reported as successful.
 - Actual Kotlin host checks verify distinct item labels and meaningful success/failure messages. All seven Rust coverage gates remain 100%; native hosts, GLES rendering, Node, and both browser paths pass.
+
+## v0.158.0 candidate — native Android surface and debug APK assembly
+
+- Added original native Kotlin Activity and GLES surface consuming shared Rust controls, fixed ticks, camera and selective vertex buffers. Touch holds, positional gamepad edges, local AtomicFile saves (damaged prior saves retained), pause/neutral gating, native pockets, and original feedback stand separate from the simulation. No WebView and no network permission.
+- Added pinned Gradle/AGP/NDK/SDK instructions and scoped hosted x64 Linux debug APK assembly workflow covering arm64-v8a and x86_64. This branch-only validation does not open a PR or deploy/publish. The Omarchy host gates (Rust, C/Swift/Kotlin bridge, actual GLES readback, coverage and both browser paths) passed. Native Android application SDK compilation is pending the hosted exact-head run; do not count this candidate as fully verified or claim an installable app until that run succeeds.

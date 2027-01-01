@@ -43,6 +43,7 @@ fun main() {
             check(a.fillPockets(pockets))
             check(a.activatePocket(0,pockets[0])==0)
             check(a.recipePreview(3)==4)
+            check(IslandFeedback.recipe(a.recipePreview(3)?:0)=="Face the cottage workbench")
             check(a.craftRecipe(3)==4)
             val camera=FloatArray(35)
             check(a.fillCamera(0,720,1280,camera))

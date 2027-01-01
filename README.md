@@ -76,6 +76,18 @@ bash scripts/test-mobile-kotlin.sh
 
 The Swift and Kotlin bridge checks need their corresponding local compilers; the Kotlin host uses a JDK with JNI headers. Vertex snapshots are bounded, revision-token-owned, and copied into caller-owned Swift Data or direct Kotlin ByteBuffer storage. Motion updates the shared camera separately. This is host evidence for the native bridges, not yet an installable iOS or Android application or physical GPU/device validation.
 
+### Native Android app candidate
+
+A native Kotlin Activity and GLSurfaceView use the original GLES shader and shared Rust session: directional touch controls, positional gamepad inputs, native pockets, one-shot actions, pause, and private local islands. The application requests no network permissions.
+
+On an x64 Linux or supported Mac host with an already-installed and accepted Android SDK (API 37, build tools 36.0.0, NDK r30 LTS revision 30.0.16248370), JDK 17, Gradle 9.6.0, and Rust Android targets, run:
+
+```sh
+bash scripts/build-android.sh
+```
+
+The scoped hosted Android assembly workflow validates debug APK packaging for arm64-v8a and x86_64; it does not publish or sign a release. Physical phone/gamepad testing remains separate. Android SDK compilation is not available on the Omarchy ARM64 machine; the native host bridge and GLES rehearsal remain local.
+
 ## Optional local island-save service
 
 The game never needs this process for offline play. If you want to run the separately compiled local service, provide a new random 32-byte hex token (64 lowercase hex characters) and a local database path. For example, in a shell with OpenSSL installed:

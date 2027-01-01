@@ -1,0 +1,262 @@
+package org.intrepion.driftwillow
+
+import android.content.Context
+import android.opengl.GLES30
+import android.opengl.GLSurfaceView
+import android.util.AtomicFile
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.time.LocalDateTime
+import javax.microedition.khronos.egl.EGLConfig
+import javax.microedition.khronos.opengles.GL10
+
+/**
+ * Native GLES surface owner. All Rust session and GL operations execute on
+ * GLSurfaceView's serial render thread; the activity queues input and clock work.
+ */
+class IslandRenderer(
+    private val context:Context,
+    private val requestDraw:()->Unit,
+    private val notify: (String)->Unit,
+    private val pocketsRequested:(IntArray)->Unit,
+    private val recipesRequested:(IntArray)->Unit,
+    private val hudChanged:(String)->Unit,
+):GLSurfaceView.Renderer {
+    private var island:IslandSession?=null
+    private val save=AtomicFile(File(context.filesDir,"driftwillow-island.hex"))
+    private var retainDamagedSave=false
+    private var width=1
+    private var height=1
+    private var program=0
+    private var cameraLocation=-1
+    private var vao=0
+    private val vbos=IntArray(2)
+    private val bytes=IntArray(2)
+    private val meshInfo=LongArray(5)
+    private val camera=FloatArray(35)
+    private val frame=LongArray(IslandFrame.SIZE)
+    private val buttonResult=IntArray(15)
+    private val clock=IntArray(IslandClock.SIZE)
+    private val planner=DrawPlanner()
+    private val staging=arrayOfNulls<ByteBuffer>(2)
+    private var view=0
+    private var previous=0L
+    private var civilMinute:LocalDateTime?=null
+    private var lastCivilCheck=0L
+    private var dx=0
+    private var dz=0
+    private var running=false
+    private var paused=false
+    private var modal=false
+    private var graphicsFailed=false
+    private var shownCoins=Long.MIN_VALUE
+    private var shownPockets=Long.MIN_VALUE
+    private var shownCapacity=Long.MIN_VALUE
+    private var shownMinute:LocalDateTime?=null
+
+    private fun glShader(type:Int,asset:String):Int{
+        val source=context.assets.open(asset).bufferedReader().use{it.readText()}
+        val shader=GLES30.glCreateShader(type)
+        GLES30.glShaderSource(shader,source);GLES30.glCompileShader(shader)
+        val okay=IntArray(1);GLES30.glGetShaderiv(shader,GLES30.GL_COMPILE_STATUS,okay,0)
+        if(okay[0]==0){val log=GLES30.glGetShaderInfoLog(shader);GLES30.glDeleteShader(shader);error("Island shader: $log")}
+        return shader
+    }
+
+    override fun onSurfaceCreated(gl:GL10?,config:EGLConfig?){
+        graphicsFailed=false
+        try{initialize()}catch(failure:Exception){
+            graphicsFailed=true;paused=true;resetInput();notify("Couldn't start the native graphics surface.")
+        }
+    }
+    private fun initialize(){
+        if(island==null){
+            val s=checkNotNull(IslandSession.open(42))
+            island=s
+            val file=save.baseFile
+            if(file.exists() || File(file.path+".bak").exists() || File(file.path+".new").exists()){
+                val data=runCatching{
+                    save.openRead().use{input->
+                        val bounded=ByteArray(8193);var size=0
+                        while(size<bounded.size){
+                            val read=input.read(bounded,size,bounded.size-size)
+                            if(read<=0)break
+                            size+=read
+                        }
+                        if(size<=8192)bounded.copyOf(size) else null
+                    }
+                }.getOrNull()
+                if(data==null || !s.restore(data)){retainDamagedSave=true;notify("Existing island save unreadable; retained without overwriting.")}
+            }
+        }
+        val vertex=glShader(GLES30.GL_VERTEX_SHADER,"island.vert")
+        val fragment=glShader(GLES30.GL_FRAGMENT_SHADER,"island.frag")
+        program=GLES30.glCreateProgram()
+        GLES30.glAttachShader(program,vertex);GLES30.glAttachShader(program,fragment)
+        GLES30.glLinkProgram(program)
+        val okay=IntArray(1);GLES30.glGetProgramiv(program,GLES30.GL_LINK_STATUS,okay,0)
+        GLES30.glDeleteShader(vertex);GLES30.glDeleteShader(fragment)
+        check(okay[0]!=0){GLES30.glGetProgramInfoLog(program)}
+        cameraLocation=GLES30.glGetUniformLocation(program,"camera[0]")
+        check(cameraLocation>=0)
+        val name=IntArray(1);GLES30.glGenVertexArrays(1,name,0);vao=name[0]
+        GLES30.glBindVertexArray(vao)
+        GLES30.glEnableVertexAttribArray(0);GLES30.glEnableVertexAttribArray(1)
+        GLES30.glGenBuffers(2,vbos,0)
+        GLES30.glEnable(GLES30.GL_DEPTH_TEST)
+        GLES30.glDepthFunc(GLES30.GL_LESS)
+        planner.invalidate()
+        previous=0L
+        val s=checkNotNull(island)
+        check(s.resetDriver())
+        check(s.controls(0,buttonResult))
+        syncClock()
+        val info=LongArray(4);check(s.prepareGeometry(info))
+        meshInfo[0]=info[0];meshInfo[1]=info[1];meshInfo[2]=info[2];meshInfo[3]=info[3];meshInfo[4]=3
+        uploadChanged(s,3)
+        requestDraw()
+    }
+    override fun onSurfaceChanged(gl:GL10?,w:Int,h:Int){
+        width=w.coerceAtLeast(1);height=h.coerceAtLeast(1)
+        GLES30.glViewport(0,0,width,height);planner.invalidate()
+        requestDraw()
+    }
+    private fun syncClock(){
+        val now=LocalDateTime.now().withSecond(0).withNano(0)
+        if(now!=civilMinute){
+            if(island?.observeLocalClock(clock,now)==true)civilMinute=now
+        }
+    }
+    private fun reportHud(s:IslandSession){
+        if(!s.fillFrame(frame))return
+        val coins=frame[IslandFrame.COINS];val pockets=frame[IslandFrame.POCKETS];val capacity=frame[IslandFrame.CAPACITY]
+        if(coins==shownCoins&&pockets==shownPockets&&capacity==shownCapacity&&civilMinute==shownMinute)return
+        shownCoins=coins;shownPockets=pockets;shownCapacity=capacity;shownMinute=civilMinute
+        val time=civilMinute?.let{String.format(java.util.Locale.ROOT,"%02d:%02d",it.hour,it.minute)}?:"--:--"
+        hudChanged("$time   •   Coins $coins   •   Pockets $pockets/$capacity")
+    }
+    private fun uploadChanged(s:IslandSession,flags:Int){
+        for(i in 0..1){
+            if((flags and (1 shl i))==0)continue
+            val count=meshInfo[i+1].toInt()
+            check(count>0 && count%24==0 && meshInfo[3]==24L)
+            val buffer=staging[i]?.takeIf{it.capacity()>=count}
+                ?:ByteBuffer.allocateDirect(count).order(ByteOrder.nativeOrder()).also{staging[i]=it}
+            buffer.clear();check(s.fillGeometry(meshInfo[0],i+1,buffer));buffer.limit(count)
+            GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER,vbos[i])
+            GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER,count,buffer,GLES30.GL_STATIC_DRAW)
+            bytes[i]=count
+        }
+    }
+    private fun refreshVisual(s:IslandSession):Boolean{
+        check(s.refreshGeometry(meshInfo))
+        val flags=meshInfo[4].toInt()
+        if(flags!=0) uploadChanged(s,flags)
+        check(s.fillCamera(view,width,height,camera))
+        reportHud(s)
+        return planner.needsDraw(camera,flags.toLong(),width,height)
+    }
+    /** Called by a reused runnable from the activity's choreographer; no GPU draw if unchanged. */
+    fun advance(now:Long){
+        if(graphicsFailed)return
+        val s=island?:return
+        if(lastCivilCheck==0L || now-lastCivilCheck>=1_000_000_000L || now<lastCivilCheck){
+            syncClock();lastCivilCheck=now
+        }
+        val elapsed=if(previous==0L||now<previous)0L else now-previous
+        previous=now
+        if(!paused&&!modal){check(s.drive(elapsed,dx,dz,running)!=null)}
+        try{if(refreshVisual(s))requestDraw()}catch(failure:Exception){graphicsFailed=true;paused=true;resetInput();notify("Native rendering stopped. Reopen the island to retry.")}
+    }
+    fun profile(value:Int){
+        if(island?.setControlProfile(value)==true){resetInput();island?.controls(0,buttonResult)}
+    }
+    fun motion(x:Int,z:Int){dx=x.coerceIn(-100,100);dz=z.coerceIn(-100,100)}
+    fun analog(x:Float,z:Float){
+        val s=island?:return
+        motion(s.axis(x),s.axis(z))
+    }
+    fun buttons(mask:Int){
+        if(graphicsFailed)return
+        val s=island?:return
+        if(modal)return
+        // When paused, only the pause/resume edge may reach authoritative gameplay.
+        check(s.controls(if(paused) mask and 128 else mask,buttonResult))
+        if(buttonResult[4]!=0){
+            paused=!paused;resetInput();notify(if(paused)"Paused" else "Island resumed")
+        }
+        if(!paused&&!modal){
+            running=buttonResult[1]!=0
+            if(buttonResult[2]!=0){
+                modal=true;resetInput();val items=IntArray(30)
+                check(s.fillPockets(items));pocketsRequested(items)
+            }
+            if(buttonResult[3]!=0)view=(view+1)%3
+            if(buttonResult[7]!=0)notify(IslandFeedback.context(buttonResult[8]!=0,buttonResult[9],buttonResult[10]))
+            if(buttonResult[5]!=0)notify(IslandFeedback.pickup(buttonResult[6]))
+            if(buttonResult[11]!=0)notify(IslandFeedback.netCatch(buttonResult[12]))
+            if(buttonResult[13]!=0)notify(IslandFeedback.tool(buttonResult[14]))
+        }
+        try{if(refreshVisual(s))requestDraw()}catch(failure:Exception){graphicsFailed=true;paused=true;resetInput();notify("Native rendering stopped. Reopen the island to retry.")}
+    }
+    fun requestRecipes(){
+        val s=island?:return
+        if(paused||modal||graphicsFailed)return
+        modal=true;resetInput()
+        val ids=intArrayOf(3,7,9,11,17,19)
+        val codes=IntArray(ids.size){i->s.recipePreview(ids[i])?:0}
+        recipesRequested(codes)
+    }
+    fun craft(recipe:Int){
+        val s=island?:return
+        val code=s.craftRecipe(recipe)?:0
+        notify(if(code==1)"Crafted ${IslandFeedback.itemName(recipe).lowercase()}." else IslandFeedback.recipe(code))
+        closeModal()
+        if(!graphicsFailed)try{if(refreshVisual(s))requestDraw()}catch(failure:Exception){graphicsFailed=true;paused=true;resetInput();notify("Native rendering stopped. Reopen the island to retry.")}
+    }
+    fun selectPocket(index:Int,expected:Int){
+        val s=island?:return
+        notify(IslandFeedback.pocket(expected and 65535,s.activatePocket(index,expected) ?: 0))
+        modal=false;resetInput();s.controls(0,buttonResult)
+        try{if(refreshVisual(s))requestDraw()}catch(failure:Exception){graphicsFailed=true;paused=true;resetInput();notify("Native rendering stopped. Reopen the island to retry.")}
+    }
+    fun closeModal(){modal=false;resetInput();island?.controls(0,buttonResult)}
+    fun resetInput(){
+        dx=0;dz=0;running=false;previous=0;lastCivilCheck=0
+        island?.resetDriver()
+    }
+    fun focusLost(){resetInput();if(!modal){paused=true;notify("Paused. Press Pause to resume.")}}
+    fun suspend(){paused=true;resetInput();saveIsland()}
+    fun resume(){resetInput();island?.controls(0,buttonResult);requestDraw()}
+    fun saveIsland(){
+        if(retainDamagedSave)return
+        val data=island?.snapshot()?:return
+        val file=runCatching{save.startWrite()}.getOrNull()?:return
+        try{file.write(data);save.finishWrite(file)}
+        catch(failure:Exception){save.failWrite(file);notify("Island save failed; earlier save retained.")}
+    }
+    fun release(){saveIsland();island?.close();island=null}
+    override fun onDrawFrame(gl:GL10?){
+        if(graphicsFailed)return
+        try{drawIsland()}catch(failure:Exception){
+            graphicsFailed=true;paused=true;resetInput();notify("The native graphics surface stopped. Reopen the island to retry.")
+        }
+    }
+    private fun drawIsland(){
+        val s=island?:return
+        refreshVisual(s)
+        GLES30.glClearColor(camera[0],camera[1],camera[2],1f)
+        GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
+        GLES30.glUseProgram(program);GLES30.glBindVertexArray(vao)
+        for(i in 0..1){
+            GLES30.glUniform4fv(cameraLocation,4,camera,3+16*i)
+            GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER,vbos[i])
+            GLES30.glVertexAttribPointer(0,3,GLES30.GL_FLOAT,false,24,0)
+            GLES30.glVertexAttribPointer(1,3,GLES30.GL_FLOAT,false,24,12)
+            GLES30.glDrawArrays(GLES30.GL_TRIANGLES,0,bytes[i]/24)
+        }
+        check(GLES30.glGetError()==GLES30.GL_NO_ERROR)
+        planner.didDraw(camera,width,height)
+    }
+}

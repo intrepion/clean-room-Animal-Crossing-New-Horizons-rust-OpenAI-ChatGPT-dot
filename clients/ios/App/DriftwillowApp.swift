@@ -43,26 +43,29 @@ struct HoldControl:View {
 struct NativeChestTransferView:View{
     let row:NativeChestRow
     let total:UInt32
-    let transfer:@MainActor(NativeChestRow,Int,Bool)->Void
+    let transfer:@MainActor (NativeChestRow, Int, Bool) -> Void
     @State private var deposit:Bool
     @State private var amount=1
     private var depositMax:Int{Int(min(row.held,total<100 ? 100-total : 0))}
     private var withdrawMax:Int{Int(row.stored)}
     private var maximum:Int{max(1,deposit ? depositMax : withdrawMax)}
-    init(row:NativeChestRow,total:UInt32,transfer:@escaping @MainActor(NativeChestRow,Int,Bool)->Void){
+    private var heldLabel:String{"Held "+String(row.held)+" • Stored "+String(row.stored)}
+    private var amountLabel:String{"Quantity "+String(amount)}
+    private var transferLabel:String{"Transfer "+String(amount)+" × "+row.name}
+    init(row:NativeChestRow,total:UInt32,transfer:@escaping @MainActor (NativeChestRow, Int, Bool) -> Void){
         self.row=row;self.total=total;self.transfer=transfer
         _deposit=State(initialValue:row.held>0 && total<100)
     }
     var body:some View{
         Form{
-            Text("Held "+String(row.held)+" • Stored "+String(row.stored))
+            Text(heldLabel)
             Picker("Transfer direction",selection:$deposit){
                 Text("Deposit").tag(true).disabled(depositMax==0)
                 Text("Withdraw").tag(false).disabled(withdrawMax==0)
             }.pickerStyle(.segmented)
-            Stepper("Quantity "+String(amount),value:$amount,in:1...maximum)
+            Stepper(amountLabel,value:$amount,in:1...maximum)
                 .onChange(of:deposit){_,_ in amount=min(amount,maximum)}
-            Button("Transfer "+String(amount)+" × "+row.name){transfer(row,amount,deposit)}
+            Button(transferLabel){transfer(row,amount,deposit)}
                 .disabled((deposit ? depositMax : withdrawMax)==0 || amount>maximum)
         }.navigationTitle(row.name)
     }
@@ -70,7 +73,8 @@ struct NativeChestTransferView:View{
 @MainActor
 struct NativeChestView:View{
     let menu:NativeChestMenu
-    let transfer:@MainActor(NativeChestRow,Int,Bool)->Void
+    let transfer:@MainActor (NativeChestRow, Int, Bool) -> Void
+    private func countLabel(_ row:NativeChestRow)->String{"Held "+String(row.held)+" • Stored "+String(row.stored)}
     var body:some View{
         List(menu.rows){row in
             NavigationLink{
@@ -78,7 +82,7 @@ struct NativeChestView:View{
             }label:{
                 VStack(alignment:.leading){
                     Text(row.name)
-                    Text("Held "+String(row.held)+" • Stored "+String(row.stored)).font(.caption).foregroundStyle(.secondary)
+                    Text(countLabel(row)).font(.caption).foregroundStyle(.secondary)
                 }
             }.disabled(row.stored==0 && (row.held==0 || menu.total>=100))
         }

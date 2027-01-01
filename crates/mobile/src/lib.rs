@@ -6,6 +6,7 @@ pub mod ffi;
 pub mod geometry;
 pub mod interaction;
 pub mod pocket;
+pub mod resident;
 pub mod tool;
 pub mod trade;
 pub mod workbench;
@@ -359,6 +360,25 @@ impl Sessions {
     pub fn craft_recipe(&mut self, id: Handle, recipe: u32) -> Option<u32> {
         self.world_mut(id).map(|w| workbench::craft(w, recipe))
     }
+    pub fn resident_review(&self, id: Handle) -> Option<resident::ResidentReview> {
+        let slot = self.slots.get(self.index(id)?)?.as_ref()?;
+        Some(resident::ResidentReview::of(&slot.world, slot.time))
+    }
+    pub fn gift_reviewed(&mut self, id: Handle, who: u32, day: u32, item: u32) -> Option<u32> {
+        let i = self.index(id)?;
+        let slot = self.slots.get_mut(i)?.as_mut()?;
+        Some(resident::gift_reviewed(&mut slot.world, who, day, item))
+    }
+    pub fn errand_reviewed(&mut self, id: Handle, day: u32, status: u32, kind: u32) -> Option<u32> {
+        let i = self.index(id)?;
+        let slot = self.slots.get_mut(i)?.as_mut()?;
+        Some(resident::errand_reviewed(
+            &mut slot.world,
+            day,
+            status,
+            kind,
+        ))
+    }
     pub fn sale_quote(&self, id: Handle, kind: u32) -> Option<u32> {
         self.world(id).map(|w| trade::sale_quote(w, kind))
     }
@@ -580,6 +600,31 @@ impl Sessions {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn native_neighbor_review_uses_the_serial_island_and_explicit_day() {
+        let mut s = Sessions::default();
+        let id = s.create(42).unwrap();
+        assert_eq!(s.resident_review(0), None);
+        assert_eq!(s.gift_reviewed(0, 1, 0, 1), None);
+        assert_eq!(s.errand_reviewed(0, 0, 1, 1), None);
+        assert_eq!(
+            s.resident_review(id),
+            Some(resident::ResidentReview::default())
+        );
+        assert_eq!(s.gift_reviewed(id, 1, 0, 1), Some(4));
+        assert_eq!(s.errand_reviewed(id, 0, 1, 1), Some(2));
+        assert!(s.restore(
+            id,
+            include_str!("../../../web/tests/fixtures/dw44-accepted-shell.hex").trim()
+        ));
+        let review = s.resident_review(id).unwrap();
+        assert_eq!(review.resident, 2);
+        assert_eq!(review.errand, 2);
+        assert_eq!(
+            s.errand_reviewed(id, review.day, 1, review.errand_kind),
+            Some(2)
+        );
+    }
     #[test]
     fn mobile_counter_and_milestones_preserve_real_inventory_and_ledger() {
         let mut s = Sessions::default();

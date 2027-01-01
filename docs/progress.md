@@ -910,3 +910,9 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 - Native SwiftUI and MetalKit island now exposes real workbench recipes, improvement quote confirmations, path materials and modes, trade confirmations, one-specimen donations, and ten milestone reward entries. The HUD reports coins, stamps, and pockets; formatting runs only when values change. Backgrounding closes modal state and requires a fresh input.
 - Presentation-only Swift menu models run against the genuine Rust session. The shared fixture review proves no changes merely from opening, one donation, stale sale rejection, and one earned claim with persisted state. C/Swift/Kotlin bridges, shaders, all seven 100% coverage gates, and root/Pages browser suites passed.
 - The preceding exact Android candidate passed actual hosted SDK assembly. Exact hosted Intel Mac iPhoneOS ARM64 compilation is required to verify this candidate, without claiming signing, distribution, or physical phone testing.
+
+## v0.168.0 — native reviewed neighbor gifts and errands
+
+- The shared native session now exposes a coherent current-neighbor review with daily key, original dialogue index, friendship, three gift previews, and optional errand status/kind/reward.
+- A gift must still target the same neighbor and gameplay day; an errand must still match the reviewed day, status, and kind. Real gathered shells verify one-time gifts and deliberate acceptance versus delivery, with no accidental second payout or stale confirmation.
+- All seven component coverage gates, Rust, C/Swift/Kotlin, GLES, and both browser paths passed. The prior iOS native app compiled on hosted Intel Mac for unsigned iPhoneOS ARM64; no device or distribution claim.

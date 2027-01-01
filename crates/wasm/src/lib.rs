@@ -10,6 +10,38 @@ pub extern "C" fn step(dx: i32, dz: i32, run: u32) {
     WORLD.with(|w| w.borrow_mut().step(dx, dz, run != 0));
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn inside() -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().room().is_some()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn enter_cottage() -> u32 {
+    WORLD.with(|w| u32::from(w.borrow_mut().enter_cottage()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn leave_cottage() -> u32 {
+    WORLD.with(|w| u32::from(w.borrow_mut().leave_cottage()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn room_x() -> i32 {
+    WORLD.with(|w| w.borrow().room().map_or(0, |r| r.x))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn room_z() -> i32 {
+    WORLD.with(|w| w.borrow().room().map_or(0, |r| r.z))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn room_fx() -> i32 {
+    WORLD.with(|w| w.borrow().room().map_or(0, |r| r.facing.0))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn room_fz() -> i32 {
+    WORLD.with(|w| w.borrow().room().map_or(0, |r| r.facing.1))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn room_furniture(x: i32, z: i32) -> u32 {
+    driftwillow_world::room::Room::furniture(x, z)
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn x() -> i32 {
     WORLD.with(|w| w.borrow().x)
 }
@@ -522,5 +554,35 @@ mod tests {
         assert_eq!(greet_alder(), 2);
         assert_eq!(alder_friendship(), 1);
         assert_eq!(gift_alder_shell(), 3);
+    }
+
+    #[test]
+    fn cottage_bridge() {
+        reset(42);
+        assert_eq!(
+            (inside(), room_x(), room_z(), room_fx(), room_fz()),
+            (0, 0, 0, 0, 0)
+        );
+        assert_eq!(enter_cottage(), 0);
+        assert_eq!(leave_cottage(), 0);
+        WORLD.with(|w| {
+            let mut w = w.borrow_mut();
+            w.x = 13500;
+            w.z = 14250;
+            w.facing = (0, -1);
+        });
+        assert_eq!(enter_cottage(), 1);
+        assert_eq!(inside(), 1);
+        assert_eq!(
+            (room_x(), room_z(), room_fx(), room_fz()),
+            (3000, 4250, 0, -1)
+        );
+        step(100, 0, 0);
+        assert_eq!(room_fx(), 1);
+        assert_eq!(room_furniture(0, 0), 1);
+        assert_eq!(room_furniture(5, 0), 2);
+        assert_eq!(room_furniture(3, 3), 0);
+        assert_eq!(leave_cottage(), 1);
+        assert_eq!(inside(), 0);
     }
 }

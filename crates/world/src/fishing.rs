@@ -56,7 +56,7 @@ impl World {
     }
     /// Return 0 if there is no rod, 1 when equipped, and 2 when stowed.
     pub fn toggle_rod(&mut self) -> u32 {
-        if !self.has_rod() {
+        if self.room().is_some() || !self.has_rod() {
             return 0;
         }
         self.rod_equipped = !self.rod_equipped;

@@ -371,3 +371,22 @@ test('moonstripe sale uses its own ledger and preserves discovery',async({page})
  await page.reload();await expect(page.locator('#balance')).toHaveText('180');
  await page.keyboard.press('j');await expect(page.locator('#moonstripe-count')).toHaveText('Caught: 1 · In pockets: 0');
 });
+
+test('cottage interior has separate movement, doorway exit, and unchanged outdoor save',async({page})=>{
+ const save=await atWorkbenchWithTwigs();
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('e');await expect(page.getByRole('button',{name:'Enter cottage'})).toBeVisible();
+ await page.keyboard.press('e');await expect(page.locator('#scene-label')).toBeVisible();
+ const canvas=page.locator('canvas').first();const entry=await canvas.evaluate(c=>c.toDataURL());
+ await expect(page.locator('#minimap')).toBeHidden();await expect(page.locator('#camera')).toBeDisabled();
+ await page.keyboard.down('w');await page.waitForTimeout(550);await page.keyboard.up('w');
+ await expect.poll(()=>canvas.evaluate(c=>c.toDataURL())).not.toBe(entry);
+ await page.keyboard.press('e');await expect(page.locator('#message')).toHaveText('Walk to the marked door to leave.');
+ await page.keyboard.down('s');await page.waitForTimeout(850);await page.keyboard.up('s');await page.keyboard.press('e');
+ await expect(page.locator('#scene-label')).not.toBeVisible();await expect(page.locator('#minimap')).toBeVisible();
+ await page.getByRole('button',{name:'Save island'}).click();
+ expect((await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'))).slice(16,36)).toBe(save.slice(16,36));
+ await page.keyboard.press('e');await page.getByRole('button',{name:'Enter cottage'}).click();await expect(page.locator('#scene-label')).toBeVisible();
+ await page.reload();await expect(page.locator('#scene-label')).not.toBeVisible();await expect(page.locator('#twigs')).toHaveText('5');
+});

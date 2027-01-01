@@ -170,3 +170,9 @@ WASM size: 20130 bytes
 - An original violet-and-gold fish visits the coast at dusk and night; the cast fixes its species even if the clock changes before the bite. Silverfin remain available in daylight and dawn. Each species occupies individual pocket slots, has its own lifetime journal and original illustration, and sells for a distinct value (120 or 180 coins).
 - DW10 adds the moonstripe inventory and catch/sale ledger. Old DW01–DW09 snapshots retain their original catches and coins; impossible provenance and over-capacity saves remain rejected.
 - 54 Rust, 17 Node, and 28 browser checks per root/Pages; 100% Rust line and branch coverage (world 1,622/1,622 and 358/358; WASM 508/508 and 28/28). Browser catches a night fish, reloads, and independently checks sale value and retained discovery.
+
+## v0.29.0 — walkable starter cottage (29/1024)
+
+- Facing the cottage exposes its workbench, counter, and entry; interact again or select Enter cottage. A separate 6×5 indoor scene uses the same fixed-step movement, keyboard/controller/touch inputs, and shared Rust furniture/wall collision. The marked south doorway is the only normal exit; outside position and facing stay unchanged.
+- Original cutaway wood floor, paint, window, woven rug, bed, shelves, and the existing explorer create an indoor location. Exterior map and camera controls are suspended indoors; pockets and journal remain available. This first indoor milestone restores outside after a reload.
+- 56 Rust, 17 Node, and 29 browser checks per root/Pages; 100% line and branch coverage (world 1,730/1,730 and 386/386; WASM 570/570 and 28/28). Browser enters, walks, rejects remote exit, leaves at door, and confirms identical outside coordinates and inventory.

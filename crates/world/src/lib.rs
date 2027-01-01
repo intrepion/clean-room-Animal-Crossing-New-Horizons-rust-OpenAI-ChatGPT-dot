@@ -10,6 +10,7 @@ pub mod economy;
 pub mod fishing;
 pub mod pockets;
 pub mod resident;
+pub mod room;
 pub mod save;
 pub mod weather;
 use pockets::Item;
@@ -62,6 +63,7 @@ pub struct World {
     pub tick: u64,
     pub pockets: pockets::Pockets,
     rod_equipped: bool,
+    room: Option<room::Room>,
     fishing: fishing::Fishing,
     fish_caught: u32,
     moonstripe_caught: u32,
@@ -86,6 +88,7 @@ impl World {
             tick: 0,
             pockets: pockets::Pockets::default(),
             rod_equipped: false,
+            room: None,
             fishing: fishing::Fishing::Idle,
             fish_caught: 0,
             moonstripe_caught: 0,
@@ -193,12 +196,18 @@ impl World {
         if dx == 0 && dz == 0 {
             return;
         }
-        self.facing = (dx.signum(), dz.signum());
+        let facing = (dx.signum(), dz.signum());
         let speed = if run { RUN } else { WALK };
         let square = (dx * dx + dz * dz) as u32;
         let floor = integer_sqrt(square);
         let norm = (floor + u32::from(floor * floor < square)).max(100) as i32;
-        let (nx, nz) = (self.x + dx * speed / norm, self.z + dz * speed / norm);
+        let (dx, dz) = (dx * speed / norm, dz * speed / norm);
+        if let Some(room) = self.room.as_mut() {
+            room.walk(dx, dz, facing);
+            return;
+        }
+        self.facing = facing;
+        let (nx, nz) = (self.x + dx, self.z + dz);
         if self.passable(nx, self.z) {
             self.x = nx;
         }
@@ -207,6 +216,9 @@ impl World {
         }
     }
     pub fn interact(&self) -> Action {
+        if self.room.is_some() {
+            return Action::Nothing;
+        }
         let x = (self.x + self.facing.0 * 750).div_euclid(TILE);
         let z = (self.z + self.facing.1 * 750).div_euclid(TILE);
         match self.cell(x, z).feature {
@@ -221,6 +233,9 @@ impl World {
     }
     /// Collect a loose shell in reach. Prefer the nearest item, then tile order.
     pub fn pickup(&mut self) -> Pickup {
+        if self.room.is_some() {
+            return Pickup::Nothing;
+        }
         let (tx, tz) = (self.x.div_euclid(TILE), self.z.div_euclid(TILE));
         let mut best = None;
         for z in tz - 1..=tz + 1 {

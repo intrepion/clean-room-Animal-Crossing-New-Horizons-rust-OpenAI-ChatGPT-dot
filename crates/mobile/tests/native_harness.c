@@ -81,7 +81,12 @@ int main(void) {
     memset(save,0x55,len+1);
     assert(dw_mobile_snapshot(a,save,len-1) == len && save[0] == 0x55);
     assert(dw_mobile_snapshot(a,save,len) == len && save[len] == 0x55);
+    DwMobileBackupV1 reviewed=dw_mobile_inspect_backup(save,len);
+    assert(reviewed.valid&&reviewed.canonical_bytes==len&&reviewed.frame.tick==moved.tick);
+    assert(dw_mobile_inspect_backup(NULL,len).valid==0);
+    assert(dw_mobile_restore_reviewed(b,save,len,save,len)==3);
     assert(dw_mobile_restore(b,save,len) == 1);
+    assert(dw_mobile_restore_reviewed(b,save,len,save,len)==1);
     DwMobileFrameV1 imported = dw_mobile_frame(b);
     assert(imported.x == moved.x && imported.tick == moved.tick);
     assert(dw_mobile_restore(b,NULL,len) == 0);

@@ -139,6 +139,16 @@ fun main() {
             check(b.storageTransferReviewed(1,1,false,nativeShell.expected)==7)
             check(IslandFeedback.storageResult(7).contains("changed"))
             check(b.restore(storageOriginal))
+            val proposedBackup=java.io.File("web/tests/fixtures/v0.22-sold-retained.hex").readText().trim().toByteArray()
+            val backupReview=LongArray(9){99}
+            check(b.inspectBackup(proposedBackup,backupReview)&&backupReview[IslandBackup.COINS]==40L&&backupReview[8]==99L)
+            val retainedBackup=b.snapshot()!!
+            check(b.step(100,0))
+            val changedBackup=b.snapshot()!!
+            check(b.restoreReviewed(proposedBackup,retainedBackup)==3)
+            check(b.snapshot()!!.contentEquals(changedBackup))
+            check(b.restoreReviewed(proposedBackup,changedBackup)==1)
+            check(b.restore(retainedBackup))
             val camera=FloatArray(35)
             check(a.fillCamera(0,720,1280,camera))
             check(camera[9]>0f)

@@ -111,6 +111,15 @@ struct SwiftHost {
         precondition(b.storageTransferReviewed(kind:1,count:1,deposit:false,expected:shell.expected)==1)
         precondition(b.storageTransferReviewed(kind:1,count:1,deposit:false,expected:shell.expected)==7)
         precondition(b.restore(chestOriginal))
+        let proposedBackup=Data((try! String(contentsOfFile:"web/tests/fixtures/v0.22-sold-retained.hex",encoding:.utf8)).trimmingCharacters(in:.whitespacesAndNewlines).utf8)
+        precondition(b.inspectBackup(proposedBackup)?.frame.coins==40)
+        let retainedBackup=b.snapshot()!
+        precondition(b.step(dx:100,dz:0))
+        let changedBackup=b.snapshot()!
+        precondition(b.restoreReviewed(proposedBackup,expected:retainedBackup)==3)
+        precondition(b.snapshot()==changedBackup)
+        precondition(b.restoreReviewed(proposedBackup,expected:changedBackup)==1)
+        precondition(b.restore(retainedBackup))
         precondition(a.camera(view:0,width:720,height:1280)?.valid==1)
         precondition(a.camera(view:3,width:720,height:1280)==nil)
         guard let g=a.prepareGeometry() else { fatalError("geometry") }

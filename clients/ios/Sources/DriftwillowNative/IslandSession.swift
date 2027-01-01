@@ -246,6 +246,15 @@ public final class IslandSession {
     }
 
     @discardableResult
+    public func inspectBackup(_ data:Data)->DwMobileBackupV1?{
+        let r=data.withUnsafeBytes{dw_mobile_inspect_backup($0.bindMemory(to:UInt8.self).baseAddress,data.count)}
+        return r.valid==1 ? r : nil
+    }
+    public func restoreReviewed(_ data:Data,expected:Data)->UInt32{
+        data.withUnsafeBytes{proposal in expected.withUnsafeBytes{baseline in
+            dw_mobile_restore_reviewed(handle,proposal.bindMemory(to:UInt8.self).baseAddress,data.count,baseline.bindMemory(to:UInt8.self).baseAddress,expected.count)
+        }}
+    }
     public func restore(_ data: Data) -> Bool {
         guard !data.isEmpty, data.count <= 8192 else { return false }
         return data.withUnsafeBytes { raw in

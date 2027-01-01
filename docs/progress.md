@@ -962,3 +962,8 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 - Read-only inspection validates a bounded portable snapshot independently of any live island and reports canonical size, gameplay day, coins, position, and pocket capacity. Restore requires the exact previously reviewed current snapshot, rejecting malformed candidates or stale baselines without changing the island.
 - Genuine older saves migrate through the shared loader, and a successful restore clears transient gesture, input, and geometry state. Independent session, malformed/oversized input, stale baseline, exact restore, and geometry invalidation tests passed.
 - Prior iOS chest candidate passed exact hosted native compilation; all local Rust, C/Swift/Kotlin, GLES, both browser paths, and seven coverage gates passed. No physical phone claim.
+
+## v0.177.0 — bounded portable backup adapters
+
+- Versioned C backup inspection and reviewed restore accept at most 8192 readable bytes per input, reject malformed UTF-8, preserve unchanged baseline on stale review, and retain no pointer.
+- Native Swift/Kotlin/JNI host tests inspect the genuine older retained-shell snapshot, then move the current island and reject the stale baseline, confirm with the new exact baseline, and restore the previous bytes. C static/dynamic, Rust, all seven coverage gates, GLES, and both browser paths passed.

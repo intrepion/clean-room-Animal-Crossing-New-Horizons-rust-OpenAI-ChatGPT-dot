@@ -90,6 +90,10 @@ size_t dw_mobile_tiles(uint64_t id, uint32_t *out, size_t capacity);
 size_t dw_mobile_snapshot(uint64_t id, uint8_t *out, size_t capacity);
 /* input must be readable for length bytes when non-null and 1..8192. */
 uint32_t dw_mobile_restore(uint64_t id, const uint8_t *input, size_t length);
+typedef struct DwMobileBackupV1 {uint32_t valid,gameplay_day,canonical_bytes;DwMobileFrameV1 frame;} DwMobileBackupV1;
+/* Both inputs are bounded readable bytes; inspection is read-only. */
+DwMobileBackupV1 dw_mobile_inspect_backup(const uint8_t *input,size_t length);
+uint32_t dw_mobile_restore_reviewed(uint64_t id,const uint8_t *input,size_t length,const uint8_t *expected,size_t expected_length);
 #ifdef __cplusplus
 }
 #endif

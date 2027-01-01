@@ -269,3 +269,27 @@ JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_restore(J
     if((*env)->ExceptionCheck(env))return JNI_FALSE;
     return dw_mobile_restore((uint64_t)handle,bytes,(size_t)length)?JNI_TRUE:JNI_FALSE;
 }
+
+JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_inspectBackup(JNIEnv *env,jclass cls,jbyteArray input,jlongArray output){
+    (void)cls;if(input==NULL||output==NULL||(*env)->GetArrayLength(env,output)<8)return JNI_FALSE;
+    jsize n=(*env)->GetArrayLength(env,input);if(n<=0||n>8192)return JNI_FALSE;
+    uint8_t bytes[8192];
+    (*env)->GetByteArrayRegion(env,input,0,n,(jbyte *)bytes);
+    if((*env)->ExceptionCheck(env))return JNI_FALSE;
+    DwMobileBackupV1 r=dw_mobile_inspect_backup(bytes,(size_t)n);
+    if(!r.valid)return JNI_FALSE;
+    jlong fields[8]={r.valid,r.gameplay_day,r.canonical_bytes,(jlong)r.frame.coins,(jlong)r.frame.tick,r.frame.indoor,r.frame.pockets,r.frame.capacity};
+    (*env)->SetLongArrayRegion(env,output,0,8,fields);
+    return (*env)->ExceptionCheck(env)?JNI_FALSE:JNI_TRUE;
+}
+JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_restoreReviewed(JNIEnv *env,jclass cls,jlong handle,jbyteArray input,jbyteArray expected){
+    (void)cls;if(input==NULL||expected==NULL)return 2;
+    jsize n=(*env)->GetArrayLength(env,input),e=(*env)->GetArrayLength(env,expected);
+    if(n<=0||n>8192||e<=0||e>8192)return 2;
+    uint8_t proposal[8192],baseline[8192];
+    (*env)->GetByteArrayRegion(env,input,0,n,(jbyte *)proposal);
+    if((*env)->ExceptionCheck(env))return 2;
+    (*env)->GetByteArrayRegion(env,expected,0,e,(jbyte *)baseline);
+    if((*env)->ExceptionCheck(env))return 2;
+    return (jint)dw_mobile_restore_reviewed((uint64_t)handle,proposal,(size_t)n,baseline,(size_t)e);
+}

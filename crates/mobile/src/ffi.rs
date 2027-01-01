@@ -636,10 +636,198 @@ pub unsafe extern "C" fn dw_mobile_restore(id: u64, input: *const u8, length: us
     };
     access(0, |s| u32::from(s.restore(id, snapshot)))
 }
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct MobileBackupV1 {
+    pub valid: u32,
+    pub gameplay_day: u32,
+    pub canonical_bytes: u32,
+    pub frame: MobileFrameV1,
+}
+/// Inspect one bounded portable save. No live session is read or mutated.
+///
+/// # Safety
+/// Non-null input with length 1..8192 must point to readable memory for this call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dw_mobile_inspect_backup(
+    input: *const u8,
+    length: usize,
+) -> MobileBackupV1 {
+    if input.is_null() || length == 0 || length > 8192 {
+        return MobileBackupV1::default();
+    }
+    // SAFETY: bounded readable range supplied by caller.
+    let bytes = unsafe { std::slice::from_raw_parts(input, length) };
+    let Ok(text) = std::str::from_utf8(bytes) else {
+        return MobileBackupV1::default();
+    };
+    super::inspect_backup(text).map_or_else(MobileBackupV1::default, |r| MobileBackupV1 {
+        valid: 1,
+        gameplay_day: r.gameplay_day,
+        canonical_bytes: r.canonical_bytes as u32,
+        frame: r.frame.into(),
+    })
+}
+/// 1 restored, 2 invalid input, 3 stale baseline, 0 unknown handle.
+///
+/// # Safety
+/// Both non-null pointers with lengths 1..8192 must point to readable memory for this call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dw_mobile_restore_reviewed(
+    id: u64,
+    input: *const u8,
+    length: usize,
+    expected: *const u8,
+    expected_length: usize,
+) -> u32 {
+    if input.is_null()
+        || length == 0
+        || length > 8192
+        || expected.is_null()
+        || expected_length == 0
+        || expected_length > 8192
+    {
+        return 2;
+    }
+    // SAFETY: both caller-supplied ranges are non-null and bounded.
+    let (proposal, baseline) = unsafe {
+        (
+            std::slice::from_raw_parts(input, length),
+            std::slice::from_raw_parts(expected, expected_length),
+        )
+    };
+    let (Ok(proposed), Ok(expected)) =
+        (std::str::from_utf8(proposal), std::str::from_utf8(baseline))
+    else {
+        return 2;
+    };
+    access(0, |s| s.restore_reviewed(id, proposed, expected))
+}
 #[cfg(test)]
 mod tests {
     use super::*;
     static SERIAL: Mutex<()> = Mutex::new(());
+    #[test]
+    fn backup_review_is_bounded_and_stale_confirmation_cannot_replace_newer_state() {
+        let _serial = SERIAL.lock().unwrap();
+        let id = dw_mobile_create(42);
+        let original = access(None, |s| s.snapshot(id)).unwrap();
+        let old = include_str!("../../../web/tests/fixtures/v0.22-sold-retained.hex").trim();
+        let invalid = [255u8];
+        let huge = [b'0'; 8193];
+        // SAFETY: actual allocated byte slices or deliberate null/length checks.
+        unsafe {
+            assert_eq!(
+                dw_mobile_inspect_backup(std::ptr::null(), 4),
+                MobileBackupV1::default()
+            );
+            assert_eq!(
+                dw_mobile_inspect_backup(old.as_ptr(), 0),
+                MobileBackupV1::default()
+            );
+            assert_eq!(
+                dw_mobile_inspect_backup(huge.as_ptr(), huge.len()),
+                MobileBackupV1::default()
+            );
+            assert_eq!(
+                dw_mobile_inspect_backup(invalid.as_ptr(), 1),
+                MobileBackupV1::default()
+            );
+            assert_eq!(
+                dw_mobile_inspect_backup(b"bad".as_ptr(), 3),
+                MobileBackupV1::default()
+            );
+            let r = dw_mobile_inspect_backup(old.as_ptr(), old.len());
+            assert_eq!(r.valid, 1);
+            assert_eq!(r.frame.coins, 40);
+            assert_eq!(r.canonical_bytes, 5564);
+            assert_eq!(
+                dw_mobile_restore_reviewed(
+                    id,
+                    std::ptr::null(),
+                    1,
+                    original.as_ptr(),
+                    original.len()
+                ),
+                2
+            );
+            assert_eq!(
+                dw_mobile_restore_reviewed(id, old.as_ptr(), 0, original.as_ptr(), original.len()),
+                2
+            );
+            assert_eq!(
+                dw_mobile_restore_reviewed(
+                    id,
+                    huge.as_ptr(),
+                    huge.len(),
+                    original.as_ptr(),
+                    original.len()
+                ),
+                2
+            );
+            assert_eq!(
+                dw_mobile_restore_reviewed(id, old.as_ptr(), old.len(), std::ptr::null(), 1),
+                2
+            );
+            assert_eq!(
+                dw_mobile_restore_reviewed(id, old.as_ptr(), old.len(), original.as_ptr(), 0),
+                2
+            );
+            assert_eq!(
+                dw_mobile_restore_reviewed(id, old.as_ptr(), old.len(), huge.as_ptr(), huge.len()),
+                2
+            );
+            assert_eq!(
+                dw_mobile_restore_reviewed(
+                    id,
+                    invalid.as_ptr(),
+                    1,
+                    original.as_ptr(),
+                    original.len()
+                ),
+                2
+            );
+            assert_eq!(
+                dw_mobile_restore_reviewed(id, old.as_ptr(), old.len(), invalid.as_ptr(), 1),
+                2
+            );
+            assert_eq!(
+                dw_mobile_restore_reviewed(
+                    0,
+                    old.as_ptr(),
+                    old.len(),
+                    original.as_ptr(),
+                    original.len()
+                ),
+                0
+            );
+            assert_eq!(dw_mobile_step(id, 100, 0, 0), 1);
+            let newer = access(None, |s| s.snapshot(id)).unwrap();
+            assert_eq!(
+                dw_mobile_restore_reviewed(
+                    id,
+                    old.as_ptr(),
+                    old.len(),
+                    original.as_ptr(),
+                    original.len()
+                ),
+                3
+            );
+            assert_eq!(access(None, |s| s.snapshot(id)).unwrap(), newer);
+            assert_eq!(
+                dw_mobile_restore_reviewed(
+                    id,
+                    old.as_ptr(),
+                    old.len(),
+                    newer.as_ptr(),
+                    newer.len()
+                ),
+                1
+            );
+            assert_eq!(dw_mobile_frame(id), r.frame);
+        }
+        assert_eq!(dw_mobile_destroy(id), 1);
+    }
     #[test]
     fn ffi_returns_bounded_independent_frames_and_portable_saves() {
         let _serial = SERIAL.lock().unwrap();

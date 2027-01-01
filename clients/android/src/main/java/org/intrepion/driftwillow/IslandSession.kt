@@ -59,6 +59,8 @@ internal object NativeIsland {
     @JvmStatic external fun axis(value:Float):Int
     @JvmStatic external fun snapshot(handle: Long): ByteArray?
     @JvmStatic external fun restore(handle: Long, snapshot: ByteArray): Boolean
+    @JvmStatic external fun inspectBackup(input:ByteArray,output:LongArray):Boolean
+    @JvmStatic external fun restoreReviewed(handle:Long,input:ByteArray,expected:ByteArray):Int
 }
 
 /** Indices in the reusable frame array. Unsigned tick/coin values preserve their bits. */
@@ -93,6 +95,17 @@ object IslandClock {
     const val WATERED=8
 }
 
+object IslandBackup {
+    const val SIZE=8
+    const val VALID=0
+    const val DAY=1
+    const val CANONICAL_BYTES=2
+    const val COINS=3
+    const val TICK=4
+    const val INDOOR=5
+    const val POCKETS=6
+    const val CAPACITY=7
+}
 object IslandStorage {
     const val SIZE=24
     const val AT_CHEST=0
@@ -200,6 +213,8 @@ class IslandSession private constructor(private var handle: Long) : AutoCloseabl
     fun snapshot(): ByteArray? = NativeIsland.snapshot(handle)
 
     fun restore(snapshot: ByteArray): Boolean = NativeIsland.restore(handle, snapshot)
+    fun inspectBackup(input:ByteArray,output:LongArray):Boolean=output.size>=IslandBackup.SIZE&&NativeIsland.inspectBackup(input,output)
+    fun restoreReviewed(input:ByteArray,expected:ByteArray):Int=NativeIsland.restoreReviewed(handle,input,expected)
 
     override fun close() {
         if (handle != 0L) {

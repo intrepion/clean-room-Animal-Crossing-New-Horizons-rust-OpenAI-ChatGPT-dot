@@ -268,3 +268,8 @@ WASM size: 20130 bytes
 - The experimental 3D view now renders a held rod or watering can, animates the avatar stride in the vertex shader, and shows the actual cast target, line, and bobber. The bite changes bobber geometry, and reeling removes it. Terrain is kept in its cached buffer during walking, equipment changes, and casting/reeling; changed ecological/items state invalidates the scene. Separate actor and fishing buffers are uploaded only on relevant state changes.
 - 96 Rust, 20 Node, and 51 browser checks per root/Pages passed. Both Rust components remain at 100% line and branch coverage. The WebGL2 fishing browser test reads rendered pixels, verifies the third draw pass during a real cast and its removal on catch, and confirms the static island upload count is unchanged.
 - Visual QA reviewed a headless screenshot of the actual original low-poly scene. It is an early preview; richer landscape lighting, shadows, foliage, character models, animation, and native GPU rendering remain future work.
+
+## v0.46.0 — rounded 3D foliage and original character shapes
+
+- Original ring-based low-poly ellipsoids replace angular tree crowns and heads, with directional face shading. Tree and resident ground-contact shadows, subtle grass clusters, and readable resident eyes add depth without textures, dependencies, or new draw calls.
+- The geometry test checks deterministic finite meshes, visible shadow geometry, and bounds across all four seasons. 96 Rust, 21 Node, and 51 browser checks per web path passed; 100% Rust line and branch coverage remains intact.

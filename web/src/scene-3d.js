@@ -1,6 +1,6 @@
 // Original low-poly geometry. All island coordinates and interactive objects come from
 // the same Rust world; the renderer cannot mutate gameplay.
-import {groundColor,seasonalTree} from './terrain-art.js';
+import {groundColor,seasonalTree,tileHash} from './terrain-art.js';
 export const rgb=hex=>[parseInt(hex.slice(1,3),16)/255,parseInt(hex.slice(3,5),16)/255,parseInt(hex.slice(5,7),16)/255];
 class Mesh{
   vertices=[];
@@ -20,6 +20,25 @@ class Mesh{
     const ring=[[x-w/2,y+h*.38,z-d/2],[x+w/2,y+h*.38,z-d/2],[x+w/2,y+h*.38,z+d/2],[x-w/2,y+h*.38,z+d/2]];
     for(let i=0;i<4;i++){const a=ring[i],b=ring[(i+1)%4];this.triangle(a,b,top,color,.83+.045*i);this.triangle(b,a,bottom,color,.65+.05*i);}
   }
+  // Rings avoid degenerate triangles at the poles; flat face shading keeps the
+  // mesh compact and independent of a lighting/normal vertex attribute.
+  ellipsoid(x,y,z,w,h,d,color,rings=4,sides=8){
+    const point=(r,i)=>{const a=Math.PI*r/rings,b=2*Math.PI*i/sides;
+      return [x+w*.5*Math.sin(a)*Math.cos(b),y+h*.5*Math.cos(a),z+d*.5*Math.sin(a)*Math.sin(b)];};
+    for(let r=0;r<rings;r++)for(let i=0;i<sides;i++){
+      const a=point(r,i),b=point(r,i+1),c=point(r+1,i+1),e=point(r+1,i);
+      const phi=2*Math.PI*(i+.5)/sides,theta=Math.PI*(r+.5)/rings;
+      const shade=.79+.18*Math.cos(theta)+.08*Math.sin(phi)*Math.sin(theta);
+      if(r!==0)this.triangle(a,b,c,color,shade);
+      if(r!==rings-1)this.triangle(a,c,e,color,shade);
+    }
+  }
+  shadow(x,z,w,d,color){
+    for(let i=0;i<12;i++){
+      const point=j=>[x+w*.5*Math.cos(2*Math.PI*j/12),.022,z+d*.5*Math.sin(2*Math.PI*j/12)];
+      this.triangle([x,.022,z],point(i),point(i+1),color,.83);
+    }
+  }
   beam(a,b,width,color){
     const u=[width,0,0],v=[0,0,width],edge=(p,d,sign)=>p.map((n,i)=>n+d[i]*sign);
     for(const d of [u,v])this.quad(edge(a,d,-1),edge(a,d,1),edge(b,d,1),edge(b,d,-1),color);
@@ -34,11 +53,16 @@ export function buildIslandMesh(world,season){
     m.quad([x,groundY,z],[x+1,groundY,z],[x+1,groundY,z+1],[x,groundY,z+1],color);
     if(!ground)continue;
     const px=x+.5,pz=z+.5;
+    if(!feature&&ground!==1&&tileHash(x,z)%9===0){
+      const dx=((tileHash(z,x)%5)-2)*.10;
+      for(const k of [-1,0,1])m.triangle([px+dx+k*.05,.025,pz],[px+dx+k*.05+.038,.025,pz],[px+dx+k*.075,.12+Math.abs(k)*.025,pz-.03],foliage.blade);
+    }
     if(feature===1){
+      m.shadow(px,pz,.94,.82,color);
       m.box(px,0,pz,.24,1.15,.24,foliage.trunk);
-      m.crown(px,.72,pz,1.35,1.65,1.28,foliage.base);
-      m.crown(px-.28,.98,pz-.08,.85,1.2,.9,foliage.left);
-      m.crown(px+.3,.96,pz+.10,.9,1.15,.86,foliage.right);
+      m.ellipsoid(px,1.48,pz,1.35,1.40,1.28,foliage.base);
+      m.ellipsoid(px-.30,1.60,pz-.08,.90,1.08,.9,foliage.left,3,7);
+      m.ellipsoid(px+.3,1.57,pz+.10,.90,1.06,.86,foliage.right,3,7);
       if(world.tree_drop(x,z)===1)m.box(px-.26,.03,pz+.24,.65,.07,.08,'#875d40');
       const fruit=world.fruit_status(x,z);
       if(fruit===1)for(const [dx,dz,dy] of [[-.35,.27,1.35],[.32,.3,1.42],[0,-.35,1.55]])m.crown(px+dx,dy,pz+dz,.22,.28,.24,'#efae4e');
@@ -53,7 +77,9 @@ export function buildIslandMesh(world,season){
       m.box(px,.01,pz+.60,.35,.72,.07,'#749b89');m.box(px+.39,.55,pz+.60,.27,.27,.07,'#e8c982');
     }else if(feature===5)m.box(px,.025,pz,.6,.08,.10,'#97704d');
     else if(feature===6){
-      m.crown(px,.12,pz,.60,.62,.57,'#638d86');m.crown(px,.60,pz,.66,.58,.61,'#f0e1c5');
+      m.shadow(px,pz,.66,.51,color);
+      m.ellipsoid(px,.44,pz,.60,.62,.57,'#638d86');m.ellipsoid(px,.89,pz,.66,.58,.61,'#f0e1c5');
+      m.box(px-.13,.92,pz+.28,.053,.065,.035,'#423e36');m.box(px+.13,.92,pz+.28,.053,.065,.035,'#423e36');
       m.box(px,.61,pz+.28,.18,.12,.17,'#c98542');m.box(px,.48,pz,.48,.12,.45,'#d89b54');
     }else if(feature===7){
       const stage=world.garden_at(x,z);m.box(px,.012,pz,.83,.04,.76,stage===3?'#68503e':'#96704e');
@@ -67,8 +93,8 @@ export function buildExplorerMesh(tool=0){
   const m=new Mesh();
   m.box(-.11,0,0,.16,.22,.22,'#554c57');m.box(.11,0,0,.16,.22,.22,'#554c57');
   m.box(0,.2,0,.43,.53,.33,'#dd9b59');m.box(-.29,.21,0,.12,.39,.15,'#e5b495');m.box(.29,.21,0,.12,.39,.15,'#e5b495');
-  m.crown(0,.66,0,.62,.63,.61,'#e6b997');m.crown(0,.94,0,.68,.38,.65,'#664a41');
-  m.box(-.12,.89,.24,.065,.065,.035,'#423e36');m.box(.12,.89,.24,.065,.065,.035,'#423e36');
+  m.ellipsoid(0,.97,0,.64,.67,.62,'#e6b997',6,12);m.ellipsoid(0,1.19,-.035,.69,.36,.65,'#664a41',4,10);
+  m.box(-.12,.91,.277,.065,.065,.035,'#423e36');m.box(.12,.91,.277,.065,.065,.035,'#423e36');
   m.box(0,.38,-.19,.34,.24,.13,'#548e9f');
   if(tool===1){
     m.beam([.32,.36,.10],[.43,1.5,.68],.026,'#946a42');

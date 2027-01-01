@@ -183,3 +183,18 @@ test('3D held tool and fishing-line meshes are original finite geometry',async()
  Object.assign(w,{fishing_status:()=>1,facing_x:()=>0,facing_z:()=>1,x:()=>16500,z:()=>29500,fishing_x:()=>16500,fishing_z:()=>32500});
  const cast=buildFishingMesh(w);assert.ok(cast.length>0&&cast.every(Number.isFinite));w.fishing_status=()=>2;assert.notDeepEqual(cast,buildFishingMesh(w));
 });
+
+test('rounded canopy and explorer geometry stay bounded across seasons',async()=>{
+ const {buildIslandMesh,buildExplorerMesh}=await import('../src/scene-3d.js');
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ for(let season=0;season<4;season++){
+  const mesh=buildIslandMesh(w,season);assert.ok(mesh.length/6<120000);
+  assert.ok(mesh.every(Number.isFinite));
+  let shadowVertices=0;
+  for(let i=1;i<mesh.length;i+=6)if(Math.abs(mesh[i]-.022)<.000001)shadowVertices++;
+  assert.ok(shadowVertices>=36);
+ }
+ const actor=buildExplorerMesh();
+ assert.ok(actor.length/6<2000);
+ assert.ok(actor.every(Number.isFinite));
+});

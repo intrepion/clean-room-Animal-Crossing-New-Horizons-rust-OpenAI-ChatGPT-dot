@@ -69,6 +69,28 @@ impl World {
         self.sold_flowers += 1;
         Sale::Sold
     }
+    pub fn fossil_donated(&self) -> bool {
+        self.fossil_donated
+    }
+    /// Donate the first specimen to the island's collection. No currency reward.
+    /// 1=accepted, 2=not at counter, 3=empty, 4=already exhibited, 5=invalid ledger.
+    pub fn donate_fossil(&mut self) -> u32 {
+        if self.interact() != Action::House {
+            return 2;
+        }
+        if self.fossil_donated {
+            return 4;
+        }
+        if self.pockets.fossils() == 0 {
+            return 3;
+        }
+        if self.fossils_sold >= self.fossils_gathered {
+            return 5;
+        }
+        self.pockets.remove_fossil();
+        self.fossil_donated = true;
+        1
+    }
     pub fn sell_fossil(&mut self) -> Sale {
         if self.interact() != Action::House {
             return Sale::NotAtCounter;
@@ -76,7 +98,9 @@ impl World {
         if self.pockets.fossils() == 0 {
             return Sale::Empty;
         }
-        if self.fossils_sold >= self.fossils_gathered {
+        if u64::from(self.fossils_sold) + u64::from(self.fossil_donated)
+            >= u64::from(self.fossils_gathered)
+        {
             return Sale::LedgerFull;
         }
         self.pockets.remove_fossil();
@@ -122,6 +146,24 @@ mod tests {
         w.x = 13500;
         w.z = 14250;
         w.facing = (0, -1);
+    }
+    #[test]
+    fn donation_is_unique_and_cannot_be_sold() {
+        let mut w = World::new(42);
+        assert_eq!(w.donate_fossil(), 2);
+        counter(&mut w);
+        assert_eq!(w.donate_fossil(), 3);
+        w.pockets.insert(Item::Fossil, 2);
+        assert_eq!(w.donate_fossil(), 5);
+        w.fossils_gathered = 2;
+        assert_eq!(w.donate_fossil(), 1);
+        assert!(w.fossil_donated());
+        assert_eq!(w.pockets.fossils(), 1);
+        assert_eq!(w.balance(), 0);
+        assert_eq!(w.donate_fossil(), 4);
+        assert_eq!(w.sell_fossil(), Sale::Sold);
+        assert_eq!(w.pockets.fossils(), 0);
+        assert_eq!(w.balance(), 250);
     }
     #[test]
     fn fossil_sale_rejects_inland_and_impossible_ledger() {

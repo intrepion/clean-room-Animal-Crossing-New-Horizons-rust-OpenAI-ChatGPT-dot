@@ -309,3 +309,8 @@ WASM size: 20130 bytes
 - Deterministic grass marks select buried fossils from seed and island day. Excavation adds a single fossil pocket slot and leaves a hole; filling or reopening the hole cannot duplicate the find. Full pockets leave the buried find untouched. A fossil sells for 250 coins.
 - DW21 adds the daily excavation bitmap and separate lifetime/sales ledgers. Real DW20 shovel/holes migrate without losing edits; malformed markers and impossible fossil provenance are rejected.
 - 108 Rust, 25 Node, and 60 browser checks per root/Pages passed. World coverage 3,846/3,846 lines and 852/852 branches; WASM 983/983 and 52/52. Browser verifies digging, filling, reload, no duplicate excavation, sale, and retained balance.
+
+## v0.54.0 — permanent fossil collection and donation
+
+- Donate a first spiral imprint fossil at the cottage counter to the island's permanent collection. Donation consumes the specimen, yields no currency, and cannot be repeated for an already exhibited kind; duplicates can still be sold. The fourth original illustrated field guide entry shows lifetime discoveries, pockets, and exhibition status.
+- DW22 adds a one-byte donation flag with strict joint sales/donation provenance. Real DW21 unspent-fossil snapshots migrate and donate once. 110 Rust, 26 Node, and 61 browser checks per path passed; world 3,930/3,930 lines and 868/868 branches; WASM 995/995 and 54/54.

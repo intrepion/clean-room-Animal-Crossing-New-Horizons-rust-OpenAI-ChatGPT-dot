@@ -1,7 +1,8 @@
 //! Fixed-size, versioned local snapshots, independent of platform storage.
 use super::{Feature, SIZE, TILE, World};
 
-const HEADER: [u8; 4] = *b"DW21";
+const HEADER: [u8; 4] = *b"DW22";
+const V21: [u8; 4] = *b"DW21";
 const V20: [u8; 4] = *b"DW20";
 const V19: [u8; 4] = *b"DW19";
 const V18: [u8; 4] = *b"DW18";
@@ -42,7 +43,8 @@ pub const V17_LEN: usize = V16_LEN + 4 + BIT_BYTES * 4;
 pub const V18_LEN: usize = V17_LEN + 8;
 pub const V19_LEN: usize = V18_LEN + 4;
 pub const V20_LEN: usize = V19_LEN + 1 + BIT_BYTES;
-pub const SAVE_LEN: usize = V20_LEN + 8 + BIT_BYTES;
+pub const V21_LEN: usize = V20_LEN + 8 + BIT_BYTES;
+pub const SAVE_LEN: usize = V21_LEN + 1;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {
     Length,
@@ -139,6 +141,7 @@ impl World {
                 out[V20_LEN + 4 + i / 8] |= 1 << (i % 8);
             }
         }
+        out[V21_LEN - 4] = u8::from(self.fossil_donated);
         let hash = checksum(&out[..SAVE_LEN - 4]);
         out[SAVE_LEN - 4..].copy_from_slice(&hash.to_le_bytes());
         out
@@ -146,6 +149,7 @@ impl World {
     pub fn load(bytes: &[u8]) -> Result<Self, SaveError> {
         let len = bytes.len();
         if len != SAVE_LEN
+            && len != V21_LEN
             && len != V20_LEN
             && len != V19_LEN
             && len != V18_LEN
@@ -185,6 +189,7 @@ impl World {
             || (len == V15_LEN && bytes[..4] != V15)
             || (len == V16_LEN && bytes[..4] != V16)
             || (len == V17_LEN && bytes[..4] != V17)
+            || (len == V21_LEN && bytes[..4] != V21)
             || (len == V20_LEN && bytes[..4] != V20)
             || (len == V19_LEN && bytes[..4] != V19)
             || (len == V18_LEN && bytes[..4] != V18)
@@ -450,7 +455,7 @@ impl World {
                 .ok_or(SaveError::Fruit)?,
         )
         .map_err(|_| SaveError::Fruit)?;
-        if len == SAVE_LEN {
+        if len >= V21_LEN {
             w.fossils_gathered = at(V20_LEN - 4);
             w.fossils_sold = at(V20_LEN);
             let mut found = 0;
@@ -469,9 +474,16 @@ impl World {
                 return Err(SaveError::Fossil);
             }
         }
+        if len == SAVE_LEN {
+            w.fossil_donated = match bytes[V21_LEN - 4] {
+                0 => false,
+                1 => true,
+                _ => return Err(SaveError::Fossil),
+            };
+        }
         let fossils = u16::try_from(
-            w.fossils_gathered
-                .checked_sub(w.fossils_sold)
+            u64::from(w.fossils_gathered)
+                .checked_sub(u64::from(w.fossils_sold) + u64::from(w.fossil_donated))
                 .ok_or(SaveError::Fossil)?,
         )
         .map_err(|_| SaveError::Fossil)?;
@@ -1227,6 +1239,44 @@ mod tests {
         assert_eq!(World::load(&bad), Err(SaveError::Fossil));
         bad = w.save();
         bad[V20_LEN - 4..V20_LEN].copy_from_slice(&u32::MAX.to_le_bytes());
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Fossil));
+    }
+    #[test]
+    fn collection_donation_migration_and_validation() {
+        let w = World::new(42);
+        let mut old = w.save()[..V21_LEN].to_vec();
+        old[..4].copy_from_slice(&V21);
+        resign(&mut old);
+        assert_eq!(World::load(&old), Ok(w.clone()));
+        old[0] = 0;
+        resign(&mut old);
+        assert_eq!(World::load(&old), Err(SaveError::Version));
+        let mut bad = w.save();
+        bad[V21_LEN - 4] = 2;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Fossil));
+        bad = w.save();
+        bad[V21_LEN - 4] = 1;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Fossil));
+        let mut w = World::new(42);
+        for (x, z) in [(14, 16), (18, 16), (16, 14), (16, 18)] {
+            w.x = x * TILE + 500;
+            w.z = z * TILE + 500;
+            w.pickup();
+        }
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        w.craft_shovel();
+        w.refresh_day(crate::calendar::CivilTime::new(2027, 1, 1, 5, 0).unwrap());
+        w.fossils_gathered = 1;
+        w.pockets.insert(crate::pockets::Item::Fossil, 1);
+        assert_eq!(w.donate_fossil(), 1);
+        assert_eq!(World::load(&w.save()), Ok(w.clone()));
+        bad = w.save();
+        bad[V20_LEN] = 1;
         resign(&mut bad);
         assert_eq!(World::load(&bad), Err(SaveError::Fossil));
     }

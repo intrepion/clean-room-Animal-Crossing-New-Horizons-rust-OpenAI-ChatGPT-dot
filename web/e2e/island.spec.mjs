@@ -35,7 +35,7 @@ test('local save survives reload, and a corrupt save is preserved',async({page})
  await expect(page.locator('#message')).toHaveText('Island saved on this device.');
  const key='driftwillow:island:v1';
  const saved=await page.evaluate(k=>localStorage.getItem(k),key);
- expect(saved).toMatch(/^[0-9a-f]{2566}$/);
+ expect(saved).toMatch(/^[0-9a-f]{2568}$/);
  await page.reload();await expect(page.locator('#message')).toHaveText('Welcome back to your island.');
  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe(saved);
  await page.evaluate(k=>localStorage.setItem(k,'damaged'),key);
@@ -43,7 +43,7 @@ test('local save survives reload, and a corrupt save is preserved',async({page})
  await page.keyboard.down('d');await page.waitForTimeout(1100);await page.keyboard.up('d');
  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe('damaged');
  await page.getByRole('button',{name:'Replace damaged save'}).click();
- expect(await page.evaluate(k=>localStorage.getItem(k),key)).toMatch(/^[0-9a-f]{2566}$/);
+ expect(await page.evaluate(k=>localStorage.getItem(k),key)).toMatch(/^[0-9a-f]{2568}$/);
 });
 test('service worker caches the exact app and reloads offline with saved state',async({page,context})=>{
  await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
@@ -294,7 +294,7 @@ test('portable backup downloads, validates malformed input, and requires explici
  const dialog=page.getByRole('dialog',{name:'Island backup'});await expect(dialog).toBeVisible();
  const downloaded=page.waitForEvent('download');await page.getByRole('button',{name:'Download island'}).click();const file=await downloaded;
  const raw=await readFile(await file.path());
- expect(file.suggestedFilename()).toBe('driftwillow-island.driftwillow');expect(raw.toString().trim()).toMatch(/^[0-9a-f]{2566}$/);
+ expect(file.suggestedFilename()).toBe('driftwillow-island.driftwillow');expect(raw.toString().trim()).toMatch(/^[0-9a-f]{2568}$/);
  await page.locator('#backup-input').setInputFiles({name:'bad.driftwillow',mimeType:'text/plain',buffer:Buffer.from('damaged')});
  await expect(page.locator('#backup-status')).toContainText('Invalid backup');await expect(page.getByRole('button',{name:'Replace current island'})).toBeDisabled();
  await page.getByRole('button',{name:'Close backup'}).click();
@@ -695,12 +695,12 @@ test('field guide reveals original finds and remembers gifted dawnbells',async({
  await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
  await page.clock.setFixedTime(new Date(2027,0,2,12,0));
  await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
- await page.keyboard.press('j');await expect(page.locator('#field-total')).toHaveText('1 / 3 kinds discovered');
+ await page.keyboard.press('j');await expect(page.locator('#field-total')).toHaveText('1 / 4 kinds discovered');
  await expect(page.locator('#field-flower-art')).toBeVisible();await expect(page.locator('#field-flower-count')).toHaveText('Collected: 1 · In pockets: 1');
  await expect(page.locator('#field-fruit-art')).toBeHidden();await expect(page.locator('#field-shell-art')).toBeHidden();
  await page.keyboard.press('Escape');await page.keyboard.press('e');await page.getByRole('button',{name:'Give a dawnbell'}).click();
  await page.keyboard.press('Escape');await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('j');
- await expect(page.locator('#field-total')).toHaveText('1 / 3 kinds discovered');await expect(page.locator('#field-flower-count')).toHaveText('Collected: 1 · In pockets: 0');
+ await expect(page.locator('#field-total')).toHaveText('1 / 4 kinds discovered');await expect(page.locator('#field-flower-count')).toHaveText('Collected: 1 · In pockets: 0');
 });
 
 test('real WebGL context loss preserves island and permits an explicit restored 3D retry',async({page})=>{
@@ -771,4 +771,16 @@ test('excavated fossil sells once for 250 coins and remains absent after reload'
  await page.keyboard.press('e');await page.getByRole('button',{name:'Sell fossil · 250'}).click();await expect(page.locator('#balance')).toHaveText('250');
  await page.getByRole('button',{name:'Sell fossil · 250'}).click();await expect(page.locator('#message')).toContainText('none of that item');
  await page.reload();await expect(page.locator('#balance')).toHaveText('250');await page.keyboard.press('i');await expect(page.getByLabel(/1 fossil/)).toHaveCount(0);
+});
+
+test('first fossil can be donated without coins, persists in the field guide, and cannot be sold',async({page})=>{
+ const save=await atFossilSite(true);
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.setFixedTime(new Date(2027,0,1,12,0));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('e');await page.getByRole('button',{name:'Donate fossil'}).click();await expect(page.locator('#message')).toContainText('now in the island collection');
+ await page.getByRole('button',{name:'Donate fossil'}).click();await expect(page.locator('#message')).toContainText('already in the collection');
+ await page.getByRole('button',{name:'Sell fossil · 250'}).click();await expect(page.locator('#balance')).toHaveText('0');
+ await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('j');
+ await expect(page.locator('#field-fossil-name')).toHaveText('Spiral imprint fossil');await expect(page.locator('#field-fossil-art')).toBeVisible();
+ await expect(page.locator('#field-fossil-count')).toHaveText('Collected: 1 · In pockets: 0');await expect(page.locator('#fossil-exhibit')).toHaveText('Island collection: on display');
 });

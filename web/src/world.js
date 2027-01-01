@@ -148,8 +148,9 @@ export async function start(root) {
       ['shell',world.shells_gathered(),world.shells(),'Coastal fan shell','Search the sandy shore.','A ridged shell washed ashore by the island tide.'],
       ['flower',world.flowers_gathered(),world.flower_count(),'Dawnbell','Plant and water a garden bed, then harvest after the next island day.','A soft coral bloom tended in the cottage garden.'],
       ['fruit',world.fruit_gathered(),world.fruit_count(),'Sunpear','Shake a tree with ripe golden fruit and collect the drop.','A golden fruit that regrows three island days after shaking.'],
+      ['fossil',world.fossils_gathered(),world.fossil_count(),'Spiral imprint fossil','Look for a dark ground mark and excavate with a shovel.','A curled imprint in coastal stone. Donate one to the island collection.'],
     ];
-    root.querySelector('#field-total').textContent=finds.filter(f=>f[1]>0).length+' / 3 kinds discovered';
+    root.querySelector('#field-total').textContent=finds.filter(f=>f[1]>0).length+' / 4 kinds discovered';
     for(const [id,count,held,name,hint,description]of finds){
       const prefix='#field-'+id;
       root.querySelector(prefix+'-name').textContent=count?name:'Unknown island find';
@@ -157,6 +158,7 @@ export async function start(root) {
       root.querySelector(prefix+'-count').textContent=count?'Collected: '+count+' · In pockets: '+held:'Not yet discovered';
       root.querySelector(prefix+'-art').toggleAttribute('hidden',!count);
     }
+    root.querySelector('#fossil-exhibit').textContent=world.fossil_donated()?'Island collection: on display':'Island collection: not donated';
     journal.showModal();flush();
   }
   journalButton.addEventListener('click',showJournal);
@@ -276,6 +278,7 @@ export async function start(root) {
   root.querySelector('#sell-fish').addEventListener('click',()=>sell('fish'));
   root.querySelector('#sell-moonstripe').addEventListener('click',()=>sell('moon'));
   root.querySelector('#sell-flower').addEventListener('click',()=>sell('flower'));
+  root.querySelector('#donate-fossil').addEventListener('click',()=>{if(paused||anyModal())return;const result=world.donate_fossil();message.textContent=['','Donated! Your fossil is now in the island collection.','Face the cottage drop-off counter.','You have no fossil to donate.','This fossil is already in the collection.','The donation ledger is full.'][result];if(result===1)persist();});
   root.querySelector('#sell-fossil').addEventListener('click',()=>sell('fossil'));
   root.querySelector('#sell-fruit').addEventListener('click',()=>sell('fruit'));
   craftButton.addEventListener('click',()=>{

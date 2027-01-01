@@ -1,5 +1,6 @@
 use driftwillow_desktop::clock::{Clock, Visual};
 use driftwillow_desktop::hud::Hud;
+use driftwillow_desktop::pocket::PocketPanel;
 use driftwillow_desktop::savefile::SaveSlot;
 use driftwillow_desktop::terrain_season;
 use driftwillow_desktop::{Mesh, Motion, View, actor_for};
@@ -503,6 +504,18 @@ async fn render_test() -> Result<()> {
     {
         return Err("HUD composition invariant failed".into());
     }
+    scene.update_hud(
+        &device,
+        Hud {
+            pocket: Some(PocketPanel::new(&world, 0)),
+            ..hud
+        },
+    );
+    scene.render(&device, &queue, &target_view, &world, View::Island);
+    let pockets = readback(&device, &queue, &target, size)?;
+    if pockets == overlay || pockets == paused_overlay {
+        return Err("Pocket panel did not render".into());
+    }
     let distinct = first
         .as_chunks::<4>()
         .0
@@ -519,7 +532,7 @@ async fn render_test() -> Result<()> {
         return Err("Offscreen island frames failed image invariants".into());
     }
     println!(
-        "Offscreen island verified: backend={:?}, device_type={:?}, {} opaque colors, repeat/camera/movement/night/HUD checks passed",
+        "Offscreen island verified: backend={:?}, device_type={:?}, {} opaque colors, repeat/camera/movement/night/HUD/pockets checks passed",
         adapter.get_info().backend,
         adapter.get_info().device_type,
         distinct
@@ -538,6 +551,7 @@ struct App {
     motion: Motion,
     view: View,
     paused: bool,
+    pocket: Option<usize>,
     next: Instant,
     error: Option<String>,
 }
@@ -589,6 +603,7 @@ impl ApplicationHandler for App {
             WindowEvent::Focused(false) => {
                 g.window.request_redraw();
                 self.paused = true;
+                self.pocket = None;
                 self.motion = Motion::default();
                 g.window.set_title("Driftwillow • Paused · Esc resumes");
                 if self.dirty {
@@ -605,6 +620,35 @@ impl ApplicationHandler for App {
                     return;
                 };
                 let pressed = key.state == ElementState::Pressed;
+                if let Some(cursor) = self.pocket {
+                    if !pressed || key.repeat {
+                        return;
+                    }
+                    let panel = PocketPanel::new(&self.world, cursor);
+                    match code {
+                        KeyCode::KeyI | KeyCode::Escape => {
+                            self.pocket = None;
+                            self.motion = Motion::default();
+                            self.next = Instant::now();
+                        }
+                        KeyCode::ArrowLeft => self.pocket = Some(panel.moved(-1)),
+                        KeyCode::ArrowRight => self.pocket = Some(panel.moved(1)),
+                        KeyCode::ArrowUp => self.pocket = Some(panel.moved(-5)),
+                        KeyCode::ArrowDown => self.pocket = Some(panel.moved(5)),
+                        KeyCode::Enter => {
+                            if PocketPanel::activate(&mut self.world, cursor) {
+                                self.dirty = true;
+                                self.close_armed = false;
+                            }
+                        }
+                        KeyCode::F5 | KeyCode::F12 => {}
+                        _ => return,
+                    }
+                    g.window.request_redraw();
+                    if !matches!(code, KeyCode::F5 | KeyCode::F12) {
+                        return;
+                    }
+                }
                 if self.paused
                     && !(matches!(code, KeyCode::Escape | KeyCode::F5 | KeyCode::F12)
                         && pressed
@@ -647,6 +691,18 @@ impl ApplicationHandler for App {
                             Err(e) => g.window.set_title(&format!("Draft export failed: {e}")),
                         }
                     }
+                    KeyCode::KeyI if pressed && !key.repeat => {
+                        self.pocket = Some(0);
+                        self.motion = Motion::default();
+                    }
+                    KeyCode::KeyQ if pressed && !key.repeat => {
+                        self.world.cycle_tool(-1);
+                        self.dirty = true;
+                    }
+                    KeyCode::KeyX if pressed && !key.repeat => {
+                        self.world.cycle_tool(1);
+                        self.dirty = true;
+                    }
                     KeyCode::KeyC if pressed && !key.repeat => {
                         self.view = self.view.next();
                         g.window.request_redraw();
@@ -661,6 +717,19 @@ impl ApplicationHandler for App {
                     }
                     KeyCode::KeyE if pressed && !key.repeat => {
                         let changed = match self.world.context_hint() {
+                            17..=19 => matches!(
+                                self.world.fish_action_at(self.civil),
+                                driftwillow_world::fishing::FishAction::Cast
+                                    | driftwillow_world::fishing::FishAction::Early
+                                    | driftwillow_world::fishing::FishAction::Landed
+                                    | driftwillow_world::fishing::FishAction::FullReleased
+                                    | driftwillow_world::fishing::FishAction::MoonstripeLanded
+                            ),
+                            25..=28 | 35..=37 | 46..=48 if self.world.shovel_equipped() => {
+                                self.world.dig_action() != 0
+                            }
+                            30 | 32 => matches!(self.world.catch_insect(), 1 | 4),
+                            49 => self.world.wood_action() == 1,
                             42 => self.world.rotate_bench(),
                             43 => self.world.stand_bench(),
                             53 => self.world.toggle_lantern() != 0,
@@ -689,7 +758,12 @@ impl ApplicationHandler for App {
                 if let Err(e) = g.draw(
                     &self.world,
                     self.view,
-                    Hud::new(&self.world, self.civil, self.view, self.paused, self.dirty),
+                    Hud {
+                        pocket: self
+                            .pocket
+                            .map(|cursor| PocketPanel::new(&self.world, cursor)),
+                        ..Hud::new(&self.world, self.civil, self.view, self.paused, self.dirty)
+                    },
                 ) {
                     self.error = Some(e.to_string());
                     event.exit();
@@ -729,13 +803,17 @@ impl ApplicationHandler for App {
                 }
             }
         }
-        if self.paused || !self.motion.active() {
+        if self.paused
+            || self.pocket.is_some()
+            || (!self.motion.active() && !matches!(self.world.fishing().status(), 1 | 2))
+        {
             event.set_control_flow(ControlFlow::WaitUntil(self.next_clock));
             return;
         }
         let now = Instant::now();
         let mut steps = 0;
         let fled = self.world.insect_fled_count();
+        let prior_fishing = self.world.fishing().status();
         while self.next <= now && steps < 6 {
             let (dx, dz, run) = self.motion.vector();
             self.world.step(dx, dz, run);
@@ -748,6 +826,9 @@ impl ApplicationHandler for App {
             self.next = now + STEP;
         }
         if steps > 0
+            && (self.motion.active()
+                || prior_fishing != self.world.fishing().status()
+                || fled != self.world.insect_fled_count())
             && let Some(g) = self.graphics.as_mut()
         {
             if self.world.insect_fled_count() != fled {
@@ -837,6 +918,7 @@ fn main() -> Result<()> {
         motion: Motion::default(),
         view: View::default(),
         paused: false,
+        pocket: None,
         next: Instant::now(),
         error: None,
     };

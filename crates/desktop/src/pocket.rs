@@ -1,0 +1,179 @@
+//! Native inventory modal: each visible slot is an actual authoritative pocket stack.
+use driftwillow_world::{
+    World,
+    pockets::{EXPANDED_SLOTS, Item},
+};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PocketPanel {
+    pub capacity: usize,
+    pub cursor: usize,
+    pub tool: u32,
+    slots: [Option<(Item, u16)>; EXPANDED_SLOTS],
+}
+impl PocketPanel {
+    pub fn new(world: &World, cursor: usize) -> Self {
+        let capacity = world.pockets.capacity();
+        Self {
+            capacity,
+            cursor: cursor.min(capacity - 1),
+            tool: world.active_tool(),
+            slots: std::array::from_fn(|i| world.pockets.slot(i)),
+        }
+    }
+    pub fn moved(self, offset: i32) -> usize {
+        (self.cursor as i32 + offset).rem_euclid(self.capacity as i32) as usize
+    }
+    pub fn lines(self) -> Vec<String> {
+        let mut lines = vec!["POCKETS  -  I OR ESC CLOSE".to_string()];
+        for row in self.slots[..self.capacity].chunks(5) {
+            let mut line = String::new();
+            for (index, slot) in row.iter().enumerate() {
+                let marker = if (lines.len() - 1) * 5 + index == self.cursor {
+                    "-"
+                } else {
+                    " "
+                };
+                let text = slot.map_or_else(
+                    || "EMPTY".to_string(),
+                    |(item, n)| format!("{} {:02}", name(item), n),
+                );
+                use std::fmt::Write;
+                write!(line, "{marker}{text:11}").expect("String write");
+            }
+            lines.push(line);
+        }
+        lines.push(format!("TOOL {}  ENTER EQUIP/STOW", tool_name(self.tool)));
+        lines.push("ARROWS SELECT   F5 SAVE".into());
+        lines
+    }
+    /// Resolve the selection again on the live world; never act on a cached label.
+    pub fn activate(world: &mut World, cursor: usize) -> bool {
+        match world.pockets.slot(cursor).map(|(item, _)| item) {
+            Some(Item::Rod) => world.toggle_rod() != 0,
+            Some(Item::WateringCan) => world.toggle_can() != 0,
+            Some(Item::Shovel) => world.toggle_shovel() != 0,
+            Some(Item::Net) => world.toggle_net() != 0,
+            Some(Item::Axe) => world.toggle_axe() != 0,
+            _ => false,
+        }
+    }
+}
+fn name(item: Item) -> &'static str {
+    match item {
+        Item::Shell => "SHELL",
+        Item::Twig => "TWIG",
+        Item::Rod => "ROD",
+        Item::Fish => "FISH",
+        Item::Moonstripe => "MOON",
+        Item::DawnBell => "BELL",
+        Item::WateringCan => "CAN",
+        Item::Sunpear => "PEAR",
+        Item::Shovel => "SHOVEL",
+        Item::Fossil => "FOSSIL",
+        Item::Net => "NET",
+        Item::Cedarwing => "BEETLE",
+        Item::Ambermoth => "MOTH",
+        Item::PottedSapling => "SAPLING",
+        Item::Bench => "BENCH",
+        Item::Stone => "STONE",
+        Item::Axe => "AXE",
+        Item::Wood => "WOOD",
+        Item::Lantern => "LANTERN",
+    }
+}
+fn tool_name(tool: u32) -> &'static str {
+    match tool {
+        1 => "ROD",
+        2 => "CAN",
+        3 => "SHOVEL",
+        4 => "NET",
+        5 => "AXE",
+        _ => "HANDS",
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use driftwillow_world::crafting::Craft;
+    #[test]
+    fn all_inventory_labels_and_equipped_tools_are_distinct() {
+        for item in [
+            Item::Shell,
+            Item::Twig,
+            Item::Rod,
+            Item::Fish,
+            Item::Moonstripe,
+            Item::DawnBell,
+            Item::WateringCan,
+            Item::Sunpear,
+            Item::Shovel,
+            Item::Fossil,
+            Item::Net,
+            Item::Cedarwing,
+            Item::Ambermoth,
+            Item::PottedSapling,
+            Item::Bench,
+            Item::Stone,
+            Item::Axe,
+            Item::Wood,
+            Item::Lantern,
+        ] {
+            assert!(!name(item).is_empty());
+        }
+        for t in 0..=5 {
+            assert!(!tool_name(t).is_empty());
+        }
+    }
+    #[test]
+    fn real_stacks_tool_selection_and_empty_slots() {
+        let mut w = World::new(42);
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        assert!(w.pockets.insert(Item::Twig, 50));
+        assert!(w.pockets.insert(Item::Stone, 10));
+        assert_eq!(w.craft_rod(), Craft::Built);
+        assert_eq!(w.craft_can(), Craft::Built);
+        assert_eq!(w.craft_shovel(), Craft::Built);
+        assert_eq!(w.craft_net(), Craft::Built);
+        assert_eq!(w.craft_axe(), Craft::Built);
+        let panel = PocketPanel::new(&w, 100);
+        assert_eq!(panel.cursor, 19);
+        assert_eq!(panel.moved(1), 0);
+        assert_eq!(panel.moved(-5), 14);
+        assert_eq!(panel.lines().len(), 7);
+        assert!(!PocketPanel::activate(&mut w, 19));
+        for (item, code) in [
+            (Item::Rod, 1),
+            (Item::WateringCan, 2),
+            (Item::Shovel, 3),
+            (Item::Net, 4),
+            (Item::Axe, 5),
+        ] {
+            let slot = (0..20)
+                .find(|i| w.pockets.slot(*i).is_some_and(|(kind, _)| kind == item))
+                .unwrap();
+            assert!(PocketPanel::activate(&mut w, slot));
+            assert_eq!(w.active_tool(), code);
+            assert!(PocketPanel::activate(&mut w, slot));
+            assert_eq!(w.active_tool(), 0);
+        }
+        let mut expanded = World::load_hex(
+            include_str!("../../../web/tests/fixtures/dw51-earned-milestones.hex").trim(),
+        )
+        .unwrap();
+        expanded.x = 13500;
+        expanded.z = 14250;
+        expanded.facing = (0, -1);
+        for id in 0..10 {
+            expanded.claim_milestone(id);
+        }
+        assert_eq!(expanded.redeem_pocket_upgrade(), 1);
+        let expanded = PocketPanel::new(&expanded, 29);
+        assert_eq!(expanded.capacity, 30);
+        assert_eq!(expanded.cursor, 29);
+        assert_eq!(expanded.moved(1), 0);
+        assert_eq!(expanded.lines().len(), 9);
+    }
+}

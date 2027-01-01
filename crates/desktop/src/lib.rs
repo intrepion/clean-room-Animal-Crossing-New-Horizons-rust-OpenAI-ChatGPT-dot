@@ -2,6 +2,7 @@
 use driftwillow_world::{Feature, Ground, World};
 pub mod clock;
 pub mod hud;
+pub mod pocket;
 pub mod savefile;
 pub const STRIDE: usize = 24;
 pub type Color = [f32; 3];

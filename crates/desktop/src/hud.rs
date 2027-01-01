@@ -1,5 +1,5 @@
 //! Small original bitmap lettering, rendered as opaque triangles without a font library.
-use super::{Mesh, View};
+use super::{Mesh, View, pocket::PocketPanel};
 use driftwillow_world::{World, calendar::CivilTime};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -12,6 +12,7 @@ pub struct Hud {
     pub view: View,
     pub paused: bool,
     pub dirty: bool,
+    pub pocket: Option<PocketPanel>,
 }
 impl Hud {
     pub fn new(world: &World, time: CivilTime, view: View, paused: bool, dirty: bool) -> Self {
@@ -24,6 +25,7 @@ impl Hud {
             view,
             paused,
             dirty,
+            pocket: None,
         }
     }
     pub fn lines(self) -> [String; 3] {
@@ -36,7 +38,13 @@ impl Hud {
             "PAUSED - ESC RESUME"
         } else {
             match self.hint {
-                1 | 3 | 11 | 23 => "F PICK UP",
+                1 | 3 | 11 | 23 | 47 | 50 => "F PICK UP",
+                17 => "E CAST",
+                18 => "WAIT FOR BITE",
+                19 => "E REEL NOW",
+                25..=28 | 35..=37 | 46 | 48 => "E DIG",
+                30 | 32 => "E CATCH",
+                49 => "E CHOP",
                 2 | 22 => "E SHAKE",
                 8..=10 | 20 => "E TEND",
                 42 => "E ROTATE BENCH",
@@ -54,16 +62,19 @@ impl Hud {
                 self.balance
             ),
             format!("POCKET {}/{}  {view}", self.pockets, self.capacity),
-            format!("{action}  {save}"),
+            format!("{action}  {save}  I POCKETS"),
         ]
     }
     /// Fit the three lines inside the viewport, including narrow resized windows.
     pub fn mesh(self, width: u32, height: u32) -> Mesh {
-        let lines = self.lines();
+        let lines = self
+            .pocket
+            .map_or_else(|| Vec::from(self.lines()), PocketPanel::lines);
         let columns = lines.iter().map(String::len).max().unwrap_or(0) as f32;
         let w = width.max(1) as f32;
         let h = height.max(1) as f32;
-        let scale = (w / (columns * 6. + 8.)).min(h / 35.).min(3.);
+        let panel_height = lines.len() as f32 * 10. + 5.;
+        let scale = (w / (columns * 6. + 8.)).min(h / panel_height).min(3.);
         let mut mesh = Mesh::default();
         let mut rect = |x: f32, y: f32, rw: f32, rh: f32, color| {
             let left = 2. * x / w - 1.;
@@ -84,7 +95,7 @@ impl Hud {
             0.,
             0.,
             (columns * 6. + 8.) * scale,
-            35. * scale,
+            panel_height * scale,
             [0.075, 0.13, 0.11],
         );
         for (line, text) in lines.iter().enumerate() {
@@ -178,9 +189,9 @@ mod tests {
         );
         h = Hud::new(&world, time, View::Island, false, false);
         assert_eq!(h.lines()[1], "POCKET 2/20  ISLAND");
-        for hint in [0, 1, 2, 8, 20, 42, 43, 53] {
+        for hint in [0, 1, 2, 8, 17, 18, 19, 20, 25, 30, 42, 43, 49, 53] {
             h.hint = hint;
-            assert!(h.lines()[2].ends_with("SAVED"));
+            assert!(h.lines()[2].ends_with("SAVED  I POCKETS"));
         }
         h.view = View::Vista;
         h.dirty = true;
@@ -188,7 +199,7 @@ mod tests {
         h.view = View::Overhead;
         h.paused = true;
         let lines = h.lines();
-        assert_eq!(lines[2], "PAUSED - ESC RESUME  UNSAVED");
+        assert_eq!(lines[2], "PAUSED - ESC RESUME  UNSAVED  I POCKETS");
         assert!(lines[1].ends_with("OVERHEAD"));
         for (w, t) in [(0, 0), (256, 192), (320, 720), (1280, 720)] {
             let m = h.mesh(w, t);
@@ -200,6 +211,15 @@ mod tests {
                 }
             }
             assert_eq!(m.bytes, h.mesh(w, t).bytes);
+            assert!(
+                Hud {
+                    pocket: Some(PocketPanel::new(&world, 0)),
+                    ..h
+                }
+                .mesh(w, t)
+                .count()
+                    > 6
+            );
         }
     }
 }

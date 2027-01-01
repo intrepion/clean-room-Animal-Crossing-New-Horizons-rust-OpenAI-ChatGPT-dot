@@ -44,6 +44,9 @@ impl World {
                 }
             };
         }
+        if self.can_kick_hole() {
+            return 29;
+        }
         match self.interact() {
             Action::Nothing => 0,
             Action::LooseShell | Action::LooseTwig => 1,

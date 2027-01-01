@@ -314,3 +314,8 @@ WASM size: 20130 bytes
 
 - Donate a first spiral imprint fossil at the cottage counter to the island's permanent collection. Donation consumes the specimen, yields no currency, and cannot be repeated for an already exhibited kind; duplicates can still be sold. The fourth original illustrated field guide entry shows lifetime discoveries, pockets, and exhibition status.
 - DW22 adds a one-byte donation flag with strict joint sales/donation provenance. Real DW21 unspent-fossil snapshots migrate and donate once. 110 Rust, 26 Node, and 61 browser checks per path passed; world 3,930/3,930 lines and 868/868 branches; WASM 995/995 and 54/54.
+
+## v0.55.0 — fill holes without a shovel
+
+- Empty hands can kick soil into the facing hole with the normal interact control. No remote filling or indoor mutations; the same shared footprint and ground checks apply. Stowing the shovel exposes the correct contextual action instead of an empty interaction.
+- 111 Rust, 26 Node, and 62 browser checks per path passed. Actual movement hits a hole boundary, then crosses the filled tile. Browser verifies shovel dig, stow, kick, and reload. Both Rust components retain 100% line/branch coverage (world 3,977/3,977 and 876/876; WASM 1,003/1,003 and 54/54).

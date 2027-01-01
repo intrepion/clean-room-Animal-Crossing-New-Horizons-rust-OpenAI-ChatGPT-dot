@@ -255,6 +255,10 @@ pub extern "C" fn hole_at(x: i32, z: i32) -> u32 {
     WORLD.with(|w| u32::from(w.borrow().hole_at(x, z)))
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn kick_hole() -> u32 {
+    WORLD.with(|w| u32::from(w.borrow_mut().kick_hole()))
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn dig_action() -> u32 {
     WORLD.with(|w| w.borrow_mut().dig_action())
 }
@@ -1020,5 +1024,9 @@ mod tests {
         assert_eq!(fossil_donated(), 0);
         assert_eq!(donate_fossil(), 2);
         assert_eq!(hole_at(16, 15), 0);
+        assert_eq!(dig_action(), 1);
+        assert_eq!(toggle_shovel(), 2);
+        assert_eq!(kick_hole(), 1);
+        assert_eq!(kick_hole(), 0);
     }
 }

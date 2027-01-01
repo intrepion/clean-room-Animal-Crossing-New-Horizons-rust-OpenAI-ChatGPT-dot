@@ -784,3 +784,13 @@ test('first fossil can be donated without coins, persists in the field guide, an
  await expect(page.locator('#field-fossil-name')).toHaveText('Spiral imprint fossil');await expect(page.locator('#field-fossil-art')).toBeVisible();
  await expect(page.locator('#field-fossil-count')).toHaveText('Collected: 1 · In pockets: 0');await expect(page.locator('#fossil-exhibit')).toHaveText('Island collection: on display');
 });
+
+test('stowing the shovel lets the explorer kick soil into a blocking hole',async({page})=>{
+ const save=await atDigSite();
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.setFixedTime(new Date(2027,0,1,12,0));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('g');await page.keyboard.press('e');await expect(page.locator('#context-hint')).toContainText('Fill hole');
+ await page.keyboard.press('g');await expect(page.locator('#context-hint')).toContainText('Kick soil into hole');
+ await page.keyboard.press('e');await expect(page.locator('#message')).toHaveText('Kicked soil back into the hole.');
+ await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('g');await expect(page.locator('#context-hint')).toContainText('Dig a hole');
+});

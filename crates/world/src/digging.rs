@@ -38,6 +38,24 @@ impl World {
         }
         Some((z * SIZE + x) as usize)
     }
+    fn kick_target(&self) -> Option<usize> {
+        if self.room().is_some() || self.active_tool() != 0 {
+            return None;
+        }
+        let i = self.dig_index()?;
+        self.holes[i].then_some(i)
+    }
+    pub fn can_kick_hole(&self) -> bool {
+        self.kick_target().is_some()
+    }
+    /// Empty hands can kick soil back into a facing hole without a shovel.
+    pub fn kick_hole(&mut self) -> bool {
+        let Some(i) = self.kick_target() else {
+            return false;
+        };
+        self.holes[i] = false;
+        true
+    }
     pub fn fossils_gathered(&self) -> u32 {
         self.fossils_gathered
     }
@@ -205,6 +223,37 @@ mod tests {
         assert_eq!(w.balance(), 250);
         assert_eq!(w.sell_fossil(), crate::economy::Sale::Empty);
         assert_eq!(World::load(&w.save()).unwrap().balance(), 250);
+    }
+    #[test]
+    fn empty_hands_fill_only_the_facing_hole_and_restore_passage() {
+        let mut w = with_shovel();
+        w.refresh_day(day(1));
+        assert!(!w.kick_hole());
+        w.x = 16500;
+        w.z = 16500;
+        w.facing = (0, -1);
+        assert!(!w.can_kick_hole());
+        w.toggle_shovel();
+        assert_eq!(w.dig_action(), 1);
+        assert!(!w.kick_hole());
+        w.toggle_shovel();
+        assert!(w.can_kick_hole());
+        assert_eq!(w.context_hint(), 29);
+        for _ in 0..20 {
+            w.step(0, -100, true);
+        }
+        assert!(w.z >= 16180); // actual footprint cannot enter a hole
+        assert!(w.kick_hole());
+        assert!(!w.kick_hole());
+        for _ in 0..10 {
+            w.step(0, -100, true);
+        }
+        assert!(w.z < 16000);
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        assert!(w.enter_cottage());
+        assert!(!w.kick_hole());
     }
     #[test]
     fn invalid_targets_never_mutate() {

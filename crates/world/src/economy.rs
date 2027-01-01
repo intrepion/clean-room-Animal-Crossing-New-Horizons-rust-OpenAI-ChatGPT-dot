@@ -18,7 +18,10 @@ impl World {
         if self.interact() != Action::House {
             return Sale::NotAtCounter;
         }
-        if self.sold_shells >= self.shells_gathered && self.pockets.count() > 0 {
+        if u64::from(self.sold_shells) + u64::from(self.gifted_shells)
+            >= u64::from(self.shells_gathered)
+            && self.pockets.count() > 0
+        {
             return Sale::LedgerFull;
         }
         if !self.pockets.remove_shell() {

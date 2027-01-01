@@ -157,3 +157,10 @@ WASM size: 20130 bytes
 - First daily greeting to Alder earns one bounded friendship point; repeated conversations earn none, and the following 05:00 gameplay day unlocks another point. The monotonic day watermark prevents duplicate points after a clock rollback. Dialog displays the relationship and greeting result.
 - DW08 persists relationship score and greeting date, validates their consistency, and migrates old saves. Browser verifies greeting, reload, next-day award, and attempted backward-clock repeat.
 - 49 Rust, 17 Node, and 25 browser checks per root/Pages; both Rust components maintain 100% line and branch coverage.
+
+## v0.27.0 — daily resident gift transaction (27/1024)
+
+- An explicit shell gift during conversation adds up to two friendship points once per gameplay day; repeats, missing items, remote interaction, and maximum friendship do not consume items. The independent lifetime shell ledger records gifts separately from sales, keeping coins unchanged. Original resident response acknowledges the choice.
+- DW09 records validated gift count/day, prevents gift and sale totals exceeding gathered shells, and restores remaining pockets. Legacy snapshots migrate without inventing gifts.
+- 51 Rust, 17 Node, and 26 browser checks per root/Pages; both Rust components 100% line and branch coverage. Browser obtains a real shell, gives it to Alder, rejects a repeated gift, and reloads with the exact new relationship and unchanged coin balance.
+- Next: build a second original creature, broaden resident activity and interior interactions, and improve the environment and true 3D presentation.

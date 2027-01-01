@@ -1,7 +1,8 @@
 //! Fixed-size, versioned local snapshots, independent of platform storage.
 use super::{Feature, SIZE, TILE, World};
 
-const HEADER: [u8; 4] = *b"DW08";
+const HEADER: [u8; 4] = *b"DW09";
+const V8: [u8; 4] = *b"DW08";
 const V7: [u8; 4] = *b"DW07";
 const V6: [u8; 4] = *b"DW06";
 const V5: [u8; 4] = *b"DW05";
@@ -16,7 +17,8 @@ pub const V4_LEN: usize = V3_LEN + 2;
 pub const V5_LEN: usize = V4_LEN + 4;
 pub const V6_LEN: usize = V5_LEN + 6;
 pub const V7_LEN: usize = V6_LEN + 10;
-pub const SAVE_LEN: usize = V7_LEN + 6;
+pub const V8_LEN: usize = V7_LEN + 6;
+pub const SAVE_LEN: usize = V8_LEN + 8;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {
     Length,
@@ -31,6 +33,7 @@ pub enum SaveError {
     Trade,
     Daily,
     Resident,
+    Gift,
 }
 fn checksum(bytes: &[u8]) -> u32 {
     bytes.iter().fold(2166136261u32, |h, &b| {
@@ -63,6 +66,8 @@ impl World {
             .copy_from_slice(&((self.sold_shells >> 16) as u16).to_le_bytes());
         out[V7_LEN - 4..V7_LEN - 2].copy_from_slice(&self.alder_friendship.to_le_bytes());
         out[V7_LEN - 2..V7_LEN + 2].copy_from_slice(&self.alder_chat_day.to_le_bytes());
+        out[V8_LEN - 4..V8_LEN].copy_from_slice(&self.alder_gift_day.to_le_bytes());
+        out[V8_LEN..V8_LEN + 4].copy_from_slice(&self.gifted_shells.to_le_bytes());
         let hash = checksum(&out[..SAVE_LEN - 4]);
         out[SAVE_LEN - 4..].copy_from_slice(&hash.to_le_bytes());
         out
@@ -70,6 +75,7 @@ impl World {
     pub fn load(bytes: &[u8]) -> Result<Self, SaveError> {
         let len = bytes.len();
         if len != SAVE_LEN
+            && len != V8_LEN
             && len != V7_LEN
             && len != V6_LEN
             && len != V5_LEN
@@ -86,6 +92,7 @@ impl World {
             || (len == V5_LEN && bytes[..4] != V5)
             || (len == V6_LEN && bytes[..4] != V6)
             || (len == V7_LEN && bytes[..4] != V7)
+            || (len == V8_LEN && bytes[..4] != V8)
             || (len == SAVE_LEN && bytes[..4] != HEADER)
         {
             return Err(SaveError::Version);
@@ -137,7 +144,7 @@ impl World {
                 bytes[V6_LEN + 4..V6_LEN + 6].try_into().unwrap(),
             )) << 16;
         }
-        if len == SAVE_LEN {
+        if len >= V8_LEN {
             w.alder_friendship =
                 u16::from_le_bytes(bytes[V7_LEN - 4..V7_LEN - 2].try_into().unwrap());
             w.alder_chat_day = at(V7_LEN - 2);
@@ -147,6 +154,16 @@ impl World {
                 || (w.alder_friendship == 0) != (w.alder_chat_day == 0)
             {
                 return Err(SaveError::Resident);
+            }
+        }
+        if len == SAVE_LEN {
+            w.alder_gift_day = at(V8_LEN - 4);
+            w.gifted_shells = at(V8_LEN);
+            if !super::calendar::CivilTime::valid_day_key(w.alder_gift_day)
+                || w.alder_gift_day > w.alder_chat_day
+                || (w.gifted_shells == 0) != (w.alder_gift_day == 0)
+            {
+                return Err(SaveError::Gift);
             }
         }
         if u64::from(w.sold_fish) + u64::from(fish) > u64::from(catches) {
@@ -194,9 +211,14 @@ impl World {
         if w.shells_gathered < u32::from(shells) {
             return Err(SaveError::Daily);
         }
+        if u64::from(w.gifted_shells) > u64::from(w.shells_gathered)
+            || u64::from(w.sold_shells) + u64::from(w.gifted_shells) > u64::from(w.shells_gathered)
+        {
+            return Err(SaveError::Trade);
+        }
         shells = u16::try_from(
             w.shells_gathered
-                .checked_sub(w.sold_shells)
+                .checked_sub(w.sold_shells + w.gifted_shells)
                 .ok_or(SaveError::Trade)?,
         )
         .map_err(|_| SaveError::Trade)?;
@@ -450,6 +472,39 @@ mod tests {
             b[V7_LEN - 2..V7_LEN + 2].copy_from_slice(&u32::to_le_bytes(day));
             resign(&mut b);
             assert_eq!(World::load(&b), Err(SaveError::Resident));
+        }
+    }
+    #[test]
+    fn gift_migration_and_invalid_history() {
+        let w = World::new(42);
+        let mut old = w.save()[..V8_LEN].to_vec();
+        old[..4].copy_from_slice(&V8);
+        resign(&mut old);
+        assert_eq!(World::load(&old), Ok(w.clone()));
+        old[0] = 0;
+        resign(&mut old);
+        assert_eq!(World::load(&old), Err(SaveError::Version));
+        let mut b = w.save();
+        b[V8_LEN] = 1;
+        resign(&mut b);
+        assert_eq!(World::load(&b), Err(SaveError::Gift));
+        let mut w = World::new(42);
+        w.refresh_day(super::super::calendar::CivilTime::new(2027, 1, 1, 5, 0).unwrap());
+        w.x = 18500;
+        w.z = 15250;
+        w.facing = (0, -1);
+        w.greet_alder();
+        for (d, n, e) in [
+            (20270230, 1, SaveError::Gift),
+            (20270102, 1, SaveError::Gift),
+            (20270101, 0, SaveError::Gift),
+            (20270101, 1, SaveError::Trade),
+        ] {
+            let mut b = w.save();
+            b[V8_LEN - 4..V8_LEN].copy_from_slice(&u32::to_le_bytes(d));
+            b[V8_LEN..V8_LEN + 4].copy_from_slice(&u32::to_le_bytes(n));
+            resign(&mut b);
+            assert_eq!(World::load(&b), Err(e));
         }
     }
 }

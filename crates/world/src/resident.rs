@@ -24,6 +24,32 @@ impl World {
         self.alder_friendship += 1;
         1
     }
+    /// One consensual shell gift after greeting, per gameplay day.
+    /// 1=accepted, 2=already donated, 3=none, 4=not greeting/nearby, 5=max friendship.
+    pub fn gift_alder_shell(&mut self) -> u32 {
+        if self.interact() != Action::Resident
+            || self.daily_key == 0
+            || self.alder_chat_day != self.daily_key
+        {
+            return 4;
+        }
+        if self.alder_gift_day == self.daily_key {
+            return 2;
+        }
+        if self.alder_friendship == 100 {
+            return 5;
+        }
+        if u64::from(self.sold_shells) + u64::from(self.gifted_shells)
+            >= u64::from(self.shells_gathered)
+            || !self.pockets.remove_shell()
+        {
+            return 3;
+        }
+        self.gifted_shells += 1;
+        self.alder_gift_day = self.daily_key;
+        self.alder_friendship = (self.alder_friendship + 2).min(100);
+        1
+    }
     /// 0 is unavailable (not facing the resident); 1–6 select original dialogue.
     pub fn resident_line(&self, time: CivilTime) -> u32 {
         if self.interact() != Action::Resident {
@@ -92,5 +118,42 @@ mod tests {
         w.refresh_day(t(3, 5));
         assert_eq!(w.greet_alder(), 3);
         assert_eq!(w.alder_friendship(), 100);
+    }
+    #[test]
+    fn explicit_daily_gift_consumes_shell_preserves_coins() {
+        let mut w = World::new(42);
+        assert_eq!(w.gift_alder_shell(), 4);
+        let t = |d| CivilTime::new(2027, 1, d, 5, 0).unwrap();
+        w.x = 18500;
+        w.z = 15250;
+        w.facing = (0, -1);
+        assert_eq!(w.gift_alder_shell(), 4);
+        w.refresh_day(t(1));
+        assert_eq!(w.gift_alder_shell(), 4);
+        w.greet_alder();
+        assert_eq!(w.gift_alder_shell(), 3);
+        let (x, z) = (0..crate::SIZE)
+            .flat_map(|x| (0..crate::SIZE).map(move |z| (x, z)))
+            .find(|&(x, z)| w.cell(x, z).feature == crate::Feature::Shell)
+            .unwrap();
+        w.x = x * 1000 + 500;
+        w.z = z * 1000 + 500;
+        w.pickup();
+        w.x = 18500;
+        w.z = 15250;
+        w.facing = (0, -1);
+        assert_eq!(w.gift_alder_shell(), 1);
+        assert_eq!(w.alder_friendship(), 3);
+        assert_eq!(w.pockets.count(), 0);
+        assert_eq!(w.balance(), 0);
+        assert_eq!(w.gift_alder_shell(), 2);
+        assert_eq!(World::load(&w.save()), Ok(w.clone()));
+        w.refresh_day(t(2));
+        w.greet_alder();
+        w.alder_friendship = 100;
+        assert_eq!(w.gift_alder_shell(), 5);
+        w.alder_friendship = 4;
+        w.shells_gathered += 1;
+        assert_eq!(w.gift_alder_shell(), 3);
     }
 }

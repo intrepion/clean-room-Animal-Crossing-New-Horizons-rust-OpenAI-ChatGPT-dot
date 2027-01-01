@@ -108,10 +108,16 @@ export async function start(root) {
   const anyModal=()=>pockets.open||journal.open||backup.open||conversation.open;
   function closeConversation(){clearInput();previous=performance.now();conversation.close();if(!paused)root.querySelector('#action').focus();}
   conversation.querySelector('button').addEventListener('click',closeConversation);
+  root.querySelector('#gift-alder').addEventListener('click',()=>{
+    const result=world.gift_alder_shell();
+    root.querySelector('#gift-feedback').textContent=['','Alder: Thank you! I’ll put this on my windowsill.','Alder: One gift is plenty for today.','You have no shell to give.','Say hello to Alder first.','Alder: Your company is enough.'][result];
+    root.querySelector('#resident-friendship').textContent='Friendship: '+world.alder_friendship()+' / 100';
+    if(result===1){shells.textContent=String(world.shells());persist();}
+  });
   function talk(){
     const line=world.resident_line();if(!line)return;
     clearInput();root.querySelector('#resident-dialogue').textContent=ALDER_LINES[line];
-    const result=world.greet_alder();
+    const result=world.greet_alder();root.querySelector('#gift-feedback').textContent='';
     root.querySelector('#resident-friendship').textContent='Friendship: '+world.alder_friendship()+' / 100';
     root.querySelector('#resident-greeting').textContent=result===1?'First hello today: +1 friendship.':result===2?'You have already greeted Alder today.':result===3?'Your friendship is at its current maximum.':'Say hello as the island day begins.';
     if(result===1||result===3)persist();conversation.showModal();

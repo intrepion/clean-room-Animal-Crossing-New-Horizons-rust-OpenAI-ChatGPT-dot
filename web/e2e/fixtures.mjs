@@ -66,3 +66,9 @@ export async function atAlder(){
  const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
  w.reset(42);walkTo(w,18,15);w.step(0,-100,0);if(w.interact()!==6)throw Error('resident not reachable');return encodeSnapshot(w);
 }
+export async function atAlderWithShell(){
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ if(!restoreSnapshot(w,await islandAtShell())||w.pickup()!==1)throw Error('resident gift fixture missing shell');
+ walkTo(w,18,15);w.step(0,-100,0);if(w.interact()!==6)throw Error('resident gift fixture unreachable');
+ return encodeSnapshot(w);
+}

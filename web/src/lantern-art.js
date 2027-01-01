@@ -7,3 +7,9 @@ export const lanternParts=Object.freeze([
  [0,1.36,0,.43,.09,.43,'#526b62'],
  [0,1.45,0,.26,.09,.26,'#526b62']
 ].map(Object.freeze));
+
+// One bounded source; coordinates are identical to the persistent furniture tile.
+export function lanternLight(world,phase){
+ const index=world.lantern_location()-2;
+ return world.lantern_lit()&&index>=0?[index%32+.5,Math.floor(index/32)+.5,[.85,.28,.12,.65][phase]??.12]:[0,0,0];
+}

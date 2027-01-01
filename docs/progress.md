@@ -499,3 +499,8 @@ WASM size: 20130 bytes
 
 - Three harvested wood pieces and one stone now make an original coastal lantern at the workbench. It occupies one pocket slot, can be placed on clear grass, appears in both renderers and the atlas, and can be picked up without duplication or payment. Placement respects player clearance, paths, other furniture, and the cottage approach.
 - DW50 adds compact persistent furnishing location and material accounting; genuine DW49 wood sale history migrates. All 190 Rust, 55 Node, and 112 browser checks per path passed; world coverage 8,770/8,770 lines, 1,966/1,966 branches; WASM 1,721/1,721 and 118/118.
+
+## v0.92.0 — interactive coastal lantern lighting
+
+- Switch the placed lantern on or off with the normal interaction control. An original warm glow responds to island time in both renderers; WebGL uses a bounded light uniform, so switching does not upload terrain geometry again. Picking up furniture switches it off.
+- DW51 preserves the light state and rejects impossible illuminated pocket items; genuine DW50 placed lantern migrates unlit. All 191 Rust, 56 Node, and 113 browser checks per path passed; world coverage 8,814/8,814 lines, 1,980/1,980 branches; WASM 1,735/1,735 and 120/120.

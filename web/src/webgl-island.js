@@ -1,4 +1,5 @@
 // Depth-tested, GPU rasterized rolling-island preview; no third-party engine.
+import {lanternLight} from './lantern-art.js';
 import {benchSeat} from './bench-art.js';
 import {buildIslandMesh,buildExplorerMesh,buildFishingMesh,rgb} from './scene-3d.js';
 import {viewUnit} from './camera.js';
@@ -39,6 +40,7 @@ uniform vec3 fogColor;
 uniform float haze;
 uniform vec2 viewport;
 uniform int weather;
+uniform vec3 lantern;
 out vec4 outColor;
 void main(){
  vec3 color=vColor;
@@ -48,6 +50,8 @@ void main(){
    color+=vec3(.025,.055,.052)*smoothstep(.75,.99,ripple);
  }
  color=mix(color*ambient,fogColor,vHaze*haze);
+ float localLight=(1.0-smoothstep(.12,2.0,length(vWorld-vec3(lantern.x,1.2,lantern.y))))*lantern.z;
+ color=mix(color,vec3(1.0,.78,.38),localLight*.65);
  // Weather is deliberately stationary while idle, matching the original canvas.
  if(weather>=2){
    vec2 pixel=gl_FragCoord.xy/max(viewport.y,1.0)*64.0;
@@ -73,7 +77,7 @@ export function createIslandRenderer(canvas){
  const program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);
  gl.deleteShader(vs);gl.deleteShader(fs);
  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
- const locations=Object.fromEntries(['camera','scale','pitch','distance','offset','heading','ambient','stride','fogColor','haze','viewport','weather'].map(s=>[s,gl.getUniformLocation(program,s)]));
+ const locations=Object.fromEntries(['camera','scale','pitch','distance','offset','heading','ambient','stride','fogColor','haze','viewport','weather','lantern'].map(s=>[s,gl.getUniformLocation(program,s)]));
  const terrain=gl.createBuffer(),explorer=gl.createBuffer(),fishing=gl.createBuffer(),vao=gl.createVertexArray();
  let characterCount=0,actorKey=-1,actorUploads=0,castKey='',castCount=0;
  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.bindVertexArray(vao);gl.enableVertexAttribArray(0);gl.enableVertexAttribArray(1);
@@ -98,7 +102,7 @@ export function createIslandRenderer(canvas){
    const unit=viewUnit(width,height)*view.zoom,pitch=view.pitch*Math.PI/180;
    gl.uniform2f(locations.camera,cx,cz);gl.uniform2f(locations.scale,2*unit*view.distance/width,2*unit*view.distance/height);
    gl.uniform2f(locations.pitch,Math.sin(pitch),Math.cos(pitch));gl.uniform1f(locations.distance,view.distance);gl.uniform1f(locations.ambient,atmosphere.ambient);
-   gl.uniform3f(locations.fogColor,...atmosphere.fog);gl.uniform1f(locations.haze,atmosphere.haze);gl.uniform2f(locations.viewport,w,h);gl.uniform1i(locations.weather,weather);canvas.dataset.weather=String(weather);canvas.dataset.ambient=String(atmosphere.ambient);
+   gl.uniform3f(locations.fogColor,...atmosphere.fog);gl.uniform1f(locations.haze,atmosphere.haze);gl.uniform2f(locations.viewport,w,h);gl.uniform1i(locations.weather,weather);const lamp=lanternLight(world,phase);gl.uniform3f(locations.lantern,...lamp);canvas.dataset.lanternLight=String(lamp[2]);canvas.dataset.weather=String(weather);canvas.dataset.ambient=String(atmosphere.ambient);
    drawBuffer(terrain,count,0,0,0,0,1);if(seated){const [x,z,fx,fz]=benchSeat(world);drawBuffer(explorer,characterCount,x,.22,z,fx,fz,0);}else drawBuffer(explorer,characterCount,world.x()/1000,0,world.z()/1000,world.facing_x(),world.facing_z(),Math.sin(phaseStride));canvas.dataset.seated=String(seated);
    if(castCount)drawBuffer(fishing,castCount,0,0,0,0,1);
    canvas.dataset.renderer='webgl2';canvas.dataset.drawCalls=castCount?'3':'2';

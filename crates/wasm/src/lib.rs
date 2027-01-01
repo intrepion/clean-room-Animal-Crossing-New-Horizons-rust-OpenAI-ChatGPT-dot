@@ -638,6 +638,14 @@ pub extern "C" fn rotate_bench() -> u32 {
     WORLD.with(|w| u32::from(w.borrow_mut().rotate_bench()))
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn lantern_lit() -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().lantern_lit()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn toggle_lantern() -> u32 {
+    WORLD.with(|w| w.borrow_mut().toggle_lantern())
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn lantern_location() -> u32 {
     WORLD.with(|w| u32::from(w.borrow().lantern_location()))
 }
@@ -823,7 +831,7 @@ use driftwillow_world::save::{
     V12_LEN, V13_LEN, V14_LEN, V15_LEN, V16_LEN, V17_LEN, V18_LEN, V19_LEN, V20_LEN, V21_LEN,
     V22_LEN, V23_LEN, V24_LEN, V25_LEN, V26_LEN, V27_LEN, V28_LEN, V29_LEN, V30_LEN, V31_LEN,
     V32_LEN, V33_LEN, V34_LEN, V35_LEN, V36_LEN, V37_LEN, V38_LEN, V39_LEN, V40_LEN, V41_LEN,
-    V42_LEN, V43_LEN, V44_LEN, V45_LEN, V46_LEN, V47_LEN, V48_LEN, V49_LEN,
+    V42_LEN, V43_LEN, V44_LEN, V45_LEN, V46_LEN, V47_LEN, V48_LEN, V49_LEN, V50_LEN,
 };
 thread_local! { static SNAPSHOT: RefCell<[u8; SAVE_LEN]> = const { RefCell::new([0; SAVE_LEN]) }; static SNAPSHOT_LEN: std::cell::Cell<usize> = const { std::cell::Cell::new(SAVE_LEN) }; }
 #[unsafe(no_mangle)]
@@ -848,6 +856,7 @@ pub extern "C" fn save_byte(index: u32) -> i32 {
 pub extern "C" fn restore_prepare(len: u32) -> u32 {
     let n = len as usize;
     if n != SAVE_LEN
+        && n != V50_LEN
         && n != V49_LEN
         && n != V48_LEN
         && n != V47_LEN
@@ -1115,6 +1124,7 @@ mod tests {
         assert_eq!(restore_prepare(V47_LEN as u32), 1);
         assert_eq!(restore_prepare(V48_LEN as u32), 1);
         assert_eq!(restore_prepare(V49_LEN as u32), 1);
+        assert_eq!(restore_prepare(V50_LEN as u32), 1);
         assert_eq!(moonstripe_count(), 0);
         assert_eq!(moonstripe_caught(), 0);
         assert_eq!(sell_moonstripe(), 3);
@@ -1281,7 +1291,11 @@ mod tests {
             w.facing = (0, -1);
         });
         assert_eq!(place_lantern(), 1);
+        assert_eq!(lantern_lit(), 0);
+        assert_eq!(toggle_lantern(), 1);
+        assert_eq!(lantern_lit(), 1);
         assert_eq!(pickup(), 9);
+        assert_eq!(lantern_lit(), 0);
     }
     #[test]
     fn fishing_bridge() {

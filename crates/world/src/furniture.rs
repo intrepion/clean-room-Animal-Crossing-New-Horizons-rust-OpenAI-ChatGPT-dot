@@ -5,6 +5,17 @@ pub const LANTERN_WOOD: u16 = 3;
 pub const LANTERN_STONE: u16 = 1;
 use super::crafting::Craft;
 impl World {
+    pub fn lantern_lit(&self) -> bool {
+        self.lantern_lit
+    }
+    /// 0 unavailable, 1 switched on, 2 switched off.
+    pub fn toggle_lantern(&mut self) -> u32 {
+        if self.context_hint() != 53 {
+            return 0;
+        }
+        self.lantern_lit = !self.lantern_lit;
+        if self.lantern_lit { 1 } else { 2 }
+    }
     pub fn lantern_location(&self) -> u16 {
         self.lantern_location
     }
@@ -72,6 +83,7 @@ impl World {
             return Some(Pickup::Full);
         }
         self.lantern_location = 1;
+        self.lantern_lit = false;
         Some(Pickup::CollectedLantern)
     }
 
@@ -386,6 +398,13 @@ mod lantern_tests {
         assert!(!w.lantern_at(-1, 15));
         assert!(!w.lantern_at(16, 32));
         assert_eq!(w.context_hint(), 53);
+        assert!(!w.lantern_lit());
+        assert_eq!(w.toggle_lantern(), 1);
+        assert!(w.lantern_lit());
+        assert_eq!(World::load(&w.save()).unwrap(), w);
+        assert_eq!(w.toggle_lantern(), 2);
+        assert_eq!(w.toggle_lantern(), 1);
+
         assert_eq!(w.place_lantern(), 2);
         assert_eq!(World::load(&w.save()).unwrap(), w);
         assert!(w.pockets.insert_shells(160));
@@ -394,6 +413,8 @@ mod lantern_tests {
             w.pockets.remove_shell();
         }
         assert_eq!(w.pickup(), Pickup::CollectedLantern);
+        assert!(!w.lantern_lit());
+        assert_eq!(w.toggle_lantern(), 0);
         assert_eq!(w.pockets.slot(4), Some((Item::Lantern, 1)));
         assert_eq!(World::load(&w.save()).unwrap(), w);
     }

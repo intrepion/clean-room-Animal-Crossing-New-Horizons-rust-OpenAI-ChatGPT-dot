@@ -15,8 +15,13 @@ final class IslandModel:ObservableObject {
     @Published var choices:[NativeMenuChoice]=[]
     @Published var neighborMenu:NativeNeighborMenu?
     @Published var chestMenu:NativeChestMenu?
+    @Published var backupMenu=false
+    @Published var backupReview:NativeImportReview?
+    @Published var showingImportReview=false
+    private var backupCounter:UInt64=0
+    private var backupRequest:UInt64?
     @Published var hud="Coins 0 • Pockets 0/20"
-    private var modal:Bool{showPockets || utility != nil}
+    private var modal:Bool{showPockets || utility != nil || backupMenu || showingImportReview}
 
     private(set) var island=IslandSession(seed:42)
     private var damagedSave=false
@@ -39,30 +44,83 @@ final class IslandModel:ObservableObject {
         let root=FileManager.default.urls(for:.applicationSupportDirectory,in:.userDomainMask).first
         return root?.appendingPathComponent("Driftwillow/island.hex")
     }
+    private var recoveryURL:URL?{saveURL?.deletingLastPathComponent().appendingPathComponent("previous-island.hex")}
     weak var renderer:IslandMetalRenderer?
     init(){
         if let file=saveURL,FileManager.default.fileExists(atPath:file.path){
-            guard let attributes=try? FileManager.default.attributesOfItem(atPath:file.path),
-                  let size=attributes[.size] as? NSNumber,size.uint64Value<=8192,
-                  let bytes=try? Data(contentsOf:file), island?.restore(bytes)==true else{
+            guard let bytes=NativeBackup.read(file),island?.restore(bytes)==true else{
                 damagedSave=true;status="Existing save unreadable; retained.";return
             }
         }
         _=island?.resetDriver()
         _=island?.controls(mask:0)
     }
-    func save(){
-        guard !damagedSave,let url=saveURL,let data=island?.snapshot() else{return}
+    private func writeAtomic(_ data:Data,to url:URL)->Bool{
+        guard (1...NativeBackup.limit).contains(data.count) else{return false}
         do {
             try FileManager.default.createDirectory(at:url.deletingLastPathComponent(),withIntermediateDirectories:true)
             try data.write(to:url,options:.atomic)
-        } catch {status="Save failed; earlier island retained."}
+            return NativeBackup.read(url)==data
+        }catch{return false}
+    }
+    func save(){
+        guard !damagedSave,let url=saveURL,let data=island?.snapshot() else{return}
+        if !writeAtomic(data,to:url){status="Save failed; earlier island retained."}
+    }
+    func openBackup(){
+        guard !modal else{return}
+        resetInput();backupMenu=true
+    }
+    func prepareExport()->Data?{
+        backupMenu=false;paused=true;acceptNeutral()
+        return island?.snapshot()
+    }
+    func beginBackupImport()->UInt64{
+        backupCounter &+= 1
+        let token=backupCounter
+        backupRequest=token;backupMenu=false;paused=true;acceptNeutral()
+        return token
+    }
+    func cancelBackup(_ token:UInt64){
+        if backupRequest==token{backupRequest=nil;backupReview=nil;showingImportReview=false;status="Backup canceled. Island unchanged."}
+    }
+    func reviewRecovery(){
+        let token=beginBackupImport()
+        let bytes=recoveryURL.flatMap(NativeBackup.read)
+        reviewBackup(bytes,token:token)
+    }
+    func reviewBackup(_ bytes:Data?,token:UInt64){
+        guard backupRequest==token else{return}
+        guard !damagedSave else{
+            cancelBackup(token);status="Existing damaged save preserved. Import is blocked until it is recovered separately.";return
+        }
+        guard let bytes,let island,let review=island.inspectBackup(bytes),let baseline=island.snapshot() else{
+            cancelBackup(token);status="Invalid or unsupported backup. Island unchanged.";return
+        }
+        paused=true;acceptNeutral()
+        backupReview=NativeImportReview(token:token,proposal:bytes,baseline:baseline,description:NativeBackup.description(day:review.gameplay_day,coins:review.frame.coins,pockets:review.frame.pockets,capacity:review.frame.capacity))
+        showingImportReview=true
+    }
+    func commitBackup(_ review:NativeImportReview){
+        guard backupRequest==review.token,!damagedSave,let island,let recovery=recoveryURL,let url=saveURL else{return}
+        defer{backupRequest=nil;backupReview=nil;showingImportReview=false;acceptNeutral();renderer?.requestVisual()}
+        guard island.snapshot()==review.baseline else{status="Island changed while reviewing. Reopen Backup.";return}
+        guard writeAtomic(review.baseline,to:recovery) else{status="Could not preserve the previous island. Import canceled.";return}
+        guard island.restoreReviewed(review.proposal,expected:review.baseline)==1 else{status="Backup not applied. Island unchanged.";return}
+        if let bytes=island.snapshot(),writeAtomic(bytes,to:url){
+            status="Island imported. Previous island retained in Backup."
+        }else{
+            _=island.restore(review.baseline)
+            _=writeAtomic(review.baseline,to:url)
+            status="Could not save imported island. Previous island restored; recovery copy retained."
+        }
+        previousMinute=nil;lastCivilCheck=0;lastHud=nil
     }
     func resetInput(){
         touchMask=0;padMask=0;x=0;z=0;padX=0;padZ=0;running=false;lastTime=0;lastCivilCheck=0;padNeedsNeutral=true;_=island?.resetDriver()
     }
     func acceptNeutral(){resetInput();_=island?.controls(mask:0)}
-    func focusLost(){resetInput();showPockets=false;utility=nil;neighborMenu=nil;chestMenu=nil;paused=true;status="Paused. Press Pause to resume.";save()}
+    func focusLost(){resetInput();showPockets=false;utility=nil;neighborMenu=nil;chestMenu=nil;backupMenu=false;if showingImportReview{backupRequest=nil;backupReview=nil;showingImportReview=false};paused=true;status="Paused. Press Pause to resume.";save()}
     func motion(_ dx:Int32,_ dz:Int32){x=dx;z=dz}
     func press(_ bit:UInt32,_ pressed:Bool){
         touchMask=pressed ? touchMask|bit : touchMask & ~bit

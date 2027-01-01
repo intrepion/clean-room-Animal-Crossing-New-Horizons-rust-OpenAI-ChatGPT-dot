@@ -145,3 +145,48 @@ enum IslandMenus {
         return rows
     }
 }
+
+
+/// Portable document reads are bounded independently of the storage provider.
+enum NativeBackup {
+    static let limit=8192
+    static let documentLimit=limit+2
+    /// Canonical ASCII hex payload; one terminal LF or CRLF is accepted.
+    static func normalize(_ input:Data)->Data?{
+        guard !input.isEmpty,input.count<=documentLimit else{return nil}
+        var data=input
+        if data.last==10{data.removeLast();if data.last==13{data.removeLast()}}
+        guard (2...limit).contains(data.count),data.count%2==0 else{return nil}
+        for i in data.indices{
+            let value=data[i]
+            switch value{
+            case 48...57,97...102:break
+            case 65...70:data[i]=value+32
+            default:return nil
+            }
+        }
+        return data
+    }
+    static func read(_ url:URL)->Data?{
+        guard let file=try? FileHandle(forReadingFrom:url) else{return nil}
+        defer{try? file.close()}
+        var data=Data()
+        data.reserveCapacity(documentLimit+1)
+        do{
+            while data.count<=documentLimit {
+                guard let next=try file.read(upToCount:documentLimit+1-data.count),!next.isEmpty else{break}
+                data.append(next)
+            }
+        }catch{return nil}
+        return normalize(data)
+    }
+    static func description(day:UInt32,coins:UInt64,pockets:UInt32,capacity:UInt32)->String{
+        "Island day "+String(day)+" • "+String(coins)+" coins • "+String(pockets)+"/"+String(capacity)+" pockets"
+    }
+}
+struct NativeImportReview{
+    let token:UInt64
+    let proposal:Data
+    let baseline:Data
+    let description:String
+}

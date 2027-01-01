@@ -1,6 +1,21 @@
 import SwiftUI
 import MetalKit
+import UniformTypeIdentifiers
 
+struct NativeBackupDocument:FileDocument{
+    static var readableContentTypes:[UTType]{[.plainText]}
+    let data:Data
+    init(data:Data){self.data=data}
+    init(configuration:ReadConfiguration)throws{
+        guard let input=configuration.file.regularFileContents,let data=NativeBackup.normalize(input) else{
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        self.data=data
+    }
+    func fileWrapper(configuration:WriteConfiguration)throws->FileWrapper{
+        FileWrapper(regularFileWithContents:data)
+    }
+}
 @MainActor
 struct NativeIslandView:UIViewRepresentable {
     let model:IslandModel
@@ -96,6 +111,10 @@ struct IslandContent:View {
     @State private var directions:UInt32=0
     @State private var profile:UInt32=0
     @State private var pendingChoice:NativeMenuChoice?
+    @State private var backupDocument:NativeBackupDocument?
+    @State private var showBackupExporter=false
+    @State private var showBackupImporter=false
+    @State private var importToken:UInt64=0
 
     func direction(_ bit:UInt32,_ pressed:Bool){
         directions=pressed ? directions|bit : directions & ~bit
@@ -107,7 +126,7 @@ struct IslandContent:View {
         let names=["","Shell","Twig","Fishing rod","Silverfin","Moonstripe","Dawnbell","Watering can","Sunpear","Shovel","Fossil","Net","Cedarwing","Amber lantern moth","Potted sapling","Cedar bench","Stone","Axe","Wood","Coastal lantern"]
         return Int(id)<names.count ? names[Int(id)] : "Island item"
     }
-    var body:some View{
+    private var playSurface:some View{
         VStack(spacing:8){
             HStack{
                 Text(model.status).font(.headline).foregroundStyle(.white)
@@ -116,7 +135,11 @@ struct IslandContent:View {
                     .pickerStyle(.menu).tint(.white)
                     .onChange(of:profile){_,value in directions=0;model.setProfile(value)}
             }.padding(.top,8)
-            Text(model.hud).font(.caption).foregroundStyle(.white)
+            HStack{
+                Text(model.hud).font(.caption).foregroundStyle(.white)
+                Spacer()
+                Button("Backup"){directions=0;model.openBackup()}.buttonStyle(.bordered).tint(.white)
+            }
             NativeIslandView(model:model).frame(maxWidth:.infinity,maxHeight:.infinity)
             HStack{
                 HoldControl(title:"←"){direction(2,$0)}
@@ -145,6 +168,9 @@ struct IslandContent:View {
             }.font(.caption)
         }.padding(.horizontal,8).padding(.bottom,8)
         .background(Color(red:0.11,green:0.19,blue:0.18))
+    }
+    private var gameSheets:some View{
+        playSurface
         .sheet(isPresented:$model.showPockets,onDismiss:{model.acceptNeutral()}){
             NavigationStack{
                 List(model.pocketItems.indices.filter{model.pocketItems[$0] != 0},id:\.self){index in
@@ -182,6 +208,48 @@ struct IslandContent:View {
                 }
             }
         }
+    }
+    private var backupPresentation:some View{
+        gameSheets
+        .confirmationDialog("Island backup",isPresented:$model.backupMenu){
+            Button("Export portable island"){
+                if let bytes=model.prepareExport(){backupDocument=NativeBackupDocument(data:bytes);showBackupExporter=true}
+            }
+            Button("Import portable island"){importToken=model.beginBackupImport();showBackupImporter=true}
+            Button("Review previous island"){model.reviewRecovery()}
+            Button("Cancel",role:.cancel){}
+        }
+        .fileExporter(isPresented:$showBackupExporter,document:backupDocument,contentType:.plainText,defaultFilename:"driftwillow-island"){result in
+            switch result{
+            case .success:model.status="Portable island exported. Press Pause to resume."
+            case .failure:model.status="Export canceled or unavailable. Island unchanged."
+            }
+            backupDocument=nil
+        }
+        .fileImporter(isPresented:$showBackupImporter,allowedContentTypes:[.data]){result in
+            let token=importToken
+            switch result{
+            case .failure:model.cancelBackup(token)
+            case .success(let url):
+                Task{
+                    let bytes=await Task.detached{
+                        let scoped=url.startAccessingSecurityScopedResource()
+                        defer{if scoped{url.stopAccessingSecurityScopedResource()}}
+                        return NativeBackup.read(url)
+                    }.value
+                    model.reviewBackup(bytes,token:token)
+                }
+            }
+        }
+        .alert("Replace current island?",isPresented:$model.showingImportReview,presenting:model.backupReview){review in
+            Button("Replace island",role:.destructive){model.commitBackup(review)}
+            Button("Cancel",role:.cancel){model.cancelBackup(review.token)}
+        }message:{review in
+            Text(review.description+"\n\nYour current island will be kept in the previous-island recovery slot, replacing that slot if it exists.")
+        }
+    }
+    var body:some View{
+        backupPresentation
         .onChange(of:phase){_,newPhase in if newPhase != .active{directions=0;model.focusLost()}else{model.acceptNeutral()}}
     }
 }

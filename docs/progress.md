@@ -244,3 +244,9 @@ WASM size: 20130 bytes
 
 - The pockets dialog offers species-specific release actions. A retained silverfin or moonstripe can be released individually from a beach facing open sea. Inland/indoor, invalid-species, and empty-pocket attempts are rejected. Release earns no coins; lifetime discoveries stay in the nature journal. The release uses the same shared shore target as casting, and existing save provenance already represents catches not retained or sold.
 - 86 Rust, 18 Node, and 45 browser checks per root/Pages passed; 100% Rust line and branch coverage (world 2,886/2,886 and 624/624; WASM 835/835 and 40/40). Browser releases a genuine caught fish, verifies journal and zero balance after reload, and rejects an inland release without losing inventory.
+
+## v0.42.0 — original sunpear trees and three-day regrowth (42/1024)
+
+- A deterministic subset of ordinary island trees grows visible sunpears. Shaking a ripe tree drops a fruit, pickup stores it in a bounded stack, and the tree regrows after three forward island days. An uncollected drop survives day changes independently of regrowth. Growing trees still supply renewable branches.
+- Gregorian ordinal arithmetic handles month, year, leap-year, and multi-day offline transitions without iterating over days; backwards dates cannot regenerate fruit. DW17 packs a four-bit state per tile and a harvest ledger while preserving older saves. Corrupt non-fruit states and impossible inventories are rejected.
+- 92 Rust, 18 Node, and 46 browser checks per root/Pages passed with 100% Rust line and branch coverage (world 3,108/3,108 and 680/680; WASM 868/868 and 44/44). Browser shakes, reloads, collects, crosses a month boundary, and verifies three-day regrowth and two retained sunpears.

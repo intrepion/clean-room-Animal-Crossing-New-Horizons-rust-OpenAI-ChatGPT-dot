@@ -1,7 +1,8 @@
 //! Fixed-size, versioned local snapshots, independent of platform storage.
 use super::{Feature, SIZE, TILE, World};
 
-const HEADER: [u8; 4] = *b"DW16";
+const HEADER: [u8; 4] = *b"DW17";
+const V16: [u8; 4] = *b"DW16";
 const V15: [u8; 4] = *b"DW15";
 const V14: [u8; 4] = *b"DW14";
 const V13: [u8; 4] = *b"DW13";
@@ -32,7 +33,8 @@ pub const V12_LEN: usize = V11_LEN + 1;
 pub const V13_LEN: usize = V12_LEN + 4;
 pub const V14_LEN: usize = V13_LEN + 8;
 pub const V15_LEN: usize = V14_LEN + 4 + BIT_BYTES * 2;
-pub const SAVE_LEN: usize = V15_LEN + 1;
+pub const V16_LEN: usize = V15_LEN + 1;
+pub const SAVE_LEN: usize = V16_LEN + 4 + BIT_BYTES * 4;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {
     Length,
@@ -51,6 +53,7 @@ pub enum SaveError {
     Room,
     Garden,
     Tree,
+    Fruit,
 }
 fn checksum(bytes: &[u8]) -> u32 {
     bytes.iter().fold(2166136261u32, |h, &b| {
@@ -106,6 +109,10 @@ impl World {
             out[V14_LEN + i / 4] |= *state << ((i % 4) * 2);
         }
         out[V15_LEN - 4] = u8::from(self.has_can());
+        out[V16_LEN - 4..V16_LEN].copy_from_slice(&self.fruit_gathered.to_le_bytes());
+        for (i, state) in self.fruit_states.iter().enumerate() {
+            out[V16_LEN + i / 2] |= *state << ((i % 2) * 4);
+        }
         let hash = checksum(&out[..SAVE_LEN - 4]);
         out[SAVE_LEN - 4..].copy_from_slice(&hash.to_le_bytes());
         out
@@ -113,6 +120,7 @@ impl World {
     pub fn load(bytes: &[u8]) -> Result<Self, SaveError> {
         let len = bytes.len();
         if len != SAVE_LEN
+            && len != V16_LEN
             && len != V15_LEN
             && len != V14_LEN
             && len != V13_LEN
@@ -145,6 +153,7 @@ impl World {
             || (len == V13_LEN && bytes[..4] != V13)
             || (len == V14_LEN && bytes[..4] != V14)
             || (len == V15_LEN && bytes[..4] != V15)
+            || (len == V16_LEN && bytes[..4] != V16)
             || (len == SAVE_LEN && bytes[..4] != HEADER)
         {
             return Err(SaveError::Version);
@@ -297,7 +306,7 @@ impl World {
                 .checked_sub(super::crafting::ROD_COST)
                 .ok_or(SaveError::Tool)?;
         }
-        let can = if len == SAVE_LEN {
+        let can = if len >= V16_LEN {
             match bytes[V15_LEN - 4] {
                 0 => false,
                 1 => true,
@@ -341,8 +350,37 @@ impl World {
                 .ok_or(SaveError::Trade)?,
         )
         .map_err(|_| SaveError::Trade)?;
+        if len == SAVE_LEN {
+            w.fruit_gathered = at(V16_LEN - 4);
+            let mut collected_pending = 0;
+            for i in 0..w.fruit_states.len() {
+                let state = (bytes[V16_LEN + i / 2] >> ((i % 2) * 4)) & 15;
+                if state != 0 {
+                    if state > 7
+                        || w.daily_key == 0
+                        || !w.fruit_tree(i as i32 % SIZE, i as i32 / SIZE)
+                    {
+                        return Err(SaveError::Fruit);
+                    }
+                    if state & 4 == 0 {
+                        collected_pending += 1;
+                    }
+                    w.fruit_states[i] = state;
+                }
+            }
+            if collected_pending > w.fruit_gathered || (w.fruit_gathered > 0 && w.daily_key == 0) {
+                return Err(SaveError::Fruit);
+            }
+        }
+        let fruit = u16::try_from(w.fruit_gathered).map_err(|_| SaveError::Fruit)?;
         w.pockets = super::pockets::Pockets::from_validated_harvest(
-            shells, twigs, rod, can, fish, moonstripe, flowers,
+            shells,
+            twigs,
+            (rod, can),
+            fish,
+            moonstripe,
+            flowers,
+            fruit,
         )
         .ok_or(SaveError::Fish)?;
         if len >= V12_LEN {
@@ -899,5 +937,47 @@ mod tests {
         assert_eq!(World::load(&w.save()), Ok(w.clone()));
         w.toggle_can();
         assert!(!World::load(&w.save()).unwrap().can_equipped());
+    }
+
+    #[test]
+    fn fruit_migration_and_forged_regrowth_are_rejected() {
+        let mut w = World::new(42);
+        let mut old = w.save()[..V16_LEN].to_vec();
+        old[..4].copy_from_slice(&V16);
+        resign(&mut old);
+        assert_eq!(World::load(&old), Ok(w.clone()));
+        old[0] = 0;
+        resign(&mut old);
+        assert_eq!(World::load(&old), Err(SaveError::Version));
+        let mut b = w.save();
+        b[V16_LEN - 4] = 1;
+        resign(&mut b);
+        assert_eq!(World::load(&b), Err(SaveError::Fruit));
+        w.refresh_day(crate::calendar::CivilTime::new(2027, 1, 1, 5, 0).unwrap());
+        let (x, z) = (0..SIZE)
+            .flat_map(|x| (0..SIZE).map(move |z| (x, z)))
+            .find(|&(x, z)| w.fruit_tree(x, z))
+            .unwrap();
+        let i = (z * SIZE + x) as usize;
+        let mut b = w.save();
+        b[V16_LEN] = 7;
+        resign(&mut b);
+        assert_eq!(World::load(&b), Err(SaveError::Fruit));
+        let mut b = w.save();
+        b[V16_LEN + i / 2] = 8 << ((i % 2) * 4);
+        resign(&mut b);
+        assert_eq!(World::load(&b), Err(SaveError::Fruit));
+        let mut b = w.save();
+        b[V16_LEN + i / 2] = 1 << ((i % 2) * 4);
+        resign(&mut b);
+        assert_eq!(World::load(&b), Err(SaveError::Fruit));
+        let mut b = w.save();
+        b[V16_LEN - 4..V16_LEN].copy_from_slice(&u32::MAX.to_le_bytes());
+        resign(&mut b);
+        assert_eq!(World::load(&b), Err(SaveError::Fruit));
+        let mut b = World::new(42).save();
+        b[V16_LEN + i / 2] = 7 << ((i % 2) * 4);
+        resign(&mut b);
+        assert_eq!(World::load(&b), Err(SaveError::Fruit));
     }
 }

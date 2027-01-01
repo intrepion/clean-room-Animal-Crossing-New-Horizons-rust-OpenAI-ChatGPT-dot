@@ -1,7 +1,7 @@
 //! Renewable branches from ordinary trees, with an explicit drop/collection split.
 use super::{Action, Pickup, SIZE, TILE, World, pockets::Item};
 impl World {
-    fn tree_target(&self) -> Option<usize> {
+    pub(super) fn tree_target(&self) -> Option<usize> {
         if self.interact() != Action::Tree {
             return None;
         }
@@ -24,6 +24,9 @@ impl World {
         let Some(i) = self.tree_target() else {
             return 0;
         };
+        if let Some(result) = self.shake_fruit(i) {
+            return result;
+        }
         match self.tree_drops[i] {
             0 => {
                 self.tree_drops[i] = 1;

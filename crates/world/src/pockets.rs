@@ -11,6 +11,7 @@ pub enum Item {
     Moonstripe = 5,
     DawnBell = 6,
     WateringCan = 7,
+    Sunpear = 8,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Pockets {
@@ -21,6 +22,7 @@ pub struct Pockets {
     fish: u16,
     moonstripe: u16,
     flowers: u16,
+    fruit: u16,
 }
 impl Pockets {
     /// The loader validates all collected tiles. The 180-cell sand annulus
@@ -28,20 +30,21 @@ impl Pockets {
     pub(super) fn from_validated_harvest(
         shells: u16,
         twigs: u16,
-        rod: bool,
-        can: bool,
+        tools: (bool, bool),
         fish: u16,
         moonstripe: u16,
         flowers: u16,
+        fruit: u16,
     ) -> Option<Self> {
         let p = Self {
             shells,
             twigs,
-            rod,
-            can,
+            rod: tools.0,
+            can: tools.1,
             fish,
             moonstripe,
             flowers,
+            fruit,
         };
         (p.used() <= SLOTS).then_some(p)
     }
@@ -59,6 +62,7 @@ impl Pockets {
             + self.fish
             + self.moonstripe
             + self.flowers
+            + self.fruit
     }
     pub fn fish(&self) -> u16 {
         self.fish
@@ -69,6 +73,9 @@ impl Pockets {
     pub fn flowers(&self) -> u16 {
         self.flowers
     }
+    pub fn fruit(&self) -> u16 {
+        self.fruit
+    }
     fn used(&self) -> usize {
         usize::from(self.shells.div_ceil(STACK_LIMIT))
             + usize::from(self.twigs.div_ceil(STACK_LIMIT))
@@ -77,6 +84,7 @@ impl Pockets {
             + usize::from(self.fish)
             + usize::from(self.moonstripe)
             + usize::from(self.flowers.div_ceil(STACK_LIMIT))
+            + usize::from(self.fruit.div_ceil(STACK_LIMIT))
     }
     pub fn has_rod(&self) -> bool {
         self.rod
@@ -163,7 +171,17 @@ impl Pockets {
                             .min(STACK_LIMIT),
                     ))
                 } else {
-                    None
+                    let index = index - usize::from(self.flowers.div_ceil(STACK_LIMIT));
+                    if index < usize::from(self.fruit.div_ceil(STACK_LIMIT)) {
+                        Some((
+                            Item::Sunpear,
+                            self.fruit
+                                .saturating_sub(index as u16 * STACK_LIMIT)
+                                .min(STACK_LIMIT),
+                        ))
+                    } else {
+                        None
+                    }
                 }
             }
         }
@@ -195,6 +213,7 @@ impl Pockets {
             Item::Fish => &mut proposed.fish,
             Item::Moonstripe => &mut proposed.moonstripe,
             Item::DawnBell => &mut proposed.flowers,
+            Item::Sunpear => &mut proposed.fruit,
             Item::Rod | Item::WateringCan => return false,
         };
         let Some(next) = field.checked_add(count) else {
@@ -326,5 +345,18 @@ mod tests {
         assert!(p.tool_proposal(Item::WateringCan, 3).is_none());
         assert!(p.insert(Item::Fish, 1));
         assert_eq!(p.slot(2), Some((Item::Fish, 1)));
+    }
+
+    #[test]
+    fn sunpear_stacks_share_the_same_capacity() {
+        let mut p = Pockets::default();
+        assert!(p.insert(Item::DawnBell, 1));
+        assert!(p.insert(Item::Sunpear, 11));
+        assert_eq!(p.slot(1), Some((Item::Sunpear, 10)));
+        assert_eq!(p.slot(2), Some((Item::Sunpear, 1)));
+        assert_eq!(p.fruit(), 11);
+        assert_eq!(p.total(), 12);
+        assert!(p.insert_shells(170));
+        assert!(!p.insert(Item::Sunpear, 10));
     }
 }

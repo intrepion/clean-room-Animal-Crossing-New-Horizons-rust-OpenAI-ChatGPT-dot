@@ -33,7 +33,11 @@ impl World {
         match self.interact() {
             Action::Nothing => 0,
             Action::LooseShell | Action::LooseTwig => 1,
-            Action::Tree => 2 + self.tree_drop(x, z),
+            Action::Tree => match self.fruit_status(x, z) {
+                1 => 22,
+                3 => 23,
+                _ => 2 + self.tree_drop(x, z),
+            },
             Action::Stone => 5,
             Action::House => 6,
             Action::Resident => 7,
@@ -60,7 +64,10 @@ mod tests {
         ] {
             let (x, z) = (0..SIZE)
                 .flat_map(|x| (0..SIZE).map(move |z| (x, z)))
-                .find(|&(x, z)| w.cell(x, z).feature == feature)
+                .find(|&(x, z)| {
+                    w.cell(x, z).feature == feature
+                        && (feature != Feature::Tree || !w.fruit_tree(x, z))
+                })
                 .unwrap();
             w.x = x * TILE + 500;
             w.z = z * TILE - 250;
@@ -134,5 +141,21 @@ mod tests {
             resting: false,
         });
         assert_eq!(w.context_hint(), 16);
+    }
+
+    #[test]
+    fn fruit_hint_distinguishes_ripe_and_waiting_drop() {
+        let mut w = World::new(42);
+        let (x, z) = (0..SIZE)
+            .flat_map(|x| (0..SIZE).map(move |z| (x, z)))
+            .find(|&(x, z)| w.fruit_tree(x, z))
+            .unwrap();
+        w.x = x * TILE + 500;
+        w.z = z * TILE - 250;
+        w.facing = (0, 1);
+        assert_eq!(w.context_hint(), 22);
+        w.refresh_day(crate::calendar::CivilTime::new(2027, 1, 1, 5, 0).unwrap());
+        w.shake_tree();
+        assert_eq!(w.context_hint(), 23);
     }
 }

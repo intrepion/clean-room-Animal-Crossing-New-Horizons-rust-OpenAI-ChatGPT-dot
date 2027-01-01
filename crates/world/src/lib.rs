@@ -9,6 +9,7 @@ pub mod context;
 pub mod crafting;
 pub mod economy;
 pub mod fishing;
+pub mod fruit;
 pub mod garden;
 pub mod pockets;
 pub mod resident;
@@ -48,6 +49,7 @@ pub enum Pickup {
     Collected,
     CollectedTwig,
     CollectedFlower,
+    CollectedFruit,
     Full,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -88,6 +90,8 @@ pub struct World {
     garden: [garden::Plot; 4],
     flowers_gathered: u32,
     tree_twigs_gathered: u32,
+    fruit_gathered: u32,
+    fruit_states: [u8; (SIZE * SIZE) as usize],
     tree_drops: [u8; (SIZE * SIZE) as usize],
     sold_flowers: u32,
     harvested: [bool; (SIZE * SIZE) as usize],
@@ -120,6 +124,8 @@ impl World {
             garden: [garden::Plot::Empty; 4],
             flowers_gathered: 0,
             tree_twigs_gathered: 0,
+            fruit_gathered: 0,
+            fruit_states: [0; (SIZE * SIZE) as usize],
             tree_drops: [0; (SIZE * SIZE) as usize],
             sold_flowers: 0,
             harvested: [false; (SIZE * SIZE) as usize],
@@ -139,6 +145,7 @@ impl World {
             return false;
         }
         if self.daily_key != 0 {
+            self.advance_fruit(calendar::day_ordinal(day) - calendar::day_ordinal(self.daily_key));
             for i in 0..self.harvested.len() {
                 if self.harvested[i]
                     && self.cell(i as i32 % SIZE, i as i32 / SIZE).ground == Ground::Sand
@@ -259,6 +266,9 @@ impl World {
     pub fn pickup(&mut self) -> Pickup {
         if self.room.is_some() {
             return Pickup::Nothing;
+        }
+        if let Some(result) = self.collect_tree_fruit() {
+            return result;
         }
         if let Some(result) = self.collect_tree_branch() {
             return result;

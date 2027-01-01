@@ -109,6 +109,18 @@ impl CivilTime {
         }
     }
 }
+/// Ordinal for a nonzero, validated civil date key. Gregorian leap years are
+/// handled without iterating over days, even across very long offline intervals.
+pub(super) fn day_ordinal(key: u32) -> u32 {
+    let year = key / 10000;
+    let prior = year - 1;
+    let month = key / 100 % 100;
+    let day = key % 100;
+    let before = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334][(month - 1) as usize];
+    let leap = year.is_multiple_of(4) && (!year.is_multiple_of(100) || year.is_multiple_of(400));
+    prior * 365 + prior / 4 - prior / 100 + prior / 400 + before + day - 1
+        + u32::from(month > 2 && leap)
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -165,5 +177,13 @@ mod tests {
         assert!(CivilTime::valid_day_key(0));
         assert!(CivilTime::valid_day_key(20270101));
         assert!(!CivilTime::valid_day_key(20270230));
+    }
+
+    #[test]
+    fn ordinals_cross_month_year_and_leap_boundaries() {
+        assert_eq!(day_ordinal(20240301) - day_ordinal(20240228), 2);
+        assert_eq!(day_ordinal(19000301) - day_ordinal(19000228), 1);
+        assert_eq!(day_ordinal(20000301) - day_ordinal(20000228), 2);
+        assert_eq!(day_ordinal(20280101) - day_ordinal(20271231), 1);
     }
 }

@@ -65,3 +65,9 @@ WASM size: 20130 bytes
 - Instrumented Chromium test observes zero full world paints during 500 ms idle and 300 ms paused windows, and verifies redraw after movement, camera change, and resizing. These are paint-count checks, not physical GPU/CPU measurements.
 - 18 Rust, 9 Node, and 11 browser tests each root/Pages; both Rust components maintain 100% line and branch coverage.
 - Next: richer terrain and natural ground art, more gathering and actual tools, inventory item kinds and save evolution, followed by real daily life and social systems.
+
+## v0.11.0 — mixed item pockets and fallen twigs (11/1024)
+
+- Four original starter twigs on the meadow, dedicated interaction hint, loose pickup, distinct pocket stack kind and display, correct save/redraw after collecting either item.
+- DW02 migration retains the prior fixed snapshot length and all original coordinates, shells, and facing. Actual v0.10 WASM-generated fixture loads into DW02; invalid legacy twig bits are rejected.
+- 21 Rust tests, 10 Node, and 12 browser tests each root/Pages; both Rust components 100% line and branch coverage.

@@ -87,3 +87,11 @@ test('render gate skips unchanged frames and reacts to each visual state field',
  assert.equal(gate.dirty(...state),false);
  for(let i=0;i<state.length;i++){state[i]++;assert.equal(gate.dirty(...state),true);assert.equal(gate.dirty(...state),false);}
 });
+test('real v0.10 snapshot loads into mixed-item inventory and migrates without changing position',async()=>{
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ const {restoreSnapshot,encodeSnapshot}=await import('../src/save.js');
+ const old=(await readFile(new URL('./fixtures/v0.10-save.hex',import.meta.url),'utf8')).trim();
+ assert.equal(old.slice(0,8),'44573031');assert.equal(restoreSnapshot(w,old),true);
+ const upgraded=encodeSnapshot(w);assert.equal(upgraded.slice(0,8),'44573032');assert.equal(upgraded.slice(8,52),old.slice(8,52));
+ assert.equal(w.collected_count(),0);
+});

@@ -13,9 +13,9 @@ export async function start(root) {
   const {instance}=await WebAssembly.instantiate(await response.arrayBuffer());
   const world=instance.exports;
   world.reset(42);
-  const ready=root.querySelector('#ready'),shells=root.querySelector('#shells'),message=root.querySelector('#message');
+  const ready=root.querySelector('#ready'),shells=root.querySelector('#shells'),twigs=root.querySelector('#twigs'),message=root.querySelector('#message');
   const saveButton=root.querySelector('#save');
-  let saveAllowed=true,lastX=world.x(),lastZ=world.z(),lastShells=world.shells(),lastFx=world.facing_x(),lastFz=world.facing_z();
+  let saveAllowed=true,lastX=world.x(),lastZ=world.z(),lastCollected=world.collected_count(),lastFx=world.facing_x(),lastFz=world.facing_z();
   try {
     const stored=localStorage.getItem(SAVE_KEY);
     if(stored!==null&&!restoreSnapshot(world,stored)){
@@ -23,19 +23,19 @@ export async function start(root) {
       message.textContent='Your old island save is damaged. It has not been overwritten.';
     }else if(stored!==null){message.textContent='Welcome back to your island.';}
   }catch{saveAllowed=false;message.textContent='Local storage is unavailable. You can still explore.';}
-  shells.textContent=String(world.shells());
-  lastX=world.x();lastZ=world.z();lastShells=world.shells();lastFx=world.facing_x();lastFz=world.facing_z();
+  shells.textContent=String(world.shells());twigs.textContent=String(world.twigs());
+  lastX=world.x();lastZ=world.z();lastCollected=world.collected_count();lastFx=world.facing_x();lastFz=world.facing_z();
   function persist(explicit=false){
     if(!explicit&&!saveAllowed)return;
     try{
       const value=encodeSnapshot(world);
       localStorage.setItem(SAVE_KEY,value);
       saveAllowed=true;saveButton.textContent='Save island';
-      lastX=world.x();lastZ=world.z();lastShells=world.shells();lastFx=world.facing_x();lastFz=world.facing_z();
+      lastX=world.x();lastZ=world.z();lastCollected=world.collected_count();lastFx=world.facing_x();lastFz=world.facing_z();
       if(explicit)message.textContent='Island saved on this device.';
     }catch{message.textContent='Island could not be saved. Local storage may be full or disabled.';}
   }
-  const flush=()=>{if(world.x()!==lastX||world.z()!==lastZ||world.shells()!==lastShells||world.facing_x()!==lastFx||world.facing_z()!==lastFz)persist();};
+  const flush=()=>{if(world.x()!==lastX||world.z()!==lastZ||world.collected_count()!==lastCollected||world.facing_x()!==lastFx||world.facing_z()!==lastFz)persist();};
   saveButton.addEventListener('click',()=>persist(true));
   setInterval(flush,1000);
   addEventListener('pagehide',flush);
@@ -54,14 +54,15 @@ export async function start(root) {
     pocketsGrid.replaceChildren();
     let used=0;
     for(let i=0;i<world.pocket_slots();i++){
-      const count=world.pocket_stack(i),slot=document.createElement('li');
+      const count=world.pocket_stack(i),kind=world.pocket_kind(i),slot=document.createElement('li');
+      const label=kind===2?'twig':'shell';
       slot.className='pocket-slot';
-      slot.textContent=count?'◒ '+count:'·';
-      slot.setAttribute('aria-label',count?('Slot '+(i+1)+': '+count+(count===1?' shell':' shells')):'Slot '+(i+1)+': empty');
+      slot.textContent=count?(kind===2?'⌁ ':'◒ ')+count:'·';
+      slot.setAttribute('aria-label',count?('Slot '+(i+1)+': '+count+(' '+label+(count===1?'':'s'))):'Slot '+(i+1)+': empty');
       if(count){slot.classList.add('occupied');used++;}
       pocketsGrid.append(slot);
     }
-    root.querySelector('#pocket-total').textContent=used+' / '+world.pocket_slots()+' slots · '+world.shells()+(world.shells()===1?' shell':' shells');
+    root.querySelector('#pocket-total').textContent=used+' / '+world.pocket_slots()+' slots · '+world.shells()+(world.shells()===1?' shell':' shells')+(world.twigs()?' · '+world.twigs()+(world.twigs()===1?' twig':' twigs'):'');
   }
   function togglePockets(){
     if(paused)return;
@@ -87,8 +88,8 @@ export async function start(root) {
   cameraButton.addEventListener('click',cycleCamera);
   function resize(){const box=canvas.getBoundingClientRect(),ratio=Math.min(devicePixelRatio||1,2);width=box.width;height=box.height;canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);viewportRevision++;}
   new ResizeObserver(resize).observe(canvas);resize();
-  function interact(){if(paused||pockets.open)return;const result=world.interact();message.textContent=['Nothing close enough yet.','A shell! Use Pick up to collect it.','A sturdy coastal tree.','A smooth weathered stone.','Your little cottage awaits.'][result];}
-  function pickup(){if(paused||pockets.open)return;const result=world.pickup();message.textContent=result===1?'A pretty shell! You tucked it safely away.':result===2?'Your pockets are full.':'There is nothing loose within reach.';shells.textContent=String(world.shells());if(result===1)persist();}
+  function interact(){if(paused||pockets.open)return;const result=world.interact();message.textContent=['Nothing close enough yet.','A shell! Use Pick up to collect it.','A sturdy coastal tree.','A smooth weathered stone.','Your little cottage awaits.','A fallen twig. Pick it up for later.'][result];}
+  function pickup(){if(paused||pockets.open)return;const result=world.pickup();message.textContent=result===1?'A pretty shell! You tucked it safely away.':result===2?'Your pockets are full.':result===3?'A fallen twig! You tucked it away.':'There is nothing loose within reach.';shells.textContent=String(world.shells());twigs.textContent=String(world.twigs());if(result===1||result===3)persist();}
   addEventListener('keydown',e=>{
     const key=e.key.toLowerCase();
     if(key==='escape'&&!e.repeat){e.preventDefault();if(pockets.open)pockets.close();else setPaused(!paused);return;}
@@ -125,6 +126,9 @@ export async function start(root) {
       poly([[px-u*.44,py-u*.22],[px-u*.14,py-u*.46],[px+u*.22,py-u*.37],[px,py-u*.22]],'#c0cfc2');
     } else if(n===3){
       ellipse(px,py-u*.09,u*.18,u*.11,'#f8d9bd');ellipse(px-u*.02,py-u*.1,u*.105,u*.08,'#e6b2a0');
+    } else if(n===5){
+      poly([[px-u*.22,py-u*.05],[px-u*.18,py-u*.10],[px+u*.26,py-u*.21],[px+u*.29,py-u*.15]],'#8b6246');
+      poly([[px-u*.01,py-u*.13],[px+u*.03,py-u*.15],[px-u*.07,py-u*.28],[px-u*.11,py-u*.25]],'#a17953');
     } else if(n===4){
       poly([[px-u*.68,py],[px+u*.68,py],[px+u*.68,py-u*.94],[px-u*.68,py-u*.94]],'#f7dfb0');
       poly([[px-u*.86,py-u*.85],[px,py-u*1.55],[px+u*.86,py-u*.85]],'#c77755');
@@ -185,7 +189,7 @@ export async function start(root) {
     }
   }
   function render(moving){
-    if(frameGate.dirty(world.x(),world.z(),cx,cz,world.facing_x(),world.facing_z(),viewIndex,moving?phase:0,world.shells(),viewportRevision))draw(moving);
+    if(frameGate.dirty(world.x(),world.z(),cx,cz,world.facing_x(),world.facing_z(),viewIndex,moving?phase:0,world.collected_count(),viewportRevision))draw(moving);
   }
   function frame(now){
     const elapsed=Math.max(0,Math.min(100,now-previous));previous=now;

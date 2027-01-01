@@ -19,7 +19,7 @@ import wasmPath from "../generated-wasm.mjs";
       <div class="eyebrow">FIRST MORNING</div>
       <h1>Find your own pace.</h1>
       <p id="message" role="status">Take a stroll to the shore and look for shells.</p>
-      <div class="inventory"><span>◉ Shells collected</span><strong id="shells">0</strong></div>
+      <div class="inventory"><span>◉ Shells collected</span><strong id="shells">0</strong></div><div class="inventory"><span>⌁ Twigs collected</span><strong id="twigs">0</strong></div>
       <button id="save" class="save">Save island</button> <button id="camera" class="save" aria-label="Change camera view, current Island">View: Island</button> <button id="open-pockets" class="save">Pockets</button> <button id="map-toggle" class="save" aria-pressed="true">Map</button> <button id="pause" class="save" aria-pressed="false">Pause</button>
     </section>
     <figure id="minimap" aria-label="Island minimap"><div class="map-north">N ↑</div><canvas aria-label="North-up island map"></canvas><figcaption>You are in C3</figcaption><small>◆ Cottage · ● You</small></figure>
@@ -30,9 +30,9 @@ import wasmPath from "../generated-wasm.mjs";
       <div class="hint">WASD / arrows · Shift run · E interact · F pick up · I pockets · M map · C camera · Esc pause <span>· Controller supported</span></div>
       <div class="action-row"><button id="pickup" class="action">✦ Pick up <kbd>F / Y</kbd></button><button id="action" class="action">Interact <kbd>E / A</kbd></button></div>
     </div>
-    <dialog id="pockets" aria-labelledby="pockets-title"><div class="pocket-header"><div><p class="eyebrow">YOUR BELONGINGS</p><h2 id="pockets-title">Pockets</h2></div><button aria-label="Close pockets">✕</button></div><p id="pocket-total"></p><ul id="pocket-grid" aria-label="Twenty pocket slots"></ul><p class="pocket-hint">Shells stack in groups of ten. Press I or Escape to return.</p></dialog>
+    <dialog id="pockets" aria-labelledby="pockets-title"><div class="pocket-header"><div><p class="eyebrow">YOUR BELONGINGS</p><h2 id="pockets-title">Pockets</h2></div><button aria-label="Close pockets">✕</button></div><p id="pocket-total"></p><ul id="pocket-grid" aria-label="Twenty pocket slots"></ul><p class="pocket-hint">Shells and twigs stack separately in groups of ten. Press I or Escape to return.</p></dialog>
     <div id="pause-screen" class="pause-screen" hidden><section aria-label="Paused"><p class="eyebrow">TAKE A BREATHER</p><h2>Island paused</h2><p>Your explorer will be here when you return.</p><button>Resume island</button></section></div>
-    <footer>Original prototype · v0.10.0 <span id="ready" role="status">Loading island…</span></footer>
+    <footer>Original prototype · v0.11.0 <span id="ready" role="status">Loading island…</span></footer>
   </main>
 </body>
 </html>

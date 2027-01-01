@@ -6,6 +6,7 @@ pub const WALK: i32 = 60;
 pub const RUN: i32 = 100;
 pub mod pockets;
 pub mod save;
+use pockets::Item;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(i32)]
@@ -22,6 +23,7 @@ pub enum Feature {
     Stone = 2,
     Shell = 3,
     House = 4,
+    Twig = 5,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Cell {
@@ -32,12 +34,14 @@ pub struct Cell {
 pub enum Pickup {
     Nothing,
     Collected,
+    CollectedTwig,
     Full,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
     Nothing,
     LooseShell,
+    LooseTwig,
     Tree,
     Stone,
     House,
@@ -89,6 +93,12 @@ impl World {
             ^ (z as u32).wrapping_mul(0x85ebca6b));
         let feature = match ground {
             Ground::Grass if x == 13 && z == 13 => Feature::House,
+            Ground::Grass
+                if matches!((x, z), (14, 16) | (18, 16) | (16, 14) | (16, 18))
+                    && !self.harvested[(z * SIZE + x) as usize] =>
+            {
+                Feature::Twig
+            }
             Ground::Grass if (x - 16).abs() <= 2 && (z - 16).abs() <= 2 => Feature::Empty,
             Ground::Grass if hash.is_multiple_of(13) => Feature::Tree,
             Ground::Grass if hash.is_multiple_of(37) => Feature::Stone,
@@ -133,6 +143,7 @@ impl World {
         let z = (self.z + self.facing.1 * 750).div_euclid(TILE);
         match self.cell(x, z).feature {
             Feature::Shell => Action::LooseShell,
+            Feature::Twig => Action::LooseTwig,
             Feature::Tree => Action::Tree,
             Feature::Stone => Action::Stone,
             Feature::House => Action::House,
@@ -145,25 +156,30 @@ impl World {
         let mut best = None;
         for z in tz - 1..=tz + 1 {
             for x in tx - 1..=tx + 1 {
-                if self.cell(x, z).feature != Feature::Shell {
-                    continue;
-                }
+                let item = match self.cell(x, z).feature {
+                    Feature::Shell => Item::Shell,
+                    Feature::Twig => Item::Twig,
+                    _ => continue,
+                };
                 let (dx, dz) = (x * TILE + TILE / 2 - self.x, z * TILE + TILE / 2 - self.z);
                 let distance = dx * dx + dz * dz;
                 if distance > 950 * 950 {
                     continue;
                 }
-                if best.is_none_or(|(prior, _, _)| distance < prior) {
-                    best = Some((distance, x, z));
+                if best.is_none_or(|(prior, _, _, _)| distance < prior) {
+                    best = Some((distance, x, z, item));
                 }
             }
         }
-        if let Some((_, x, z)) = best {
-            if !self.pockets.insert_shells(1) {
+        if let Some((_, x, z, item)) = best {
+            if !self.pockets.insert(item, 1) {
                 return Pickup::Full;
             }
             self.harvested[(z * SIZE + x) as usize] = true;
-            Pickup::Collected
+            match item {
+                Item::Shell => Pickup::Collected,
+                Item::Twig => Pickup::CollectedTwig,
+            }
         } else {
             Pickup::Nothing
         }
@@ -346,5 +362,18 @@ mod tests {
             .count();
         assert_eq!(sand, 180);
         assert!(sand <= pockets::SLOTS * usize::from(pockets::STACK_LIMIT));
+    }
+    #[test]
+    fn starter_twigs_gather_and_restore() {
+        let mut w = World::new(42);
+        assert_eq!(w.cell(14, 16).feature, Feature::Twig);
+        w.x = 14 * TILE + 500;
+        w.z = 16 * TILE - 100;
+        w.facing = (0, 1);
+        assert_eq!(w.interact(), Action::LooseTwig);
+        assert_eq!(w.pickup(), Pickup::CollectedTwig);
+        assert_eq!(w.pockets.twigs(), 1);
+        assert_eq!(w.pickup(), Pickup::Nothing);
+        assert_eq!(World::load(&w.save()), Ok(w));
     }
 }

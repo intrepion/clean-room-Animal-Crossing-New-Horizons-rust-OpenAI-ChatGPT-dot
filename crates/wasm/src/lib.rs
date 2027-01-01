@@ -44,6 +44,7 @@ pub extern "C" fn interact() -> u32 {
         Action::Tree => 2,
         Action::Stone => 3,
         Action::House => 4,
+        Action::LooseTwig => 5,
     })
 }
 #[unsafe(no_mangle)]
@@ -52,6 +53,7 @@ pub extern "C" fn pickup() -> u32 {
         Pickup::Nothing => 0,
         Pickup::Collected => 1,
         Pickup::Full => 2,
+        Pickup::CollectedTwig => 3,
     })
 }
 #[unsafe(no_mangle)]
@@ -61,6 +63,23 @@ pub extern "C" fn pocket_slots() -> u32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn pocket_stack(index: u32) -> u32 {
     WORLD.with(|w| u32::from(w.borrow().pockets.stack(index as usize)))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn twigs() -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().pockets.twigs()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn collected_count() -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().pockets.total()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn pocket_kind(index: u32) -> u32 {
+    WORLD.with(|w| {
+        w.borrow()
+            .pockets
+            .slot(index as usize)
+            .map_or(0, |(item, _)| item as u32)
+    })
 }
 // Copy through indexed bytes, avoiding unchecked host pointers or variable lengths.
 use driftwillow_world::save::SAVE_LEN;
@@ -131,6 +150,7 @@ mod tests {
             (Feature::Tree, 2),
             (Feature::Stone, 3),
             (Feature::House, 4),
+            (Feature::Twig, 5),
         ] {
             WORLD.with(|w| {
                 let mut w = w.borrow_mut();
@@ -146,10 +166,18 @@ mod tests {
             if feature == Feature::Shell {
                 assert_eq!(pickup(), 1);
             }
+            if feature == Feature::Twig {
+                assert_eq!(pickup(), 3);
+            }
         }
         assert_eq!(shells(), 1);
         assert_eq!(pocket_slots(), 20);
         assert_eq!(pocket_stack(0), 1);
+        assert_eq!(twigs(), 1);
+        assert_eq!(collected_count(), 2);
+        assert_eq!(pocket_kind(0), 1);
+        assert_eq!(pocket_kind(1), 2);
+        assert_eq!(pocket_kind(20), 0);
         assert_eq!(pocket_stack(20), 0);
         reset(42);
         assert_eq!(pickup(), 0);

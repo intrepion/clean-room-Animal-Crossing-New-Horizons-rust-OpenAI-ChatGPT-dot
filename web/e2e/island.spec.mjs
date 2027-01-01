@@ -161,3 +161,13 @@ test('idle and paused world canvas do not repaint; movement, camera, and resize 
  await page.keyboard.press('Escape');const resumed=await paints();
  await page.keyboard.press('c');await expect.poll(paints).toBeGreaterThan(resumed);
 });
+test('starter twig pickup populates the correct pocket kind and survives page reload',async({page})=>{
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ // Move west toward the known starter twig, then collect within reach.
+ await page.keyboard.down('a');await page.waitForTimeout(380);await page.keyboard.up('a');
+ await page.keyboard.press('f');await expect(page.locator('#twigs')).toHaveText('1');
+ await expect(page.locator('#shells')).toHaveText('0');
+ await page.keyboard.press('i');await expect(page.locator('.occupied')).toHaveAttribute('aria-label','Slot 1: 1 twig');
+ await page.keyboard.press('Escape');await page.reload();
+ await expect(page.locator('#twigs')).toHaveText('1');
+});

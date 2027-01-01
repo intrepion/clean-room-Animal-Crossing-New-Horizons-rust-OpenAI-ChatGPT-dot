@@ -35,7 +35,7 @@ test('local save survives reload, and a corrupt save is preserved',async({page})
  await expect(page.locator('#message')).toHaveText('Island saved on this device.');
  const key='driftwillow:island:v1';
  const saved=await page.evaluate(k=>localStorage.getItem(k),key);
- expect(saved).toMatch(/^[0-9a-f]{3872}$/);
+ expect(saved).toMatch(/^[0-9a-f]{3874}$/);
  await page.reload();await expect(page.locator('#message')).toHaveText('Welcome back to your island.');
  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe(saved);
  await page.evaluate(k=>localStorage.setItem(k,'damaged'),key);
@@ -43,7 +43,7 @@ test('local save survives reload, and a corrupt save is preserved',async({page})
  await page.keyboard.down('d');await page.waitForTimeout(1100);await page.keyboard.up('d');
  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe('damaged');
  await page.getByRole('button',{name:'Replace damaged save'}).click();
- expect(await page.evaluate(k=>localStorage.getItem(k),key)).toMatch(/^[0-9a-f]{3872}$/);
+ expect(await page.evaluate(k=>localStorage.getItem(k),key)).toMatch(/^[0-9a-f]{3874}$/);
 });
 test('service worker caches the exact app and reloads offline with saved state',async({page,context})=>{
  await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
@@ -294,7 +294,7 @@ test('portable backup downloads, validates malformed input, and requires explici
  const dialog=page.getByRole('dialog',{name:'Island backup'});await expect(dialog).toBeVisible();
  const downloaded=page.waitForEvent('download');await page.getByRole('button',{name:'Download island'}).click();const file=await downloaded;
  const raw=await readFile(await file.path());
- expect(file.suggestedFilename()).toBe('driftwillow-island.driftwillow');expect(raw.toString().trim()).toMatch(/^[0-9a-f]{3872}$/);
+ expect(file.suggestedFilename()).toBe('driftwillow-island.driftwillow');expect(raw.toString().trim()).toMatch(/^[0-9a-f]{3874}$/);
  await page.locator('#backup-input').setInputFiles({name:'bad.driftwillow',mimeType:'text/plain',buffer:Buffer.from('damaged')});
  await expect(page.locator('#backup-status')).toContainText('Invalid backup');await expect(page.getByRole('button',{name:'Replace current island'})).toBeDisabled();
  await page.getByRole('button',{name:'Close backup'}).click();
@@ -1108,4 +1108,12 @@ test('pick up a placed cedar bench while facing it, without refund or duplicatio
  await page.getByRole('button',{name:'Place cedar bench'}).click();await expect(page.locator('#bench-status')).toContainText('placed');
  await page.keyboard.press('Escape');await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await expect(page.locator('#context-hint')).toContainText('Pick up cedar bench');
  await page.keyboard.press('f');await page.keyboard.press('i');await expect(page.locator('[aria-label*="1 cedar bench"]')).toHaveCount(1);
+});
+
+test('turn cedar bench through four directions with exact reload and atlas orientation',async({page})=>{
+ const save=await atPlacedBench();await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');await expect(page.locator('#context-hint')).toContainText('Turn bench');
+ for(const direction of ['west','north','east','south','west']){await page.keyboard.press('e');await expect(page.locator('#message')).toContainText(direction);}
+ await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await page.getByRole('button',{name:'Island atlas',exact:true}).click();
+ const canvas=page.getByRole('dialog',{name:'Island atlas'}).locator('canvas'),b=await canvas.boundingBox();await canvas.click({position:{x:b.width*16.5/32,y:b.height*15.5/32}});await expect(page.locator('#atlas-detail')).toContainText('Cedar bench facing west');
 });

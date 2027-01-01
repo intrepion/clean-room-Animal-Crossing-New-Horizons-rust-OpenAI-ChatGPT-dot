@@ -1,4 +1,5 @@
 // Original north-up minimap with a cached editable terrain layer.
+import {benchFacing} from './bench-art.js';
 import {PATH_COLORS} from './path-art.js';
 export const MAP_SIZE=32;
 export function sector(x,z){
@@ -12,7 +13,7 @@ export function describeMapTile(world,x,z){
  const code=world.cell(x,z),stage=world.orchard_stage(x,z),style=world.path_style(x,z);
  const land=['Open sea','Sandy shore','Grass'][code%8]||'Unknown terrain';
  const feature=['','Coastal tree','Weathered stone','Shell','Your cottage','Fallen twig','Alder Finch','Dawnbell garden','Young sunpear tree','Cedar bench'][Math.floor(code/8)]||'';
- return sector(x*1000,z*1000)+' · '+(style?['','Packed-earth path','Flagstone path','Boardwalk'][style]:stage===4?'Planted sunpear tree':feature||land);
+ return sector(x*1000,z*1000)+' · '+(style?['','Packed-earth path','Flagstone path','Boardwalk'][style]:stage===4?'Planted sunpear tree':Math.floor(code/8)===9?'Cedar bench facing '+benchFacing(world.bench_orientation()):feature||land);
 }
 export function mapTile(value,start,extent){return Math.max(0,Math.min(MAP_SIZE-1,Math.floor((value-start)/extent*MAP_SIZE)));}
 export function makeMap(world,canvas,caption,revision=()=>0,summary=null,selection=()=>null,resolution=128){

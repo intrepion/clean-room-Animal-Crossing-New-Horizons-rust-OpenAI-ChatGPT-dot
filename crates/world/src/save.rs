@@ -1,7 +1,8 @@
 //! Fixed-size, versioned local snapshots, independent of platform storage.
 use super::{Feature, SIZE, TILE, World};
 
-const HEADER: [u8; 4] = *b"DW35";
+const HEADER: [u8; 4] = *b"DW36";
+const V35: [u8; 4] = *b"DW35";
 const V34: [u8; 4] = *b"DW34";
 const V33: [u8; 4] = *b"DW33";
 const V32: [u8; 4] = *b"DW32";
@@ -70,7 +71,8 @@ pub const V31_LEN: usize = V30_LEN + 4 + super::garden::MAX_CUSTOM_BEDS * 2;
 pub const V32_LEN: usize = V31_LEN + 4;
 pub const V33_LEN: usize = V32_LEN + 1 + BIT_BYTES;
 pub const V34_LEN: usize = V33_LEN + BIT_BYTES;
-pub const SAVE_LEN: usize = V34_LEN + 2;
+pub const V35_LEN: usize = V34_LEN + 2;
+pub const SAVE_LEN: usize = V35_LEN + 1;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {
     Length,
@@ -224,6 +226,7 @@ impl World {
             }
         }
         out[V34_LEN - 4..V34_LEN - 2].copy_from_slice(&self.bench_location.to_le_bytes());
+        out[V35_LEN - 4] = self.bench_orientation;
         let hash = checksum(&out[..SAVE_LEN - 4]);
         out[SAVE_LEN - 4..].copy_from_slice(&hash.to_le_bytes());
         out
@@ -231,6 +234,7 @@ impl World {
     pub fn load(bytes: &[u8]) -> Result<Self, SaveError> {
         let len = bytes.len();
         if len != SAVE_LEN
+            && len != V35_LEN
             && len != V34_LEN
             && len != V33_LEN
             && len != V32_LEN
@@ -301,6 +305,7 @@ impl World {
             || (len == V19_LEN && bytes[..4] != V19)
             || (len == V18_LEN && bytes[..4] != V18)
             || (len == V34_LEN && bytes[..4] != V34)
+            || (len == V35_LEN && bytes[..4] != V35)
             || (len == SAVE_LEN && bytes[..4] != HEADER)
         {
             return Err(SaveError::Version);
@@ -833,7 +838,7 @@ impl World {
                 }
             }
         }
-        if len == SAVE_LEN {
+        if len >= V35_LEN {
             let location = u16::from_le_bytes([bytes[V34_LEN - 4], bytes[V34_LEN - 3]]);
             if location != 0 {
                 if w.balance() < super::furniture::BENCH_COST {
@@ -854,6 +859,13 @@ impl World {
                     return Err(SaveError::Furniture);
                 }
             }
+        }
+        if len == SAVE_LEN {
+            let orientation = bytes[V35_LEN - 4];
+            if orientation > 3 || (orientation != 0 && w.bench_location == 0) {
+                return Err(SaveError::Furniture);
+            }
+            w.bench_orientation = orientation;
         }
         Ok(w)
     }
@@ -885,7 +897,7 @@ mod tests {
     #[test]
     fn invalid_snapshots_are_rejected() {
         let valid = World::new(42).save();
-        assert_eq!(World::load(&valid[..SAVE_LEN - 1]), Err(SaveError::Length));
+        assert_eq!(World::load(&valid[..SAVE_LEN - 4]), Err(SaveError::Length));
         let mut b = valid;
         b[0] = 0;
         assert_eq!(World::load(&b), Err(SaveError::Version));
@@ -2071,5 +2083,23 @@ mod tests {
         w.fish_caught = 19;
         assert_eq!(World::load(&w.save()), Ok(w.clone()));
         assert_eq!(World::load(&forged(&w, 1)), Err(SaveError::Furniture));
+    }
+    #[test]
+    fn bench_orientation_migration_and_invalid_states() {
+        let w = World::new(42);
+        let mut old = w.save()[..V35_LEN].to_vec();
+        old[..4].copy_from_slice(&V35);
+        resign(&mut old);
+        assert_eq!(World::load(&old), Ok(w.clone()));
+        old[0] = 0;
+        resign(&mut old);
+        assert_eq!(World::load(&old), Err(SaveError::Version));
+        let mut bad = w.save();
+        bad[V35_LEN - 4] = 4;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Furniture));
+        bad[V35_LEN - 4] = 1;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Furniture));
     }
 }

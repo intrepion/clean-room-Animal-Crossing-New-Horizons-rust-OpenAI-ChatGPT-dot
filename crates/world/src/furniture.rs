@@ -6,6 +6,16 @@ impl World {
     pub fn bench_location(&self) -> u16 {
         self.bench_location
     }
+    pub fn bench_orientation(&self) -> u8 {
+        self.bench_orientation
+    }
+    pub fn rotate_bench(&mut self) -> bool {
+        if self.context_hint() != 42 {
+            return false;
+        }
+        self.bench_orientation = (self.bench_orientation + 1) % 4;
+        true
+    }
     pub fn bench_at(&self, x: i32, z: i32) -> bool {
         if !(0..SIZE).contains(&x) || !(0..SIZE).contains(&z) {
             return false;
@@ -153,6 +163,28 @@ mod tests {
         let next = (15 * SIZE + 17) as u16 + 2;
         assert_eq!(w.place_bench(), 1);
         assert_eq!(w.bench_location(), next);
+        assert_eq!(w.balance(), 0);
+    }
+    #[test]
+    fn bench_rotation_wraps_and_persists_through_pickup() {
+        let mut w = World::new(42);
+        assert!(!w.rotate_bench());
+        w.bench_location = (15 * SIZE + 16) as u16 + 2;
+        w.sold_shells = 5;
+        w.shells_gathered = 5;
+        w.x = 16500;
+        w.z = 16500;
+        w.facing = (0, -1);
+        for rotation in [1, 2, 3, 0, 1] {
+            assert!(w.rotate_bench());
+            assert_eq!(w.bench_orientation(), rotation);
+        }
+        assert_eq!(World::load(&w.save()).unwrap(), w);
+        assert_eq!(w.pickup(), Pickup::CollectedBench);
+        assert!(!w.rotate_bench());
+        assert_eq!(World::load(&w.save()).unwrap(), w);
+        assert_eq!(w.place_bench(), 1);
+        assert_eq!(w.bench_orientation(), 1);
         assert_eq!(w.balance(), 0);
     }
 }

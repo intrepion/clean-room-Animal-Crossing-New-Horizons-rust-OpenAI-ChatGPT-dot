@@ -419,3 +419,8 @@ WASM size: 20130 bytes
 
 - Face a placed bench and use Pick up (keyboard F or controller Y) to restore its one real pocket slot. Full pockets leave it untouched. Place it at another suitable tile without another debit or duplicate. Reserve the cottage's south approach for access to the counter and indoors; a rejected placement preserves inventory, currency, and terrain.
 - Fixed the atlas button being obstructed by the new contextual pickup hint. No snapshot format change. All 153 Rust, 40 Node, and 92 browser checks on each path passed; world coverage 6,461/6,461 lines and 1,442/1,442 branches; WASM 1,358/1,358 and 80/80.
+
+## v0.76.0 — rotate outdoor furniture in four directions
+
+- Face the cedar bench with empty hands and use Interact to turn it clockwise. Both original renderers use the same precomputed bench geometry, and the atlas identifies its orientation. Rotation survives relocation and reload without a new purchase or collision changes.
+- DW36 adds a bounded orientation byte, rejects invalid and unowned rotations, and migrates a genuine DW35 bench with its original default heading. All 155 Rust, 41 Node, and 93 browser checks per path passed; world coverage 6,519/6,519 lines and 1,458/1,458 branches; WASM 1,370/1,370 and 82/82.

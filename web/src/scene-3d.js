@@ -1,5 +1,6 @@
 // Original low-poly geometry. All island coordinates and interactive objects come from
 // the same Rust world; the renderer cannot mutate gameplay.
+import {benchParts} from './bench-art.js';
 import {PATH_COLORS} from './path-art.js';
 import {groundColor,seasonalTree,tileHash,shoreEdges} from './terrain-art.js';
 export const rgb=hex=>[parseInt(hex.slice(1,3),16)/255,parseInt(hex.slice(3,5),16)/255,parseInt(hex.slice(5,7),16)/255];
@@ -75,7 +76,7 @@ export function buildIslandMesh(world,season){
       if(fruit===1)for(const [dx,dz,dy] of [[-.35,.27,1.35],[.32,.3,1.42],[0,-.35,1.55]])m.crown(px+dx,dy,pz+dz,.22,.28,.24,'#efae4e');
       if(fruit===3)m.crown(px+.22,.025,pz+.30,.22,.25,.23,'#efae4e');
     }else if(feature===8){const stage=world.orchard_stage(x,z),h=.22+stage*.20;m.box(px,0,pz,.08,h,.08,foliage.trunk);m.ellipsoid(px-.09,h*.75,pz,.16*stage,.10*stage,.15*stage,foliage.left,3,7);m.ellipsoid(px+.10,h*.92,pz,.18*stage,.10*stage,.16*stage,foliage.right,3,7);}
-    else if(feature===9){for(const dx of [-.29,.29]){m.box(px+dx,0,pz,.10,.34,.38,'#654e42');m.box(px+dx,.34,pz-.16,.08,.34,.08,'#785744');}m.box(px,.32,pz,.85,.10,.44,'#b98b61');m.box(px,.54,pz-.17,.85,.13,.08,'#d3a779');}
+    else if(feature===9){for(const [dx,y,dz,w,h,d,color] of benchParts(world.bench_orientation()))m.box(px+dx,y,pz+dz,w,h,d,color);}
     else if(feature===2)m.crown(px,0,pz,.86,.56,.75,'#a7b4a5');
     else if(feature===3)m.crown(px,.025,pz,.32,.18,.28,'#f1c8a7');
     else if(feature===4){

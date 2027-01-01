@@ -702,3 +702,27 @@ test('field guide reveals original finds and remembers gifted dawnbells',async({
  await page.keyboard.press('Escape');await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('j');
  await expect(page.locator('#field-total')).toHaveText('1 / 3 kinds discovered');await expect(page.locator('#field-flower-count')).toHaveText('Collected: 1 · In pockets: 0');
 });
+
+test('real WebGL context loss preserves island and permits an explicit restored 3D retry',async({page})=>{
+ const save=await atWorkbenchWithTwigs();
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.setFixedTime(new Date(2027,0,1,12,0));
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.getByRole('button',{name:/Change camera view/}).click();
+ await page.getByRole('button',{name:'3D preview'}).click();const c=page.locator('#world-3d');await expect(c).toHaveAttribute('data-renderer','webgl2');
+ await page.getByRole('button',{name:'Save island'}).click();
+ const before=await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'));
+ await c.evaluate(el=>{const gl=el.getContext('webgl2'),ext=gl.getExtension('WEBGL_lose_context');if(!ext)throw Error('Test GPU must support simulated loss');window.__driftTestLoss=ext;ext.loseContext();});
+ await expect(c).toBeHidden();await expect(page.locator('#world')).toBeVisible();
+ await expect(page.getByRole('button',{name:'3D recovering…'})).toBeDisabled();
+ await expect(page.locator('#twigs')).toHaveText('5');await expect(page.locator('#camera')).toContainText('Vista');
+ expect(await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'))).toBe(before);
+ await page.keyboard.down('s');await page.waitForTimeout(200);await page.keyboard.up('s');
+ await page.getByRole('button',{name:'Save island'}).click();
+ const moved=await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'));expect(moved).not.toBe(before);
+ await page.evaluate(()=>window.__driftTestLoss.restoreContext());
+ await expect(page.getByRole('button',{name:'3D preview'})).toBeEnabled();
+ await page.getByRole('button',{name:'3D preview'}).click();await expect(c).toBeVisible();await expect(c).toHaveAttribute('data-geometry-uploads','1');
+ await expect(page.locator('#twigs')).toHaveText('5');await expect(page.locator('#camera')).toContainText('Vista');
+ expect(await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'))).toBe(moved);
+});

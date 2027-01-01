@@ -200,10 +200,18 @@ export async function start(root) {
   pauseButton.addEventListener('click',()=>setPaused(!paused));
   pauseScreen.querySelector('button').addEventListener('click',()=>setPaused(false));
   const cameraButton=root.querySelector('#camera'),gpuCanvas=root.querySelector('#world-3d'),gpuButton=root.querySelector('#preview-3d');
-  let gpu=null,gpuActive=false;
+  let gpu=null,gpuActive=false,gpuLost=false;
   function stopGpu(text){gpuActive=false;gpuCanvas.hidden=true;gpuButton.setAttribute('aria-pressed','false');gpuButton.textContent='3D preview';if(text)message.textContent=text;viewportRevision++;}
-  gpuCanvas.addEventListener('webglcontextlost',()=>{gpu=null;stopGpu('3D context lost. Returned to the original island view.');});
-  gpuButton.addEventListener('click',()=>{if(paused||anyModal()||world.inside())return;if(gpuActive){stopGpu();return;}try{gpu??=createIslandRenderer(gpuCanvas);if(!gpu){stopGpu('3D preview is unavailable on this browser.');return;}gpuActive=true;gpuButton.setAttribute('aria-pressed','true');gpuButton.textContent='Use original view';viewportRevision++;message.textContent='Experimental low-poly 3D island view.';}catch{stopGpu('3D preview is unavailable on this browser.');}});
+  gpuCanvas.addEventListener('webglcontextlost',event=>{
+    event.preventDefault();gpu=null;gpuLost=true;
+    stopGpu('3D context lost. Returned to the original island view.');
+    gpuButton.disabled=true;gpuButton.textContent='3D recovering…';
+  });
+  gpuCanvas.addEventListener('webglcontextrestored',()=>{
+    gpu=null;gpuLost=false;gpuButton.disabled=!!world.inside();gpuButton.textContent='3D preview';
+    message.textContent='3D preview is available again. Select it to retry.';
+  });
+  gpuButton.addEventListener('click',()=>{if(paused||anyModal()||world.inside()||gpuLost)return;if(gpuActive){stopGpu();return;}try{gpu??=createIslandRenderer(gpuCanvas);if(!gpu){stopGpu('3D preview is unavailable on this browser.');return;}gpuActive=true;gpuButton.setAttribute('aria-pressed','true');gpuButton.textContent='Use original view';viewportRevision++;message.textContent='Experimental low-poly 3D island view.';}catch{stopGpu('3D preview is unavailable on this browser.');}});
   function cycleCamera(){if(world.inside())return;viewIndex=nextView(viewIndex);cameraButton.textContent='View: '+VIEWS[viewIndex].label;cameraButton.setAttribute('aria-label','Change camera view, current '+VIEWS[viewIndex].label);}
   cameraButton.addEventListener('click',cycleCamera);
   function resize(){const box=canvas.getBoundingClientRect(),ratio=Math.min(devicePixelRatio||1,2);width=box.width;height=box.height;canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);viewportRevision++;}
@@ -214,7 +222,7 @@ export async function start(root) {
   arrangeButton.addEventListener('click',()=>{if(paused||anyModal())return;const result=world.arrange_cottage(1-world.cottage_layout());if(result===1){refreshArrangement();viewportRevision++;persist();message.textContent='Furniture rearranged.';}else message.textContent='Step clear of the new furniture first.';});
   function syncScene(){
     const inside=!!world.inside();sceneLabel.hidden=!inside;canvas.setAttribute('aria-label',inside?'Your cottage interior':'Driftwillow island');
-    minimap.hidden=inside||mapButton.getAttribute('aria-pressed')==='false';mapButton.disabled=inside;cameraButton.disabled=inside;gpuButton.disabled=inside;
+    minimap.hidden=inside||mapButton.getAttribute('aria-pressed')==='false';mapButton.disabled=inside;cameraButton.disabled=inside;gpuButton.disabled=inside||gpuLost;
     craftButton.hidden=true;sellOptions.hidden=true;enterButton.hidden=true;refreshRecipe();
     actionButton.innerHTML=inside?'Use / leave <kbd>E / A</kbd>':'Interact <kbd>E / A</kbd>';
     refreshRod();refreshArrangement();viewportRevision++;clearInput();

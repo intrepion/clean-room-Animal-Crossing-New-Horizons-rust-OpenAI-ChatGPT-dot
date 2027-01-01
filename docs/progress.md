@@ -293,3 +293,8 @@ WASM size: 20130 bytes
 
 - The nature journal includes three original illustrated island discoveries: coastal fan shell, dawnbell, and sunpear. Unknown finds reveal only discovery hints, while lifetime collection totals and current pocket counts remain distinct after sales and gifts. No additional save fields are required.
 - 98 Rust, 23 Node, and 55 browser checks per root/Pages passed. The browser verifies discovery, hidden undiscovered art, gifting, and revisiting the guide after reload. Rust world line/branch coverage 3,308/3,308 and 724/724; WASM 901/901 and 48/48. README and next-step roadmap reflect actual gameplay.
+
+## v0.51.0 — recoverable WebGL context loss
+
+- A real GPU-context loss switches to the original playable canvas, preserves island state and camera selection, disables retry while the browser restores its context, and recreates shaders and buffers only on explicit retry. No world reset or save interruption.
+- 98 Rust, 23 Node, and 56 browser checks per path passed. The Chromium `WEBGL_lose_context` test exercises actual loss, 2D movement, local saving, restoration, and fresh 3D buffers. This verifies simulated browser loss/recovery, not a physical GPU failure. Both Rust coverage gates remain at 100%.

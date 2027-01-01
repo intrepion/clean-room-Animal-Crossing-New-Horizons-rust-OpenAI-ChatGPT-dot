@@ -103,3 +103,11 @@ test('original terrain coloring is deterministic, and foam only follows sea edge
  assert.deepEqual(got,[[6,6,5,6,0,1],[5,6,5,5,-1,0]]);
  let calls=0;const cached=groundCache({cell(x,z){calls++;return (x+z)%3;}},3);assert.equal(calls,9);assert.equal(cached(1,1),2);assert.equal(cached(-1,0),0);assert.equal(cached(3,0),0);assert.equal(calls,9);
 });
+test('device-local civil time is validated and supplied to Rust without UTC conversion',async()=>{
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ const {updateClock,civilParts,clockLabel}=await import('../src/calendar.js');
+ const d=new Date(2027,5,3,19,7),el={textContent:''};
+ assert.deepEqual(civilParts(d),[2027,6,3,19,7]);assert.equal(updateClock(w,el,d),true);
+ assert.equal(el.textContent,'Jun 3, 2027 · 19:07 · Summer · Dusk');
+ assert.equal(updateClock(w,el,new Date(NaN)),false);assert.equal(clockLabel(20270101,0),'Jan 1, 2027 · 00:00');
+});

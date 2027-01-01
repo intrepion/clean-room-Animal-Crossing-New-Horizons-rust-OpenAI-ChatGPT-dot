@@ -5,6 +5,7 @@ export {project} from './camera.js';
 import {InputGate,inputVector} from './input.js';
 import {makeMap} from './map.js';
 import {FrameGate} from './frame-gate.js';
+import {updateClock} from './calendar.js';
 import {groundColor,tileHash,shoreEdges,groundCache} from './terrain-art.js';
 export {inputVector} from './input.js';
 export async function start(root) {
@@ -40,6 +41,8 @@ export async function start(root) {
   saveButton.addEventListener('click',()=>persist(true));
   setInterval(flush,1000);
   addEventListener('pagehide',flush);
+  const islandClock=root.querySelector('#island-clock');
+  const refreshClock=()=>updateClock(world,islandClock);refreshClock();setInterval(refreshClock,1000);
   ready.textContent='Island ready';
   const keys=new Set(); const pointers=new Map(); let cx=world.x()/1000,cz=world.z()/1000,previous=performance.now(),acc=0,lastAction=false,phase=0,moving=false;
   let width=1,height=1,viewportRevision=0,viewIndex=0,lastCamera=false,lastPickup=false,lastPocket=false,paused=false,lastFishing=0;

@@ -122,6 +122,33 @@ pub extern "C" fn fishing_z() -> i32 {
 pub extern "C" fn fish_count() -> u32 {
     WORLD.with(|w| u32::from(w.borrow().pockets.fish()))
 }
+// Platform-fed civil clock is independent of saves and 60 Hz movement.
+use driftwillow_world::calendar::CivilTime;
+thread_local! {static CLOCK:RefCell<CivilTime>=RefCell::new(CivilTime::default_epoch());}
+#[unsafe(no_mangle)]
+pub extern "C" fn clock_set(year: u32, month: u32, day: u32, hour: u32, minute: u32) -> u32 {
+    let Some(time) = CivilTime::new(year, month, day, hour, minute) else {
+        return 0;
+    };
+    CLOCK.with(|c| *c.borrow_mut() = time);
+    1
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn clock_date() -> u32 {
+    CLOCK.with(|c| c.borrow().date_key())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn clock_minute() -> u32 {
+    CLOCK.with(|c| c.borrow().minute_of_day())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn clock_phase() -> u32 {
+    CLOCK.with(|c| c.borrow().phase() as u32)
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn clock_season() -> u32 {
+    CLOCK.with(|c| c.borrow().season() as u32)
+}
 // Copy through indexed bytes, avoiding unchecked host pointers or variable lengths.
 use driftwillow_world::save::{OLD_LEN, SAVE_LEN, V3_LEN};
 thread_local! { static SNAPSHOT: RefCell<[u8; SAVE_LEN]> = const { RefCell::new([0; SAVE_LEN]) }; static SNAPSHOT_LEN: std::cell::Cell<usize> = const { std::cell::Cell::new(SAVE_LEN) }; }
@@ -335,5 +362,18 @@ mod tests {
         assert!(fishing_z() > 29500);
         assert_eq!(toggle_rod(), 2);
         assert_eq!(fishing_status(), 0);
+    }
+    #[test]
+    fn civil_clock_bridge_validation() {
+        assert_eq!(clock_set(2027, 1, 1, 7, 8), 1);
+        assert_eq!(clock_date(), 20270101);
+        assert_eq!(clock_minute(), 428);
+        assert_eq!(clock_phase(), 1);
+        assert_eq!(clock_season(), 0);
+        assert_eq!(clock_set(2027, 2, 29, 7, 8), 0);
+        assert_eq!(clock_date(), 20270101);
+        assert_eq!(clock_set(2027, 7, 1, 20, 8), 1);
+        assert_eq!(clock_season(), 2);
+        assert_eq!(clock_phase(), 3);
     }
 }

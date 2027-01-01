@@ -196,3 +196,10 @@ test('equip crafted rod at shore, observe bite, retain fish and restore',async({
  await expect(page.locator('#fish-count')).toHaveText('1');await page.keyboard.press('r');await expect(page.getByRole('button',{name:'Equip rod'})).toBeVisible();
  await page.reload();await expect(page.locator('#fish-count')).toHaveText('1');await page.keyboard.press('i');await expect(page.locator('.occupied')).toHaveCount(2);await expect(page.getByLabel('Slot 2: 1 silverfin')).toBeVisible();
 });
+test('island clock uses browser local time across midnight',async({page})=>{
+ await page.clock.install({time:new Date(2027,5,30,23,59,58)});
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await expect(page.locator('#island-clock')).toHaveText('Jun 30, 2027 · 23:59 · Summer · Night');
+ await page.clock.fastForward(3000);
+ await expect(page.locator('#island-clock')).toHaveText('Jul 1, 2027 · 00:00 · Summer · Night');
+});

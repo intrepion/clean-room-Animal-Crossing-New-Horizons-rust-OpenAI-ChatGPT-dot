@@ -4,6 +4,7 @@ pub const SIZE: i32 = 32;
 pub const TICKS_PER_SECOND: u32 = 60;
 pub const WALK: i32 = 60;
 pub const RUN: i32 = 100;
+pub mod calendar;
 pub mod crafting;
 pub mod fishing;
 pub mod pockets;

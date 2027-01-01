@@ -97,3 +97,8 @@ WASM size: 20130 bytes
 - Reduced checkerboard contrast, original sparse grass blades and beach texture, and layered foam along real shoreline edges. Ground art is deterministic, while shared movement/collision remains unchanged. Read-only terrain cache uses one KiB and eliminates repeated ground/shore WASM reads.
 - Original browser screenshot reviewed; 32 Rust, 11 Node, and 14 browser tests each root/Pages passed. Both Rust components maintain 100% line and branch coverage.
 - Next: actual calendar/time and environmental variation, creature journal, and island economy. Keep improving original art and camera while adding playable systems.
+
+## v0.16.0 — real local island calendar (16/1024)
+
+- Rust validates platform-fed civil year/month/day/hour/minute, leap days, seasons, and four day phases. Wall-time is separate from the deterministic simulation tick and no network/time-zone permission is needed. Browser displays local date/time and updates on minute changes, including midnight.
+- 34 Rust, 12 Node, and 15 browser tests each root/Pages; both Rust components maintain 100% line/branch coverage. Browser clock advances across midnight in a real rendered app.

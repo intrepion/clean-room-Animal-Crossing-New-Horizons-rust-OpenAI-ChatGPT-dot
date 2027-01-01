@@ -1,5 +1,6 @@
 //! Platform-neutral mobile session state. Native UI and FFI adapters remain separate.
 //! No global single-world assumption: each bounded handle has its own authoritative island.
+pub mod controls;
 pub mod driver;
 pub mod ffi;
 pub mod geometry;

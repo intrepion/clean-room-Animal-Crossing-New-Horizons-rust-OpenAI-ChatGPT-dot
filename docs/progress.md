@@ -803,3 +803,10 @@ mobile branches: 100/100 (100.00%)
 
 - Swift and Kotlin/JNI now submit bounded monotonic elapsed intervals to the same exact Rust 60 Hz engine, with explicit reset for focus loss, pause, or rebase. Host tests verify that partial intervals do not advance a tick, reset discards that phase, and negative Kotlin elapsed values are rejected. No duplicate platform simulation is introduced.
 - 261 default Rust tests (266 with RPC/executable), 68 Node, and 128 browser cases per path; seven coverage gates 100%. Actual C/Swift/Kotlin native hosts and headless GLES rendering passed, with no physical phone claim.
+
+## v0.151.0 — original native positional controller edges
+
+- Added physical-position input masks with Switch-style and Xbox-style profiles matching the existing desktop/web semantics, fresh press/release, held run, once-per-press pocket/pickup/camera/pause/tool cycle, and neutral rearming after loss of control or profile change. Bounded native analog axis conversion uses the same 0.15 dead zone and rejects nonfinite values.
+- Real Rust tests check both profiles, hold/release, neutral rearm, unknown bits, and analog boundary values. 263 default Rust tests (268 with RPC/executable), 68 Node, and 128 browser cases per path; all seven coverage gates 100%. C, Swift, Kotlin, and real GLES hosts passed. This is shared native control logic prior to application dispatch.
+mobile lines: 1653/1653 (100.00%)
+mobile branches: 110/110 (100.00%)

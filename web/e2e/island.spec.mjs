@@ -1066,3 +1066,17 @@ test('north-up minimap updates path edits once and preserves the cached terrain 
  await page.keyboard.down('s');await page.waitForTimeout(250);await page.keyboard.up('s');await expect(map).toHaveAttribute('data-terrain-builds','2');
  await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await expect(map).toHaveAttribute('data-path-tiles','1');
 });
+test('island atlas identifies landmarks and pauses movement until closed',async({page})=>{
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.getByRole('button',{name:'Save island'}).click();
+ const before=await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'));
+ await page.getByRole('button',{name:'Island atlas',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:'Island atlas'}),canvas=dialog.locator('canvas');
+ await expect(dialog).toBeVisible();await expect(dialog.locator('figcaption')).toHaveText('You are in C3');
+ await canvas.click({position:{x:5,y:5}});await expect(dialog.locator('#atlas-detail')).toHaveText('A1 · Open sea');
+ await canvas.press('ArrowRight');await expect(dialog.locator('#atlas-detail')).toHaveText('A1 · Open sea');
+ const b=await canvas.boundingBox();await canvas.click({position:{x:b.width*13.5/32,y:b.height*13.5/32}});await expect(dialog.locator('#atlas-detail')).toHaveText('B2 · Your cottage');
+ await page.keyboard.down('d');await page.waitForTimeout(120);await page.keyboard.up('d');await page.keyboard.press('Escape');await expect(dialog).not.toBeVisible();
+ await page.getByRole('button',{name:'Save island'}).click();
+ expect((await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'))).slice(16,32)).toBe(before.slice(16,32));
+});

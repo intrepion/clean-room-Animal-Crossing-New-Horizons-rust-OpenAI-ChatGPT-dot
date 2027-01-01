@@ -341,3 +341,10 @@ test('genuine DW33 packed-earth path migrates to two-plane material map unchange
  assert.equal(old.slice(0,8),'44573333');assert.equal(old.length,3612);assert.ok(restoreSnapshot(w,old));
  assert.equal(w.path_style(16,15),1);assert.equal(w.path_permit(),1);assert.equal(w.path_mode(),0);assert.equal(encodeSnapshot(w).length,3868);
 });
+test('island atlas describes real world tiles and clamps pointer selection',async()=>{
+ const {describeMapTile,mapTile}=await import('../src/map.js');
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));w.reset(42);
+ assert.equal(describeMapTile(w,0,0),'A1 · Open sea');
+ assert.equal(describeMapTile(w,13,13),'B2 · Your cottage');
+ assert.equal(mapTile(100,100,320),0);assert.equal(mapTile(419,100,320),31);assert.equal(mapTile(500,100,320),31);assert.equal(mapTile(50,100,320),0);
+});

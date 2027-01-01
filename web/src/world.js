@@ -3,7 +3,7 @@ import {VIEWS,nextView,viewUnit,project,follow} from './camera.js';
 export {project} from './camera.js';
 // Original procedural art; all world rules are in Rust.
 import {InputGate,ToolCycleGate,inputVector} from './input.js';
-import {makeMap} from './map.js';
+import {makeMap,describeMapTile,mapTile} from './map.js';
 import {FrameGate} from './frame-gate.js';
 import {updateClock} from './calendar.js';
 import {PATH_COLORS,PATH_NAMES,nextPathMaterial} from './path-art.js';
@@ -79,6 +79,16 @@ export async function start(root) {
   let mapUpdate=makeMap(world,minimap.querySelector('canvas'),minimap.querySelector('figcaption'),()=>landscapeRevision,root.querySelector('#landscape-map-summary'));
   function toggleMap(){if(world.inside())return;minimap.hidden=!minimap.hidden;mapButton.setAttribute('aria-pressed',String(!minimap.hidden));if(!minimap.hidden)mapUpdate();}
   mapButton.addEventListener('click',toggleMap);mapUpdate();
+  const atlas=root.querySelector('#map-atlas'),atlasButton=root.querySelector('#atlas-open'),atlasCanvas=atlas.querySelector('canvas'),atlasDetail=root.querySelector('#atlas-detail');
+  let atlasSelection=[0,0],atlasUpdate;
+  function inspectAtlas(x,z){atlasSelection=[x,z];atlasDetail.textContent=describeMapTile(world,x,z);atlasUpdate();}
+  atlasButton.addEventListener('click',()=>{if(paused||anyModal()||world.inside())return;clearInput();
+    atlasUpdate=makeMap(world,atlasCanvas,atlas.querySelector('figcaption'),()=>landscapeRevision,null,()=>atlasSelection,320);
+    inspectAtlas(Math.floor(world.x()/1000),Math.floor(world.z()/1000));atlas.showModal();atlasCanvas.focus();});
+  atlasCanvas.addEventListener('click',event=>{const r=atlasCanvas.getBoundingClientRect();inspectAtlas(mapTile(event.clientX,r.left,r.width),mapTile(event.clientY,r.top,r.height));});
+  atlasCanvas.addEventListener('keydown',event=>{const direction={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key];if(!direction)return;event.preventDefault();event.stopPropagation();inspectAtlas(Math.max(0,Math.min(31,atlasSelection[0]+direction[0])),Math.max(0,Math.min(31,atlasSelection[1]+direction[1])));});
+  atlas.querySelector('button').addEventListener('click',()=>atlas.close());
+  atlas.addEventListener('close',()=>{clearInput();previous=performance.now();if(!paused)atlasButton.focus();});
 
   const pockets=root.querySelector('#pockets'),pocketsButton=root.querySelector('#open-pockets'),pocketsGrid=root.querySelector('#pocket-grid');
   const journal=root.querySelector('#journal'),journalButton=root.querySelector('#open-journal');
@@ -113,7 +123,7 @@ export async function start(root) {
   });
 
   const conversation=root.querySelector('#conversation'),collection=root.querySelector('#collection'),collectionButton=root.querySelector('#open-collection'),saleTray=root.querySelector('#sale-tray'),bulkSaleButton=root.querySelector('#bulk-sale');
-  const anyModal=()=>pockets.open||journal.open||backup.open||conversation.open||collection.open||saleTray.open;
+  const anyModal=()=>pockets.open||journal.open||backup.open||conversation.open||collection.open||saleTray.open||atlas.open;
   function closeConversation(){clearInput();previous=performance.now();conversation.close();if(!paused)root.querySelector('#action').focus();}
   conversation.querySelector('button').addEventListener('click',closeConversation);
   root.querySelector('#gift-alder').addEventListener('click',()=>{
@@ -162,7 +172,7 @@ export async function start(root) {
   collection.querySelector('button').addEventListener('click',closeCollection);
   collectionButton.addEventListener('click',()=>{if(world.context_hint()===6)showCollection();});
   function showJournal(){
-    if(paused||pockets.open||backup.open||conversation.open||collection.open||saleTray.open)return;
+    if(paused||pockets.open||backup.open||conversation.open||collection.open||saleTray.open||atlas.open)return;
     if(journal.open){journal.close();return;}
     clearInput();const caught=world.fish_caught(),moon=world.moonstripe_caught();
     root.querySelector('#journal-total').textContent=(Number(!!caught)+Number(!!moon))+' / 2 species discovered';
@@ -221,7 +231,7 @@ export async function start(root) {
   replantButton.addEventListener('click',()=>{if(!pockets.open||paused)return;const r=world.replant_sapling(),feedback=['','Sapling replanted at its original growth stage.','Face a dug hole outside first.','No potted sapling in pockets.','','This tile needs clearance from trees and reserved features.'][r];if(r===1){drawPockets();persist();sceneRevision++;landscapeRevision++;viewportRevision++;plantOptions.hidden=false;message.textContent=feedback;}plantStatus.textContent=feedback;});
   plantButton.addEventListener('click',()=>{if(!pockets.open||paused)return;const result=world.plant_fruit(),feedback=['','Sunpear planted! It will mature in three island days.','Face a dug hole outside first.','No sunpear in pockets.','The island orchard is full.','This tile needs clearance from trees and reserved features.'][result];if(result===1){drawPockets();persist();sceneRevision++;landscapeRevision++;viewportRevision++;plantOptions.hidden=false;message.textContent=feedback;}plantStatus.textContent=feedback;});
   function togglePockets(){
-    if(paused||journal.open||backup.open||conversation.open||collection.open||saleTray.open)return;
+    if(paused||journal.open||backup.open||conversation.open||collection.open||saleTray.open||atlas.open)return;
     if(pockets.open){pockets.close();return;}
     clearInput();releaseStatus.textContent='';releaseInsectStatus.textContent='';plantStatus.textContent='';drawPockets();pockets.showModal();flush();
   }
@@ -297,7 +307,7 @@ export async function start(root) {
   function pickup(){if(paused||anyModal()||world.inside())return;const result=world.pickup();message.textContent=result===1?'A pretty shell! You tucked it safely away.':result===2?'Your pockets are full.':result===3?'A fallen twig! You tucked it away.':result===4?'You picked a dawnbell!':result===5?'You picked a sunpear!':'There is nothing loose within reach.';shells.textContent=String(world.shells());twigs.textContent=String(world.twigs());fishCount.textContent=String(world.fish_count()+world.moonstripe_count());if(result===1||result===3||result===4||result===5){persist();viewportRevision++;sceneRevision++;}}
   addEventListener('keydown',e=>{
     const key=e.key.toLowerCase();
-    if(key==='escape'&&!e.repeat){e.preventDefault();if(pockets.open)pockets.close();else if(journal.open)journal.close();else if(backup.open)closeBackup();else if(conversation.open)closeConversation();else if(collection.open)closeCollection();else if(saleTray.open)closeSale();else setPaused(!paused);return;}
+    if(key==='escape'&&!e.repeat){e.preventDefault();if(pockets.open)pockets.close();else if(journal.open)journal.close();else if(backup.open)closeBackup();else if(conversation.open)closeConversation();else if(collection.open)closeCollection();else if(saleTray.open)closeSale();else if(atlas.open)atlas.close();else setPaused(!paused);return;}
     if(key==='h'&&!e.repeat){e.preventDefault();if(!paused&&!anyModal())collapseNotes(notesPanel.dataset.collapsed!=='true');return;}
     if(key==='j'&&!e.repeat){e.preventDefault();showJournal();return;}
     if(key==='i'&&!e.repeat){e.preventDefault();togglePockets();return;}

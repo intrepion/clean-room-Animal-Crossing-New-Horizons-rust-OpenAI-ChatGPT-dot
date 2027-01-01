@@ -404,3 +404,8 @@ WASM size: 20130 bytes
 
 - The north-up minimap reflects painted paths, planted tree stages, and custom garden beds. Its cached terrain is rebuilt only after landscape edits, forward island days, or an imported snapshot, not on ordinary walking. The accessible legend reports actual path, tree, and custom bed counts.
 - All 149 Rust, 38 Node, and 88 browser checks on each web path passed; Rust world and WASM line/branch coverage remain 100%. No snapshot format change.
+
+## v0.73.0 — inspectable island atlas
+
+- Open a full island atlas from the minimap. Select any tile by touch, mouse, or keyboard arrows to inspect the terrain, path material, planted tree, or resident/cottage landmark. The player remains in the same place while the modal is open; closing restores ordinary controls.
+- All 149 Rust, 39 Node, and 89 browser checks on each web path passed, with both Rust components at 100% lines and branches. No snapshot change.

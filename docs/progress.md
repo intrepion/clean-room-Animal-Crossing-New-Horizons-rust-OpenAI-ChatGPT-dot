@@ -677,3 +677,8 @@ WASM size: 20130 bytes
 
 - Actual carried tools now display Equip or Stow directly in pockets, outdoors only. The same authoritative shared Rust tool toggle runs, the selected button retains focus after redraw, the equipped state is visible, and no stack is consumed. Equipment posture remains transient as before; inventory ownership is saved. Controller focus order includes the new controls.
 - Fixed the atlas and photo dialog focus-loss edge case: they close before pause, so the next fresh resume cannot be trapped underneath a modal. Tests exercise real rod selection and casting, the controller bench placement after the additional tool button, and actual focus-loss/modal transitions. 233 workspace Rust, 68 Node, and 128 browser tests per path passed. Four default Rust coverage gates remain 100%.
+
+## v0.127.0 — optional local SQLite revision store
+
+- Added an independent server crate with bundled SQLite via rusqlite 0.44.0; the browser, shared simulation, and native client do not link the server. A bounded named slot stores only a validated canonical island snapshot and monotonically increasing revision. Expected zero creates an absent slot, and an atomic conditional UPDATE rejects stale revisions. Legacy saves migrate through the same authoritative loader.
+- Tests exercise distinct slots, corrupted input and database state, two actual SQLite connections, stale writer rejection, persistent close/reopen, and failure to open invalid paths. Three server tests raise workspace total to 236; server coverage is 147/147 lines and 18/18 branches, and all five default Rust component gates remain 100%. Cached RustSec audit scanned 272 entries without warnings. 68 Node and 128 browser tests per path passed. No network listener or account model yet.

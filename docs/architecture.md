@@ -12,3 +12,7 @@
 ## Controller positioning (v0.120)
 
 The browser and native client bind semantic actions to physical controller positions, not an assumed printed face label. The [W3C Gamepad specification (remapping)](https://www.w3.org/TR/gamepad/#remapping) identifies the standard face-button positions, and the [Nintendo Pro Controller diagram](https://www.nintendo.com/au/support/articles/nintendo-switch-pro-controller-diagram/) illustrates its alternative labeling. The default Switch-style profile maps right/bottom/top/left to interact/run/pockets/pickup; the retained Xbox-style option maps bottom/right/left/top. Changing profile cancels active gestures, clears movement, and re-arms only after neutral input. Browser device mappings outside Standard Gamepad are not assumed. Tests verify semantic actions with synthetic positional snapshots; no real-device parity claim.
+
+## Optional local revision store (v0.127)
+
+The additional server crate is isolated from game-client dependency graphs. It uses [rusqlite 0.44.0](https://docs.rs/crate/rusqlite/0.44.0) with bundled SQLite for reproducible local file behavior, and [tempfile 3.27.0](https://docs.rs/crate/tempfile/3.27.0) only in tests. All imported saves go through the same bounded, version-aware Rust loader. The database stores canonical lowercase snapshots and revision numbers in strict rows; one conditional SQL statement prevents overwriting a newer saved revision. There is no remote listener, cloud account, or mandatory server. Authorization and the explicit ConnectRPC transport are subsequent milestones.

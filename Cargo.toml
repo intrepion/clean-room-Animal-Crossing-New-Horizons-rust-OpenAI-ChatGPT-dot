@@ -1,9 +1,9 @@
 [workspace]
-members = ["crates/world", "crates/wasm", "crates/replay", "crates/desktop"]
+members = ["crates/world", "crates/wasm", "crates/replay", "crates/desktop", "crates/server"]
 resolver = "3"
 
 [workspace.package]
-version = "0.126.0"
+version = "0.127.0"
 edition = "2024"
 license = "MIT"
 rust-version = "1.100"

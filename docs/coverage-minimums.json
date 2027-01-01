@@ -18,5 +18,9 @@
   "server": {
     "lines": 100,
     "branches": 100
+  },
+  "mobile": {
+    "lines": 100,
+    "branches": 100
   }
 }

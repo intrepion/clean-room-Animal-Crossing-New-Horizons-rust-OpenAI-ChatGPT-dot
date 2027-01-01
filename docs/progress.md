@@ -859,3 +859,15 @@ mobile branches: 150/150 (100.00%)
 
 - Original native SwiftUI and MetalKit client shares Rust fixed ticks, positional controller profiles, neutral input and source-owned gestures, selective terrain/actor buffers, and the rolling camera. Native surface uses the original Metal shader, app-only atomic saved bytes, and touch/pocket controls. No WebView, original assets only.
 - Exact local gates: C/Swift/Kotlin native bridge hosts, original GLES rehearsal, Swift source syntax, coverage and both web paths pass. Scoped Intel Mac hosted compilation will attempt an unsigned iPhoneOS arm64 binary and Metal library using existing Xcode SDK and Rust static archive. Do not count this candidate as fully verified until actual hosted SDK compilation succeeds; no IPA, signing, deployment, or physical Apple device claims.
+
+### v0.159.0 hosted native iOS compilation verified
+
+Exact candidate head f69e5f93f6cfe371a59d45ffe1670e79ba93eb1f; [hosted Intel Mac build](https://github.com/intrepion/clean-room-Animal-Crossing-New-Horizons-rust-OpenAI-ChatGPT-dot/actions/runs/53207561387) passed unsigned iPhoneOS arm64 application and Metal shader compilation and bundle checks. No device installation, signing, or distribution claimed.
+
+## v0.160.0 — reproducible native mobile release benchmark
+
+- Checked-in C release workload and runner script exercise the real fixed-tick native controller path, a coherent portrait camera, and selective mesh refresh from 6,000 deterministic steps in each of three runs. Exact semantic regression assertion: no unnecessary mesh refresh during ordinary walking. Reports source/platform, library bytes, dependency graph, initialization, nearest-rank median/p95/p99/max and process RSS. Hosted Linux CI executes the same benchmark; no nonrepresentative timing thresholds.
+- Local native C/Swift/Kotlin/GLES real host checks, all seven Rust coverage gates, Node, and both web browser paths passed. CPU measurements exclude GPU drawing and physical display latency.
+frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_us=167.17 median_us=0.167 p95_us=0.209 p99_us=0.209 max_us=7.458 peak_rss_kib=2096
+frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_us=138.46 median_us=0.167 p95_us=0.209 p99_us=0.209 max_us=6.583 peak_rss_kib=2096
+frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_us=142.33 median_us=0.167 p95_us=0.209 p99_us=0.209 max_us=35.459 peak_rss_kib=2096

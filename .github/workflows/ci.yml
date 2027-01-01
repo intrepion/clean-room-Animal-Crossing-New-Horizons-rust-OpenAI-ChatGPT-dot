@@ -27,6 +27,9 @@ jobs:
       - name: Linux host native mobile C ABI
         if: runner.os == 'Linux'
         run: bash scripts/test-mobile-abi.sh
+      - name: Linux native mobile deterministic release benchmark
+        if: runner.os == 'Linux'
+        run: bash scripts/benchmark-mobile.sh
       - name: Linux native GLES3 renderer host
         if: runner.os == 'Linux'
         run: |

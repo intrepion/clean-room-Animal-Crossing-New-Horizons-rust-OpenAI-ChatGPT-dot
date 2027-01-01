@@ -21,3 +21,9 @@ Actual uninstrumented optimized executable: 6,167,160 bytes; wgpu GL integrated 
 | 3 | 113 / 244 / 694 / 981 | 640 / 2,394 / 2,709 / 2,794 | 97,216 | 29.73 |
 
 Elapsed whole-process time was 0.233–0.304 seconds. These are offscreen serial command completion metrics on this particular host, not GPU timer queries, GPU utilization, physical display latency, or a universal frame-rate promise.
+
+## Native mobile shared-engine release workload
+
+Run bash scripts/benchmark-mobile.sh on Linux or macOS. A seed-42 world advances 6,000 fixed steps per run with alternating 60-tick directions, checks the pinned geometry revision, and obtains the coherent portrait camera packet on every tick. Three repetitions require exactly zero mesh replacement during this synthetic walking trace. Record initialization, nearest-rank CPU wall median/p95/p99/max per tick+camera+mesh observation, peak process RSS, release library bytes, and the regular Rust dependency graph. No GPU render, physical phone, simulated frame latency, or browser-vsync interpretation is implied.
+
+Preliminary v0.158.0 Omarchy ARM64 benchmark (uninstrumented native release, 18,000 total ticks): 0 geometry replacements, 366,912 terrain and 10,368 actor bytes, initial geometry generation 135-161 microseconds, median 0.167 microseconds and p99 0.209 microseconds per tick/camera/mesh check (preliminary percentile implementation), peak RSS 2,064 KiB, shared native library 464,960 bytes. Re-run the checked-in script on the new exact source for comparable percentiles and dependency graph; timing is host-specific and not a universal regression threshold.

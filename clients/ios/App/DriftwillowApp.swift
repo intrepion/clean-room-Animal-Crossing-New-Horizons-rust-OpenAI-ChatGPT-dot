@@ -45,6 +45,8 @@ struct IslandContent:View {
     @Environment(\.scenePhase) private var phase
     @State private var directions:UInt32=0
     @State private var profile:UInt32=0
+    @State private var pendingChoice:NativeMenuChoice?
+
     func direction(_ bit:UInt32,_ pressed:Bool){
         directions=pressed ? directions|bit : directions & ~bit
         let x:Int32=(directions&8 != 0 ? 100:0)-(directions&2 != 0 ? 100:0)
@@ -64,6 +66,7 @@ struct IslandContent:View {
                     .pickerStyle(.menu).tint(.white)
                     .onChange(of:profile){_,value in directions=0;model.setProfile(value)}
             }.padding(.top,8)
+            Text(model.hud).font(.caption).foregroundStyle(.white)
             NativeIslandView(model:model).frame(maxWidth:.infinity,maxHeight:.infinity)
             HStack{
                 HoldControl(title:"←"){direction(2,$0)}
@@ -83,6 +86,13 @@ struct IslandContent:View {
                 HoldControl(title:"Camera"){model.press(64,$0)}
                 HoldControl(title:model.paused ? "Resume":"Pause"){model.press(128,$0)}
             }
+            HStack{
+                ForEach([IslandUtility.workbench,.improvements,.landscape,.trade,.milestones]){menu in
+                    let label=menu == .workbench ? "Craft" : menu == .improvements ? "Build" : menu == .landscape ? "Paths" : menu == .trade ? "Trade" : "Journal"
+                    Button(label){directions=0;model.openUtility(menu)}
+                        .buttonStyle(.bordered).accessibilityLabel(menu.rawValue)
+                }
+            }.font(.caption)
         }.padding(.horizontal,8).padding(.bottom,8)
         .background(Color(red:0.11,green:0.19,blue:0.18))
         .sheet(isPresented:$model.showPockets,onDismiss:{model.acceptNeutral()}){
@@ -90,6 +100,23 @@ struct IslandContent:View {
                 List(model.pocketItems.indices.filter{model.pocketItems[$0] != 0},id:\.self){index in
                     Button("\(itemName(model.pocketItems[index]&65535)) ×\(model.pocketItems[index]>>16)"){model.selectPocket(index)}
                 }.navigationTitle("Pockets")
+            }
+        }
+        .sheet(item:$model.utility,onDismiss:{pendingChoice=nil;model.acceptNeutral()}){menu in
+            NavigationStack{
+                List(model.choices){choice in
+                    Button{if menu == .improvements || menu == .trade {pendingChoice=choice}else{model.commitUtility(choice.id)}} label:{
+                        VStack(alignment:.leading){
+                            Text(choice.title)
+                            Text(choice.detail).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }.disabled(!choice.ready)
+                }.navigationTitle(menu.rawValue)
+                    .toolbar{ToolbarItem(placement:.cancellationAction){Button("Close"){model.utility=nil}}}
+                    .confirmationDialog(pendingChoice?.title ?? "Confirm",isPresented:Binding(get:{pendingChoice != nil},set:{if !$0{pendingChoice=nil}}),presenting:pendingChoice){choice in
+                        Button("Confirm"){model.commitUtility(choice.id);pendingChoice=nil}
+                        Button("Cancel",role:.cancel){pendingChoice=nil}
+                    }message:{choice in Text(choice.detail)}
             }
         }
         .onChange(of:phase){_,newPhase in if newPhase != .active{directions=0;model.focusLost()}else{model.acceptNeutral()}}

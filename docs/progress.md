@@ -904,3 +904,9 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 - Native Android now has actual counter sales and donations, ten earned island milestones with goal progress, and stamp claims. Explicit confirmation reviews the single-kind total or one specimen; the Rust owner revalidates the selection. The compact menu row leaves the island view available.
 - Pure Kotlin menu models use live native session values. A real fossil-at-counter save proves that opening the menu changes no bytes, donation consumes one specimen with no reward, stale price is rejected, and the donated specimen remains displayed. A real earned-milestone save proves claim status changes only after explicit authoritative claim.
 - All local gates and host tests passed. Exact hosted Android SDK assembly verifies this application candidate before counting the milestone; physical phone testing is not claimed.
+
+## v0.167.0 candidate — iOS crafting, trade, improvement, landscape, and journal menus
+
+- Native SwiftUI and MetalKit island now exposes real workbench recipes, improvement quote confirmations, path materials and modes, trade confirmations, one-specimen donations, and ten milestone reward entries. The HUD reports coins, stamps, and pockets; formatting runs only when values change. Backgrounding closes modal state and requires a fresh input.
+- Presentation-only Swift menu models run against the genuine Rust session. The shared fixture review proves no changes merely from opening, one donation, stale sale rejection, and one earned claim with persisted state. C/Swift/Kotlin bridges, shaders, all seven 100% coverage gates, and root/Pages browser suites passed.
+- The preceding exact Android candidate passed actual hosted SDK assembly. Exact hosted Intel Mac iPhoneOS ARM64 compilation is required to verify this candidate, without claiming signing, distribution, or physical phone testing.

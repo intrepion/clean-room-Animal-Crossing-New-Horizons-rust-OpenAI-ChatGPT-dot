@@ -50,6 +50,26 @@ struct SwiftHost {
         precondition(a.donationPreview(10)==2 && a.donate(10)==2)
         precondition(a.milestoneState()==0 && a.claimMilestone(0)==0)
         precondition(a.milestoneProgress(0)==5<<16)
+        precondition(IslandMenus.choices(.trade,a)==nil)
+        precondition(IslandMenus.choices(.landscape,a)==nil)
+        let menuOriginal=b.snapshot()!
+        let museum=try! String(contentsOfFile:"web/tests/fixtures/dw21-fossil-counter.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
+        precondition(b.restore(Data(museum.utf8)))
+        let beforeMenu=b.snapshot()!
+        let counter=IslandMenus.choices(.trade,b)!
+        let fossil=counter.first{$0.id==5}!
+        precondition(fossil.quote==250 && fossil.ready)
+        precondition(counter.first{$0.id==110}!.ready)
+        precondition(b.snapshot()==beforeMenu)
+        precondition(b.donate(10)==1 && b.sellReviewed(5,fossil.quote)==6)
+        let afterDonation=IslandMenus.choices(.trade,b)!
+        precondition(!afterDonation.first{$0.id==110}!.ready && afterDonation.first{$0.id==5}!.quote==0)
+        let journal=try! String(contentsOfFile:"web/tests/fixtures/dw51-earned-milestones.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
+        precondition(b.restore(Data(journal.utf8)))
+        precondition(IslandMenus.choices(.milestones,b)!.first{$0.id==5}!.ready)
+        precondition(b.claimMilestone(5)==1)
+        precondition(!IslandMenus.choices(.milestones,b)!.first{$0.id==5}!.ready)
+        precondition(b.restore(menuOriginal))
         precondition(a.camera(view:0,width:720,height:1280)?.valid==1)
         precondition(a.camera(view:3,width:720,height:1280)==nil)
         guard let g=a.prepareGeometry() else { fatalError("geometry") }

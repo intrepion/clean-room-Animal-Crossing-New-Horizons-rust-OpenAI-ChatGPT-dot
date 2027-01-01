@@ -16,7 +16,7 @@ xcrun --sdk iphoneos metal -c clients/ios/App/Island.metal -o "$scratch/island.a
 xcrun --sdk iphoneos metallib "$scratch/island.air" -o "$out/default.metallib"
 xcrun --sdk iphoneos swiftc -swift-version 6 -O -target arm64-apple-ios17.0 -sdk "$sdk" \
     -I crates/mobile/include -L "$scratch" -l driftwillow_mobile \
-    clients/ios/Sources/DriftwillowNative/IslandSession.swift \
+    clients/ios/Sources/DriftwillowNative/IslandSession.swift clients/ios/Sources/DriftwillowNative/IslandMenus.swift \
     clients/ios/App/IslandMetalRenderer.swift clients/ios/App/DriftwillowApp.swift \
     -framework SwiftUI -framework MetalKit -framework Metal -framework UIKit -framework QuartzCore -framework GameController \
     -o "$out/Driftwillow"

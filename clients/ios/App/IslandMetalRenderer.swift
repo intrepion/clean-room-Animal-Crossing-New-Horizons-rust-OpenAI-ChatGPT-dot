@@ -11,6 +11,11 @@ final class IslandModel:ObservableObject {
     @Published var pocketItems:[UInt32] = []
     @Published var showPockets=false
     @Published var paused=false
+    @Published var utility:IslandUtility?
+    @Published var choices:[NativeMenuChoice]=[]
+    @Published var hud="Coins 0 • Pockets 0/20"
+    private var modal:Bool{showPockets || utility != nil}
+
     private(set) var island=IslandSession(seed:42)
     private var damagedSave=false
     private var touchMask:UInt32=0
@@ -27,6 +32,7 @@ final class IslandModel:ObservableObject {
     private var previousMinute:DateComponents?
     private var lastCivilCheck:UInt64=0
     private var lastHint:UInt32?
+    private var lastHud:(UInt64,UInt32,UInt32,UInt32)?
     private var saveURL:URL? {
         let root=FileManager.default.urls(for:.applicationSupportDirectory,in:.userDomainMask).first
         return root?.appendingPathComponent("Driftwillow/island.hex")
@@ -54,7 +60,7 @@ final class IslandModel:ObservableObject {
         touchMask=0;padMask=0;x=0;z=0;padX=0;padZ=0;running=false;lastTime=0;lastCivilCheck=0;padNeedsNeutral=true;_=island?.resetDriver()
     }
     func acceptNeutral(){resetInput();_=island?.controls(mask:0)}
-    func focusLost(){resetInput();if !showPockets{paused=true;status="Paused. Press Pause to resume."};save()}
+    func focusLost(){resetInput();showPockets=false;utility=nil;paused=true;status="Paused. Press Pause to resume.";save()}
     func motion(_ dx:Int32,_ dz:Int32){x=dx;z=dz}
     func press(_ bit:UInt32,_ pressed:Bool){
         touchMask=pressed ? touchMask|bit : touchMask & ~bit
@@ -63,7 +69,7 @@ final class IslandModel:ObservableObject {
     func setProfile(_ profile:UInt32){if island?.setControlProfile(profile)==true{resetInput()}}
     private func submitButtons(){
         let mask=touchMask|padMask
-        guard !showPockets,let feedback=island?.controls(mask:paused ? mask&128 : mask) else{return}
+        guard !modal,let feedback=island?.controls(mask:paused ? mask&128 : mask) else{return}
         if feedback.pause != 0 {paused.toggle();resetInput();status=paused ? "Paused" : "Island resumed"}
         if !paused {
             running=feedback.running != 0
@@ -88,6 +94,44 @@ final class IslandModel:ObservableObject {
         if let result=island?.activatePocket(index:index,expected:expected),result==1{status="Pocket item used."}
         else {status="Pocket selection changed or is unavailable."}
         showPockets=false;acceptNeutral();renderer?.requestVisual()
+    }
+    func openUtility(_ selected:IslandUtility){
+        guard !paused,!modal,let island else{return}
+        guard let rows=IslandMenus.choices(selected,island) else{
+            status=selected == .trade ? "Face the cottage counter to sell or donate finds." : selected == .landscape ? "Purchase a landscape permit first." : "Menu unavailable."
+            return
+        }
+        choices=rows;utility=selected;resetInput()
+    }
+    func commitUtility(_ id:UInt32){
+        guard !paused,let selected=utility,let island,let choice=choices.first(where:{$0.id==id && $0.ready}) else{return}
+        switch selected{
+        case .workbench:
+            let result=island.craftRecipe(id) ?? 0
+            status=result==1 ? "Crafted a new tool." : "Unable to craft: conditions changed."
+        case .improvements:
+            let result=island.purchaseImprovement(id) ?? 0
+            status=result==1 ? IslandMenus.improvementLabel(id)+" unlocked." : IslandMenus.improvementStatus(id,result)
+        case .trade:
+            if id>=100{
+                let result=island.donate(id-100) ?? 0
+                status=result==1 ? "One specimen donated to the island collection." : IslandMenus.donationStatus(result)
+            }else{
+                let result=island.sellReviewed(id,choice.quote) ?? 0
+                status=result==1 ? "Sale complete. Earned "+String(choice.quote)+" coins." : IslandMenus.saleStatus(result)
+            }
+        case .milestones:
+            let result=island.claimMilestone(id) ?? 0
+            status=result==1 ? "Island stamp earned: "+IslandMenus.milestoneNames[Int(id)]+"." : result==2 ? "That stamp is already claimed." : "This milestone is still in progress."
+        case .landscape:
+            if id==0{
+                let result=island.toggleLandscape()
+                status=result==1 ? "Landscape mode enabled." : result==2 ? "Landscape mode disabled." : "Landscape mode is unavailable here."
+            }else{
+                status=island.selectLandscapeMaterial(id)==1 ? "Path material selected." : "Enable landscaping first."
+            }
+        }
+        utility=nil;acceptNeutral();renderer?.requestVisual()
     }
     /// Standard physical gamepad positions use the same Rust edge/neutral policy as desktop.
     private func pollController(){
@@ -128,9 +172,15 @@ final class IslandModel:ObservableObject {
         }
         let elapsed=lastTime==0 || now<lastTime ? 0 : now-lastTime
         lastTime=now
-        if !paused && !showPockets{
+        if !paused && !modal{
             let usePad=x==0 && z==0
             _=island.drive(elapsedNanoseconds:elapsed,dx:usePad ? padX : x,dz:usePad ? padZ : z,running:running)
+        }
+        let frame=island.frame
+        let stamps=island.islandStamps() ?? 0
+        if lastHud?.0 != frame.coins || lastHud?.1 != frame.pockets || lastHud?.2 != frame.capacity || lastHud?.3 != stamps{
+            lastHud=(frame.coins,frame.pockets,frame.capacity,stamps)
+            hud="Coins "+String(frame.coins)+" • Stamps "+String(stamps)+" • Pockets "+String(frame.pockets)+"/"+String(frame.capacity)
         }
         if island.contextHint != lastHint{
             lastHint=island.contextHint

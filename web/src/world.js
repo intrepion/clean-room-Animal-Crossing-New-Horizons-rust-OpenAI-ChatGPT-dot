@@ -1,0 +1,107 @@
+// Original procedural art; all world rules are in Rust.
+export function project(x,z,y,cx,cz,width,height) {
+  const dx=x-cx, dz=z-cz;
+  // A gentle roll away from the viewer, with a perspective-like depth scale.
+  const scale=Math.max(.45,1-dz*-0.026);
+  return [width/2+dx*scale*width/18, height*.55+dz*scale*width/32+y*-scale*width/18-(dz<0?dz*dz*width/2800:0),scale];
+}
+export function inputVector(keys, touch, gamepad) {
+  const dx=(keys.has('d')||keys.has('arrowright')?100:0)-(keys.has('a')||keys.has('arrowleft')?100:0);
+  const dz=(keys.has('s')||keys.has('arrowdown')?100:0)-(keys.has('w')||keys.has('arrowup')?100:0);
+  const axis=n=>Math.abs(n ?? 0)>.15?Math.round(n*100):0;
+  return [dx||touch[0]||axis(gamepad?.axes[0]),dz||touch[1]||axis(gamepad?.axes[1]),keys.has('shift')||!!gamepad?.buttons[1]?.pressed];
+}
+export async function start(root) {
+  const canvas=root.querySelector('canvas'),ctx=canvas.getContext('2d',{alpha:false});
+  const response=await fetch(root.dataset.base+'generated/world.wasm');
+  if(!response.ok) throw Error('WASM request failed');
+  const {instance}=await WebAssembly.instantiate(await response.arrayBuffer());
+  const world=instance.exports;
+  world.reset(42);
+  const ready=root.querySelector('#ready'),shells=root.querySelector('#shells'),message=root.querySelector('#message');
+  ready.textContent='Island ready';
+  const keys=new Set(); const pointers=new Map(); let cx=world.x()/1000,cz=world.z()/1000,previous=performance.now(),acc=0,lastAction=false,face=1,phase=0;
+  let width=1,height=1;
+  function resize(){const box=canvas.getBoundingClientRect(),ratio=Math.min(devicePixelRatio||1,2);width=box.width;height=box.height;canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);}
+  new ResizeObserver(resize).observe(canvas);resize();
+  function interact(){const result=world.interact();message.textContent=['Nothing close enough yet.','A pretty shell! You tucked it safely away.','A sturdy coastal tree.','A smooth weathered stone.','Your little cottage awaits.'][result];shells.textContent=String(world.shells());}
+  addEventListener('keydown',e=>{const key=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright','shift','e'].includes(key)) {e.preventDefault();keys.add(key);if(key==='e'&&!e.repeat)interact();}});
+  addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
+  addEventListener('blur',()=>{keys.clear();pointers.clear();});
+  root.querySelectorAll('[data-dir]').forEach(button=>{
+    button.addEventListener('pointerdown',e=>{button.setPointerCapture(e.pointerId);pointers.set(e.pointerId,button.dataset.dir.split(',').map(Number));});
+    for(const name of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(name,e=>pointers.delete(e.pointerId));
+  });
+  root.querySelector('#action').addEventListener('click',interact);
+  const p=(x,z,y=0)=>project(x,z,y,cx,cz,width,height);
+  const ellipse=(x,y,rx,ry,color)=>{ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,Math.max(.1,rx),Math.max(.1,ry),0,0,Math.PI*2);ctx.fill();};
+  const poly=(points,color)=>{ctx.fillStyle=color;ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();};
+  function feature(n,x,z) {
+    const [px,py,s]=p(x+.5,z+.5),u=width/18*s;
+    ellipse(px+u*.09,py+u*.07,u*.51,u*.18,'#315d4230');
+    if(n===1){
+      poly([[px-u*.12,py],[px+u*.13,py],[px+u*.1,py-u*1.42],[px-u*.1,py-u*1.42]],'#906844');
+      ellipse(px,py-u*1.45,u*.66,u*.67,'#377b54');
+      ellipse(px-u*.27,py-u*1.62,u*.43,u*.51,'#54965a');
+      ellipse(px+u*.23,py-u*1.66,u*.43,u*.5,'#4f945e');
+      ellipse(px-u*.12,py-u*1.85,u*.42,u*.36,'#78ab61');
+      ellipse(px+u*.24,py-u*1.43,u*.08,u*.08,'#f2aa65');
+    } else if(n===2){
+      poly([[px-u*.37,py],[px-u*.44,py-u*.22],[px-u*.14,py-u*.46],[px+u*.22,py-u*.37],[px+u*.39,py-u*.16],[px+u*.27,py]],'#93a59c');
+      poly([[px-u*.44,py-u*.22],[px-u*.14,py-u*.46],[px+u*.22,py-u*.37],[px,py-u*.22]],'#c0cfc2');
+    } else if(n===3){
+      ellipse(px,py-u*.09,u*.18,u*.11,'#f8d9bd');ellipse(px-u*.02,py-u*.1,u*.105,u*.08,'#e6b2a0');
+    } else if(n===4){
+      poly([[px-u*.68,py],[px+u*.68,py],[px+u*.68,py-u*.94],[px-u*.68,py-u*.94]],'#f7dfb0');
+      poly([[px-u*.86,py-u*.85],[px,py-u*1.55],[px+u*.86,py-u*.85]],'#c77755');
+      poly([[px-u*.16,py],[px+u*.19,py],[px+u*.19,py-u*.58],[px-u*.16,py-u*.58]],'#678c7c');
+      ellipse(px+u*.37,py-u*.56,u*.14,u*.15,'#8dc5c7');
+    }
+  }
+  function player(moving) {
+    const [px,py,s]=p(world.x()/1000,world.z()/1000),u=width/18*s, bob=moving?Math.sin(phase)*u*.035:0;
+    ellipse(px,py+u*.05,u*.31,u*.12,'#315d4250');
+    const stride=moving?Math.sin(phase)*u*.10:0;
+    ellipse(px-u*.11+stride,py-u*.09,u*.10,u*.13,'#554c57');
+    ellipse(px+u*.11-stride,py-u*.09,u*.10,u*.13,'#554c57');
+    ellipse(px,py-u*.34+bob,u*.27,u*.31,'#dd9b59');
+    ellipse(px-u*.27,py-u*.38+bob,u*.09,u*.18,'#e5b495');
+    ellipse(px+u*.27,py-u*.38+bob,u*.09,u*.18,'#e5b495');
+    ellipse(px,py-u*.76+bob,u*.30,u*.30,'#e6b997');
+    ellipse(px,py-u*.91+bob,u*.32,u*.23,'#664a41');
+    ellipse(px,py-u*.64+bob,u*.13,u*.065,'#f4c9a8');
+    ellipse(px+face*u*.09,py-u*.75+bob,u*.025,u*.035,'#423e36');
+    ellipse(px+face*u*.22,py-u*.75+bob,u*.025,u*.035,'#423e36');
+    ellipse(px-u*.18,py-u*.35+bob,u*.17,u*.24,'#548e9f');
+  }
+  function draw(moving) {
+    const grad=ctx.createLinearGradient(0,0,0,height);grad.addColorStop(0,'#b8dedb');grad.addColorStop(.26,'#7bc5c0');grad.addColorStop(1,'#70b5c3');ctx.fillStyle=grad;ctx.fillRect(0,0,width,height);
+    const x0=Math.floor(cx)-12,x1=Math.floor(cx)+13,z0=Math.floor(cz)-13,z1=Math.floor(cz)+14;
+    for(let z=z0;z<z1;z++)for(let x=x0;x<x1;x++){
+      const n=world.cell(x,z)%8;
+      if(n===0)continue;
+      const parity=(x*13+z*7)&3;
+      const color=n===1?['#e9ce96','#ecd39c','#ead098','#e9d19a'][parity]:['#81b66c','#84b970','#82b76d','#83b86f'][parity];
+      poly([p(x,z),p(x+1.015,z),p(x+1.015,z+1.015),p(x,z+1.015)],color);
+      if(n===2&&((x*17+z*13)%5===0)){const [a,b,s]=p(x+.3,z+.48);ellipse(a,b,width*.004*s,width*.002*s,'#72a65f');}
+    }
+    const wz=world.z()/1000;
+    for(let z=z0;z<z1;z++){
+      for(let x=x0;x<x1;x++){const n=Math.floor(world.cell(x,z)/8);if(n!==0&&z+.5<=wz)feature(n,x,z);}
+      if(Math.floor(wz)===z)player(moving);
+      for(let x=x0;x<x1;x++){const n=Math.floor(world.cell(x,z)/8);if(n!==0&&z+.5>wz)feature(n,x,z);}
+    }
+  }
+  function frame(now){
+    acc+=Math.min(100,now-previous);previous=now;
+    const gamepad=Array.from(navigator.getGamepads?.()||[]).find(Boolean);
+    const touch=[...pointers.values()].reduce((a,b)=>[a[0]+b[0],a[1]+b[1]],[0,0]);
+    const [dx,dz,run]=inputVector(keys,touch,gamepad);
+    if(dx)face=Math.sign(dx);
+    if(gamepad?.buttons[0]?.pressed&&!lastAction)interact();
+    lastAction=!!gamepad?.buttons[0]?.pressed;
+    while(acc>=1000/60){world.step(dx,dz,run?1:0);acc-=1000/60;if(dx||dz)phase+=run?.26:.18;}
+    cx+=(world.x()/1000-cx)*.13;cz+=(world.z()/1000-cz)*.13;draw(!!(dx||dz));requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}

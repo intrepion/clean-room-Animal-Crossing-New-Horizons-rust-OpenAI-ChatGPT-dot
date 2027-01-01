@@ -1,0 +1,259 @@
+//! Platform-neutral island simulation. One unit is one millimetre of game space.
+pub const TILE: i32 = 1000;
+pub const SIZE: i32 = 32;
+pub const TICKS_PER_SECOND: u32 = 60;
+pub const WALK: i32 = 60;
+pub const RUN: i32 = 100;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(i32)]
+pub enum Ground {
+    Sea = 0,
+    Sand = 1,
+    Grass = 2,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(i32)]
+pub enum Feature {
+    Empty = 0,
+    Tree = 1,
+    Stone = 2,
+    Shell = 3,
+    House = 4,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Cell {
+    pub ground: Ground,
+    pub feature: Feature,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Action {
+    Nothing,
+    Gathered,
+    Tree,
+    Stone,
+    House,
+}
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct World {
+    pub x: i32,
+    pub z: i32,
+    pub facing: (i32, i32),
+    pub tick: u64,
+    pub shells: u32,
+    seed: u32,
+    harvested: [bool; (SIZE * SIZE) as usize],
+}
+impl World {
+    pub fn new(seed: u32) -> Self {
+        Self {
+            x: 16 * TILE + TILE / 2,
+            z: 16 * TILE + TILE / 2,
+            facing: (0, 1),
+            tick: 0,
+            shells: 0,
+            seed,
+            harvested: [false; (SIZE * SIZE) as usize],
+        }
+    }
+    pub fn cell(&self, x: i32, z: i32) -> Cell {
+        if !(0..SIZE).contains(&x) || !(0..SIZE).contains(&z) {
+            return Cell {
+                ground: Ground::Sea,
+                feature: Feature::Empty,
+            };
+        }
+        let a = 2 * x - 31;
+        let b = 2 * z - 31;
+        let radius = a * a + b * b;
+        let ground = if radius > 850 {
+            Ground::Sea
+        } else if radius > 640 {
+            Ground::Sand
+        } else {
+            Ground::Grass
+        };
+        let hash = mix(self.seed
+            ^ (x as u32).wrapping_mul(0x9e3779b9)
+            ^ (z as u32).wrapping_mul(0x85ebca6b));
+        let feature = match ground {
+            Ground::Grass if x == 13 && z == 13 => Feature::House,
+            Ground::Grass if (x - 16).abs() <= 2 && (z - 16).abs() <= 2 => Feature::Empty,
+            Ground::Grass if hash.is_multiple_of(13) => Feature::Tree,
+            Ground::Grass if hash.is_multiple_of(37) => Feature::Stone,
+            Ground::Sand if hash.is_multiple_of(7) && !self.harvested[(z * SIZE + x) as usize] => {
+                Feature::Shell
+            }
+            _ => Feature::Empty,
+        };
+        Cell { ground, feature }
+    }
+    fn passable(&self, x: i32, z: i32) -> bool {
+        // Four corners of a 0.36 m footprint prevent clipping.
+        [-180, 180].into_iter().all(|dx| {
+            [-180, 180].into_iter().all(|dz| {
+                let c = self.cell((x + dx).div_euclid(TILE), (z + dz).div_euclid(TILE));
+                c.ground != Ground::Sea
+                    && !matches!(c.feature, Feature::Tree | Feature::Stone | Feature::House)
+            })
+        })
+    }
+    pub fn step(&mut self, dx: i32, dz: i32, run: bool) {
+        self.tick = self.tick.saturating_add(1);
+        let (dx, dz) = (dx.clamp(-100, 100), dz.clamp(-100, 100));
+        if dx == 0 && dz == 0 {
+            return;
+        }
+        self.facing = (dx.signum(), dz.signum());
+        let speed = if run { RUN } else { WALK };
+        let square = (dx * dx + dz * dz) as u32;
+        let floor = integer_sqrt(square);
+        let norm = (floor + u32::from(floor * floor < square)).max(100) as i32;
+        let (nx, nz) = (self.x + dx * speed / norm, self.z + dz * speed / norm);
+        if self.passable(nx, self.z) {
+            self.x = nx;
+        }
+        if self.passable(self.x, nz) {
+            self.z = nz;
+        }
+    }
+    pub fn interact(&mut self) -> Action {
+        let x = (self.x + self.facing.0 * 750).div_euclid(TILE);
+        let z = (self.z + self.facing.1 * 750).div_euclid(TILE);
+        match self.cell(x, z).feature {
+            Feature::Shell => {
+                self.harvested[(z * SIZE + x) as usize] = true;
+                self.shells = self.shells.saturating_add(1);
+                Action::Gathered
+            }
+            Feature::Tree => Action::Tree,
+            Feature::Stone => Action::Stone,
+            Feature::House => Action::House,
+            Feature::Empty => Action::Nothing,
+        }
+    }
+}
+fn mix(mut n: u32) -> u32 {
+    n ^= n >> 16;
+    n = n.wrapping_mul(0x7feb352d);
+    n ^= n >> 15;
+    n = n.wrapping_mul(0x846ca68b);
+    n ^ (n >> 16)
+}
+fn integer_sqrt(n: u32) -> u32 {
+    let (mut lo, mut hi) = (0u32, 142u32);
+    while lo < hi {
+        let mid = (lo + hi).div_ceil(2);
+        if mid * mid <= n {
+            lo = mid;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    lo
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn deterministic_replay() {
+        let (mut a, mut b) = (World::new(17), World::new(17));
+        for i in 0..2000 {
+            let input = (
+                ((i / 73) % 3 - 1) * 100,
+                ((i / 127) % 3 - 1) * 100,
+                i % 5 == 0,
+            );
+            a.step(input.0, input.1, input.2);
+            b.step(input.0, input.1, input.2);
+        }
+        assert_eq!(a, b);
+        assert_eq!(a.tick, 2000);
+        assert!(a.passable(a.x, a.z));
+    }
+    #[test]
+    fn boundaries_and_seed() {
+        let a = World::new(17);
+        let b = World::new(18);
+        assert_eq!(a.cell(-1, 16).ground, Ground::Sea);
+        assert_eq!(a.cell(16, SIZE).ground, Ground::Sea);
+        assert_eq!(a.cell(13, 13).feature, Feature::House);
+        assert!((0..SIZE).any(|x| (0..SIZE).any(|z| a.cell(x, z) != b.cell(x, z))));
+        assert!(a.passable(a.x, a.z));
+    }
+    #[test]
+    fn walk_run_diagonal_release() {
+        let mut w = World::new(1);
+        let initial = w.x;
+        w.step(100, 0, false);
+        assert_eq!(w.x - initial, WALK);
+        w.step(100, 0, true);
+        assert_eq!(w.x - initial, WALK + RUN);
+        w.step(0, 0, true);
+        assert_eq!(w.x - initial, WALK + RUN);
+        let (x, z) = (w.x, w.z);
+        w.step(100, 100, false);
+        assert!((w.x - x).pow(2) + (w.z - z).pow(2) <= WALK.pow(2));
+        assert_eq!(w.facing, (1, 1));
+    }
+    #[test]
+    fn cannot_run_into_sea_or_solid() {
+        let mut w = World::new(42);
+        w.x = 12 * TILE + 700;
+        w.z = 13 * TILE + 500;
+        for _ in 0..20 {
+            w.step(100, 0, true);
+        }
+        assert!(w.x < 13 * TILE);
+        w = World::new(42);
+        for _ in 0..1000 {
+            w.step(0, 100, true);
+        }
+        assert!(w.passable(w.x, w.z));
+        assert!(w.z < SIZE * TILE);
+    }
+    #[test]
+    fn interact_with_solid_features() {
+        let mut w = World::new(42);
+        for (feature, action) in [
+            (Feature::Tree, Action::Tree),
+            (Feature::Stone, Action::Stone),
+            (Feature::House, Action::House),
+        ] {
+            let (x, z) = (0..SIZE)
+                .flat_map(|x| (0..SIZE).map(move |z| (x, z)))
+                .find(|&(x, z)| w.cell(x, z).feature == feature)
+                .unwrap();
+            w.x = x * TILE + 500;
+            w.z = z * TILE - 100;
+            w.facing = (0, 1);
+            assert_eq!(w.interact(), action);
+        }
+    }
+    #[test]
+    fn bounded_analog_motion() {
+        for dx in -100..=100 {
+            for dz in -100..=100 {
+                let mut w = World::new(2);
+                let (x, z) = (w.x, w.z);
+                w.step(dx, dz, true);
+                assert!((w.x - x).pow(2) + (w.z - z).pow(2) <= RUN.pow(2));
+            }
+        }
+    }
+    #[test]
+    fn gather_once_and_facing() {
+        let mut w = World::new(42);
+        let (x, z) = (0..SIZE)
+            .flat_map(|x| (0..SIZE).map(move |z| (x, z)))
+            .find(|&(x, z)| w.cell(x, z).feature == Feature::Shell)
+            .unwrap();
+        w.x = x * TILE + 500;
+        w.z = z * TILE - 100;
+        w.facing = (0, 1);
+        assert_eq!(w.interact(), Action::Gathered);
+        assert_eq!(w.shells, 1);
+        assert_eq!(w.interact(), Action::Nothing);
+        assert_eq!(w.cell(x, z).feature, Feature::Empty);
+    }
+}

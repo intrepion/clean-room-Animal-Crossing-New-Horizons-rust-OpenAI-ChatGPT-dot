@@ -1,7 +1,33 @@
 # Driftwillow
 
-An original, independent cozy island life simulation inspired by the broad mechanics of Animal Crossing: New Horizons. No affiliation with Nintendo. No proprietary source, art, music, characters, dialogue, maps, or other assets are used.
+An original, independent cozy island-life simulation. The inspiration is the broad gameplay and control experience of Animal Crossing: New Horizons; this project is not affiliated with Nintendo. No proprietary code, artwork, characters, music, dialogue, or maps are used.
 
-Development continues on `dev/v0.1024` until the first consolidated PR. See that branch for the current playable development build and verification instructions.
+## Play the development prototype
 
-MIT-licensed original code.
+Install the pinned Rust toolchain and Node 26.15.1, checkout `dev/v0.1024`, and run:
+
+```sh
+cd web
+npm ci
+npm run build
+node serve-dist.mjs
+```
+
+Open http://127.0.0.1:4179/ in a browser. WASD or arrow keys move, Shift runs, and E interacts. A standard gamepad's left stick moves, B runs, and A interacts. Touch controls are available on smaller displays. Walk to beach shells and interact to collect them. The prototype uses original procedural 2.5D art and a following camera, not a final 3D renderer. Camera, input, and gameplay parity are iterative targets, not verified exact matches yet.
+
+## Verification
+
+```sh
+cargo fmt --all --check
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo test --locked --workspace
+cd web
+npm run build
+npm test
+npx playwright install chromium
+npm run test:browser
+```
+
+For coverage, install compiler-matched LLVM tools for nightly-2026-12-16 and run `python3 scripts/coverage.py` from the repository root. See [architecture](docs/architecture.md), [roadmap](docs/roadmap.md), [progress](docs/progress.md), and [benchmark notes](docs/benchmarks.md).
+
+First consolidated pull request at v0.1024. No public deployment or download until verified on the merged revision. Source is MIT-licensed.

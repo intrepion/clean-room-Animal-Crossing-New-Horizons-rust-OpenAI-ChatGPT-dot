@@ -1,0 +1,12 @@
+# Verified development progress
+
+Target: v0.1024. First PR only after all genuine milestones. Main branch is the repository skeleton.
+
+## v0.1.0 — playable foundation (1/1024)
+
+- Deterministic Rust seed, fixed-point 60 Hz motion, walk/run, bounded opposing/analog input, diagonal speed, footprint collision, facing, and single-use shell gathering.
+- WASM bridge and Astro browser playable prototype: original procedural island and explorer art, rolling depth projection/follow camera, keyboard/controller/touch affordances, visible shell count and interaction feedback.
+- No proprietary assets or music; no native client, persistence, true 3D, or exact reference parity yet.
+- Verification: 9 Rust tests, 3 Node tests, 2 browser tests per root and Pages path; both component line coverage 100%, world branch coverage 97.5%, WASM branch regions N/A (LLVM reports none). npm audit no vulnerabilities. Formatting, Clippy, and reproducible release WASM checked.
+- Next: versioned local save/reload and offline support, camera/movement polish, item inventory, and broader gameplay loop. Omarchy only; Windows and Mac mini idle by design.
+WASM size: 20130 bytes

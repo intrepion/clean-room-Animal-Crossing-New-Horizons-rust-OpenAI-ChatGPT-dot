@@ -1,0 +1,81 @@
+use driftwillow_world::{Action, World};
+use std::cell::RefCell;
+thread_local! { static WORLD: RefCell<World> = RefCell::new(World::new(42)); }
+#[unsafe(no_mangle)]
+pub extern "C" fn reset(seed: u32) {
+    WORLD.with(|w| *w.borrow_mut() = World::new(seed));
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn step(dx: i32, dz: i32, run: u32) {
+    WORLD.with(|w| w.borrow_mut().step(dx, dz, run != 0));
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn x() -> i32 {
+    WORLD.with(|w| w.borrow().x)
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn z() -> i32 {
+    WORLD.with(|w| w.borrow().z)
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn shells() -> u32 {
+    WORLD.with(|w| w.borrow().shells)
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn cell(x: i32, z: i32) -> i32 {
+    WORLD.with(|w| {
+        let c = w.borrow().cell(x, z);
+        c.ground as i32 + 8 * c.feature as i32
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn interact() -> u32 {
+    WORLD.with(|w| match w.borrow_mut().interact() {
+        Action::Nothing => 0,
+        Action::Gathered => 1,
+        Action::Tree => 2,
+        Action::Stone => 3,
+        Action::House => 4,
+    })
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn bridge_reset_and_movement() {
+        reset(17);
+        let a = x();
+        step(100, 0, 0);
+        assert!(x() > a);
+        reset(17);
+        assert_eq!(x(), a);
+        assert_eq!(z(), 16500);
+        assert_eq!(shells(), 0);
+        assert_eq!(cell(-1, 0), 0);
+        assert_eq!(interact(), 0);
+    }
+    #[test]
+    fn action_codes_match_shared_world() {
+        use driftwillow_world::{Feature, SIZE, TILE};
+        reset(42);
+        for (feature, code) in [
+            (Feature::Shell, 1),
+            (Feature::Tree, 2),
+            (Feature::Stone, 3),
+            (Feature::House, 4),
+        ] {
+            WORLD.with(|w| {
+                let mut w = w.borrow_mut();
+                let (x, z) = (0..SIZE)
+                    .flat_map(|x| (0..SIZE).map(move |z| (x, z)))
+                    .find(|&(x, z)| w.cell(x, z).feature == feature)
+                    .unwrap();
+                w.x = x * TILE + 500;
+                w.z = z * TILE - 100;
+                w.facing = (0, 1);
+            });
+            assert_eq!(interact(), code);
+        }
+        assert_eq!(shells(), 1);
+    }
+}

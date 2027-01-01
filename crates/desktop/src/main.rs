@@ -1,5 +1,7 @@
+use driftwillow_desktop::clock::{Clock, Visual};
 use driftwillow_desktop::savefile::SaveSlot;
-use driftwillow_desktop::{Mesh, Motion, View, actor, terrain};
+use driftwillow_desktop::terrain_season;
+use driftwillow_desktop::{Mesh, Motion, View, actor};
 use driftwillow_world::{Action, World, calendar::CivilTime};
 use std::{
     sync::Arc,
@@ -43,6 +45,7 @@ fn depth(device: &wgpu::Device, size: PhysicalSize<u32>) -> wgpu::TextureView {
         .create_view(&Default::default())
 }
 struct GpuScene {
+    visual: Visual,
     size: PhysicalSize<u32>,
     pipeline: wgpu::RenderPipeline,
     depth: wgpu::TextureView,
@@ -117,7 +120,11 @@ impl GpuScene {
                 }],
             })
         });
-        let m = terrain(world);
+        let visual = Visual::at(
+            world,
+            CivilTime::new(2027, 1, 1, 12, 0).expect("preview civil time"),
+        );
+        let m = terrain_season(world, visual.season);
         let count = m.count();
         let mesh = buffer(device, &m);
         let a = actor();
@@ -126,6 +133,7 @@ impl GpuScene {
 
         let depth = depth(device, size);
         Self {
+            visual,
             size,
             pipeline,
             depth,
@@ -142,7 +150,7 @@ impl GpuScene {
         self.depth = depth(device, size);
     }
     fn rebuild(&mut self, device: &wgpu::Device, world: &World) {
-        let m = terrain(world);
+        let m = terrain_season(world, self.visual.season);
         self.count = m.count();
         self.mesh = buffer(device, &m);
     }
@@ -158,16 +166,23 @@ impl GpuScene {
         queue.write_buffer(
             &self.uniforms[0],
             0,
-            &view.uniform(self.size.width, self.size.height, camera, [0., 0., 0.]),
+            &view.lit_uniform(
+                self.size.width,
+                self.size.height,
+                camera,
+                [0., 0., 0.],
+                self.visual.ambient,
+            ),
         );
         queue.write_buffer(
             &self.uniforms[1],
             0,
-            &view.uniform(
+            &view.lit_uniform(
                 self.size.width,
                 self.size.height,
                 camera,
                 [camera[0], 0., camera[1]],
+                self.visual.ambient,
             ),
         );
         let mut encoder = device.create_command_encoder(&Default::default());
@@ -180,9 +195,9 @@ impl GpuScene {
                     resolve_target: None,
                     ops: wgpu::Operations {
                         load: wgpu::LoadOp::Clear(wgpu::Color {
-                            r: 0.68,
-                            g: 0.84,
-                            b: 0.82,
+                            r: f64::from(self.visual.sky[0]),
+                            g: f64::from(self.visual.sky[1]),
+                            b: f64::from(self.visual.sky[2]),
                             a: 1.,
                         }),
                         store: wgpu::StoreOp::Store,
@@ -366,7 +381,7 @@ async fn render_test() -> Result<()> {
     });
     let target_view = target.create_view(&Default::default());
     let mut world = World::new(42);
-    let scene = GpuScene::new(&device, format, size, &world);
+    let mut scene = GpuScene::new(&device, format, size, &world);
     scene.render(&device, &queue, &target_view, &world, View::Island);
     let first = readback(&device, &queue, &target, size)?;
     scene.render(&device, &queue, &target_view, &world, View::Island);
@@ -378,6 +393,15 @@ async fn render_test() -> Result<()> {
     }
     scene.render(&device, &queue, &target_view, &world, View::Island);
     let moved = readback(&device, &queue, &target, size)?;
+    scene.visual = Visual::at(
+        &world,
+        CivilTime::new(2027, 1, 1, 22, 0).expect("night test"),
+    );
+    scene.render(&device, &queue, &target_view, &world, View::Island);
+    let night = readback(&device, &queue, &target, size)?;
+    if night == moved {
+        return Err("Night lighting did not change frame".into());
+    }
     let distinct = first
         .as_chunks::<4>()
         .0
@@ -403,6 +427,8 @@ async fn render_test() -> Result<()> {
 }
 struct App {
     world: World,
+    clock: Clock,
+    next_clock: Instant,
     save_slot: SaveSlot,
     dirty: bool,
     close_armed: bool,
@@ -423,7 +449,11 @@ impl ApplicationHandler for App {
             pollster::block_on(Graphics::new(window, event, &self.world))
         })();
         match result {
-            Ok(g) => {
+            Ok(mut g) => {
+                if let Some(visual) = self.clock.visual() {
+                    g.scene.visual = visual;
+                    g.rebuild(&self.world);
+                }
                 g.window.request_redraw();
                 self.graphics = Some(g)
             }
@@ -550,8 +580,35 @@ impl ApplicationHandler for App {
         }
     }
     fn about_to_wait(&mut self, event: &ActiveEventLoop) {
+        let now = Instant::now();
+        if now >= self.next_clock {
+            self.next_clock = now + Duration::from_secs(1);
+            let change = self.clock.observe(&mut self.world, local_civil());
+            if let Some(g) = self.graphics.as_mut() {
+                g.scene.visual = change.visual;
+                if change.rebuild {
+                    g.rebuild(&self.world);
+                }
+                if change.redraw {
+                    g.window.request_redraw();
+                }
+            }
+            if change.save {
+                self.dirty = true;
+                self.close_armed = false;
+                match self.save_slot.save(&self.world) {
+                    Ok(()) => self.dirty = false,
+                    Err(e) => {
+                        if let Some(g) = self.graphics.as_ref() {
+                            g.window
+                                .set_title(&format!("Daily save failed: {e}. F12 exports draft."))
+                        }
+                    }
+                }
+            }
+        }
         if self.paused || !self.motion.active() {
-            event.set_control_flow(ControlFlow::Wait);
+            event.set_control_flow(ControlFlow::WaitUntil(self.next_clock));
             return;
         }
         let now = Instant::now();
@@ -572,8 +629,27 @@ impl ApplicationHandler for App {
         {
             g.window.request_redraw();
         }
-        event.set_control_flow(ControlFlow::WaitUntil(self.next));
+        event.set_control_flow(ControlFlow::WaitUntil(self.next.min(self.next_clock)));
     }
+}
+fn local_civil() -> CivilTime {
+    static WARN: std::sync::Once = std::sync::Once::new();
+    let t = time::OffsetDateTime::now_local().unwrap_or_else(|_| {
+        WARN.call_once(|| eprintln!("Local timezone unavailable; using UTC until available."));
+        time::OffsetDateTime::now_utc()
+    });
+    u32::try_from(t.year())
+        .ok()
+        .and_then(|year| {
+            CivilTime::new(
+                year,
+                u32::from(u8::from(t.month())),
+                u32::from(t.day()),
+                u32::from(t.hour()),
+                u32::from(t.minute()),
+            )
+        })
+        .unwrap_or_else(CivilTime::default_epoch)
 }
 fn default_path() -> Result<std::path::PathBuf> {
     let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
@@ -599,6 +675,16 @@ fn main() -> Result<()> {
         Some(arg) if arg == "--render-test" && args.next().is_none() => {
             return pollster::block_on(render_test());
         }
+        Some(arg) if arg == "--clock-test" && args.next().is_none() => {
+            let t = local_civil();
+            println!(
+                "Local civil day {}, minute {}, island day {}",
+                t.date_key(),
+                t.minute_of_day(),
+                t.gameplay_day()
+            );
+            return Ok(());
+        }
         Some(arg) if arg == "--island" => {
             let path = args.next().ok_or("Missing island filename")?;
             if args.next().is_some() {
@@ -606,15 +692,18 @@ fn main() -> Result<()> {
             }
             path.into()
         }
-        _ => return Err("Use --render-test, --island FILE, or no arguments".into()),
+        _ => return Err("Use --render-test, --clock-test, --island FILE, or no arguments".into()),
     };
     let (save_slot, loaded) = SaveSlot::open(path)?;
     let mut world = loaded.unwrap_or_else(|| World::new(42));
-    world.refresh_day(CivilTime::new(2027, 1, 1, 5, 0).expect("valid preview day"));
+    let mut clock = Clock::default();
+    let change = clock.observe(&mut world, local_civil());
     let mut app = App {
         world,
+        clock,
+        next_clock: Instant::now() + Duration::from_secs(1),
         save_slot,
-        dirty: false,
+        dirty: change.save,
         close_armed: false,
         graphics: None,
         motion: Motion::default(),

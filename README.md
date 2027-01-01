@@ -36,9 +36,11 @@ Build or run the initial raw-wgpu/winit graphical client on a supported desktop:
 cargo run --locked -p driftwillow-desktop --features native --bin driftwillow
 # Offscreen-only GPU verification (no window):
 cargo run --locked -p driftwillow-desktop --features native --bin driftwillow -- --render-test
+# Check the detected local civil clock without opening a window:
+cargo run --locked -p driftwillow-desktop --features native --bin driftwillow -- --clock-test
 ```
 
-The native preview uses the shared world, a fixed-seed island, a rolling-ground camera, original simplified geometry, WASD/arrows and Shift, E for tree shaking, F for picking up finds, C to change camera, and Escape to pause/resume. Native progress is saved in the local application-data folder; choose another portable file with `-- --island /path/to/island.driftwillow`, F5 to save, and F12 to export a separate draft. A damaged or locked save is never overwritten. Cottage gameplay, full menus, and settings are not implemented yet; use the web client for the full current game.
+The native preview uses the shared world, a fixed-seed island with local civil time and seasonal lighting, a rolling-ground camera, original simplified geometry, WASD/arrows and Shift, E for tree shaking, F for picking up finds, C to change camera, and Escape to pause/resume. Native progress is saved in the local application-data folder; choose another portable file with `-- --island /path/to/island.driftwillow`, F5 to save, and F12 to export a separate draft. A damaged or locked save is never overwritten. Cottage gameplay, full menus, and settings are not implemented yet; use the web client for the full current game.
 
 ## Verification
 

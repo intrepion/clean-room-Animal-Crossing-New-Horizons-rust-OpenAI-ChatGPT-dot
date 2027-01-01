@@ -1,5 +1,6 @@
 //! Original native scene projection and CPU-side static mesh; no platform dependency.
 use driftwillow_world::{Feature, Ground, World};
+pub mod clock;
 pub mod savefile;
 pub const STRIDE: usize = 24;
 pub type Color = [f32; 3];
@@ -85,6 +86,9 @@ impl Mesh {
     }
 }
 pub fn terrain(world: &World) -> Mesh {
+    terrain_season(world, driftwillow_world::calendar::Season::Summer)
+}
+pub fn terrain_season(world: &World, season: driftwillow_world::calendar::Season) -> Mesh {
     let mut mesh = Mesh::default();
     for z in -4..36 {
         for x in -4..36 {
@@ -92,7 +96,15 @@ pub fn terrain(world: &World) -> Mesh {
             let (y, color) = match cell.ground {
                 Ground::Sea => (-0.1, [0.42, 0.69, 0.73]),
                 Ground::Sand => (0., [0.88, 0.77, 0.53]),
-                Ground::Grass => (0., [0.48, 0.67, 0.39]),
+                Ground::Grass => (
+                    0.,
+                    [
+                        [0.82, 0.87, 0.83],
+                        [0.60, 0.78, 0.51],
+                        [0.48, 0.67, 0.39],
+                        [0.69, 0.68, 0.44],
+                    ][season as usize],
+                ),
             };
             let (x, z) = (x as f32, z as f32);
             mesh.quad(
@@ -135,6 +147,16 @@ impl View {
         }
     }
     pub fn uniform(self, width: u32, height: u32, camera: [f32; 2], actor: [f32; 3]) -> [u8; 48] {
+        self.lit_uniform(width, height, camera, actor, 1.)
+    }
+    pub fn lit_uniform(
+        self,
+        width: u32,
+        height: u32,
+        camera: [f32; 2],
+        actor: [f32; 3],
+        ambient: f32,
+    ) -> [u8; 48] {
         let (pitch, distance, zoom): (f32, f32, f32) = match self {
             Self::Island => (52., 22., 1.),
             Self::Vista => (31., 27., 0.90),
@@ -152,7 +174,7 @@ impl View {
             angle.sin(),
             angle.cos(),
             distance,
-            0.,
+            ambient,
             actor[0],
             actor[1],
             actor[2],
@@ -198,6 +220,17 @@ mod tests {
         assert!(a.count() > 9600);
         assert!(a.bytes.len() < 2_000_000);
         assert_eq!(actor().count(), 180);
+        for season in [
+            driftwillow_world::calendar::Season::Winter,
+            driftwillow_world::calendar::Season::Spring,
+            driftwillow_world::calendar::Season::Autumn,
+        ] {
+            assert_ne!(a.bytes, terrain_season(&w, season).bytes);
+        }
+        assert_ne!(
+            View::Island.uniform(640, 480, [16., 16.], [0., 0., 0.]),
+            View::Island.lit_uniform(640, 480, [16., 16.], [0., 0., 0.], 0.6)
+        );
         let mut mesh = Mesh::default();
         for f in [
             Feature::Empty,

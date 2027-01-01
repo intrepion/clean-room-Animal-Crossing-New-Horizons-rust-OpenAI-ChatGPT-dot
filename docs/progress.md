@@ -587,3 +587,8 @@ WASM size: 20130 bytes
 
 - B opens the cottage workbench only while facing it. The raw-wgpu panel displays owned materials, exact costs for six recipes, and authoritative readiness (ready, owned, missing materials, unavailable, or full). Up/Down select, Enter crafts using the shared atomic transactions, and B/Escape closes without movement.
 - Unit tests verify unavailable and duplicate requests leave the world unchanged, and craft all six recipes. Native feature Clippy/tests/build and genuine GL GPU readback verified the workbench panel. All 213 workspace Rust, 66 Node, and 122 browser checks per path passed; four Rust coverage gates remain 100% (desktop 1,080/1,080 lines, 52/52 branches).
+
+## v0.109.0 — native cutaway cottage
+
+- The native renderer recognizes the actual indoor scene, including imported saves; draws the separate 6×5 or expanded 8×7 room with furnishings, walls, door marker, and owned decor; and uses a stable, flat, fitted camera centered on the room rather than the outdoor rolling projection. The avatar uses its actual indoor coordinates; movement reuses static geometry. E enters/exits or rests/stands at the proper location, R changes the layout, V changes owned decor, and O changes owned outfits.
+- Authentic DW36/DW37 imported room fixtures exercised the same native GPU pipeline, checking different room images, motion without a mesh upload, and expanded geometry. Tests cover original and expanded layouts, decor palettes, and projection. Verified 214 workspace Rust, native feature Clippy/tests/build/readback, 66 Node, and 122 browser cases per path; all four component coverage gates 100% (desktop 1,236/1,236 lines, 54/54 branches).

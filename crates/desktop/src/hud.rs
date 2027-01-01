@@ -10,6 +10,7 @@ pub struct Hud {
     pub capacity: usize,
     pub hint: u32,
     pub view: View,
+    pub inside: bool,
     pub paused: bool,
     pub dirty: bool,
     pub pocket: Option<PocketPanel>,
@@ -24,6 +25,7 @@ impl Hud {
             capacity: world.pockets.capacity(),
             hint: world.context_hint(),
             view,
+            inside: world.room().is_some(),
             paused,
             dirty,
             pocket: None,
@@ -31,10 +33,14 @@ impl Hud {
         }
     }
     pub fn lines(self) -> [String; 3] {
-        let view = match self.view {
-            View::Island => "ISLAND",
-            View::Vista => "VISTA",
-            View::Overhead => "OVERHEAD",
+        let view = if self.inside {
+            "COTTAGE"
+        } else {
+            match self.view {
+                View::Island => "ISLAND",
+                View::Vista => "VISTA",
+                View::Overhead => "OVERHEAD",
+            }
         };
         let action = if self.paused {
             "PAUSED - ESC RESUME"
@@ -48,7 +54,10 @@ impl Hud {
                 30 | 32 => "E CATCH",
                 49 => "E CHOP",
                 2 | 22 => "E SHAKE",
-                6 => "B WORKBENCH",
+                6 => "E ENTER  B WORKBENCH",
+                12 => "E EXIT",
+                13 => "E REST",
+                14 => "E STAND",
                 8..=10 | 20 => "E TEND",
                 42 => "E ROTATE BENCH",
                 43 => "E STAND",
@@ -196,10 +205,15 @@ mod tests {
         );
         h = Hud::new(&world, time, View::Island, false, false);
         assert_eq!(h.lines()[1], "POCKET 2/20  ISLAND");
-        for hint in [0, 1, 2, 6, 8, 17, 18, 19, 20, 25, 30, 42, 43, 49, 53] {
+        for hint in [
+            0, 1, 2, 6, 8, 12, 13, 14, 17, 18, 19, 20, 25, 30, 42, 43, 49, 53,
+        ] {
             h.hint = hint;
             assert!(h.lines()[2].ends_with("SAVED  I POCKETS"));
         }
+        h.inside = true;
+        assert!(h.lines()[1].ends_with("COTTAGE"));
+        h.inside = false;
         h.view = View::Vista;
         h.dirty = true;
         assert!(h.lines()[1].ends_with("VISTA"));

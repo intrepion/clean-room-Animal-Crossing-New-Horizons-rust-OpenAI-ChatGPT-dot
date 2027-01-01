@@ -2,6 +2,7 @@ use driftwillow_desktop::bench::BenchPanel;
 use driftwillow_desktop::clock::{Clock, Visual};
 use driftwillow_desktop::hud::Hud;
 use driftwillow_desktop::pocket::PocketPanel;
+use driftwillow_desktop::room::{camera as room_camera, cottage};
 use driftwillow_desktop::savefile::SaveSlot;
 use driftwillow_desktop::terrain_season;
 use driftwillow_desktop::{Mesh, Motion, View, actor_for};
@@ -58,6 +59,7 @@ struct GpuScene {
     count: u32,
     actor: wgpu::Buffer,
     actor_count: u32,
+    outfit: u8,
     uniforms: [wgpu::Buffer; 2],
     groups: [wgpu::BindGroup; 2],
 }
@@ -162,7 +164,11 @@ impl GpuScene {
             world,
             CivilTime::new(2027, 1, 1, 12, 0).expect("preview civil time"),
         );
-        let m = terrain_season(world, visual.season);
+        let m = if world.room().is_some() {
+            cottage(world)
+        } else {
+            terrain_season(world, visual.season)
+        };
         let count = m.count();
         let mesh = buffer(device, &m);
         let a = actor_for(world.wardrobe());
@@ -181,6 +187,7 @@ impl GpuScene {
             count,
             actor,
             actor_count,
+            outfit: world.wardrobe(),
             uniforms,
             groups,
         }
@@ -191,9 +198,19 @@ impl GpuScene {
         self.hud = None;
     }
     fn rebuild(&mut self, device: &wgpu::Device, world: &World) {
-        let m = terrain_season(world, self.visual.season);
+        let m = if world.room().is_some() {
+            cottage(world)
+        } else {
+            terrain_season(world, self.visual.season)
+        };
         self.count = m.count();
         self.mesh = buffer(device, &m);
+        if self.outfit != world.wardrobe() {
+            self.outfit = world.wardrobe();
+            let a = actor_for(self.outfit);
+            self.actor_count = a.count();
+            self.actor = buffer(device, &a);
+        }
     }
     fn update_hud(&mut self, device: &wgpu::Device, hud: Hud) {
         if self
@@ -214,29 +231,49 @@ impl GpuScene {
         world: &World,
         view: View,
     ) {
-        let camera = [world.x as f32 / 1000., world.z as f32 / 1000.];
-        queue.write_buffer(
-            &self.uniforms[0],
-            0,
-            &view.lit_uniform(
-                self.size.width,
-                self.size.height,
-                camera,
-                [0., 0., 0.],
-                self.visual.ambient,
-            ),
-        );
-        queue.write_buffer(
-            &self.uniforms[1],
-            0,
-            &view.lit_uniform(
-                self.size.width,
-                self.size.height,
-                camera,
-                [camera[0], 0., camera[1]],
-                self.visual.ambient,
-            ),
-        );
+        let sky = if let Some(room) = world.room() {
+            queue.write_buffer(
+                &self.uniforms[0],
+                0,
+                &room_camera(world, self.size.width, self.size.height, [0., 0., 0.]),
+            );
+            queue.write_buffer(
+                &self.uniforms[1],
+                0,
+                &room_camera(
+                    world,
+                    self.size.width,
+                    self.size.height,
+                    [room.x as f32 / 1000., 0., room.z as f32 / 1000.],
+                ),
+            );
+            [0.14, 0.19, 0.17]
+        } else {
+            let camera = [world.x as f32 / 1000., world.z as f32 / 1000.];
+            queue.write_buffer(
+                &self.uniforms[0],
+                0,
+                &view.lit_uniform(
+                    self.size.width,
+                    self.size.height,
+                    camera,
+                    [0., 0., 0.],
+                    self.visual.ambient,
+                ),
+            );
+            queue.write_buffer(
+                &self.uniforms[1],
+                0,
+                &view.lit_uniform(
+                    self.size.width,
+                    self.size.height,
+                    camera,
+                    [camera[0], 0., camera[1]],
+                    self.visual.ambient,
+                ),
+            );
+            self.visual.sky
+        };
         let mut encoder = device.create_command_encoder(&Default::default());
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -247,9 +284,9 @@ impl GpuScene {
                     resolve_target: None,
                     ops: wgpu::Operations {
                         load: wgpu::LoadOp::Clear(wgpu::Color {
-                            r: f64::from(self.visual.sky[0]),
-                            g: f64::from(self.visual.sky[1]),
-                            b: f64::from(self.visual.sky[2]),
+                            r: f64::from(sky[0]),
+                            g: f64::from(sky[1]),
+                            b: f64::from(sky[2]),
                             a: 1.,
                         }),
                         store: wgpu::StoreOp::Store,
@@ -529,6 +566,31 @@ async fn render_test() -> Result<()> {
     if bench == pockets || bench == overlay {
         return Err("Workbench panel did not render".into());
     }
+    let mut indoor =
+        World::load_hex(include_str!("../../../web/tests/fixtures/dw36-cottage.hex").trim())
+            .map_err(|_| "Cottage fixture invalid")?;
+    let mut indoor_scene = GpuScene::new(&device, format, size, &indoor);
+    indoor_scene.render(&device, &queue, &target_view, &indoor, View::Island);
+    let inside = readback(&device, &queue, &target, size)?;
+    let indoor_geometry = indoor_scene.mesh.clone();
+    for _ in 0..12 {
+        indoor.step(0, -100, false);
+    }
+    indoor_scene.render(&device, &queue, &target_view, &indoor, View::Vista);
+    let walked = readback(&device, &queue, &target, size)?;
+    if inside == first || inside == walked || indoor_scene.mesh != indoor_geometry {
+        return Err("Indoor scene or movement invariant failed".into());
+    }
+    let expanded = World::load_hex(
+        include_str!("../../../web/tests/fixtures/dw37-expanded-cottage.hex").trim(),
+    )
+    .map_err(|_| "Cottage fixture invalid")?;
+    indoor_scene.rebuild(&device, &expanded);
+    indoor_scene.render(&device, &queue, &target_view, &expanded, View::Island);
+    let larger = readback(&device, &queue, &target, size)?;
+    if larger == walked || larger == inside {
+        return Err("Expanded cottage image did not change".into());
+    }
     let distinct = first
         .as_chunks::<4>()
         .0
@@ -545,7 +607,7 @@ async fn render_test() -> Result<()> {
         return Err("Offscreen island frames failed image invariants".into());
     }
     println!(
-        "Offscreen island verified: backend={:?}, device_type={:?}, {} opaque colors, repeat/camera/movement/night/HUD/pockets/workbench checks passed",
+        "Offscreen island verified: backend={:?}, device_type={:?}, {} opaque colors, repeat/camera/movement/night/HUD/pockets/workbench/cottage checks passed",
         adapter.get_info().backend,
         adapter.get_info().device_type,
         distinct
@@ -753,6 +815,25 @@ impl ApplicationHandler for App {
                         self.world.cycle_tool(1);
                         self.dirty = true;
                     }
+                    KeyCode::KeyR | KeyCode::KeyV | KeyCode::KeyO
+                        if pressed && !key.repeat && self.world.room().is_some() =>
+                    {
+                        let result = match code {
+                            KeyCode::KeyR => {
+                                self.world
+                                    .arrange_cottage(1 - u32::from(self.world.cottage_layout()))
+                                    == 1
+                            }
+                            KeyCode::KeyV => self.world.cycle_room_decor() != 0,
+                            _ => self.world.cycle_outfit() != 0,
+                        };
+                        if result {
+                            self.dirty = true;
+                            self.close_armed = false;
+                            g.rebuild(&self.world);
+                            g.window.request_redraw();
+                        }
+                    }
                     KeyCode::KeyC if pressed && !key.repeat => {
                         self.view = self.view.next();
                         g.window.request_redraw();
@@ -767,6 +848,10 @@ impl ApplicationHandler for App {
                     }
                     KeyCode::KeyE if pressed && !key.repeat => {
                         let changed = match self.world.context_hint() {
+                            6 => self.world.enter_cottage(),
+                            12 => self.world.leave_cottage(),
+                            13 | 14 => matches!(self.world.use_furniture(), 1 | 2),
+
                             17..=19 => matches!(
                                 self.world.fish_action_at(self.civil),
                                 driftwillow_world::fishing::FishAction::Cast

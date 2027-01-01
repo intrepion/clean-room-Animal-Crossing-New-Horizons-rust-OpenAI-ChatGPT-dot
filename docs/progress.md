@@ -459,3 +459,8 @@ WASM size: 20130 bytes
 
 - After expanding the cottage, invite Mira Sedge, an original amber hare with lavender clothing. She occupies a clear east-island site chosen from a bounded set; existing landscaping, furnishings, and holes are protected. Both renderers and the island atlas distinguish Mira from Alder.
 - Mira has distinct weather/time-sensitive dialogue and independent daily friendship. Existing players are not forced to invite her; genuine DW41 decorated cottage snapshots migrate unchanged. DW42 validates her site and greeting history. All 168 Rust, 47 Node, and 102 browser checks per path passed; world coverage 7,316/7,316 lines and 1,630/1,630 branches; WASM 1,471/1,471 and 96/96.
+
+## v0.84.0 — independent neighbor gifting
+
+- Mira accepts shells, dawnbells, and sunpears, with distinct responses and a preference for sunpears. Alder and Mira can each receive one genuine pocket item per island day after a greeting. Gifts never credit the sale ledger, and storage does not count as pocket inventory.
+- DW43 tracks Mira's independent last-gift day and validates both histories against the shared consumed-material ledger. Real DW42 greeting snapshots migrate without using the day's gift. All 170 Rust, 48 Node, and 103 browser checks per path passed; world coverage 7,477/7,477 lines, 1,664/1,664 branches; WASM 1,478/1,478 and 98/98.

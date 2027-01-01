@@ -1,7 +1,8 @@
 //! Fixed-size, versioned local snapshots, independent of platform storage.
 use super::{Feature, SIZE, TILE, World};
 
-const HEADER: [u8; 4] = *b"DW42";
+const HEADER: [u8; 4] = *b"DW43";
+const V42: [u8; 4] = *b"DW42";
 const V41: [u8; 4] = *b"DW41";
 const V40: [u8; 4] = *b"DW40";
 const V39: [u8; 4] = *b"DW39";
@@ -84,7 +85,8 @@ pub const V38_LEN: usize = V37_LEN + 4;
 pub const V39_LEN: usize = V38_LEN + 4;
 pub const V40_LEN: usize = V39_LEN + 10;
 pub const V41_LEN: usize = V40_LEN + 1;
-pub const SAVE_LEN: usize = V41_LEN + 8;
+pub const V42_LEN: usize = V41_LEN + 8;
+pub const SAVE_LEN: usize = V42_LEN + 4;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {
     Length,
@@ -251,6 +253,7 @@ impl World {
         out[V41_LEN - 4..V41_LEN - 2].copy_from_slice(&self.mira_site.to_le_bytes());
         out[V41_LEN - 2..V41_LEN].copy_from_slice(&self.mira_friendship.to_le_bytes());
         out[V41_LEN..V41_LEN + 4].copy_from_slice(&self.mira_chat_day.to_le_bytes());
+        out[V42_LEN - 4..V42_LEN].copy_from_slice(&self.mira_gift_day.to_le_bytes());
         let hash = checksum(&out[..SAVE_LEN - 4]);
         out[SAVE_LEN - 4..].copy_from_slice(&hash.to_le_bytes());
         out
@@ -258,6 +261,7 @@ impl World {
     pub fn load(bytes: &[u8]) -> Result<Self, SaveError> {
         let len = bytes.len();
         if len != SAVE_LEN
+            && len != V42_LEN
             && len != V41_LEN
             && len != V40_LEN
             && len != V39_LEN
@@ -342,6 +346,7 @@ impl World {
             || (len == V39_LEN && bytes[..4] != V39)
             || (len == V40_LEN && bytes[..4] != V40)
             || (len == V41_LEN && bytes[..4] != V41)
+            || (len == V42_LEN && bytes[..4] != V42)
             || (len == SAVE_LEN && bytes[..4] != HEADER)
         {
             return Err(SaveError::Version);
@@ -376,6 +381,9 @@ impl World {
             return Err(SaveError::Journal);
         }
         let mut w = Self::new(at(4));
+        if len == SAVE_LEN {
+            w.mira_gift_day = at(V42_LEN - 4);
+        }
         w.fish_caught = catches;
         if len >= V6_LEN {
             w.sold_shells = u32::from(u16::from_le_bytes(
@@ -418,7 +426,7 @@ impl World {
             if !super::calendar::CivilTime::valid_day_key(w.alder_gift_day)
                 || w.alder_gift_day > w.alder_chat_day
                 || (w.gifted_shells == 0 && w.gifted_fruit == 0 && w.gifted_flowers == 0)
-                    != (w.alder_gift_day == 0)
+                    != (w.alder_gift_day == 0 && w.mira_gift_day == 0)
             {
                 return Err(SaveError::Gift);
             }
@@ -967,7 +975,7 @@ impl World {
         if w.gross_earnings() < w.purchase_total() {
             return Err(SaveError::Room);
         }
-        if len == SAVE_LEN {
+        if len >= V42_LEN {
             let site = u16::from_le_bytes([bytes[V41_LEN - 4], bytes[V41_LEN - 3]]);
             w.mira_friendship = u16::from_le_bytes([bytes[V41_LEN - 2], bytes[V41_LEN - 1]]);
             w.mira_chat_day = at(V41_LEN);
@@ -987,6 +995,16 @@ impl World {
             {
                 return Err(SaveError::Resident);
             }
+        }
+        if !super::calendar::CivilTime::valid_day_key(w.mira_gift_day)
+            || w.mira_gift_day > w.mira_chat_day
+        {
+            return Err(SaveError::Gift);
+        }
+        let gift_total =
+            u64::from(w.gifted_shells) + u64::from(w.gifted_flowers) + u64::from(w.gifted_fruit);
+        if gift_total < u64::from(w.alder_gift_day != 0) + u64::from(w.mira_gift_day != 0) {
+            return Err(SaveError::Gift);
         }
         Ok(w)
     }
@@ -2384,5 +2402,46 @@ mod tests {
             World::load(&invalid(&w, site, 0, day)),
             Err(SaveError::Resident)
         );
+    }
+    #[test]
+    fn mira_gift_history_migrates_and_invalid_days_rejected() {
+        let mut w = World::new(42);
+        let mut old = w.save()[..V42_LEN].to_vec();
+        old[..4].copy_from_slice(&V42);
+        resign(&mut old);
+        assert_eq!(World::load(&old), Ok(w.clone()));
+        old[0] = 0;
+        resign(&mut old);
+        assert_eq!(World::load(&old), Err(SaveError::Version));
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        w.cottage_expanded = true;
+        w.sold_shells = 13;
+        w.shells_gathered = 14;
+        assert_eq!(w.invite_mira(), 1);
+        let d = crate::calendar::CivilTime::new(2027, 1, 1, 5, 0).unwrap();
+        w.refresh_day(d);
+        let day = w.daily_key;
+        w.mira_friendship = 1;
+        w.mira_chat_day = day;
+        w.gifted_shells = 1;
+        // No valid day or later day than the recipient's greeting cannot be loaded.
+        let mut bad = w.save();
+        bad[V42_LEN - 4..V42_LEN].copy_from_slice(&1u32.to_le_bytes());
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Gift));
+        let later = crate::calendar::CivilTime::new(2027, 1, 2, 5, 0)
+            .unwrap()
+            .gameplay_day();
+        bad = w.save();
+        bad[V42_LEN - 4..V42_LEN].copy_from_slice(&later.to_le_bytes());
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Gift));
+        w.mira_gift_day = day;
+        w.alder_chat_day = day;
+        w.alder_friendship = 1;
+        w.alder_gift_day = day;
+        assert_eq!(World::load(&w.save()), Err(SaveError::Gift));
     }
 }

@@ -86,6 +86,60 @@ impl World {
         self.mira_friendship += 1;
         1
     }
+    /// Mira prefers sunpears; both neighbors have independent once-per-day gifts.
+    pub fn gift_mira(&mut self, kind: u32) -> u32 {
+        use super::pockets::Item;
+        if self.facing_resident() != 2
+            || self.daily_key == 0
+            || self.mira_chat_day != self.daily_key
+        {
+            return 4;
+        }
+        if self.mira_gift_day == self.daily_key {
+            return 2;
+        }
+        if self.mira_friendship == 100 {
+            return 5;
+        }
+        let (item, total, disposed, weight) = match kind {
+            1 => (
+                Item::Shell,
+                u64::from(self.shells_gathered),
+                u64::from(self.sold_shells) + u64::from(self.gifted_shells),
+                2,
+            ),
+            6 => (
+                Item::DawnBell,
+                u64::from(self.flowers_gathered),
+                u64::from(self.sold_flowers)
+                    + u64::from(self.gifted_flowers)
+                    + u64::from(self.flowers_planted),
+                3,
+            ),
+            8 => (
+                Item::Sunpear,
+                u64::from(self.fruit_gathered),
+                u64::from(self.sold_fruit)
+                    + u64::from(self.gifted_fruit)
+                    + u64::from(self.fruit_planted),
+                4,
+            ),
+            _ => return 6,
+        };
+        if disposed >= total || !self.pockets.remove_material(item, 1) {
+            return 3;
+        }
+        if kind == 1 {
+            self.gifted_shells += 1;
+        } else if kind == 6 {
+            self.gifted_flowers += 1;
+        } else {
+            self.gifted_fruit += 1;
+        }
+        self.mira_gift_day = self.daily_key;
+        self.mira_friendship = (self.mira_friendship + weight).min(100);
+        1
+    }
     pub fn alder_friendship(&self) -> u16 {
         self.alder_friendship
     }
@@ -375,5 +429,66 @@ mod tests {
         w.mira_friendship = 100;
         w.refresh_day(CivilTime::new(2027, 1, 2, 5, 0).unwrap());
         assert_eq!(w.greet_mira(), 3);
+    }
+    #[test]
+    fn separate_daily_neighbor_gifts_share_real_item_ledger() {
+        use crate::pockets::Item;
+        let mut w = World::new(42);
+        assert_eq!(w.gift_mira(1), 4);
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        w.cottage_expanded = true;
+        w.sold_shells = 13;
+        w.shells_gathered = 13;
+        assert_eq!(w.invite_mira(), 1);
+        let tile = i32::from(w.mira_site()) - 1;
+        let (x, z) = (tile % SIZE, tile / SIZE);
+        w.x = x * TILE + 500;
+        w.z = z * TILE + 1250;
+        w.facing = (0, -1);
+        assert_eq!(w.gift_mira(1), 4);
+        let t = |day| CivilTime::new(2027, 1, day, 5, 0).unwrap();
+        w.refresh_day(t(1));
+        assert_eq!(w.gift_mira(1), 4);
+        assert_eq!(w.greet_mira(), 1);
+        assert_eq!(w.gift_mira(99), 6);
+        assert_eq!(w.gift_mira(1), 3);
+        w.shells_gathered += 1;
+        assert_eq!(w.gift_mira(1), 3);
+        w.shells_gathered += 1;
+        assert!(w.pockets.insert(Item::Shell, 2));
+        assert_eq!(w.gift_mira(1), 1);
+        assert_eq!(w.gift_mira(1), 2);
+        assert_eq!(w.mira_friendship(), 3);
+        w.x = 18500;
+        w.z = 15250;
+        w.facing = (0, -1);
+        assert_eq!(w.greet_alder(), 1);
+        assert_eq!(w.gift_alder_shell(), 1);
+        assert_eq!(w.alder_friendship(), 3);
+        assert_eq!(w.pockets.count(), 0);
+        assert_eq!(w.balance(), 20);
+        w.x = x * TILE + 500;
+        w.z = z * TILE + 1250;
+        w.facing = (0, -1);
+        w.refresh_day(t(2));
+        w.greet_mira();
+        assert_eq!(w.gift_mira(8), 3);
+        w.fruit_gathered = 1;
+        assert!(w.pockets.insert(Item::Sunpear, 1));
+        assert_eq!(w.gift_mira(8), 1);
+        assert_eq!(w.mira_friendship(), 8);
+        w.refresh_day(t(3));
+        w.greet_mira();
+        w.flowers_gathered = 1;
+        assert!(w.pockets.insert(Item::DawnBell, 1));
+        assert_eq!(w.gift_mira(6), 1);
+        assert_eq!(w.mira_friendship(), 12);
+        assert_eq!(World::load(&w.save()), Ok(w.clone()));
+        w.refresh_day(t(4));
+        w.greet_mira();
+        w.mira_friendship = 100;
+        assert_eq!(w.gift_mira(1), 5);
     }
 }

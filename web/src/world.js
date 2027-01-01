@@ -128,20 +128,23 @@ export async function start(root) {
   const anyModal=()=>pockets.open||journal.open||backup.open||conversation.open||collection.open||saleTray.open||atlas.open||storageDialog.open;
   function closeConversation(){clearInput();previous=performance.now();conversation.close();if(!paused)root.querySelector('#action').focus();}
   conversation.querySelector('button').addEventListener('click',closeConversation);
-  root.querySelector('#gift-alder').addEventListener('click',()=>{
-    const result=world.gift_alder_shell();
-    root.querySelector('#gift-feedback').textContent=['','Alder: Thank you! I’ll put this on my windowsill.','Alder: One gift is plenty for today.','You have no shell to give.','Say hello to Alder first.','Alder: Your company is enough.'][result];
-    root.querySelector('#resident-friendship').textContent='Friendship: '+world.alder_friendship()+' / 100';
+  const giftReplies={1:['Alder: Thank you! I’ll put this on my windowsill.','Mira: What a lovely shell. I’ll sketch its little ridges.'],6:['Alder: You grew this? It will brighten my kitchen.','Mira: I can’t wait to see how it looks on my table.'],8:['Alder: A sunpear! I was saving an afternoon snack.','Mira: Oh, sunpears are my favorite! Thank you.']};
+  function giveResident(kind){
+    const mira=world.facing_resident()===2,name=mira?'Mira':'Alder';
+    const result=mira?world.gift_mira(kind):kind===1?world.gift_alder_shell():kind===6?world.gift_alder_flower():world.gift_alder_fruit();
+    root.querySelector('#gift-feedback').textContent=['',giftReplies[kind][Number(mira)],name+': One gift is plenty for today.','You have no '+({1:'shell',6:'dawnbell',8:'sunpear'}[kind])+' to give.','Say hello to '+name+' first.',name+': Your company is enough.','Choose a valid gift.'][result];
+    root.querySelector('#resident-friendship').textContent='Friendship: '+(mira?world.mira_friendship():world.alder_friendship())+' / 100';
     if(result===1){shells.textContent=String(world.shells());persist();}
-  });
-  root.querySelector('#gift-fruit').addEventListener('click',()=>{const result=world.gift_alder_fruit();root.querySelector('#gift-feedback').textContent=['','Alder: A sunpear! I was saving an afternoon snack.','Alder: One gift is plenty for today.','You have no sunpear to give.','Say hello to Alder first.','Alder: Your company is enough.'][result];root.querySelector('#resident-friendship').textContent='Friendship: '+world.alder_friendship()+' / 100';if(result===1)persist();});
-  root.querySelector('#gift-flower').addEventListener('click',()=>{const result=world.gift_alder_flower();root.querySelector('#gift-feedback').textContent=['','Alder: You grew this? It will brighten my kitchen.','Alder: One gift is plenty for today.','You have no dawnbell to give.','Say hello to Alder first.','Alder: Your company is enough.'][result];root.querySelector('#resident-friendship').textContent='Friendship: '+world.alder_friendship()+' / 100';if(result===1)persist();});
+  }
+  root.querySelector('#gift-alder').addEventListener('click',()=>giveResident(1));
+  root.querySelector('#gift-fruit').addEventListener('click',()=>giveResident(8));
+  root.querySelector('#gift-flower').addEventListener('click',()=>giveResident(6));
   function talk(){
     const line=world.resident_line();if(!line)return;
     clearInput();const mira=world.facing_resident()===2,name=mira?'Mira':'Alder';
     root.querySelector('#resident-name').textContent=mira?'Mira Sedge':'Alder Finch';
     conversation.querySelector('.resident-portrait').textContent=mira?'❋':'✿';
-    for(const id of ['#gift-alder','#gift-fruit','#gift-flower'])root.querySelector(id).hidden=mira;
+    for(const id of ['#gift-alder','#gift-fruit','#gift-flower'])root.querySelector(id).hidden=false;
     root.querySelector('#resident-dialogue').textContent=(mira?MIRA_LINES:ALDER_LINES)[line];
     const result=mira?world.greet_mira():world.greet_alder();root.querySelector('#gift-feedback').textContent='';
     root.querySelector('#resident-friendship').textContent='Friendship: '+(mira?world.mira_friendship():world.alder_friendship())+' / 100';

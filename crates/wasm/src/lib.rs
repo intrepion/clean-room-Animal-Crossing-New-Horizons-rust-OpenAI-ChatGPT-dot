@@ -687,6 +687,10 @@ pub extern "C" fn greet_mira() -> u32 {
     WORLD.with(|w| w.borrow_mut().greet_mira())
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn gift_mira(kind: u32) -> u32 {
+    WORLD.with(|w| w.borrow_mut().gift_mira(kind))
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn mira_friendship() -> u32 {
     WORLD.with(|w| u32::from(w.borrow().mira_friendship()))
 }
@@ -716,6 +720,7 @@ use driftwillow_world::save::{
     V12_LEN, V13_LEN, V14_LEN, V15_LEN, V16_LEN, V17_LEN, V18_LEN, V19_LEN, V20_LEN, V21_LEN,
     V22_LEN, V23_LEN, V24_LEN, V25_LEN, V26_LEN, V27_LEN, V28_LEN, V29_LEN, V30_LEN, V31_LEN,
     V32_LEN, V33_LEN, V34_LEN, V35_LEN, V36_LEN, V37_LEN, V38_LEN, V39_LEN, V40_LEN, V41_LEN,
+    V42_LEN,
 };
 thread_local! { static SNAPSHOT: RefCell<[u8; SAVE_LEN]> = const { RefCell::new([0; SAVE_LEN]) }; static SNAPSHOT_LEN: std::cell::Cell<usize> = const { std::cell::Cell::new(SAVE_LEN) }; }
 #[unsafe(no_mangle)]
@@ -740,6 +745,7 @@ pub extern "C" fn save_byte(index: u32) -> i32 {
 pub extern "C" fn restore_prepare(len: u32) -> u32 {
     let n = len as usize;
     if n != SAVE_LEN
+        && n != V42_LEN
         && n != V41_LEN
         && n != V40_LEN
         && n != V39_LEN
@@ -991,6 +997,7 @@ mod tests {
         assert_eq!(restore_prepare(V39_LEN as u32), 1);
         assert_eq!(restore_prepare(V40_LEN as u32), 1);
         assert_eq!(restore_prepare(V41_LEN as u32), 1);
+        assert_eq!(restore_prepare(V42_LEN as u32), 1);
         assert_eq!(moonstripe_count(), 0);
         assert_eq!(moonstripe_caught(), 0);
         assert_eq!(sell_moonstripe(), 3);
@@ -1142,6 +1149,7 @@ mod tests {
         assert_eq!(mira_site(), 0);
         assert_eq!(invite_mira(), 2);
         assert_eq!(greet_mira(), 0);
+        assert_eq!(gift_mira(1), 4);
         assert_eq!(mira_friendship(), 0);
         WORLD.with(|w| {
             let mut w = w.borrow_mut();

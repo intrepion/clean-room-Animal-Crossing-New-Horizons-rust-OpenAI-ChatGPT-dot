@@ -64,6 +64,8 @@ pub struct World {
     rod_equipped: bool,
     fishing: fishing::Fishing,
     fish_caught: u32,
+    moonstripe_caught: u32,
+    sold_moonstripe: u32,
     sold_shells: u32,
     shells_gathered: u32,
     daily_key: u32,
@@ -86,6 +88,8 @@ impl World {
             rod_equipped: false,
             fishing: fishing::Fishing::Idle,
             fish_caught: 0,
+            moonstripe_caught: 0,
+            sold_moonstripe: 0,
             sold_shells: 0,
             shells_gathered: 0,
             daily_key: 0,
@@ -122,6 +126,9 @@ impl World {
         }
         self.daily_key = day;
         true
+    }
+    pub fn moonstripe_caught(&self) -> u32 {
+        self.moonstripe_caught
     }
     pub fn fish_caught(&self) -> u32 {
         self.fish_caught

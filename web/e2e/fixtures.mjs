@@ -49,11 +49,12 @@ export async function atShoreWithRod(){
  if(w.cell(Math.floor(w.x()/1000),Math.floor(w.z()/1000))%8!==1)throw Error('rod fixture not on beach');
  return encodeSnapshot(w);
 }
-export async function atCounterWithGoods(){
+export async function atCounterWithGoods(night=false){
  const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ if(night)w.clock_set(2027,1,1,22,0);
  if(!restoreSnapshot(w,await atShoreWithRod())||w.toggle_rod()!==1||w.fish_action()!==2)throw Error('could not cast');
  for(let i=0;i<200&&w.fishing_status()!==2;i++)w.step(0,0,0);
- if(w.fish_action()!==4)throw Error('fixture catch failed');w.toggle_rod();
+ if(w.fish_action()!==(night?6:4))throw Error('fixture catch failed');w.toggle_rod();
  const shells=[];
  for(let z=0;z<32;z++)for(let x=0;x<32;x++)if(Math.floor(w.cell(x,z)/8)===3)shells.push([x,z]);
  shells.sort((a,b)=>Math.abs(a[0]-16)+Math.abs(a[1]-29)-Math.abs(b[0]-16)-Math.abs(b[1]-29));

@@ -105,7 +105,7 @@ pub extern "C" fn toggle_rod() -> u32 {
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn fish_action() -> u32 {
-    WORLD.with(|w| w.borrow_mut().fish_action() as u32)
+    CLOCK.with(|c| WORLD.with(|w| w.borrow_mut().fish_action_at(*c.borrow()) as u32))
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn fishing_status() -> u32 {
@@ -118,6 +118,18 @@ pub extern "C" fn fishing_x() -> i32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn fishing_z() -> i32 {
     WORLD.with(|w| w.borrow().fishing().target().1)
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn moonstripe_count() -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().pockets.moonstripe()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn moonstripe_caught() -> u32 {
+    WORLD.with(|w| w.borrow().moonstripe_caught())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn sell_moonstripe() -> u32 {
+    WORLD.with(|w| w.borrow_mut().sell_moonstripe() as u32)
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn fish_count() -> u32 {
@@ -199,7 +211,9 @@ pub extern "C" fn gift_alder_shell() -> u32 {
     WORLD.with(|w| w.borrow_mut().gift_alder_shell())
 }
 // Copy through indexed bytes, avoiding unchecked host pointers or variable lengths.
-use driftwillow_world::save::{OLD_LEN, SAVE_LEN, V3_LEN, V4_LEN, V5_LEN, V6_LEN, V7_LEN, V8_LEN};
+use driftwillow_world::save::{
+    OLD_LEN, SAVE_LEN, V3_LEN, V4_LEN, V5_LEN, V6_LEN, V7_LEN, V8_LEN, V9_LEN,
+};
 thread_local! { static SNAPSHOT: RefCell<[u8; SAVE_LEN]> = const { RefCell::new([0; SAVE_LEN]) }; static SNAPSHOT_LEN: std::cell::Cell<usize> = const { std::cell::Cell::new(SAVE_LEN) }; }
 #[unsafe(no_mangle)]
 pub extern "C" fn save_len() -> u32 {
@@ -223,6 +237,7 @@ pub extern "C" fn save_byte(index: u32) -> i32 {
 pub extern "C" fn restore_prepare(len: u32) -> u32 {
     let n = len as usize;
     if n != SAVE_LEN
+        && n != V9_LEN
         && n != V8_LEN
         && n != V7_LEN
         && n != V6_LEN
@@ -402,6 +417,10 @@ mod tests {
         assert_eq!(restore_prepare(V6_LEN as u32), 1);
         assert_eq!(restore_prepare(V7_LEN as u32), 1);
         assert_eq!(restore_prepare(V8_LEN as u32), 1);
+        assert_eq!(restore_prepare(V9_LEN as u32), 1);
+        assert_eq!(moonstripe_count(), 0);
+        assert_eq!(moonstripe_caught(), 0);
+        assert_eq!(sell_moonstripe(), 3);
         assert_eq!(fish_caught(), 0);
         assert_eq!(fish_count(), 0);
     }

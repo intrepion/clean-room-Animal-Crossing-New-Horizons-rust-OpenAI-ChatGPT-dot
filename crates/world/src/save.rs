@@ -1,7 +1,8 @@
 //! Fixed-size, versioned local snapshots, independent of platform storage.
 use super::{Feature, SIZE, TILE, World};
 
-const HEADER: [u8; 4] = *b"DW09";
+const HEADER: [u8; 4] = *b"DW10";
+const V9: [u8; 4] = *b"DW09";
 const V8: [u8; 4] = *b"DW08";
 const V7: [u8; 4] = *b"DW07";
 const V6: [u8; 4] = *b"DW06";
@@ -18,7 +19,8 @@ pub const V5_LEN: usize = V4_LEN + 4;
 pub const V6_LEN: usize = V5_LEN + 6;
 pub const V7_LEN: usize = V6_LEN + 10;
 pub const V8_LEN: usize = V7_LEN + 6;
-pub const SAVE_LEN: usize = V8_LEN + 8;
+pub const V9_LEN: usize = V8_LEN + 8;
+pub const SAVE_LEN: usize = V9_LEN + 10;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {
     Length,
@@ -68,6 +70,9 @@ impl World {
         out[V7_LEN - 2..V7_LEN + 2].copy_from_slice(&self.alder_chat_day.to_le_bytes());
         out[V8_LEN - 4..V8_LEN].copy_from_slice(&self.alder_gift_day.to_le_bytes());
         out[V8_LEN..V8_LEN + 4].copy_from_slice(&self.gifted_shells.to_le_bytes());
+        out[V9_LEN - 4..V9_LEN - 2].copy_from_slice(&self.pockets.moonstripe().to_le_bytes());
+        out[V9_LEN - 2..V9_LEN + 2].copy_from_slice(&self.moonstripe_caught.to_le_bytes());
+        out[V9_LEN + 2..V9_LEN + 6].copy_from_slice(&self.sold_moonstripe.to_le_bytes());
         let hash = checksum(&out[..SAVE_LEN - 4]);
         out[SAVE_LEN - 4..].copy_from_slice(&hash.to_le_bytes());
         out
@@ -75,6 +80,7 @@ impl World {
     pub fn load(bytes: &[u8]) -> Result<Self, SaveError> {
         let len = bytes.len();
         if len != SAVE_LEN
+            && len != V9_LEN
             && len != V8_LEN
             && len != V7_LEN
             && len != V6_LEN
@@ -93,6 +99,7 @@ impl World {
             || (len == V6_LEN && bytes[..4] != V6)
             || (len == V7_LEN && bytes[..4] != V7)
             || (len == V8_LEN && bytes[..4] != V8)
+            || (len == V9_LEN && bytes[..4] != V9)
             || (len == SAVE_LEN && bytes[..4] != HEADER)
         {
             return Err(SaveError::Version);
@@ -156,7 +163,7 @@ impl World {
                 return Err(SaveError::Resident);
             }
         }
-        if len == SAVE_LEN {
+        if len >= V9_LEN {
             w.alder_gift_day = at(V8_LEN - 4);
             w.gifted_shells = at(V8_LEN);
             if !super::calendar::CivilTime::valid_day_key(w.alder_gift_day)
@@ -165,6 +172,19 @@ impl World {
             {
                 return Err(SaveError::Gift);
             }
+        }
+        let moonstripe = if len == SAVE_LEN {
+            w.moonstripe_caught = at(V9_LEN - 2);
+            w.sold_moonstripe = at(V9_LEN + 2);
+            u16::from_le_bytes(bytes[V9_LEN - 4..V9_LEN - 2].try_into().unwrap())
+        } else {
+            0
+        };
+        if w.moonstripe_caught > 0 && !rod {
+            return Err(SaveError::Journal);
+        }
+        if u64::from(w.sold_moonstripe) + u64::from(moonstripe) > u64::from(w.moonstripe_caught) {
+            return Err(SaveError::Trade);
         }
         if u64::from(w.sold_fish) + u64::from(fish) > u64::from(catches) {
             return Err(SaveError::Trade);
@@ -222,8 +242,9 @@ impl World {
                 .ok_or(SaveError::Trade)?,
         )
         .map_err(|_| SaveError::Trade)?;
-        w.pockets = super::pockets::Pockets::from_validated_harvest(shells, twigs, rod, fish)
-            .ok_or(SaveError::Fish)?;
+        w.pockets =
+            super::pockets::Pockets::from_validated_harvest(shells, twigs, rod, fish, moonstripe)
+                .ok_or(SaveError::Fish)?;
         Ok(w)
     }
 }
@@ -506,5 +527,42 @@ mod tests {
             resign(&mut b);
             assert_eq!(World::load(&b), Err(e));
         }
+    }
+
+    #[test]
+    fn moonstripe_migration_and_provenance() {
+        let mut w = World::new(42);
+        let mut old = w.save()[..V9_LEN].to_vec();
+        old[..4].copy_from_slice(&V9);
+        resign(&mut old);
+        assert_eq!(World::load(&old), Ok(w.clone()));
+        old[0] = 0;
+        resign(&mut old);
+        assert_eq!(World::load(&old), Err(SaveError::Version));
+        let mut bad = w.save();
+        bad[V9_LEN - 2] = 1;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Journal));
+        let mut bad = w.save();
+        bad[V9_LEN - 4] = 1;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Trade));
+        for (x, z) in [(14, 16), (18, 16), (16, 14), (16, 18), (15, 15)] {
+            w.x = x * TILE + 500;
+            w.z = z * TILE + 500;
+            w.pickup();
+        }
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        w.craft_rod();
+        assert!(w.pockets.insert(super::super::pockets::Item::Moonstripe, 1));
+        w.moonstripe_caught = 3;
+        w.sold_moonstripe = 1;
+        assert_eq!(World::load(&w.save()), Ok(w.clone()));
+        let mut bad = w.save();
+        bad[V9_LEN + 2] = 3;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Trade));
     }
 }

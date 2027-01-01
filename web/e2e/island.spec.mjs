@@ -35,7 +35,7 @@ test('local save survives reload, and a corrupt save is preserved',async({page})
  await expect(page.locator('#message')).toHaveText('Island saved on this device.');
  const key='driftwillow:island:v1';
  const saved=await page.evaluate(k=>localStorage.getItem(k),key);
- expect(saved).toMatch(/^[0-9a-f]{390}$/);
+ expect(saved).toMatch(/^[0-9a-f]{410}$/);
  await page.reload();await expect(page.locator('#message')).toHaveText('Welcome back to your island.');
  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe(saved);
  await page.evaluate(k=>localStorage.setItem(k,'damaged'),key);
@@ -43,7 +43,7 @@ test('local save survives reload, and a corrupt save is preserved',async({page})
  await page.keyboard.down('d');await page.waitForTimeout(1100);await page.keyboard.up('d');
  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe('damaged');
  await page.getByRole('button',{name:'Replace damaged save'}).click();
- expect(await page.evaluate(k=>localStorage.getItem(k),key)).toMatch(/^[0-9a-f]{390}$/);
+ expect(await page.evaluate(k=>localStorage.getItem(k),key)).toMatch(/^[0-9a-f]{410}$/);
 });
 test('service worker caches the exact app and reloads offline with saved state',async({page,context})=>{
  await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
@@ -186,6 +186,7 @@ test('craft twig rod at cottage workbench, consume five twigs once, and persist 
 });
 
 test('equip crafted rod at shore, observe bite, retain fish and restore',async({page})=>{
+ await page.clock.setFixedTime(new Date(2027,0,1,12,0));
  const save=await atShoreWithRod();
  await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
  await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
@@ -241,7 +242,7 @@ test('simulated island weather changes deterministically across forecast interva
 test('undiscovered journal entry hides original fish art and pauses controls',async({page})=>{
  await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
  await page.keyboard.press('j');const dialog=page.getByRole('dialog',{name:'Nature journal'});
- await expect(dialog).toBeVisible();await expect(page.locator('#journal-total')).toHaveText('0 / 1 species discovered');await expect(page.locator('#journal-art')).not.toBeVisible();
+ await expect(dialog).toBeVisible();await expect(page.locator('#journal-total')).toHaveText('0 / 2 species discovered');await expect(page.locator('#journal-art')).not.toBeVisible();
  await page.keyboard.down('d');await page.waitForTimeout(200);await page.keyboard.up('d');
  await page.keyboard.press('Escape');await page.getByRole('button',{name:'Save island'}).click();
  expect((await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'))).slice(16,32)).toBe('7440000074400000');
@@ -293,7 +294,7 @@ test('portable backup downloads, validates malformed input, and requires explici
  const dialog=page.getByRole('dialog',{name:'Island backup'});await expect(dialog).toBeVisible();
  const downloaded=page.waitForEvent('download');await page.getByRole('button',{name:'Download island'}).click();const file=await downloaded;
  const raw=await readFile(await file.path());
- expect(file.suggestedFilename()).toBe('driftwillow-island.driftwillow');expect(raw.toString().trim()).toMatch(/^[0-9a-f]{390}$/);
+ expect(file.suggestedFilename()).toBe('driftwillow-island.driftwillow');expect(raw.toString().trim()).toMatch(/^[0-9a-f]{410}$/);
  await page.locator('#backup-input').setInputFiles({name:'bad.driftwillow',mimeType:'text/plain',buffer:Buffer.from('damaged')});
  await expect(page.locator('#backup-status')).toContainText('Invalid backup');await expect(page.getByRole('button',{name:'Replace current island'})).toBeDisabled();
  await page.getByRole('button',{name:'Close backup'}).click();
@@ -343,4 +344,30 @@ test('explicit shell gift raises friendship once and preserves coin ledger throu
  await page.getByRole('button',{name:'See you around!'}).click();await page.reload();
  await expect(page.locator('#shells')).toHaveText('0');await expect(page.locator('#balance')).toHaveText('0');
  await page.keyboard.press('e');await expect(page.locator('#resident-friendship')).toHaveText('Friendship: 3 / 100');
+});
+
+test('night fishing discovers distinct moonstripe and persists pockets and journal',async({page})=>{
+ const save=await atShoreWithRod();
+ await page.clock.setFixedTime(new Date(2027,0,1,22,0));
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.getByRole('button',{name:'Equip rod'}).click();
+ await page.keyboard.press('e');await expect(page.locator('#message')).toHaveText('Cast out. Watch for a bite.');
+ await expect(page.locator('#message')).toHaveText('A bite! Reel in now.');
+ await page.keyboard.press('e');await expect(page.locator('#message')).toHaveText('You caught a moonstripe!');
+ await expect(page.locator('#fish-count')).toHaveText('1');
+ await page.reload();await expect(page.locator('#fish-count')).toHaveText('1');
+ await page.keyboard.press('i');await expect(page.getByLabel('Slot 2: 1 moonstripe')).toBeVisible();await page.keyboard.press('Escape');
+ await page.keyboard.press('j');await expect(page.locator('#journal-total')).toHaveText('1 / 2 species discovered');await expect(page.locator('#moonstripe-name')).toHaveText('Moonstripe');await expect(page.locator('#moonstripe-count')).toHaveText('Caught: 1 · In pockets: 1');await expect(page.locator('#moonstripe-art')).toBeVisible();await expect(page.locator('#journal-art')).not.toBeVisible();
+});
+
+test('moonstripe sale uses its own ledger and preserves discovery',async({page})=>{
+ const save=await atCounterWithGoods(true);
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('e');await page.getByRole('button',{name:'Sell silverfin · 120'}).click();await expect(page.locator('#balance')).toHaveText('0');
+ await page.getByRole('button',{name:'Sell moonstripe · 180'}).click();await expect(page.locator('#balance')).toHaveText('180');await expect(page.locator('#fish-count')).toHaveText('0');
+ await page.getByRole('button',{name:'Sell moonstripe · 180'}).click();await expect(page.locator('#balance')).toHaveText('180');
+ await page.reload();await expect(page.locator('#balance')).toHaveText('180');
+ await page.keyboard.press('j');await expect(page.locator('#moonstripe-count')).toHaveText('Caught: 1 · In pockets: 0');
 });

@@ -2,6 +2,7 @@
 use super::{Action, World};
 pub const SHELL_VALUE: u64 = 40;
 pub const FISH_VALUE: u64 = 120;
+pub const MOONSTRIPE_VALUE: u64 = 180;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u32)]
 pub enum Sale {
@@ -12,7 +13,9 @@ pub enum Sale {
 }
 impl World {
     pub fn balance(&self) -> u64 {
-        u64::from(self.sold_shells) * SHELL_VALUE + u64::from(self.sold_fish) * FISH_VALUE
+        u64::from(self.sold_shells) * SHELL_VALUE
+            + u64::from(self.sold_fish) * FISH_VALUE
+            + u64::from(self.sold_moonstripe) * MOONSTRIPE_VALUE
     }
     pub fn sell_shell(&mut self) -> Sale {
         if self.interact() != Action::House {
@@ -28,6 +31,20 @@ impl World {
             return Sale::Empty;
         }
         self.sold_shells += 1;
+        Sale::Sold
+    }
+    pub fn sell_moonstripe(&mut self) -> Sale {
+        if self.interact() != Action::House {
+            return Sale::NotAtCounter;
+        }
+        if self.pockets.moonstripe() == 0 {
+            return Sale::Empty;
+        }
+        if self.sold_moonstripe >= self.moonstripe_caught {
+            return Sale::LedgerFull;
+        }
+        self.pockets.remove_moonstripe();
+        self.sold_moonstripe += 1;
         Sale::Sold
     }
     pub fn sell_fish(&mut self) -> Sale {
@@ -87,5 +104,20 @@ mod tests {
         assert_eq!(w.balance(), 120);
         assert_eq!(w.fish_caught(), 1);
         assert_eq!(w.pockets.fish(), 0);
+    }
+
+    #[test]
+    fn moonstripe_trade_has_distinct_value() {
+        let mut w = World::new(42);
+        assert_eq!(w.sell_moonstripe(), Sale::NotAtCounter);
+        counter(&mut w);
+        assert_eq!(w.sell_moonstripe(), Sale::Empty);
+        assert!(w.pockets.insert(Item::Moonstripe, 1));
+        assert_eq!(w.sell_moonstripe(), Sale::LedgerFull);
+        w.moonstripe_caught = 1;
+        assert_eq!(w.sell_moonstripe(), Sale::Sold);
+        assert_eq!(w.balance(), 180);
+        assert_eq!(w.sell_moonstripe(), Sale::Empty);
+        assert_eq!(w.moonstripe_caught(), 1);
     }
 }

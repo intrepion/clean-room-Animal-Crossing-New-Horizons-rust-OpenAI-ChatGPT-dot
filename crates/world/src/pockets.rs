@@ -8,6 +8,7 @@ pub enum Item {
     Twig = 2,
     Rod = 3,
     Fish = 4,
+    Moonstripe = 5,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Pockets {
@@ -15,6 +16,7 @@ pub struct Pockets {
     twigs: u16,
     rod: bool,
     fish: u16,
+    moonstripe: u16,
 }
 impl Pockets {
     /// The loader validates all collected tiles. The 180-cell sand annulus
@@ -24,12 +26,14 @@ impl Pockets {
         twigs: u16,
         rod: bool,
         fish: u16,
+        moonstripe: u16,
     ) -> Option<Self> {
         let p = Self {
             shells,
             twigs,
             rod,
             fish,
+            moonstripe,
         };
         (p.used() <= SLOTS).then_some(p)
     }
@@ -40,16 +44,20 @@ impl Pockets {
         self.twigs
     }
     pub fn total(&self) -> u16 {
-        self.shells + self.twigs + u16::from(self.rod) + self.fish
+        self.shells + self.twigs + u16::from(self.rod) + self.fish + self.moonstripe
     }
     pub fn fish(&self) -> u16 {
         self.fish
+    }
+    pub fn moonstripe(&self) -> u16 {
+        self.moonstripe
     }
     fn used(&self) -> usize {
         usize::from(self.shells.div_ceil(STACK_LIMIT))
             + usize::from(self.twigs.div_ceil(STACK_LIMIT))
             + usize::from(self.rod)
             + usize::from(self.fish)
+            + usize::from(self.moonstripe)
     }
     pub fn has_rod(&self) -> bool {
         self.rod
@@ -88,6 +96,10 @@ impl Pockets {
                 Some((Item::Rod, 1))
             } else if after_twigs - usize::from(self.rod) < usize::from(self.fish) {
                 Some((Item::Fish, 1))
+            } else if after_twigs - usize::from(self.rod) - usize::from(self.fish)
+                < usize::from(self.moonstripe)
+            {
+                Some((Item::Moonstripe, 1))
             } else {
                 None
             }
@@ -103,6 +115,9 @@ impl Pockets {
     pub(super) fn remove_fish(&mut self) {
         self.fish -= 1;
     }
+    pub(super) fn remove_moonstripe(&mut self) {
+        self.moonstripe -= 1;
+    }
     pub fn insert_shells(&mut self, count: u16) -> bool {
         self.insert(Item::Shell, count)
     }
@@ -111,11 +126,15 @@ impl Pockets {
             Item::Shell => (self.shells, self.twigs),
             Item::Twig => (self.twigs, self.shells),
             Item::Rod => return false,
-            Item::Fish => {
+            Item::Fish | Item::Moonstripe => {
                 if usize::from(count) + self.used() > SLOTS {
                     return false;
                 }
-                self.fish += count;
+                if item == Item::Fish {
+                    self.fish += count;
+                } else {
+                    self.moonstripe += count;
+                }
                 return true;
             }
         };
@@ -126,6 +145,7 @@ impl Pockets {
             + usize::from(other.div_ceil(STACK_LIMIT))
             + usize::from(self.rod)
             + usize::from(self.fish)
+            + usize::from(self.moonstripe)
             > SLOTS
         {
             return false;

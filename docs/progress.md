@@ -164,3 +164,9 @@ WASM size: 20130 bytes
 - DW09 records validated gift count/day, prevents gift and sale totals exceeding gathered shells, and restores remaining pockets. Legacy snapshots migrate without inventing gifts.
 - 51 Rust, 17 Node, and 26 browser checks per root/Pages; both Rust components 100% line and branch coverage. Browser obtains a real shell, gives it to Alder, rejects a repeated gift, and reloads with the exact new relationship and unchanged coin balance.
 - Next: build a second original creature, broaden resident activity and interior interactions, and improve the environment and true 3D presentation.
+
+## v0.28.0 — evening moonstripe discovery (28/1024)
+
+- An original violet-and-gold fish visits the coast at dusk and night; the cast fixes its species even if the clock changes before the bite. Silverfin remain available in daylight and dawn. Each species occupies individual pocket slots, has its own lifetime journal and original illustration, and sells for a distinct value (120 or 180 coins).
+- DW10 adds the moonstripe inventory and catch/sale ledger. Old DW01–DW09 snapshots retain their original catches and coins; impossible provenance and over-capacity saves remain rejected.
+- 54 Rust, 17 Node, and 28 browser checks per root/Pages; 100% Rust line and branch coverage (world 1,622/1,622 and 358/358; WASM 508/508 and 28/28). Browser catches a night fish, reloads, and independently checks sale value and retained discovery.

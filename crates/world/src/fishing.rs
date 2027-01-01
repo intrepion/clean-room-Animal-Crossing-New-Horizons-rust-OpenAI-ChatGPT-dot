@@ -1,5 +1,10 @@
 //! Fixed-step fishing state with inventory-safe catches.
-use super::{Ground, TILE, World, mix};
+use super::{
+    Ground, TILE, World,
+    calendar::{CivilTime, Phase},
+    mix,
+    pockets::Item,
+};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Fishing {
     #[default]
@@ -8,11 +13,13 @@ pub enum Fishing {
         x: i32,
         z: i32,
         bite: u64,
+        species: Item,
     },
     Bite {
         x: i32,
         z: i32,
         deadline: u64,
+        species: Item,
     },
     Missed,
 }
@@ -25,6 +32,7 @@ pub enum FishAction {
     Early = 3,
     Landed = 4,
     FullReleased = 5,
+    MoonstripeLanded = 6,
 }
 impl Fishing {
     pub fn status(self) -> u32 {
@@ -59,6 +67,9 @@ impl World {
         self.fishing
     }
     pub fn fish_action(&mut self) -> FishAction {
+        self.fish_action_at(CivilTime::default_epoch())
+    }
+    pub fn fish_action_at(&mut self, time: CivilTime) -> FishAction {
         if !self.rod_equipped {
             return FishAction::NotEquipped;
         }
@@ -67,11 +78,16 @@ impl World {
                 self.fishing = Fishing::Idle;
                 FishAction::Early
             }
-            Fishing::Bite { .. } => {
+            Fishing::Bite { species, .. } => {
                 self.fishing = Fishing::Idle;
-                self.fish_caught = self.fish_caught.saturating_add(1);
-                if self.pockets.insert(super::pockets::Item::Fish, 1) {
-                    FishAction::Landed
+                let (caught, landed) = if species == Item::Moonstripe {
+                    (&mut self.moonstripe_caught, FishAction::MoonstripeLanded)
+                } else {
+                    (&mut self.fish_caught, FishAction::Landed)
+                };
+                *caught = caught.saturating_add(1);
+                if self.pockets.insert(species, 1) {
+                    landed
                 } else {
                     FishAction::FullReleased
                 }
@@ -95,6 +111,10 @@ impl World {
                             x,
                             z,
                             bite: self.tick.saturating_add(delay),
+                            species: match time.phase() {
+                                Phase::Dusk | Phase::Night => Item::Moonstripe,
+                                _ => Item::Fish,
+                            },
                         };
                         return FishAction::Cast;
                     }
@@ -109,11 +129,17 @@ impl World {
             return;
         }
         match self.fishing {
-            Fishing::Waiting { x, z, bite } if self.tick >= bite => {
+            Fishing::Waiting {
+                x,
+                z,
+                bite,
+                species,
+            } if self.tick >= bite => {
                 self.fishing = Fishing::Bite {
                     x,
                     z,
                     deadline: self.tick.saturating_add(48),
+                    species,
                 }
             }
             Fishing::Bite { deadline, .. } if self.tick >= deadline => {
@@ -194,5 +220,30 @@ mod tests {
         assert_eq!(w.fish_action(), FishAction::FullReleased);
         assert_eq!(w.fish_caught(), 1);
         assert_eq!(w.pockets.fish(), 19);
+    }
+
+    #[test]
+    fn evening_species_is_fixed_at_cast_and_shared_capacity() {
+        let mut w = coast();
+        w.toggle_rod();
+        let dusk = CivilTime::new(2027, 1, 1, 18, 0).unwrap();
+        let night = CivilTime::new(2027, 1, 1, 23, 0).unwrap();
+        assert_eq!(w.fish_action_at(dusk), FishAction::Cast);
+        while w.fishing().status() == 1 {
+            w.step(0, 0, false);
+        }
+        assert_eq!(w.fish_action(), FishAction::MoonstripeLanded);
+        assert_eq!(w.moonstripe_caught(), 1);
+        assert_eq!(w.fish_caught(), 0);
+        assert_eq!(w.pockets.moonstripe(), 1);
+        assert_eq!(w.pockets.slot(1), Some((Item::Moonstripe, 1)));
+        assert!(w.pockets.insert(Item::Fish, 18));
+        assert_eq!(w.fish_action_at(night), FishAction::Cast);
+        while w.fishing().status() == 1 {
+            w.step(0, 0, false);
+        }
+        assert_eq!(w.fish_action(), FishAction::FullReleased);
+        assert_eq!(w.moonstripe_caught(), 2);
+        assert_eq!(w.pockets.moonstripe(), 1);
     }
 }

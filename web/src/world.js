@@ -293,6 +293,25 @@ export async function start(root) {
   const releaseOptions=root.querySelector('#release-options'),releaseStatus=root.querySelector('#release-status'),releaseSilver=root.querySelector('#release-silverfin'),releaseMoon=root.querySelector('#release-moonstripe'),releaseMoth=root.querySelector('#release-moth'),releaseInsect=root.querySelector('#release-insect'),releaseInsectOptions=root.querySelector('#release-insect-options'),releaseInsectStatus=root.querySelector('#release-insect-status');
   const plantOptions=root.querySelector('#plant-options'),plantButton=root.querySelector('#plant-sunpear'),replantButton=root.querySelector('#replant-sapling'),flowerPlantButton=root.querySelector('#plant-dawnbell'),plantStatus=root.querySelector('#plant-status');
   const benchOptions=root.querySelector("#bench-options"),benchStatus=root.querySelector("#bench-status");
+  // Tool selection goes through the same shared engine commands as physical keyboard input.
+  const pocketTools={
+    3:['twig rod',1,()=>world.toggle_rod()],
+    7:['watering can',2,()=>world.toggle_can()],
+    9:['twig shovel',3,()=>world.toggle_shovel()],
+    11:['twig net',4,()=>world.toggle_net()],
+    17:['stone axe',5,()=>world.toggle_axe()]
+  };
+  function pocketTool(index){
+    if(!pockets.open||paused||world.inside())return;
+    const tool=pocketTools[world.pocket_kind(index)];
+    if(!tool||!world.pocket_stack(index))return;
+    const outcome=tool[2]();
+    if(!outcome)return;
+    refreshRod();lastFishing=world.fishing_status();viewportRevision++;
+    message.textContent=outcome===1?'Equipped '+tool[0]+'.':'Stowed '+tool[0]+'.';
+    drawPockets();
+    pocketsGrid.querySelector('[data-pocket-tool="'+index+'"]')?.focus();
+  }
   function drawPockets(){
     benchOptions.hidden=world.bench_location()!==1;
     root.querySelector('#lantern-options').hidden=world.lantern_location()!==1;
@@ -306,6 +325,13 @@ export async function start(root) {
       slot.textContent=count?(kind===18?'▥ ':kind===17?'⚒ ':kind===16?'◆ ':kind===15?'▰ ':kind===14?'♧ ':kind===13?'✦ ':kind===12?'✣ ':kind===11?'○ ':kind===10?'◎ ':kind===9?'♠ ':kind===8?'◉ ':kind===7?'♧ ':kind===6?'✿ ':kind===5?'☾ ':kind===4?'≋ ':kind===3?'⌇ ':kind===2?'⌁ ':'◒ ')+count:'·';
       slot.setAttribute('aria-label',count?('Slot '+(i+1)+': '+count+(' '+label+(count===1?'':'s'))):'Slot '+(i+1)+': empty');
       if(count){slot.classList.add('occupied');used++;}
+      const tool=count?pocketTools[kind]:null;
+      if(tool&&!world.inside()){
+        const button=document.createElement('button'),equipped=world.active_tool()===tool[1];
+        button.type='button';button.className='pocket-tool';button.dataset.pocketTool=String(i);
+        button.textContent=equipped?'Stow':'Equip';button.setAttribute('aria-label',(equipped?'Stow ':'Equip ')+tool[0]+' from pockets');
+        button.setAttribute('aria-pressed',String(equipped));button.addEventListener('click',()=>pocketTool(i));slot.append(button);
+      }
       pocketsGrid.append(slot);
     }
     root.querySelector('#pocket-total').textContent=used+' / '+world.pocket_slots()+' slots · '+world.shells()+(world.shells()===1?' shell':' shells')+(world.twigs()?' · '+world.twigs()+(world.twigs()===1?' twig':' twigs'):'')+(world.has_rod()?' · Twig rod':'')+(world.has_can()?' · Watering can':'')+(world.has_shovel()?' · Twig shovel':'')+(world.has_net()?' · Twig net':'')+(world.fish_count()?' · '+world.fish_count()+' silverfin':'')+(world.moonstripe_count()?' · '+world.moonstripe_count()+' moonstripe':'')+(world.flower_count()?' · '+world.flower_count()+' dawnbell':'')+(world.fruit_count()?' · '+world.fruit_count()+' sunpear':'')+(world.fossil_count()?' · '+world.fossil_count()+' fossil':'')+(world.insect_count()?' · '+world.insect_count()+' cedarwing':'')+(world.moth_count()?' · '+world.moth_count()+' amber moth':'')+(world.potted_stage()?' · Potted sapling':'')+(world.bench_location()===1?' · Cedar bench':'')+(world.stone_count()?' · '+world.stone_count()+(world.stone_count()===1?' stone':' stones'):'')+(world.has_axe()?' · Stone axe':'')+(world.wood_count()?' · '+world.wood_count()+' wood':'')+(world.lantern_location()===1?' · Coastal lantern':'');
@@ -330,7 +356,7 @@ export async function start(root) {
   const clearInput=()=>{cancelNetAim();if(netStrikeUntil){netStrikeUntil=0;viewportRevision++;}keys.clear();pointers.clear();gate.reset();toolGate.reset();panelGate.reset();lastAction=false;lastCamera=false;lastPickup=false;acc=0;};
   function setPaused(value){
     if(paused===value)return;
-    paused=value;if(value&&pockets.open)pockets.close();if(value&&journal.open)journal.close();if(value&&backup.open)closeBackup();if(value&&conversation.open)closeConversation();if(value&&collection.open)closeCollection();if(value&&saleTray.open)closeSale();if(value&&storageDialog.open)closeStorage();clearInput();previous=performance.now();
+    paused=value;if(value&&pockets.open)pockets.close();if(value&&journal.open)journal.close();if(value&&backup.open)closeBackup();if(value&&conversation.open)closeConversation();if(value&&collection.open)closeCollection();if(value&&saleTray.open)closeSale();if(value&&storageDialog.open)closeStorage();if(value&&atlas.open)atlas.close();if(value&&photoDialog.open)photoDialog.close();clearInput();previous=performance.now();
     pauseScreen.hidden=!paused;pauseButton.textContent=paused?'Resume':'Pause';
     pauseButton.setAttribute('aria-pressed',String(paused));
     if(paused){pauseScreen.querySelector('button').focus();flush();}

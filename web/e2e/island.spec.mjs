@@ -1439,10 +1439,41 @@ test('controller navigates focus and places a real bench once from pockets',asyn
  await release();await press(3);
  const pocket=page.getByRole('dialog',{name:'Pockets'});await expect(pocket).toBeVisible();
  await release();await press(13);
+ await expect(pocket.getByRole('button',{name:'Equip twig rod from pockets'})).toBeFocused();
+ await release();await press(13);
  await expect(page.getByRole('button',{name:'Place cedar bench'})).toBeFocused();
  await release();await press(1);await expect(page.locator('#bench-status')).toHaveText('Cedar bench placed on the island.');
  await page.waitForTimeout(160);await expect(page.locator('#bench-status')).toHaveText('Cedar bench placed on the island.');
  await release();await press(0);await expect(pocket).not.toBeVisible();
  await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');
  await page.keyboard.press('i');await expect(page.getByRole('button',{name:'Place cedar bench'})).not.toBeVisible();
+});
+
+
+test('pockets equip and stow a real carried tool without changing inventory',async({page})=>{
+ const save=await atShoreWithRod();await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('i');const pockets=page.getByRole('dialog',{name:'Pockets'});
+ await expect(pockets.locator('.occupied')).toHaveCount(1);
+ const equip=pockets.getByRole('button',{name:'Equip twig rod from pockets'});
+ await equip.click();
+ const stow=pockets.getByRole('button',{name:'Stow twig rod from pockets'});
+ await expect(stow).toBeFocused();await expect(stow).toHaveAttribute('aria-pressed','true');
+ await stow.click();await expect(equip).toBeFocused();await expect(equip).toHaveAttribute('aria-pressed','false');
+ await expect(pockets.locator('.occupied')).toHaveCount(1);
+ await equip.click();await page.keyboard.press('Escape');
+ await expect(page.getByRole('button',{name:'Stow rod',exact:true})).toBeVisible();
+ await page.keyboard.press('e');await expect(page.locator('#message')).toContainText('Cast out');
+});
+
+test('focus loss closes atlas and photo dialogs before resuming',async({page})=>{
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.locator('#atlas-open').click();await expect(page.getByRole('dialog',{name:'Island atlas'})).toBeVisible();
+ await page.evaluate(()=>window.dispatchEvent(new Event('blur')));
+ await expect(page.getByRole('dialog',{name:'Island atlas'})).not.toBeVisible();await expect(page.locator('#pause-screen')).toBeVisible();
+ await page.getByRole('button',{name:'Resume island'}).click();
+ await page.getByRole('button',{name:'Photo mode',exact:true}).click();await expect(page.getByRole('dialog',{name:'Photo mode'})).toBeVisible();
+ await page.evaluate(()=>window.dispatchEvent(new Event('blur')));
+ await expect(page.getByRole('dialog',{name:'Photo mode'})).not.toBeVisible();await expect(page.locator('#pause-screen')).toBeVisible();
+ await page.getByRole('button',{name:'Resume island'}).click();await expect(page.locator('#pause-screen')).not.toBeVisible();
 });

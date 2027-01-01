@@ -22,6 +22,7 @@ pub enum Item {
     Stone = 16,
     Axe = 17,
     Wood = 18,
+    Lantern = 19,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Pockets {
@@ -40,6 +41,7 @@ pub struct Pockets {
     moths: u16,
     potted_stage: u8,
     bench: bool,
+    lantern: bool,
     stones: u16,
     axe: bool,
     wood: u16,
@@ -72,6 +74,7 @@ impl Pockets {
             moths: fruit_fossils_insects.3,
             potted_stage: fruit_fossils_insects.4,
             bench: false,
+            lantern: false,
             stones: fruit_fossils_insects.5,
             axe: tools.4,
             wood: fruit_fossils_insects.6,
@@ -100,6 +103,7 @@ impl Pockets {
             + self.moths
             + u16::from(self.potted_stage != 0)
             + u16::from(self.bench)
+            + u16::from(self.lantern)
             + self.stones
             + self.wood
             + u16::from(self.axe)
@@ -157,9 +161,26 @@ impl Pockets {
             + usize::from(self.moths)
             + usize::from(self.potted_stage != 0)
             + usize::from(self.bench)
+            + usize::from(self.lantern)
             + usize::from(self.stones.div_ceil(STACK_LIMIT))
             + usize::from(self.wood.div_ceil(STACK_LIMIT))
             + usize::from(self.axe)
+    }
+    pub(super) fn lantern_proposal(&self, wood: u16, stone: u16) -> Option<Self> {
+        let mut proposed = *self;
+        proposed.wood = proposed.wood.checked_sub(wood)?;
+        proposed.stones = proposed.stones.checked_sub(stone)?;
+        proposed.store_lantern().then_some(proposed)
+    }
+    pub(super) fn store_lantern(&mut self) -> bool {
+        if self.lantern || self.used() >= SLOTS {
+            return false;
+        }
+        self.lantern = true;
+        true
+    }
+    pub(super) fn take_lantern(&mut self) {
+        self.lantern = false;
     }
     pub(super) fn store_bench(&mut self) -> bool {
         if self.bench || self.used() >= SLOTS {
@@ -241,11 +262,14 @@ impl Pockets {
         if index >= SLOTS {
             return None;
         }
-        if self.bench && index == self.used() - 1 {
+        if self.lantern && index == self.used() - 1 {
+            return Some((Item::Lantern, 1));
+        }
+        if self.bench && index == self.used() - usize::from(self.lantern) - 1 {
             return Some((Item::Bench, 1));
         }
         let stone_slots = usize::from(self.stones.div_ceil(STACK_LIMIT));
-        let wood_end = self.used() - usize::from(self.bench);
+        let wood_end = self.used() - usize::from(self.bench) - usize::from(self.lantern);
         let wood_start = wood_end - usize::from(self.wood.div_ceil(STACK_LIMIT));
         if (wood_start..wood_end).contains(&index) {
             return Some((
@@ -435,7 +459,8 @@ impl Pockets {
             | Item::Net
             | Item::PottedSapling
             | Item::Bench
-            | Item::Axe => {
+            | Item::Axe
+            | Item::Lantern => {
                 return false;
             }
         };

@@ -245,6 +245,7 @@ pub extern "C" fn pickup() -> u32 {
         Pickup::CollectedBench => 6,
         Pickup::CollectedStone => 7,
         Pickup::CollectedWood => 8,
+        Pickup::CollectedLantern => 9,
     })
 }
 #[unsafe(no_mangle)]
@@ -637,6 +638,22 @@ pub extern "C" fn rotate_bench() -> u32 {
     WORLD.with(|w| u32::from(w.borrow_mut().rotate_bench()))
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn lantern_location() -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().lantern_location()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn lantern_preview() -> u32 {
+    WORLD.with(|w| craft_code(w.borrow().lantern_preview()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn craft_lantern() -> u32 {
+    WORLD.with(|w| craft_code(w.borrow_mut().craft_lantern()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn place_lantern() -> u32 {
+    WORLD.with(|w| w.borrow_mut().place_lantern())
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn bench_location() -> u32 {
     WORLD.with(|w| u32::from(w.borrow().bench_location()))
 }
@@ -806,7 +823,7 @@ use driftwillow_world::save::{
     V12_LEN, V13_LEN, V14_LEN, V15_LEN, V16_LEN, V17_LEN, V18_LEN, V19_LEN, V20_LEN, V21_LEN,
     V22_LEN, V23_LEN, V24_LEN, V25_LEN, V26_LEN, V27_LEN, V28_LEN, V29_LEN, V30_LEN, V31_LEN,
     V32_LEN, V33_LEN, V34_LEN, V35_LEN, V36_LEN, V37_LEN, V38_LEN, V39_LEN, V40_LEN, V41_LEN,
-    V42_LEN, V43_LEN, V44_LEN, V45_LEN, V46_LEN, V47_LEN, V48_LEN,
+    V42_LEN, V43_LEN, V44_LEN, V45_LEN, V46_LEN, V47_LEN, V48_LEN, V49_LEN,
 };
 thread_local! { static SNAPSHOT: RefCell<[u8; SAVE_LEN]> = const { RefCell::new([0; SAVE_LEN]) }; static SNAPSHOT_LEN: std::cell::Cell<usize> = const { std::cell::Cell::new(SAVE_LEN) }; }
 #[unsafe(no_mangle)]
@@ -831,6 +848,7 @@ pub extern "C" fn save_byte(index: u32) -> i32 {
 pub extern "C" fn restore_prepare(len: u32) -> u32 {
     let n = len as usize;
     if n != SAVE_LEN
+        && n != V49_LEN
         && n != V48_LEN
         && n != V47_LEN
         && n != V46_LEN
@@ -1096,6 +1114,7 @@ mod tests {
         assert_eq!(restore_prepare(V46_LEN as u32), 1);
         assert_eq!(restore_prepare(V47_LEN as u32), 1);
         assert_eq!(restore_prepare(V48_LEN as u32), 1);
+        assert_eq!(restore_prepare(V49_LEN as u32), 1);
         assert_eq!(moonstripe_count(), 0);
         assert_eq!(moonstripe_caught(), 0);
         assert_eq!(sell_moonstripe(), 3);
@@ -1244,6 +1263,25 @@ mod tests {
         assert_eq!(wood_action(), 1);
         assert_eq!(pickup(), 8);
         assert_eq!(wood_count(), 1);
+        WORLD.with(|w| {
+            let mut w = w.borrow_mut();
+            w.toggle_axe();
+            w.x = 13500;
+            w.z = 14250;
+            w.facing = (0, -1);
+            assert!(w.pockets.insert(driftwillow_world::pockets::Item::Wood, 2));
+            assert!(w.pockets.insert(driftwillow_world::pockets::Item::Stone, 1));
+        });
+        assert_eq!(lantern_preview(), 1);
+        assert_eq!(craft_lantern(), 1);
+        WORLD.with(|w| {
+            let mut w = w.borrow_mut();
+            w.x = 16500;
+            w.z = 16500;
+            w.facing = (0, -1);
+        });
+        assert_eq!(place_lantern(), 1);
+        assert_eq!(pickup(), 9);
     }
     #[test]
     fn fishing_bridge() {
@@ -1665,6 +1703,10 @@ mod tests {
         reset(42);
         assert_eq!(net_preview(), 4);
         assert_eq!(axe_preview(), 4);
+        assert_eq!(lantern_preview(), 4);
+        assert_eq!(craft_lantern(), 4);
+        assert_eq!(place_lantern(), 2);
+        assert_eq!(lantern_location(), 0);
         assert_eq!(craft_axe(), 4);
         assert_eq!(has_axe(), 0);
         assert_eq!(axe_equipped(), 0);

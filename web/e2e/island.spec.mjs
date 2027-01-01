@@ -1,5 +1,5 @@
 import {readFile} from 'node:fs/promises';
-import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod,atCounterWithGoods,atAlder,atAlderWithShell,besideBed,atGarden,atBloom,atTree,atFullWorkbench,atCanGarden,atShoreCaught,atFruitRecipient,atFlowerRecipient,atDigSite,atFossilSite,atCedarwing,atAmbermoth,besideCollection,atOrchardHole,atCustomFlowerHole,atLandscapeCounter,atLandscapeSite,atBenchSite,atPlacedBench,atExpansionCounter,atStorageChest,atGardenStorageChest,atWildlifeChest,atMiraCounter,atMira,atMiraWithShell,atMiraWithTwig,atRockSite,atStoneCounter,atAxeWorkbench,atWoodSite,atWoodCounter} from './fixtures.mjs';
+import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod,atCounterWithGoods,atAlder,atAlderWithShell,besideBed,atGarden,atBloom,atTree,atFullWorkbench,atCanGarden,atShoreCaught,atFruitRecipient,atFlowerRecipient,atDigSite,atFossilSite,atCedarwing,atAmbermoth,besideCollection,atOrchardHole,atCustomFlowerHole,atLandscapeCounter,atLandscapeSite,atBenchSite,atPlacedBench,atExpansionCounter,atStorageChest,atGardenStorageChest,atWildlifeChest,atMiraCounter,atMira,atMiraWithShell,atMiraWithTwig,atRockSite,atStoneCounter,atAxeWorkbench,atWoodSite,atWoodCounter,atLanternWorkbench} from './fixtures.mjs';
 import {test,expect} from '@playwright/test';
 const path=process.env.PAGES==='1'?'/clean-room-Animal-Crossing-New-Horizons-rust-OpenAI-ChatGPT-dot/':'/';
 test('world loads and renders; keyboard movement and interaction work',async({page})=>{
@@ -35,7 +35,7 @@ test('local save survives reload, and a corrupt save is preserved',async({page})
  await expect(page.locator('#message')).toHaveText('Island saved on this device.');
  const key='driftwillow:island:v1';
  const saved=await page.evaluate(k=>localStorage.getItem(k),key);
- expect(saved).toMatch(/^[0-9a-f]{5550}$/);
+ expect(saved).toMatch(/^[0-9a-f]{5554}$/);
  await page.reload();await expect(page.locator('#message')).toHaveText('Welcome back to your island.');
  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe(saved);
  await page.evaluate(k=>localStorage.setItem(k,'damaged'),key);
@@ -43,7 +43,7 @@ test('local save survives reload, and a corrupt save is preserved',async({page})
  await page.keyboard.down('d');await page.waitForTimeout(1100);await page.keyboard.up('d');
  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe('damaged');
  await page.getByRole('button',{name:'Replace damaged save'}).click();
- expect(await page.evaluate(k=>localStorage.getItem(k),key)).toMatch(/^[0-9a-f]{5550}$/);
+ expect(await page.evaluate(k=>localStorage.getItem(k),key)).toMatch(/^[0-9a-f]{5554}$/);
 });
 test('service worker caches the exact app and reloads offline with saved state',async({page,context})=>{
  await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
@@ -294,7 +294,7 @@ test('portable backup downloads, validates malformed input, and requires explici
  const dialog=page.getByRole('dialog',{name:'Island backup'});await expect(dialog).toBeVisible();
  const downloaded=page.waitForEvent('download');await page.getByRole('button',{name:'Download island'}).click();const file=await downloaded;
  const raw=await readFile(await file.path());
- expect(file.suggestedFilename()).toBe('driftwillow-island.driftwillow');expect(raw.toString().trim()).toMatch(/^[0-9a-f]{5550}$/);
+ expect(file.suggestedFilename()).toBe('driftwillow-island.driftwillow');expect(raw.toString().trim()).toMatch(/^[0-9a-f]{5554}$/);
  await page.locator('#backup-input').setInputFiles({name:'bad.driftwillow',mimeType:'text/plain',buffer:Buffer.from('damaged')});
  await expect(page.locator('#backup-status')).toContainText('Invalid backup');await expect(page.getByRole('button',{name:'Replace current island'})).toBeDisabled();
  await page.getByRole('button',{name:'Close backup'}).click();
@@ -1136,7 +1136,7 @@ test('earned cottage expansion gives actual larger floor space and a new exit an
  const raw=await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'));const bytes=Buffer.from(raw,'hex');
  // Room-coordinate fields are verified separately through the shared engine ABI.
  await expect(page.locator('#context-hint')).not.toContainText('Leave cottage');
- expect(bytes.subarray(0,4).toString()).toBe('DW49');
+ expect(bytes.subarray(0,4).toString()).toBe('DW50');
 });
 test('3D bench seating changes the actor without rebuilding static terrain',async({page})=>{
  const save=await atPlacedBench();await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
@@ -1259,4 +1259,16 @@ test('wood sales use harvested inventory and both transaction routes',async({pag
  await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('e');await page.getByRole('button',{name:'Sell wood · 30'}).click();await expect(page.locator('#balance')).toHaveText('30');
  await page.getByRole('button',{name:'Review bulk sale'}).click();const sale=page.getByRole('dialog',{name:'Select finds to sell'});await sale.getByLabel('Wood · 1').check();await expect(sale.locator('#sale-total')).toHaveText('30 island coins');await sale.getByRole('button',{name:'Confirm selected sale'}).click();await expect(page.locator('#balance')).toHaveText('60');
  await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('e');await page.getByRole('button',{name:'Sell wood · 30'}).click();await expect(page.locator('#message')).toContainText('no wood');await expect(page.locator('#balance')).toHaveText('60');
+});
+
+test('craft coastal lantern from harvested wood and stone at the workbench',async({page})=>{
+ const save=await atLanternWorkbench();await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('e');await expect(page.locator('#lantern-recipe-status')).toContainText('ready');await page.getByRole('button',{name:'Craft coastal lantern'}).click();await expect(page.locator('#message')).toContainText('lantern is ready');
+ await page.keyboard.press('i');await expect(page.locator('#pocket-total')).toContainText('Coastal lantern');await expect(page.locator('#pocket-total')).not.toContainText('3 wood');await expect(page.locator('#pocket-total')).not.toContainText('1 stone');
+ await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('i');await expect(page.locator('#pocket-total')).toContainText('Coastal lantern');
+});
+test('place coastal lantern then retrieve it after reload',async({page})=>{
+ const save=await atLanternWorkbench(true);await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('i');await page.getByRole('button',{name:'Place coastal lantern'}).click();await expect(page.locator('#lantern-status')).toContainText('placed');await page.keyboard.press('Escape');
+ await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await expect(page.locator('#context-hint')).toContainText('Pick up coastal lantern');await page.keyboard.press('f');await expect(page.locator('#message')).toContainText('returned to pockets');await page.keyboard.press('i');await expect(page.locator('#pocket-total')).toContainText('Coastal lantern');
 });

@@ -1,7 +1,80 @@
 //! One original purchasable cedar bench, with a compact persistent location.
 use super::{Action, Pickup, SIZE, TILE, World};
 pub const BENCH_COST: u64 = 200;
+pub const LANTERN_WOOD: u16 = 3;
+pub const LANTERN_STONE: u16 = 1;
+use super::crafting::Craft;
 impl World {
+    pub fn lantern_location(&self) -> u16 {
+        self.lantern_location
+    }
+    pub fn lantern_at(&self, x: i32, z: i32) -> bool {
+        if !(0..SIZE).contains(&x) || !(0..SIZE).contains(&z) {
+            return false;
+        }
+        self.lantern_location == (z * SIZE + x) as u16 + 2
+    }
+    pub(super) fn facing_lantern(&self) -> bool {
+        self.lantern_at(
+            (self.x + self.facing.0 * 750).div_euclid(TILE),
+            (self.z + self.facing.1 * 750).div_euclid(TILE),
+        )
+    }
+    fn lantern_plan(&self) -> Result<super::pockets::Pockets, Craft> {
+        if self.lantern_location != 0 {
+            return Err(Craft::AlreadyOwned);
+        }
+        if self.interact() != Action::House {
+            return Err(Craft::NotAtWorkbench);
+        }
+        if self.pockets.wood() < LANTERN_WOOD || self.pockets.stones() < LANTERN_STONE {
+            return Err(Craft::MissingMaterials);
+        }
+        self.pockets
+            .lantern_proposal(LANTERN_WOOD, LANTERN_STONE)
+            .ok_or(Craft::PocketsFull)
+    }
+    pub fn lantern_preview(&self) -> Craft {
+        self.lantern_plan().err().unwrap_or(Craft::Built)
+    }
+    pub fn craft_lantern(&mut self) -> Craft {
+        match self.lantern_plan() {
+            Ok(p) => {
+                self.pockets = p;
+                self.lantern_location = 1;
+                Craft::Built
+            }
+            Err(e) => e,
+        }
+    }
+    pub fn place_lantern(&mut self) -> u32 {
+        if self.lantern_location != 1 || self.room.is_some() {
+            return 2;
+        }
+        let x = (self.x + self.facing.0 * 750).div_euclid(TILE);
+        let z = (self.z + self.facing.1 * 750).div_euclid(TILE);
+        if (x, z) == (13, 14) || !self.benchable_tile(x, z) {
+            return 3;
+        }
+        self.lantern_location = (z * SIZE + x) as u16 + 2;
+        if !self.passable(self.x, self.z) {
+            self.lantern_location = 1;
+            return 3;
+        }
+        self.pockets.take_lantern();
+        1
+    }
+    pub(super) fn pick_up_lantern(&mut self) -> Option<Pickup> {
+        if !self.facing_lantern() {
+            return None;
+        }
+        if !self.pockets.store_lantern() {
+            return Some(Pickup::Full);
+        }
+        self.lantern_location = 1;
+        Some(Pickup::CollectedLantern)
+    }
+
     /// 0 not owned, 1 in pockets, 2..=1025 placed at a tile.
     pub fn bench_location(&self) -> u16 {
         self.bench_location
@@ -261,5 +334,67 @@ mod tests {
         w.facing = (0, 1);
         w.try_sit_bench();
         assert!(w.bench_resting());
+    }
+}
+#[cfg(test)]
+mod lantern_tests {
+    use super::*;
+    use crate::pockets::Item;
+    #[test]
+    fn crafted_lantern_is_atomic_and_relocatable() {
+        assert_eq!(World::new(42).craft_lantern(), Craft::NotAtWorkbench);
+        let mut w = crate::wood::tests::with_axe();
+        assert_eq!(w.lantern_preview(), Craft::MissingMaterials);
+        assert!(w.pockets.insert(Item::Wood, 4));
+        w.wood_gathered = 4;
+        assert_eq!(w.craft_lantern(), Craft::MissingMaterials);
+        assert!(w.pockets.insert(Item::Stone, 2));
+        w.stones_gathered += 2;
+        assert!(w.pockets.insert_shells(160));
+        assert_eq!(w.craft_lantern(), Craft::PocketsFull);
+        for _ in 0..160 {
+            w.pockets.remove_shell();
+        }
+        assert_eq!(w.lantern_preview(), Craft::Built);
+        assert_eq!(w.craft_lantern(), Craft::Built);
+        assert_eq!(w.craft_lantern(), Craft::AlreadyOwned);
+        assert_eq!(w.pockets.wood(), 1);
+        assert_eq!(w.pockets.stones(), 1);
+        assert_eq!(w.pockets.slot(4), Some((Item::Lantern, 1)));
+        assert_eq!(w.pockets.slot(0), Some((Item::Shovel, 1)));
+        assert!(!w.pockets.store_lantern());
+        assert_eq!(w.pockets.total(), 5);
+        assert!(!w.pockets.insert(Item::Lantern, 1));
+        assert_eq!(World::load(&w.save()).unwrap(), w);
+        assert!(w.enter_cottage());
+        assert_eq!(w.place_lantern(), 2);
+        assert!(w.leave_cottage());
+        assert_eq!(w.place_lantern(), 3);
+        w.x = 13500;
+        w.z = 15250;
+        w.facing = (0, -1);
+        assert_eq!(w.place_lantern(), 3);
+        w.x = 16100;
+        w.z = 16500;
+        w.facing = (1, 0);
+        assert_eq!(w.place_lantern(), 3);
+        w.x = 16500;
+        w.z = 16500;
+        w.facing = (0, -1);
+        assert_eq!(w.place_lantern(), 1);
+        assert!(w.lantern_at(16, 15));
+        assert!(!w.lantern_at(-1, 15));
+        assert!(!w.lantern_at(16, 32));
+        assert_eq!(w.context_hint(), 53);
+        assert_eq!(w.place_lantern(), 2);
+        assert_eq!(World::load(&w.save()).unwrap(), w);
+        assert!(w.pockets.insert_shells(160));
+        assert_eq!(w.pickup(), Pickup::Full);
+        for _ in 0..160 {
+            w.pockets.remove_shell();
+        }
+        assert_eq!(w.pickup(), Pickup::CollectedLantern);
+        assert_eq!(w.pockets.slot(4), Some((Item::Lantern, 1)));
+        assert_eq!(World::load(&w.save()).unwrap(), w);
     }
 }

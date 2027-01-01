@@ -1,7 +1,8 @@
 //! Fixed-size, versioned local snapshots, independent of platform storage.
 use super::{Feature, SIZE, TILE, World};
 
-const HEADER: [u8; 4] = *b"DW49";
+const HEADER: [u8; 4] = *b"DW50";
+const V49: [u8; 4] = *b"DW49";
 const V48: [u8; 4] = *b"DW48";
 const V47: [u8; 4] = *b"DW47";
 const V46: [u8; 4] = *b"DW46";
@@ -98,7 +99,8 @@ pub const V45_LEN: usize = V44_LEN + 5;
 pub const V46_LEN: usize = V45_LEN + 4 + BIT_BYTES * 3;
 pub const V47_LEN: usize = V46_LEN + 6;
 pub const V48_LEN: usize = V47_LEN + 5 + BIT_BYTES * 3;
-pub const SAVE_LEN: usize = V48_LEN + 6;
+pub const V49_LEN: usize = V48_LEN + 6;
+pub const SAVE_LEN: usize = V49_LEN + 2;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {
     Length,
@@ -295,6 +297,7 @@ impl World {
         }
         out[V48_LEN - 4..V48_LEN].copy_from_slice(&self.wood_sold.to_le_bytes());
         out[V48_LEN..V48_LEN + 2].copy_from_slice(&self.home_storage[10].to_le_bytes());
+        out[V49_LEN - 4..V49_LEN - 2].copy_from_slice(&self.lantern_location.to_le_bytes());
         let hash = checksum(&out[..SAVE_LEN - 4]);
         out[SAVE_LEN - 4..].copy_from_slice(&hash.to_le_bytes());
         out
@@ -302,6 +305,7 @@ impl World {
     pub fn load(bytes: &[u8]) -> Result<Self, SaveError> {
         let len = bytes.len();
         if len != SAVE_LEN
+            && len != V49_LEN
             && len != V48_LEN
             && len != V47_LEN
             && len != V46_LEN
@@ -400,6 +404,7 @@ impl World {
             || (len == V46_LEN && bytes[..4] != V46)
             || (len == V47_LEN && bytes[..4] != V47)
             || (len == V48_LEN && bytes[..4] != V48)
+            || (len == V49_LEN && bytes[..4] != V49)
             || (len == SAVE_LEN && bytes[..4] != HEADER)
         {
             return Err(SaveError::Version);
@@ -888,7 +893,7 @@ impl World {
             w.stones_sold = at(V46_LEN - 4);
             w.home_storage[9] = u16::from_le_bytes([bytes[V46_LEN], bytes[V46_LEN + 1]]);
         }
-        if len == SAVE_LEN {
+        if len >= V49_LEN {
             w.wood_sold = at(V48_LEN - 4);
             w.home_storage[10] = u16::from_le_bytes([bytes[V48_LEN], bytes[V48_LEN + 1]]);
         }
@@ -1000,9 +1005,18 @@ impl World {
                 return Err(SaveError::Wood);
             }
         }
+        let lantern = if len == SAVE_LEN {
+            u16::from_le_bytes([bytes[V49_LEN - 4], bytes[V49_LEN - 3]])
+        } else {
+            0
+        };
         let wood = u16::try_from(
             u64::from(w.wood_gathered)
-                .checked_sub(u64::from(w.wood_sold) + u64::from(w.home_storage[10]))
+                .checked_sub(
+                    u64::from(w.wood_sold)
+                        + u64::from(w.home_storage[10])
+                        + u64::from(lantern != 0) * u64::from(super::furniture::LANTERN_WOOD),
+                )
                 .ok_or(SaveError::Wood)?,
         )
         .map_err(|_| SaveError::Wood)?;
@@ -1011,7 +1025,8 @@ impl World {
                 .checked_sub(
                     u64::from(w.stones_sold)
                         + u64::from(w.home_storage[9])
-                        + u64::from(axe) * u64::from(super::crafting::AXE_STONE_COST),
+                        + u64::from(axe) * u64::from(super::crafting::AXE_STONE_COST)
+                        + u64::from(lantern != 0) * u64::from(super::furniture::LANTERN_STONE),
                 )
                 .ok_or(SaveError::Rock)?,
         )
@@ -1175,6 +1190,23 @@ impl World {
         {
             return Err(SaveError::Errand);
         }
+        if lantern == 1 {
+            if !w.pockets.store_lantern() {
+                return Err(SaveError::Furniture);
+            }
+        } else if lantern > 1 {
+            let tile = i32::from(lantern) - 2;
+            if tile >= SIZE * SIZE
+                || (tile % SIZE, tile / SIZE) == (13, 14)
+                || !w.benchable_tile(tile % SIZE, tile / SIZE)
+            {
+                return Err(SaveError::Furniture);
+            }
+        }
+        w.lantern_location = lantern;
+        if !w.passable(w.x, w.z) {
+            return Err(SaveError::Furniture);
+        }
         Ok(w)
     }
 }
@@ -1205,7 +1237,7 @@ mod tests {
     #[test]
     fn invalid_snapshots_are_rejected() {
         let valid = World::new(42).save();
-        assert_eq!(World::load(&valid[..SAVE_LEN - 2]), Err(SaveError::Length));
+        assert_eq!(World::load(&valid[..SAVE_LEN - 3]), Err(SaveError::Length));
         let mut b = valid;
         b[0] = 0;
         assert_eq!(World::load(&b), Err(SaveError::Version));
@@ -2804,5 +2836,56 @@ mod tests {
         bad[V48_LEN..V48_LEN + 2].copy_from_slice(&1u16.to_le_bytes());
         resign(&mut bad);
         assert_eq!(World::load(&bad), Err(SaveError::Wood));
+    }
+    #[test]
+    fn lantern_snapshot_migration_and_forgery() {
+        use crate::{crafting::Craft, pockets::Item};
+        let mut w = crate::wood::tests::with_axe();
+        let mut old = w.save()[..V49_LEN].to_vec();
+        old[..4].copy_from_slice(&V49);
+        resign(&mut old);
+        assert_eq!(World::load(&old), Ok(w.clone()));
+        old[0] = 0;
+        resign(&mut old);
+        assert_eq!(World::load(&old), Err(SaveError::Version));
+        let forged = |w: &World, location: u16| {
+            let mut b = w.save();
+            b[V49_LEN - 4..V49_LEN - 2].copy_from_slice(&location.to_le_bytes());
+            resign(&mut b);
+            b
+        };
+        assert_eq!(World::load(&forged(&w, 1)), Err(SaveError::Wood));
+        assert!(w.pockets.insert(Item::Wood, 3));
+        w.wood_gathered = 3;
+        assert_eq!(World::load(&forged(&w, 1)), Err(SaveError::Rock));
+        assert!(w.pockets.insert(Item::Stone, 1));
+        w.stones_gathered += 1;
+        assert_eq!(World::load(&forged(&w, 1026)), Err(SaveError::Furniture));
+        assert_eq!(World::load(&forged(&w, 2)), Err(SaveError::Furniture));
+        assert_eq!(
+            World::load(&forged(&w, (14 * SIZE + 13) as u16 + 2)),
+            Err(SaveError::Furniture)
+        );
+        w.x = 16500;
+        w.z = 16500;
+        assert_eq!(
+            World::load(&forged(&w, (16 * SIZE + 16) as u16 + 2)),
+            Err(SaveError::Furniture)
+        );
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        w.tree_twigs_gathered += 5;
+        assert!(w.pockets.insert(Item::Twig, 5));
+        assert_eq!(w.craft_rod(), Craft::Built);
+        w.fish_caught = 17;
+        let mut bad = forged(&w, 1);
+        bad[V3_LEN - 4..V3_LEN - 2].copy_from_slice(&17u16.to_le_bytes());
+        resign(&mut bad);
+        // Rod and the two other tools plus seventeen fish use every slot.
+        assert_eq!(World::load(&bad), Err(SaveError::Furniture));
+        bad[0] = 0;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Version));
     }
 }

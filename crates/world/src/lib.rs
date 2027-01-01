@@ -48,6 +48,7 @@ pub enum Feature {
     Garden = 7,
     Sapling = 8,
     Bench = 9,
+    Lantern = 10,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Cell {
@@ -64,6 +65,7 @@ pub enum Pickup {
     CollectedBench,
     CollectedStone,
     CollectedWood,
+    CollectedLantern,
     Full,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -146,6 +148,7 @@ pub struct World {
     flowers_planted: u32,
     beds_removed: u32,
     bench_location: u16,
+    lantern_location: u16,
     bench_orientation: u8,
     bench_resting: bool,
     path_permit: bool,
@@ -234,6 +237,7 @@ impl World {
             flowers_planted: 0,
             beds_removed: 0,
             bench_location: 0,
+            lantern_location: 0,
             bench_orientation: 0,
             bench_resting: false,
             path_permit: false,
@@ -313,6 +317,9 @@ impl World {
         if self.bench_at(x, z) {
             c.feature = Feature::Bench;
         }
+        if self.lantern_at(x, z) {
+            c.feature = Feature::Lantern;
+        }
         if self.mira_at(x, z) {
             c.feature = Feature::Resident;
         }
@@ -372,6 +379,7 @@ impl World {
                             | Feature::House
                             | Feature::Sapling
                             | Feature::Bench
+                            | Feature::Lantern
                     )
                     && !self.hole_at((x + dx).div_euclid(TILE), (z + dz).div_euclid(TILE))
             })
@@ -439,7 +447,7 @@ impl World {
             Feature::Tree => Action::Tree,
             Feature::Stone => Action::Stone,
             Feature::House => Action::House,
-            Feature::Empty | Feature::Bench => Action::Nothing,
+            Feature::Empty | Feature::Bench | Feature::Lantern => Action::Nothing,
             Feature::Sapling => Action::Sapling,
         }
     }
@@ -447,6 +455,9 @@ impl World {
     pub fn pickup(&mut self) -> Pickup {
         if self.room.is_some() || self.bench_resting {
             return Pickup::Nothing;
+        }
+        if let Some(result) = self.pick_up_lantern() {
+            return result;
         }
         if let Some(result) = self.pick_up_bench() {
             return result;

@@ -83,6 +83,9 @@ impl World {
                 }
             };
         }
+        if self.facing_lantern() {
+            return 53;
+        }
         if self.facing_bench() {
             return 42;
         }

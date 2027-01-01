@@ -494,3 +494,8 @@ WASM size: 20130 bytes
 
 - Harvested wood can be sold individually or in a reviewed mixed sale for 30 coins per piece, or transferred into the expanded cottage's shared storage. The ledger prevents spent or stored wood from being sold again.
 - DW49 adds wood sale and storage provenance; genuine DW48 timber history migrates. All 188 Rust, 54 Node, and 110 browser checks per path passed; world coverage 8,544/8,544 lines, 1,904/1,904 branches; WASM 1,677/1,677 and 116/116.
+
+## v0.91.0 — craft and place a coastal lantern
+
+- Three harvested wood pieces and one stone now make an original coastal lantern at the workbench. It occupies one pocket slot, can be placed on clear grass, appears in both renderers and the atlas, and can be picked up without duplication or payment. Placement respects player clearance, paths, other furniture, and the cottage approach.
+- DW50 adds compact persistent furnishing location and material accounting; genuine DW49 wood sale history migrates. All 190 Rust, 55 Node, and 112 browser checks per path passed; world coverage 8,770/8,770 lines, 1,966/1,966 branches; WASM 1,721/1,721 and 118/118.

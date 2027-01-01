@@ -1,0 +1,102 @@
+//! Four starter flower plots; the civil day, not simulation ticks, governs flowering.
+use super::{TILE, World};
+pub const PLOTS: [(i32, i32); 4] = [(15, 17), (14, 17), (17, 17), (17, 18)];
+pub fn plot_index(x: i32, z: i32) -> Option<usize> {
+    PLOTS.iter().position(|&(px, pz)| px == x && pz == z)
+}
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Plot {
+    #[default]
+    Empty = 1,
+    Sprout = 2,
+    Watered = 3,
+    Bloom = 4,
+}
+impl Plot {
+    pub(super) fn decode(n: u8) -> Option<Self> {
+        match n {
+            1 => Some(Self::Empty),
+            2 => Some(Self::Sprout),
+            3 => Some(Self::Watered),
+            4 => Some(Self::Bloom),
+            _ => None,
+        }
+    }
+}
+impl World {
+    pub fn garden_at(&self, x: i32, z: i32) -> u32 {
+        plot_index(x, z).map_or(0, |i| self.garden[i] as u32)
+    }
+    /// 0=not facing a plot, 1=planted, 2=watered, 3=already watered, 4=bloom, 5=unavailable.
+    pub fn tend_garden(&mut self) -> u32 {
+        if self.room.is_some() || self.equipped() || self.daily_key == 0 {
+            return 5;
+        }
+        let x = (self.x + self.facing.0 * 750).div_euclid(TILE);
+        let z = (self.z + self.facing.1 * 750).div_euclid(TILE);
+        let Some(i) = plot_index(x, z) else {
+            return 0;
+        };
+        match self.garden[i] {
+            Plot::Empty => {
+                self.garden[i] = Plot::Sprout;
+                1
+            }
+            Plot::Sprout => {
+                self.garden[i] = Plot::Watered;
+                2
+            }
+            Plot::Watered => 3,
+            Plot::Bloom => 4,
+        }
+    }
+    pub(super) fn advance_garden(&mut self) {
+        for plot in &mut self.garden {
+            if *plot == Plot::Watered {
+                *plot = Plot::Bloom;
+            }
+        }
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Action, Feature, calendar::CivilTime};
+    #[test]
+    fn flowers_only_bloom_on_forward_watered_day() {
+        let mut w = World::new(42);
+        assert_eq!(w.tend_garden(), 5);
+        w.refresh_day(CivilTime::new(2027, 1, 1, 5, 0).unwrap());
+        assert_eq!(w.garden_at(0, 0), 0);
+        assert_eq!(w.tend_garden(), 0);
+        w.x = 15500;
+        w.z = 16250;
+        w.facing = (0, 1);
+        assert_eq!(w.cell(15, 17).feature, Feature::Garden);
+        assert_eq!(w.interact(), Action::Garden);
+        assert_eq!(w.garden_at(15, 17), 1);
+        assert_eq!(w.tend_garden(), 1);
+        assert_eq!(w.garden_at(15, 17), 2);
+        w.refresh_day(CivilTime::new(2027, 1, 2, 5, 0).unwrap());
+        assert_eq!(w.garden_at(15, 17), 2);
+        assert_eq!(w.tend_garden(), 2);
+        assert_eq!(w.tend_garden(), 3);
+        assert_eq!(w.garden_at(15, 17), 3);
+        w.refresh_day(CivilTime::new(2027, 1, 1, 5, 0).unwrap());
+        assert_eq!(w.garden_at(15, 17), 3);
+        w.refresh_day(CivilTime::new(2027, 1, 3, 5, 0).unwrap());
+        assert_eq!(w.tend_garden(), 4);
+        assert_eq!(w.garden_at(15, 17), 4);
+        assert_eq!(w.garden_at(14, 17), 1);
+        assert_eq!(World::load(&w.save()), Ok(w.clone()));
+        w.rod_equipped = true;
+        assert_eq!(w.tend_garden(), 5);
+        w.rod_equipped = false;
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        w.enter_cottage();
+        assert_eq!(w.tend_garden(), 5);
+    }
+}

@@ -8,6 +8,7 @@ pub mod calendar;
 pub mod crafting;
 pub mod economy;
 pub mod fishing;
+pub mod garden;
 pub mod pockets;
 pub mod resident;
 pub mod room;
@@ -32,6 +33,7 @@ pub enum Feature {
     House = 4,
     Twig = 5,
     Resident = 6,
+    Garden = 7,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Cell {
@@ -51,6 +53,7 @@ pub enum Action {
     LooseShell,
     LooseTwig,
     Resident,
+    Garden,
     Tree,
     Stone,
     House,
@@ -78,6 +81,7 @@ pub struct World {
     gifted_shells: u32,
     sold_fish: u32,
     seed: u32,
+    garden: [garden::Plot; 4],
     harvested: [bool; (SIZE * SIZE) as usize],
 }
 impl World {
@@ -104,6 +108,7 @@ impl World {
             gifted_shells: 0,
             sold_fish: 0,
             seed,
+            garden: [garden::Plot::Empty; 4],
             harvested: [false; (SIZE * SIZE) as usize],
         }
     }
@@ -129,6 +134,7 @@ impl World {
                 }
             }
         }
+        self.advance_garden();
         self.daily_key = day;
         true
     }
@@ -171,6 +177,7 @@ impl World {
             {
                 Feature::Twig
             }
+            Ground::Grass if garden::plot_index(x, z).is_some() => Feature::Garden,
             Ground::Grass if (x - 16).abs() <= 2 && (z - 16).abs() <= 2 => Feature::Empty,
             Ground::Grass if hash.is_multiple_of(13) => Feature::Tree,
             Ground::Grass if hash.is_multiple_of(37) => Feature::Stone,
@@ -227,6 +234,7 @@ impl World {
             Feature::Shell => Action::LooseShell,
             Feature::Twig => Action::LooseTwig,
             Feature::Resident => Action::Resident,
+            Feature::Garden => Action::Garden,
             Feature::Tree => Action::Tree,
             Feature::Stone => Action::Stone,
             Feature::House => Action::House,

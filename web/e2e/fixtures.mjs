@@ -83,3 +83,9 @@ export async function besideBed(){
  w.use_furniture();
  return encodeSnapshot(w);
 }
+
+export async function atGarden(){
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ w.reset(42);walkTo(w,15,16);w.step(0,100,0);if(w.interact()!==7)throw Error('garden unreachable');
+ return encodeSnapshot(w);
+}

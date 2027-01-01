@@ -94,7 +94,16 @@ pub extern "C" fn interact() -> u32 {
         Action::House => 4,
         Action::LooseTwig => 5,
         Action::Resident => 6,
+        Action::Garden => 7,
     })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn garden_at(x: i32, z: i32) -> u32 {
+    WORLD.with(|w| w.borrow().garden_at(x, z))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn tend_garden() -> u32 {
+    WORLD.with(|w| w.borrow_mut().tend_garden())
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn pickup() -> u32 {
@@ -261,6 +270,7 @@ pub extern "C" fn gift_alder_shell() -> u32 {
 // Copy through indexed bytes, avoiding unchecked host pointers or variable lengths.
 use driftwillow_world::save::{
     OLD_LEN, SAVE_LEN, V3_LEN, V4_LEN, V5_LEN, V6_LEN, V7_LEN, V8_LEN, V9_LEN, V10_LEN, V11_LEN,
+    V12_LEN,
 };
 thread_local! { static SNAPSHOT: RefCell<[u8; SAVE_LEN]> = const { RefCell::new([0; SAVE_LEN]) }; static SNAPSHOT_LEN: std::cell::Cell<usize> = const { std::cell::Cell::new(SAVE_LEN) }; }
 #[unsafe(no_mangle)]
@@ -285,6 +295,7 @@ pub extern "C" fn save_byte(index: u32) -> i32 {
 pub extern "C" fn restore_prepare(len: u32) -> u32 {
     let n = len as usize;
     if n != SAVE_LEN
+        && n != V12_LEN
         && n != V11_LEN
         && n != V10_LEN
         && n != V9_LEN
@@ -353,6 +364,7 @@ mod tests {
             (Feature::House, 4),
             (Feature::Twig, 5),
             (Feature::Resident, 6),
+            (Feature::Garden, 7),
         ] {
             WORLD.with(|w| {
                 let mut w = w.borrow_mut();
@@ -470,6 +482,7 @@ mod tests {
         assert_eq!(restore_prepare(V9_LEN as u32), 1);
         assert_eq!(restore_prepare(V10_LEN as u32), 1);
         assert_eq!(restore_prepare(V11_LEN as u32), 1);
+        assert_eq!(restore_prepare(V12_LEN as u32), 1);
         assert_eq!(moonstripe_count(), 0);
         assert_eq!(moonstripe_caught(), 0);
         assert_eq!(sell_moonstripe(), 3);
@@ -632,5 +645,26 @@ mod tests {
         assert_eq!(room_resting(), 1);
         step(0, 100, 0);
         assert_eq!(room_resting(), 0);
+    }
+
+    #[test]
+    fn gardening_bridge() {
+        reset(42);
+        clock_set(2027, 1, 1, 5, 0);
+        refresh_day();
+        WORLD.with(|w| {
+            let mut w = w.borrow_mut();
+            w.x = 15500;
+            w.z = 16250;
+            w.facing = (0, 1);
+        });
+        assert_eq!(interact(), 7);
+        assert_eq!(garden_at(15, 17), 1);
+        assert_eq!(tend_garden(), 1);
+        assert_eq!(tend_garden(), 2);
+        assert_eq!(garden_at(15, 17), 3);
+        clock_set(2027, 1, 2, 5, 0);
+        refresh_day();
+        assert_eq!(garden_at(15, 17), 4);
     }
 }

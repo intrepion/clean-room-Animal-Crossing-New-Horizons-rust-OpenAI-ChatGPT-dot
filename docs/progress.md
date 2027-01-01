@@ -194,3 +194,9 @@ WASM size: 20130 bytes
 
 - Face the bed to rest; interact again or move to stand. The explorer appears in bed while resting, but its collision-safe floor location remains the return point. Furniture cannot be rearranged while resting, and loading a save returns the explorer safely to the floor. Face the shelves to read a short original island observation.
 - New Rust interaction and movement tests verify the actual furniture target, no remote actions, and safe standing. 61 Rust, 17 Node, and 32 browser checks per root/Pages passed, with 100% Rust line and branch coverage (world 1,946/1,946 and 436/436; WASM 617/617 and 32/32).
+
+## v0.33.0 — starter dawnbell garden (33/1024)
+
+- Four original garden beds in the clearing support planting starter seeds, watering, and blooming. Unwatered seedlings remain unchanged; watered plants bloom after the next forward 05:00 island-day boundary. Backward clocks cannot duplicate growth. The original pink dawnbell, soil, wet soil, seedlings, and map markers are rendered from shared Rust state.
+- DW13 persists each plot independently and rejects malformed states and uninitialized-day plant histories. Older snapshots migrate with empty beds.
+- 64 Rust, 17 Node, and 33 browser checks per root/Pages; both Rust components 100% line and branch coverage (world 2,061/2,061 and 462/462; WASM 649/649 and 34/34). Browser plants, waters, rejects repeated watering, advances through 05:00, and reloads a blooming plot.

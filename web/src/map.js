@@ -17,6 +17,7 @@ export function makeMap(world,canvas,caption){
   if(Math.floor(code/8)===4){
    background.fillStyle='#845442';background.fillRect(x*scale,z*scale,scale,scale);
    background.fillStyle='#fff1c7';background.fillRect(x*scale+1,z*scale+1,scale-2,scale-2);
+  }else if(Math.floor(code/8)===7){background.fillStyle='#96704e';background.fillRect(x*scale,z*scale,scale,scale);
   }else if(Math.floor(code/8)===6){background.fillStyle='#597f83';background.fillRect(x*scale,z*scale,scale,scale);}
  }
  // Faint acre grid and outline provide usable navigation without revealing collectibles.

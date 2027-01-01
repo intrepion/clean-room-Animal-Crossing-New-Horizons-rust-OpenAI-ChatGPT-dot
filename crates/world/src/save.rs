@@ -1,7 +1,8 @@
 //! Fixed-size, versioned local snapshots, independent of platform storage.
 use super::{Feature, SIZE, TILE, World};
 
-const HEADER: [u8; 4] = *b"DW12";
+const HEADER: [u8; 4] = *b"DW13";
+const V12: [u8; 4] = *b"DW12";
 const V11: [u8; 4] = *b"DW11";
 const V10: [u8; 4] = *b"DW10";
 const V9: [u8; 4] = *b"DW09";
@@ -24,7 +25,8 @@ pub const V8_LEN: usize = V7_LEN + 6;
 pub const V9_LEN: usize = V8_LEN + 8;
 pub const V10_LEN: usize = V9_LEN + 10;
 pub const V11_LEN: usize = V10_LEN + 11;
-pub const SAVE_LEN: usize = V11_LEN + 1;
+pub const V12_LEN: usize = V11_LEN + 1;
+pub const SAVE_LEN: usize = V12_LEN + 4;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {
     Length,
@@ -41,6 +43,7 @@ pub enum SaveError {
     Resident,
     Gift,
     Room,
+    Garden,
 }
 fn checksum(bytes: &[u8]) -> u32 {
     bytes.iter().fold(2166136261u32, |h, &b| {
@@ -86,6 +89,9 @@ impl World {
             out[V10_LEN + 6] = room.facing.1 as i8 as u8;
         }
         out[V11_LEN - 4] = self.cottage_layout;
+        for (i, plot) in self.garden.iter().enumerate() {
+            out[V12_LEN - 4 + i] = *plot as u8;
+        }
         let hash = checksum(&out[..SAVE_LEN - 4]);
         out[SAVE_LEN - 4..].copy_from_slice(&hash.to_le_bytes());
         out
@@ -93,6 +99,7 @@ impl World {
     pub fn load(bytes: &[u8]) -> Result<Self, SaveError> {
         let len = bytes.len();
         if len != SAVE_LEN
+            && len != V12_LEN
             && len != V11_LEN
             && len != V10_LEN
             && len != V9_LEN
@@ -117,6 +124,7 @@ impl World {
             || (len == V9_LEN && bytes[..4] != V9)
             || (len == V10_LEN && bytes[..4] != V10)
             || (len == V11_LEN && bytes[..4] != V11)
+            || (len == V12_LEN && bytes[..4] != V12)
             || (len == SAVE_LEN && bytes[..4] != HEADER)
         {
             return Err(SaveError::Version);
@@ -262,7 +270,7 @@ impl World {
         w.pockets =
             super::pockets::Pockets::from_validated_harvest(shells, twigs, rod, fish, moonstripe)
                 .ok_or(SaveError::Fish)?;
-        if len == SAVE_LEN {
+        if len >= V12_LEN {
             w.cottage_layout = bytes[V11_LEN - 4];
             if w.cottage_layout > 1 {
                 return Err(SaveError::Room);
@@ -286,6 +294,15 @@ impl World {
                     );
                 }
                 _ => return Err(SaveError::Room),
+            }
+        }
+        if len == SAVE_LEN {
+            for (i, plot) in w.garden.iter_mut().enumerate() {
+                *plot =
+                    super::garden::Plot::decode(bytes[V12_LEN - 4 + i]).ok_or(SaveError::Garden)?;
+                if *plot != super::garden::Plot::Empty && w.daily_key == 0 {
+                    return Err(SaveError::Garden);
+                }
             }
         }
         Ok(w)
@@ -669,5 +686,33 @@ mod tests {
         bad[V11_LEN - 4] = 2;
         resign(&mut bad);
         assert_eq!(World::load(&bad), Err(SaveError::Room));
+    }
+
+    #[test]
+    fn garden_migration_and_invalid_plot_state() {
+        let mut w = World::new(42);
+        let mut old = w.save()[..V12_LEN].to_vec();
+        old[..4].copy_from_slice(&V12);
+        resign(&mut old);
+        assert_eq!(World::load(&old), Ok(w.clone()));
+        old[0] = 0;
+        resign(&mut old);
+        assert_eq!(World::load(&old), Err(SaveError::Version));
+        let mut bad = w.save();
+        bad[V12_LEN - 4] = 0;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Garden));
+        bad = w.save();
+        bad[V12_LEN - 4] = 2;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Garden));
+        w.refresh_day(crate::calendar::CivilTime::new(2027, 1, 1, 5, 0).unwrap());
+        w.garden = [
+            crate::garden::Plot::Empty,
+            crate::garden::Plot::Sprout,
+            crate::garden::Plot::Watered,
+            crate::garden::Plot::Bloom,
+        ];
+        assert_eq!(World::load(&w.save()), Ok(w));
     }
 }

@@ -200,7 +200,7 @@ export async function start(root) {
   rodButton.addEventListener('click',toggleRod);refreshRod();if(world.inside()){syncScene();message.textContent='Welcome back to your cottage.';}
   function fish(){const result=world.fish_action();message.textContent=['Equip a rod first.','Stand on the beach and face open water.','Cast out. Watch for a bite.','Too early! Try another cast.','You caught a coastal silverfin!','Your pockets are full. The fish was released.','You caught a moonstripe!'][result];fishCount.textContent=String(world.fish_count()+world.moonstripe_count());if(result>=4)persist();lastFishing=world.fishing_status();viewportRevision++;}
 
-  function interact(){if(paused||anyModal())return;if(world.inside()){if(world.leave_cottage()){syncScene();persist();message.textContent='Back outside your cottage.';}else {const result=world.use_furniture();message.textContent=['','You settle into a quiet rest. Move or interact to stand.','You get back up.','You read a few pages about coastal plants.','Walk to the marked door to leave.'][result]||'Walk to the marked door to leave.';viewportRevision++;}return;}if(world.equipped()){fish();return;}const result=world.interact();if(result===4&&!enterButton.hidden){enterCottage();return;}if(result===6){talk();return;}craftButton.hidden=result!==4;sellOptions.hidden=result!==4;enterButton.hidden=result!==4;if(result===4)collapseNotes(false);message.textContent=['Nothing close enough yet.','A shell! Use Pick up to collect it.','A sturdy coastal tree.','A smooth weathered stone.','Your cottage. Craft, sell a find, or interact again to enter.','A fallen twig. Pick it up for later.'][result];}
+  function interact(){if(paused||anyModal())return;if(world.inside()){if(world.leave_cottage()){syncScene();persist();message.textContent='Back outside your cottage.';}else {const result=world.use_furniture();message.textContent=['','You settle into a quiet rest. Move or interact to stand.','You get back up.','You read a few pages about coastal plants.','Walk to the marked door to leave.'][result]||'Walk to the marked door to leave.';viewportRevision++;}return;}if(world.equipped()){fish();return;}const result=world.interact();if(result===4&&!enterButton.hidden){enterCottage();return;}if(result===6){talk();return;}if(result===7){const action=world.tend_garden();message.textContent=['Face a garden bed.','A little dawnbell seed is planted. Interact again to water.','Watered! Come back after the next 05:00 island day begins.','Already watered today.','Your dawnbell is in bloom!','Stow your rod and wait for the island clock.'][action];if(action===1||action===2){persist();viewportRevision++;}return;}craftButton.hidden=result!==4;sellOptions.hidden=result!==4;enterButton.hidden=result!==4;if(result===4)collapseNotes(false);message.textContent=['Nothing close enough yet.','A shell! Use Pick up to collect it.','A sturdy coastal tree.','A smooth weathered stone.','Your cottage. Craft, sell a find, or interact again to enter.','A fallen twig. Pick it up for later.'][result];}
   function pickup(){if(paused||anyModal()||world.inside())return;const result=world.pickup();message.textContent=result===1?'A pretty shell! You tucked it safely away.':result===2?'Your pockets are full.':result===3?'A fallen twig! You tucked it away.':'There is nothing loose within reach.';shells.textContent=String(world.shells());twigs.textContent=String(world.twigs());fishCount.textContent=String(world.fish_count()+world.moonstripe_count());if(result===1||result===3)persist();}
   addEventListener('keydown',e=>{
     const key=e.key.toLowerCase();
@@ -275,6 +275,19 @@ export async function start(root) {
     } else if(n===5){
       poly([[px-u*.22,py-u*.05],[px-u*.18,py-u*.10],[px+u*.26,py-u*.21],[px+u*.29,py-u*.15]],'#8b6246');
       poly([[px-u*.01,py-u*.13],[px+u*.03,py-u*.15],[px-u*.07,py-u*.28],[px-u*.11,py-u*.25]],'#a17953');
+    } else if(n===7){
+      const stage=world.garden_at(x,z);
+      poly([p(x+.08,z+.12),p(x+.92,z+.12),p(x+.92,z+.88),p(x+.08,z+.88)],stage===3?'#68503e':'#96704e');
+      for(const offset of [-.21,.21])ellipse(px+u*offset,py+u*.09,u*.06,u*.022,'#cfad78');
+      if(stage>=2){
+       poly([[px-u*.035,py],[px+u*.035,py],[px+u*.025,py-u*.44],[px-u*.025,py-u*.44]],'#456d49');
+       ellipse(px-u*.11,py-u*.19,u*.14,u*.065,'#6e9f58');ellipse(px+u*.1,py-u*.29,u*.115,u*.06,'#7eae65');
+      }
+      if(stage===3){ellipse(px+u*.16,py-u*.10,u*.028,u*.045,'#9ccfda');ellipse(px-u*.2,py+u*.02,u*.026,u*.035,'#9ccfda');}
+      if(stage===4){
+       for(let i=0;i<5;i++){const t=i*Math.PI*2/5;ellipse(px+Math.cos(t)*u*.11,py-u*.45+Math.sin(t)*u*.10,u*.10,u*.10,'#f4c4ad');}
+       ellipse(px,py-u*.45,u*.07,u*.07,'#e8b559');
+      }
     } else if(n===4){
       poly([[px-u*.68,py],[px+u*.68,py],[px+u*.68,py-u*.94],[px-u*.68,py-u*.94]],'#f7dfb0');
       poly([[px-u*.86,py-u*.85],[px,py-u*1.55],[px+u*.86,py-u*.85]],'#c77755');

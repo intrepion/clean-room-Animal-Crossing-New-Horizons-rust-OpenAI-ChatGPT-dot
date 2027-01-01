@@ -166,6 +166,7 @@ final class IslandModel:ObservableObject {
     }
     func openUtility(_ selected:IslandUtility){
         guard !paused,!modal,let island else{return}
+        if selected == .improvements,let rows=IslandMenus.style(island){choices=rows;utility = .style;resetInput();return}
         guard let rows=IslandMenus.choices(selected,island) else{
             status=selected == .trade ? "Face the cottage counter to sell or donate finds." : selected == .landscape ? "Purchase a landscape permit first." : "Menu unavailable."
             return
@@ -175,6 +176,12 @@ final class IslandModel:ObservableObject {
     func commitUtility(_ id:UInt32){
         guard !paused,let selected=utility,let island,let choice=choices.first(where:{$0.id==id && $0.ready}) else{return}
         switch selected{
+        case .style:
+            let result=island.changeStyle(kind:id,expected:choice.expected) ?? 0
+            if result==1{
+                let updated=IslandMenus.style(island)?.first{$0.id==id}
+                status=updated.map{$0.title+": "+$0.detail} ?? "Cottage style changed."
+            }else{status=IslandMenus.styleStatus(result)}
         case .chest:return
         case .neighbor:
             guard let menu=neighborMenu else{return}

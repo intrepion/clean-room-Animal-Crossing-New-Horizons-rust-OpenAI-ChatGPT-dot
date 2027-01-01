@@ -1,7 +1,7 @@
 import Foundation
 
 enum IslandUtility:String,Identifiable {
-    case workbench="Workbench", improvements="Improvements", landscape="Landscape", trade="Cottage counter", milestones="Island journal", neighbor="Neighbor", chest="Home chest"
+    case workbench="Workbench", improvements="Improvements", landscape="Landscape", trade="Cottage counter", milestones="Island journal", neighbor="Neighbor", chest="Home chest", style="Cottage style"
     var id:String{rawValue}
 }
 struct NativeMenuChoice:Identifiable {
@@ -10,6 +10,7 @@ struct NativeMenuChoice:Identifiable {
     let detail:String
     let ready:Bool
     var quote:UInt32=0
+    var expected:UInt32=0
 }
 struct NativeNeighborMenu {
     let who:UInt32
@@ -92,11 +93,33 @@ enum IslandMenus {
         }
         return NativeChestMenu(total:fields[1],rows:rows)
     }
+    static func styleName(_ kind:UInt32,_ value:UInt32)->String{
+        let names:[String]
+        switch kind{
+        case 0:names=["By the walls","Framed window"]
+        case 1:names=["Locked","Original","Sea glass","Evening ochre"]
+        case 2:names=["Locked","Original","Kelp green","Berry","Twilight"]
+        default:return "Unavailable"
+        }
+        return names.indices.contains(Int(value)) ? names[Int(value)] : "Unavailable"
+    }
+    static func styleStatus(_ code:UInt32)->String{
+        switch code{case 0:return "Not available in the cottage.";case 2:return "Invalid style.";case 3:return "Step clear of the new furniture first.";case 4:return "Style changed. Review again.";default:return "Style unavailable."}
+    }
+    static func style(_ island:IslandSession)->[NativeMenuChoice]?{
+        guard let r=island.styleReview(),r.indoors==1 else{return nil}
+        return [
+            NativeMenuChoice(id:0,title:"Furniture",detail:styleName(0,r.layout)+(r.next_layout_status==1 ? "" : " • Step clear first"),ready:r.next_layout_status==1,expected:r.layout),
+            NativeMenuChoice(id:1,title:"Wallpaper",detail:styleName(1,r.decor),ready:r.decor != 0,expected:r.decor),
+            NativeMenuChoice(id:2,title:"Outfit",detail:styleName(2,r.outfit),ready:r.outfit != 0,expected:r.outfit),
+        ]
+    }
     static func choices(_ selected:IslandUtility,_ island:IslandSession)->[NativeMenuChoice]?{
         var rows:[NativeMenuChoice]=[]
         switch selected{
         case .neighbor:return neighbor(island)?.choices
         case .chest:return nil
+        case .style:return style(island)
         case .workbench:
             let recipes:[(UInt32,String)]=[(3,"Fishing rod"),(7,"Watering can"),(9,"Shovel"),(11,"Net"),(17,"Axe"),(19,"Coastal lantern")]
             rows=recipes.map{id,name in

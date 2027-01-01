@@ -168,6 +168,16 @@ struct SwiftHost {
         if b.styleReview()?.indoors==0{precondition(b.interact()?.code==1)}
         precondition(b.changeStyle(kind:2,expected:1)==1 && b.styleReview()?.outfit==2)
         precondition(b.restore(styleOriginal))
+        precondition(IslandMenus.style(a)==nil)
+        let homeOriginal=b.snapshot()!
+        let homeWallpaper=try! String(contentsOfFile:"web/tests/fixtures/dw41-decor.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
+        precondition(b.restore(Data(homeWallpaper.utf8)))
+        if IslandMenus.style(b)==nil{precondition(b.interact()?.code==1)}
+        let palette=IslandMenus.style(b)!.first{$0.id==1}!
+        precondition(palette.ready && palette.detail=="Sea glass")
+        precondition(b.changeStyle(kind:palette.id,expected:palette.expected)==1)
+        precondition(IslandMenus.style(b)!.first{$0.id==1}!.detail=="Evening ochre")
+        precondition(b.restore(homeOriginal))
         precondition(a.camera(view:0,width:720,height:1280)?.valid==1)
         precondition(a.camera(view:3,width:720,height:1280)==nil)
         guard let g=a.prepareGeometry() else { fatalError("geometry") }

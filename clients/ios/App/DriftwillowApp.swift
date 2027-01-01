@@ -161,7 +161,7 @@ struct IslandContent:View {
             }
             HStack{
                 ForEach([IslandUtility.workbench,.improvements,.landscape,.trade,.milestones]){menu in
-                    let label=menu == .workbench ? "Craft" : menu == .improvements ? "Build" : menu == .landscape ? "Paths" : menu == .trade ? "Trade" : "Journal"
+                    let label=menu == .workbench ? "Craft" : menu == .improvements ? "Home" : menu == .landscape ? "Paths" : menu == .trade ? "Trade" : "Journal"
                     Button(label){directions=0;model.openUtility(menu)}
                         .buttonStyle(.bordered).accessibilityLabel(menu.rawValue)
                 }

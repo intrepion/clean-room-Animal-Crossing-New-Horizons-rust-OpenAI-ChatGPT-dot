@@ -73,6 +73,14 @@ JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_netRelease(JN
 JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_netCancel(JNIEnv *env,jclass cls,jlong handle){
     (void)env;(void)cls;uint32_t v=dw_mobile_net_cancel((uint64_t)handle);return v==UINT32_MAX?-1:(jint)v;
 }
+JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_toolAction(JNIEnv *env,jclass cls,jlong handle,jintArray output){
+    (void)cls;if(output==NULL||(*env)->GetArrayLength(env,output)<3)return JNI_FALSE;
+    DwMobileToolActionV1 result=dw_mobile_tool_action((uint64_t)handle);
+    if(!result.valid)return JNI_FALSE;
+    jint fields[3]={(jint)result.valid,(jint)result.kind,(jint)result.code};
+    (*env)->SetIntArrayRegion(env,output,0,3,fields);
+    return (*env)->ExceptionCheck(env)?JNI_FALSE:JNI_TRUE;
+}
 JNIEXPORT jbyteArray JNICALL Java_org_intrepion_driftwillow_NativeIsland_snapshot(JNIEnv *env,jclass cls,jlong handle){
     (void)cls;
     size_t length=dw_mobile_snapshot((uint64_t)handle,NULL,0);

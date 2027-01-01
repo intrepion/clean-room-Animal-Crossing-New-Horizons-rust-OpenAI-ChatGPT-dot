@@ -737,3 +737,8 @@ WASM size: 20130 bytes
 
 - Mobile press and hold braces an actually equipped net and returns a unique monotonically allocated gesture token; only the exact held token can release and swing. A repeated press, stale/wrong token, cancellation, switched tool, restored island, closed session, and exhausted token sequence cannot trigger a catch. Neutral tool cycling preserves a legitimate hold. Swift and Kotlin expose the same C bridge functions for future touch/controller use.
 - A real mobile session restores the genuine previous net/catch fixture, finds a reachable cedarwing on a seeded forward day, tests stale/wrong release and cancellation, then catches exactly one new insect on a fresh hold/release. The save remains valid and capture count exact; tool switch/restore/overflow checks prevent stale catch. C static/dynamic, Swift6, and Kotlin native host checks verify unavailable-net behavior. 245 default Rust tests (250 with RPC/executable), 68 Node, and 128 browser cases per path passed; all six default/feature coverage gates 100% (mobile 691/691 lines,54/54 branches). No extra dependencies or real device claims.
+
+## v0.139.0 — native equipped-tool dispatch
+
+- Shared authoritative tool feedback for fishing, watering, digging, timber harvesting, and path building, with net hold/release still exclusively token-owned. Stable native result codes and reusable Kotlin result arrays. Tested actual silverfin catch, flower watering, fixture-equivalent shovel, axe, path, and net behavior.
+- Native C static/dynamic, Swift6 and Kotlin JNI host tests passed; 247 default Rust tests (252 with RPC/executable), 68 Node, and 128 browser cases per path; all six coverage gates 100% (mobile 812/812 lines,58/58 branches). No new dependencies or physical-device claims.

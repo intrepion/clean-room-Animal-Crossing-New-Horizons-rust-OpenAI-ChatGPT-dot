@@ -182,6 +182,24 @@ pub extern "C" fn dw_mobile_net_release(id: u64, token: u64) -> u32 {
 pub extern "C" fn dw_mobile_net_cancel(id: u64) -> u32 {
     access(u32::MAX, |s| s.net_cancel(id).map_or(u32::MAX, u32::from))
 }
+#[repr(C)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct MobileToolActionV1 {
+    pub valid: u32,
+    pub kind: u32,
+    pub code: u32,
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_tool_action(id: u64) -> MobileToolActionV1 {
+    access(MobileToolActionV1::default(), |s| {
+        s.tool_action(id)
+            .map_or_else(MobileToolActionV1::default, |result| MobileToolActionV1 {
+                valid: 1,
+                kind: result.kind as u32,
+                code: result.code,
+            })
+    })
+}
 /// Return required bytes, or zero on an invalid handle. No trailing NUL.
 /// A null output or insufficient capacity returns the required size without writing.
 ///
@@ -244,6 +262,15 @@ mod tests {
         assert_eq!(dw_mobile_step(a, 0, 0, 2), 0);
         assert_ne!(dw_mobile_hint(a), u32::MAX);
         assert_eq!(dw_mobile_pickup(a), 0);
+        assert_eq!(
+            dw_mobile_tool_action(a),
+            MobileToolActionV1 {
+                valid: 1,
+                kind: 0,
+                code: 0
+            }
+        );
+        assert_eq!(dw_mobile_tool_action(0), MobileToolActionV1::default());
         assert_eq!(dw_mobile_net_aiming(a), 0);
         assert_eq!(dw_mobile_net_press(a), 0);
         assert_eq!(dw_mobile_net_release(a, 1), u32::MAX);

@@ -1,6 +1,7 @@
 //! Platform-neutral mobile session state. Native UI and FFI adapters remain separate.
 //! No global single-world assumption: each bounded handle has its own authoritative island.
 pub mod ffi;
+pub mod tool;
 use driftwillow_world::{SIZE, World, calendar::CivilTime};
 pub const MAX_SESSIONS: usize = 8;
 pub const TILE_COUNT: usize = (SIZE * SIZE) as usize;
@@ -239,6 +240,11 @@ impl Sessions {
         let held = slot.held_net.take().is_some();
         slot.world.cancel_net_aim();
         Some(held)
+    }
+    pub fn tool_action(&mut self, id: Handle) -> Option<tool::ToolFeedback> {
+        let i = self.index(id)?;
+        let slot = self.slots.get_mut(i)?.as_mut()?;
+        Some(tool::perform(&mut slot.world, slot.time))
     }
     pub fn snapshot(&self, id: Handle) -> Option<String> {
         self.world(id).map(World::save_hex)

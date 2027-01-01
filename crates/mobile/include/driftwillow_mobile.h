@@ -14,6 +14,8 @@ typedef struct DwMobileFrameV1 {
 typedef struct DwMobileClockV1 {
     uint32_t valid, date, minute, gameplay_day, phase, season, weather, advanced, watered;
 } DwMobileClockV1;
+typedef struct DwMobileToolActionV1 {uint32_t valid,kind,code;} DwMobileToolActionV1;
+DwMobileToolActionV1 dw_mobile_tool_action(uint64_t id);
 uint32_t dw_mobile_abi_version(void);
 DwMobileClockV1 dw_mobile_clock(uint64_t id);
 DwMobileClockV1 dw_mobile_set_clock(uint64_t id,uint32_t year,uint32_t month,uint32_t day,uint32_t hour,uint32_t minute);

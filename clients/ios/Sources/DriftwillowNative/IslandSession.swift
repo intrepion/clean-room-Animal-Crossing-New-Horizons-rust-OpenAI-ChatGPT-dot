@@ -89,6 +89,11 @@ public final class IslandSession {
         dw_mobile_net_cancel(handle)==1
     }
 
+    @discardableResult public func toolAction()->DwMobileToolActionV1? {
+        let result=dw_mobile_tool_action(handle)
+        return result.valid==1 ? result : nil
+    }
+
     public func snapshot() -> Data? {
         let length = dw_mobile_snapshot(handle, nil, 0)
         guard length > 0, length <= 8192 else { return nil }

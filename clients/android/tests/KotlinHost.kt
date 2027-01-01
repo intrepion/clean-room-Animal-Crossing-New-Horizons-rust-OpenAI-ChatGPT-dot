@@ -35,6 +35,8 @@ fun main() {
             check(a.fillClock(clock) && clock[IslandClock.GAMEPLAY_DAY]==20270101)
             check(b.fillClock(clock) && clock[IslandClock.DATE]==20000101)
             check(!a.netAiming && a.pressNet()==null && a.releaseNet(1)==null && !a.cancelNet())
+            val action=IntArray(3)
+            check(a.toolAction(action) && action.contentEquals(intArrayOf(1,0,0)))
             val save = checkNotNull(a.snapshot())
             check(b.restore(save))
             check(b.fillFrame(other) && frame.contentEquals(other))

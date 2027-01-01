@@ -16,6 +16,9 @@ int main(void) {
     assert(dw_mobile_hint(a) != UINT32_MAX);
     assert(dw_mobile_pickup(a)==0 && dw_mobile_cycle_tool(a,1)==0);
     assert(dw_mobile_hint(0)==UINT32_MAX);
+    DwMobileToolActionV1 action=dw_mobile_tool_action(a);
+    assert(action.valid && action.kind==0 && action.code==0);
+    assert(dw_mobile_tool_action(0).valid==0);
     assert(dw_mobile_net_aiming(a)==0 && dw_mobile_net_press(a)==0);
     assert(dw_mobile_net_release(a,1)==UINT32_MAX && dw_mobile_net_cancel(a)==0);
     uint32_t tiles[1025];

@@ -1014,3 +1014,8 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 
 - Original GLES3 island and cottage scenes with pinned geometry, 32 warmups and 240 measured frames; separate CPU submission and glFinish completion, not display latency.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 69 Node tests, and 129 browser tests per route passed.
+
+## v0.187.0 — read-only enhanced native atlas projection
+
+- Bounded north-up atlas with paths, planted trees, residents, furniture, lantern state, and outdoor anchor while indoors; preserves all legacy tile bits.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 69 Node tests, and 129 browser tests per route passed.

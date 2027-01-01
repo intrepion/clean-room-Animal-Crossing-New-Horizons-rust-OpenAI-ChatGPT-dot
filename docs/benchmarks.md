@@ -37,3 +37,23 @@ The same release C harness also uses genuine saved-island fixtures: 32 warm-up a
 ### Native mobile GLES offscreen completion
 
 On Linux with EGL/GLES3 development libraries, run bash scripts/benchmark-mobile-gles.sh. The same original mobile shader and genuine seed-42 island/cottage geometry render into a 480×720 pbuffer. The normal readback assertions still verify terrain, avatar, movement, camera changes, and cottage. Measure 240 serial frames per scene after 32 warm-up frames, report CPU submit duration and full wall completion with glFinish, p50/p95/p99/max, renderer name, vertex counts, and process peak RSS. Software rendering is reported as software, not hardware GPU performance. This is not GPU timestamps, GPU utilization, display presentation, input latency, or physical phone performance.
+
+#### Recorded native action and GLES results, Jan 1, 2027
+
+Serial, uninstrumented ARM64 Linux release builds, Rust 1.100.1. Original action workload source `a1c4f89a6a75b927b202c71aceaba0583c45b316`; 32 warmups, 512 measured iterations. Release mobile library was 530,496 bytes with the three project crates (no external Rust dependencies in this graph), and process peak RSS was 2,096 KiB. Times in microseconds:
+
+| Workload | p50 | p95 | p99 | Max | Mesh updates |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Chest review, withdraw, stale refusal, inverse deposit | 0.333 | 0.334 | 0.375 | 4.667 | 0 |
+| Inspect portable backup and reject stale restore | 32.875 | 39.375 | 45.375 | 58.875 | 0 |
+| Wallpaper, terrain-only | 4.667 | 5.000 | 7.292 | 12.083 | 512 |
+| Outfit, actor-only | 3.167 | 3.417 | 7.375 | 26.959 | 512 |
+
+GLES source `795de5ed46e9f150183ed2ff2db7d6dcd54dd2ac`, Mesa 26.3.0-devel (git-2ca4e495d9), OpenGL ES 3.2, Apple M1 Pro (G13S C0), 480 × 720 offscreen pbuffer, 240 measured frames after 32 warmups per scene. Peak RSS 70,944 KiB; pixel checks for island terrain, actor, movement, camera, and cottage all passed. Times in milliseconds:
+
+| Scene | Vertices | Submit p50 / p95 / p99 | Finish p50 / p95 / p99 | Finish max |
+| --- | ---: | ---: | ---: | ---: |
+| Island | 15,720 | 0.001625 / 0.003583 / 0.013958 | 0.282 / 2.150 / 2.569 | 3.706 |
+| Cottage | 1,116 | 0.001500 / 0.001667 / 0.003125 | 0.225 / 0.312 / 0.505 | 1.034 |
+
+These are reproducible local development measurements, not physical phone or display performance, GPU utilization, or input-to-display latency. No screenshots were saved.

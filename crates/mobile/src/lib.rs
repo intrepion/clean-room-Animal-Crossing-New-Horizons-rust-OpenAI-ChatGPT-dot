@@ -1,5 +1,6 @@
 //! Platform-neutral mobile session state. Native UI and FFI adapters remain separate.
 //! No global single-world assumption: each bounded handle has its own authoritative island.
+pub mod atlas;
 pub mod controls;
 pub mod driver;
 pub mod ffi;
@@ -380,6 +381,9 @@ impl Sessions {
     pub fn craft_recipe(&mut self, id: Handle, recipe: u32) -> Option<u32> {
         self.world_mut(id).map(|w| workbench::craft(w, recipe))
     }
+    pub fn atlas_review(&self, id: Handle) -> Option<atlas::AtlasReview> {
+        self.world(id).map(atlas::AtlasReview::of)
+    }
     pub fn style_review(&self, id: Handle) -> Option<style::StyleReview> {
         self.world(id).map(style::StyleReview::of)
     }
@@ -719,6 +723,24 @@ mod tests {
         assert_eq!(s.restore_reviewed(id, &before, &newer), 3);
         assert_eq!(s.restore_reviewed(id, &before, &current), 1);
         assert_eq!(s.snapshot(id).as_deref(), Some(before.as_str()));
+    }
+    #[test]
+    fn native_atlas_keeps_legacy_tiles_and_outdoor_anchor_byte_exact() {
+        let mut s = Sessions::default();
+        let id = s.create(42).unwrap();
+        assert_eq!(s.atlas_review(0), None);
+        assert!(s.restore(
+            id,
+            include_str!("../../../web/tests/fixtures/dw36-cottage.hex").trim()
+        ));
+        let before = s.snapshot(id);
+        let a = s.atlas_review(id).unwrap();
+        assert!(a.indoors);
+        let legacy = s.tiles(id).unwrap();
+        for (word, old) in a.tiles.into_iter().zip(legacy) {
+            assert_eq!(word & 127, old);
+        }
+        assert_eq!(s.snapshot(id), before);
     }
     #[test]
     fn cottage_style_rebuilds_only_changed_native_geometry() {

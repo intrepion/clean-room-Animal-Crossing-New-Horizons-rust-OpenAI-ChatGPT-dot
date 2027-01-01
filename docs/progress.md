@@ -834,3 +834,8 @@ mobile branches: 150/150 (100.00%)
 - Actual Rust/C/Swift/Kotlin host checks exercise initial held-input rejection, fresh interaction, modal priority, profile changes, and invalid handles. Seven coverage gates 100%; headless GLES host, Node, and both browser paths pass. Physical controller/device validation remains separate.
 mobile lines: 2087/2087 (100.00%)
 mobile branches: 150/150 (100.00%)
+
+## v0.156.0 — native Android visual submission gate
+
+- The pure Kotlin draw planner caches one reusable 35-float camera observation and viewport. It requests a draw only on first presentation, changed native terrain/actor flags, camera or viewport changes, or explicit invalidation; successful presentation commits the state. A stationary simulation tick needs no redraw or vertex upload.
+- Actual Kotlin host checks use real shared Rust camera and geometry observations, stationary tick, different camera, dirty actor, resize, and explicit invalidation. All seven coverage gates remain 100%; Rust, native C/Swift/Kotlin, real headless GLES, Node, and both browser paths passed. Android-specific Surface lifecycle and physical GPU tests remain separate.

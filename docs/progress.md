@@ -206,3 +206,9 @@ WASM size: 20130 bytes
 - Pick a blooming dawnbell using the normal pickup action, then replant its empty bed. Dawn­bells stack in pockets; full pockets or a saturated ledger leave the flower untouched. Sell at the cottage counter for 60 coins. A separate lifetime harvest/sale ledger prevents duplicate sale or inventory creation.
 - DW14 persists the new accounting and preserves all previous plot states, fish, shell, gift, and cottage data. The inventory insertion path now uses a single bounded atomic proposal for all item types.
 - 68 Rust, 17 Node, and 35 browser checks per root/Pages passed. Both Rust components retain 100% line and branch coverage (world 2,203/2,203 and 484/484; WASM 671/671 and 36/36). Browser tests prove pickup, duplicate rejection, reload, sale, and retained coins.
+
+## v0.35.0 — daily tree shaking and renewable branches (35/1024)
+
+- Face and shake an ordinary tree to release one visible branch onto the ground. Pick it up separately; a full pocket/ledger leaves the branch available. The same tree remembers its remaining drop or completed collection until the next forward 05:00 day. Renewably gathered branches participate in existing twig-rod crafting without changing prior starter twig provenance.
+- DW15 stores two compact bits per island tile plus the lifetime tree-branch ledger. Non-tree drops, invalid states, dayless histories, and impossible or overflowing retained quantities are rejected; older saves have never-shaken trees.
+- 71 Rust, 17 Node, and 36 browser checks per root/Pages; 100% Rust line and branch coverage (world 2,368/2,368 and 528/528; WASM 702/702 and 38/38). Browser shakes, reloads the visible drop, picks up, rejects repeated shaking, advances the day, and gathers another branch.

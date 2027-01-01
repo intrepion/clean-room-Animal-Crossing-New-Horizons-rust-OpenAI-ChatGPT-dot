@@ -1,7 +1,8 @@
 //! Fixed-size, versioned local snapshots, independent of platform storage.
 use super::{Feature, SIZE, TILE, World};
 
-const HEADER: [u8; 4] = *b"DW14";
+const HEADER: [u8; 4] = *b"DW15";
+const V14: [u8; 4] = *b"DW14";
 const V13: [u8; 4] = *b"DW13";
 const V12: [u8; 4] = *b"DW12";
 const V11: [u8; 4] = *b"DW11";
@@ -28,7 +29,8 @@ pub const V10_LEN: usize = V9_LEN + 10;
 pub const V11_LEN: usize = V10_LEN + 11;
 pub const V12_LEN: usize = V11_LEN + 1;
 pub const V13_LEN: usize = V12_LEN + 4;
-pub const SAVE_LEN: usize = V13_LEN + 8;
+pub const V14_LEN: usize = V13_LEN + 8;
+pub const SAVE_LEN: usize = V14_LEN + 4 + BIT_BYTES * 2;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {
     Length,
@@ -46,6 +48,7 @@ pub enum SaveError {
     Gift,
     Room,
     Garden,
+    Tree,
 }
 fn checksum(bytes: &[u8]) -> u32 {
     bytes.iter().fold(2166136261u32, |h, &b| {
@@ -96,6 +99,10 @@ impl World {
         }
         out[V13_LEN - 4..V13_LEN].copy_from_slice(&self.flowers_gathered.to_le_bytes());
         out[V13_LEN..V13_LEN + 4].copy_from_slice(&self.sold_flowers.to_le_bytes());
+        out[V14_LEN - 4..V14_LEN].copy_from_slice(&self.tree_twigs_gathered.to_le_bytes());
+        for (i, state) in self.tree_drops.iter().enumerate() {
+            out[V14_LEN + i / 4] |= *state << ((i % 4) * 2);
+        }
         let hash = checksum(&out[..SAVE_LEN - 4]);
         out[SAVE_LEN - 4..].copy_from_slice(&hash.to_le_bytes());
         out
@@ -103,6 +110,7 @@ impl World {
     pub fn load(bytes: &[u8]) -> Result<Self, SaveError> {
         let len = bytes.len();
         if len != SAVE_LEN
+            && len != V14_LEN
             && len != V13_LEN
             && len != V12_LEN
             && len != V11_LEN
@@ -131,6 +139,7 @@ impl World {
             || (len == V11_LEN && bytes[..4] != V11)
             || (len == V12_LEN && bytes[..4] != V12)
             || (len == V13_LEN && bytes[..4] != V13)
+            || (len == V14_LEN && bytes[..4] != V14)
             || (len == SAVE_LEN && bytes[..4] != HEADER)
         {
             return Err(SaveError::Version);
@@ -250,7 +259,34 @@ impl World {
                 w.harvested[i] = true;
             }
         }
-        // Only validated shell cells can contribute; the 180-cell sand annulus and five twigs fit 19 stacks.
+        if len == SAVE_LEN {
+            w.tree_twigs_gathered = at(V14_LEN - 4);
+            let mut collected = 0u32;
+            for i in 0..w.tree_drops.len() {
+                let state = (bytes[V14_LEN + i / 4] >> ((i % 4) * 2)) & 3;
+                if state != 0 {
+                    if state > 2
+                        || w.daily_key == 0
+                        || w.cell(i as i32 % SIZE, i as i32 / SIZE).feature != Feature::Tree
+                    {
+                        return Err(SaveError::Tree);
+                    }
+                    if state == 2 {
+                        collected += 1;
+                    }
+                    w.tree_drops[i] = state;
+                }
+            }
+            if collected > w.tree_twigs_gathered || (w.tree_twigs_gathered > 0 && w.daily_key == 0)
+            {
+                return Err(SaveError::Tree);
+            }
+        }
+        let total_twigs = u32::from(twigs)
+            .checked_add(w.tree_twigs_gathered)
+            .ok_or(SaveError::Tree)?;
+        twigs = u16::try_from(total_twigs).map_err(|_| SaveError::Tree)?;
+        // Only validated harvested tiles and the tree branch ledger contribute to retained twigs.
         if rod {
             twigs = twigs
                 .checked_sub(super::crafting::ROD_COST)
@@ -273,7 +309,7 @@ impl World {
                 .ok_or(SaveError::Trade)?,
         )
         .map_err(|_| SaveError::Trade)?;
-        if len == SAVE_LEN {
+        if len >= V14_LEN {
             w.flowers_gathered = at(V13_LEN - 4);
             w.sold_flowers = at(V13_LEN);
             if w.flowers_gathered > 0 && w.daily_key == 0 {
@@ -763,5 +799,54 @@ mod tests {
         w.sold_flowers = 1;
         w.pockets.insert(crate::pockets::Item::DawnBell, 1);
         assert_eq!(World::load(&w.save()), Ok(w));
+    }
+
+    #[test]
+    fn tree_migration_and_bad_drop_ledger() {
+        let mut w = World::new(42);
+        let mut old = w.save()[..V14_LEN].to_vec();
+        old[..4].copy_from_slice(&V14);
+        resign(&mut old);
+        assert_eq!(World::load(&old), Ok(w.clone()));
+        old[0] = 0;
+        resign(&mut old);
+        assert_eq!(World::load(&old), Err(SaveError::Version));
+        let mut b = w.save();
+        b[V14_LEN] = 1;
+        resign(&mut b);
+        assert_eq!(World::load(&b), Err(SaveError::Tree));
+        let mut b = w.save();
+        b[V14_LEN - 4] = 1;
+        resign(&mut b);
+        assert_eq!(World::load(&b), Err(SaveError::Tree));
+        w.refresh_day(crate::calendar::CivilTime::new(2027, 1, 1, 5, 0).unwrap());
+        let mut b = w.save();
+        b[V14_LEN] = 1;
+        resign(&mut b);
+        assert_eq!(World::load(&b), Err(SaveError::Tree));
+        let (x, z) = (0..SIZE)
+            .flat_map(|x| (0..SIZE).map(move |z| (x, z)))
+            .find(|&(x, z)| w.cell(x, z).feature == Feature::Tree)
+            .unwrap();
+        let i = (z * SIZE + x) as usize;
+        let mut b = w.save();
+        b[V14_LEN + i / 4] = 3 << ((i % 4) * 2);
+        resign(&mut b);
+        assert_eq!(World::load(&b), Err(SaveError::Tree));
+        let mut b = w.save();
+        b[V14_LEN + i / 4] = 2 << ((i % 4) * 2);
+        resign(&mut b);
+        assert_eq!(World::load(&b), Err(SaveError::Tree));
+        let mut b = w.save();
+        b[V14_LEN - 4..V14_LEN].copy_from_slice(&u32::MAX.to_le_bytes());
+        resign(&mut b);
+        assert_eq!(World::load(&b), Err(SaveError::Tree));
+        // An old starter twig plus a maximal forged ledger must fail rather than overflow.
+        let mut b = w.save();
+        let i = (16 * SIZE + 14) as usize;
+        b[26 + i / 8] |= 1 << (i % 8);
+        b[V14_LEN - 4..V14_LEN].copy_from_slice(&u32::MAX.to_le_bytes());
+        resign(&mut b);
+        assert_eq!(World::load(&b), Err(SaveError::Tree));
     }
 }

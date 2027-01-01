@@ -106,6 +106,14 @@ pub extern "C" fn sell_flower() -> u32 {
     WORLD.with(|w| w.borrow_mut().sell_flower() as u32)
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn tree_drop(x: i32, z: i32) -> u32 {
+    WORLD.with(|w| w.borrow().tree_drop(x, z))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn shake_tree() -> u32 {
+    WORLD.with(|w| w.borrow_mut().shake_tree())
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn garden_at(x: i32, z: i32) -> u32 {
     WORLD.with(|w| w.borrow().garden_at(x, z))
 }
@@ -279,7 +287,7 @@ pub extern "C" fn gift_alder_shell() -> u32 {
 // Copy through indexed bytes, avoiding unchecked host pointers or variable lengths.
 use driftwillow_world::save::{
     OLD_LEN, SAVE_LEN, V3_LEN, V4_LEN, V5_LEN, V6_LEN, V7_LEN, V8_LEN, V9_LEN, V10_LEN, V11_LEN,
-    V12_LEN, V13_LEN,
+    V12_LEN, V13_LEN, V14_LEN,
 };
 thread_local! { static SNAPSHOT: RefCell<[u8; SAVE_LEN]> = const { RefCell::new([0; SAVE_LEN]) }; static SNAPSHOT_LEN: std::cell::Cell<usize> = const { std::cell::Cell::new(SAVE_LEN) }; }
 #[unsafe(no_mangle)]
@@ -304,6 +312,7 @@ pub extern "C" fn save_byte(index: u32) -> i32 {
 pub extern "C" fn restore_prepare(len: u32) -> u32 {
     let n = len as usize;
     if n != SAVE_LEN
+        && n != V14_LEN
         && n != V13_LEN
         && n != V12_LEN
         && n != V11_LEN
@@ -494,6 +503,7 @@ mod tests {
         assert_eq!(restore_prepare(V11_LEN as u32), 1);
         assert_eq!(restore_prepare(V12_LEN as u32), 1);
         assert_eq!(restore_prepare(V13_LEN as u32), 1);
+        assert_eq!(restore_prepare(V14_LEN as u32), 1);
         assert_eq!(moonstripe_count(), 0);
         assert_eq!(moonstripe_caught(), 0);
         assert_eq!(sell_moonstripe(), 3);
@@ -687,5 +697,27 @@ mod tests {
         });
         assert_eq!(sell_flower(), 1);
         assert_eq!(flower_count(), 0);
+    }
+
+    #[test]
+    fn tree_bridge() {
+        reset(42);
+        clock_set(2027, 1, 1, 5, 0);
+        refresh_day();
+        WORLD.with(|w| {
+            let mut w = w.borrow_mut();
+            let (x, z) = (0..32)
+                .flat_map(|x| (0..32).map(move |z| (x, z)))
+                .find(|&(x, z)| w.cell(x, z).feature == driftwillow_world::Feature::Tree)
+                .unwrap();
+            w.x = x * 1000 + 500;
+            w.z = z * 1000 - 250;
+            w.facing = (0, 1);
+        });
+        assert_eq!(shake_tree(), 1);
+        assert_eq!(tree_drop(x() / 1000, (z() + 750) / 1000), 1);
+        assert_eq!(pickup(), 3);
+        assert_eq!(twigs(), 1);
+        assert_eq!(shake_tree(), 3);
     }
 }

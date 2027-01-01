@@ -13,6 +13,7 @@ pub mod pockets;
 pub mod resident;
 pub mod room;
 pub mod save;
+pub mod tree;
 pub mod weather;
 use pockets::Item;
 
@@ -84,6 +85,8 @@ pub struct World {
     seed: u32,
     garden: [garden::Plot; 4],
     flowers_gathered: u32,
+    tree_twigs_gathered: u32,
+    tree_drops: [u8; (SIZE * SIZE) as usize],
     sold_flowers: u32,
     harvested: [bool; (SIZE * SIZE) as usize],
 }
@@ -113,6 +116,8 @@ impl World {
             seed,
             garden: [garden::Plot::Empty; 4],
             flowers_gathered: 0,
+            tree_twigs_gathered: 0,
+            tree_drops: [0; (SIZE * SIZE) as usize],
             sold_flowers: 0,
             harvested: [false; (SIZE * SIZE) as usize],
         }
@@ -140,6 +145,7 @@ impl World {
             }
         }
         self.advance_garden();
+        self.tree_drops.fill(0);
         self.daily_key = day;
         true
     }
@@ -250,6 +256,9 @@ impl World {
     pub fn pickup(&mut self) -> Pickup {
         if self.room.is_some() {
             return Pickup::Nothing;
+        }
+        if let Some(result) = self.collect_tree_branch() {
+            return result;
         }
         if let Some(result) = self.harvest_bloom() {
             return result;

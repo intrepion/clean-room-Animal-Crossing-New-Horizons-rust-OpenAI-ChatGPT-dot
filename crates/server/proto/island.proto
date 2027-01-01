@@ -1,0 +1,25 @@
+syntax = "proto3";
+package driftwillow.island.v1;
+
+// An explicitly authorized local-instance save store. No public cloud identity.
+service IslandService {
+  rpc GetIsland(GetIslandRequest) returns (GetIslandResponse);
+  rpc PutIsland(PutIslandRequest) returns (PutIslandResponse);
+}
+message GetIslandRequest {
+  string slot = 1;
+}
+message GetIslandResponse {
+  bool found = 1;
+  int64 revision = 2;
+  string snapshot = 3;
+}
+message PutIslandRequest {
+  string slot = 1;
+  int64 expected_revision = 2; // Zero creates a new slot; otherwise compare and set.
+  string snapshot = 3;
+}
+message PutIslandResponse {
+  int64 revision = 1;
+  string snapshot = 2;
+}

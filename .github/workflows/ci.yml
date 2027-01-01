@@ -22,12 +22,15 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libudev-dev
       - run: cargo clippy --locked -p driftwillow-desktop --features native --all-targets -- -D warnings
       - run: cargo test --locked -p driftwillow-desktop --features native
+      - run: cargo clippy --locked -p driftwillow-server --features rpc --all-targets -- -D warnings
+      - run: cargo test --locked -p driftwillow-server --features rpc
   coverage:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - run: rustup toolchain install nightly-2026-12-16 --profile minimal --component llvm-tools
       - run: python3 scripts/coverage.py
+      - run: python3 scripts/coverage.py --rpc
   rust-audit:
     runs-on: ubuntu-latest
     steps:

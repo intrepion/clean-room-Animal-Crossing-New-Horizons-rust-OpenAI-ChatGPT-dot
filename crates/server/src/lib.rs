@@ -1,5 +1,11 @@
 //! Optional local island revision store. No networking or account policy lives here.
 pub mod auth;
+#[cfg(feature = "rpc")]
+pub mod proto {
+    connectrpc::include_generated!();
+}
+#[cfg(feature = "rpc")]
+pub mod rpc;
 use driftwillow_world::World;
 use rusqlite::{Connection, OptionalExtension, params};
 use std::{path::Path, time::Duration};

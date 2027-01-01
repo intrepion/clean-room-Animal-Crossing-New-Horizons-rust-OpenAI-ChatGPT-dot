@@ -147,8 +147,9 @@ export async function start(root) {
   journal.querySelector('button').addEventListener('click',()=>journal.close());
   journal.addEventListener('close',()=>{clearInput();previous=performance.now();if(!paused)journalButton.focus();});
 
+  const releaseOptions=root.querySelector('#release-options'),releaseStatus=root.querySelector('#release-status'),releaseSilver=root.querySelector('#release-silverfin'),releaseMoon=root.querySelector('#release-moonstripe');
   function drawPockets(){
-    pocketsGrid.replaceChildren();
+    pocketsGrid.replaceChildren();releaseOptions.hidden=!(world.fish_count()||world.moonstripe_count());releaseSilver.disabled=!world.fish_count();releaseMoon.disabled=!world.moonstripe_count();
     let used=0;
     for(let i=0;i<world.pocket_slots();i++){
       const count=world.pocket_stack(i),kind=world.pocket_kind(i),slot=document.createElement('li');
@@ -164,8 +165,10 @@ export async function start(root) {
   function togglePockets(){
     if(paused||journal.open||backup.open||conversation.open)return;
     if(pockets.open){pockets.close();return;}
-    clearInput();drawPockets();pockets.showModal();flush();
+    clearInput();releaseStatus.textContent='';drawPockets();pockets.showModal();flush();
   }
+  function release(kind){if(!pockets.open||paused)return;const result=world.release_fish(kind);const feedback=['','Released! Your journal is unchanged.','Face the sea from the beach first.','No fish of that species in pockets.','That item cannot be released.'][result];if(result===1){drawPockets();fishCount.textContent=String(world.fish_count()+world.moonstripe_count());persist();viewportRevision++;message.textContent=feedback;if(releaseOptions.hidden){releaseOptions.hidden=false;releaseSilver.disabled=true;releaseMoon.disabled=true;}}releaseStatus.textContent=feedback;}
+  releaseSilver.addEventListener('click',()=>release(4));releaseMoon.addEventListener('click',()=>release(5));
   pocketsButton.addEventListener('click',togglePockets);
   pockets.addEventListener('close',()=>{clearInput();previous=performance.now();if(!paused)pocketsButton.focus();});
   pockets.querySelector('button').addEventListener('click',()=>pockets.close());

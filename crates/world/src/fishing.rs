@@ -94,35 +94,64 @@ impl World {
                 }
             }
             Fishing::Idle | Fishing::Missed => {
-                if self
-                    .cell(self.x.div_euclid(TILE), self.z.div_euclid(TILE))
-                    .ground
-                    != Ground::Sand
-                {
-                    return FishAction::NoWater;
-                }
-                for distance in [2000, 3000, 4000] {
-                    let (x, z) = (
-                        self.x + self.facing.0 * distance,
-                        self.z + self.facing.1 * distance,
-                    );
-                    if self.cell(x.div_euclid(TILE), z.div_euclid(TILE)).ground == Ground::Sea {
-                        let delay = 90 + u64::from(mix(self.seed ^ (self.tick as u32)) % 60);
-                        self.fishing = Fishing::Waiting {
-                            x,
-                            z,
-                            bite: self.tick.saturating_add(delay),
-                            species: match time.phase() {
-                                Phase::Dusk | Phase::Night => Item::Moonstripe,
-                                _ => Item::Fish,
-                            },
-                        };
-                        return FishAction::Cast;
-                    }
+                if let Some((x, z)) = self.shore_target() {
+                    let delay = 90 + u64::from(mix(self.seed ^ (self.tick as u32)) % 60);
+                    self.fishing = Fishing::Waiting {
+                        x,
+                        z,
+                        bite: self.tick.saturating_add(delay),
+                        species: match time.phase() {
+                            Phase::Dusk | Phase::Night => Item::Moonstripe,
+                            _ => Item::Fish,
+                        },
+                    };
+                    return FishAction::Cast;
                 }
                 FishAction::NoWater
             }
         }
+    }
+    fn shore_target(&self) -> Option<(i32, i32)> {
+        if self.room().is_some()
+            || self
+                .cell(self.x.div_euclid(TILE), self.z.div_euclid(TILE))
+                .ground
+                != Ground::Sand
+        {
+            return None;
+        }
+        for distance in [2000, 3000, 4000] {
+            let (x, z) = (
+                self.x + self.facing.0 * distance,
+                self.z + self.facing.1 * distance,
+            );
+            if self.cell(x.div_euclid(TILE), z.div_euclid(TILE)).ground == Ground::Sea {
+                return Some((x, z));
+            }
+        }
+        None
+    }
+    /// Return a single retained fish to the ocean. The lifetime journal is unchanged.
+    /// 1 released, 2 not at the shore, 3 empty, 4 unsupported species.
+    pub fn release_fish(&mut self, kind: u32) -> u32 {
+        if kind != Item::Fish as u32 && kind != Item::Moonstripe as u32 {
+            return 4;
+        }
+        if self.shore_target().is_none() {
+            return 2;
+        }
+        if kind == Item::Fish as u32 {
+            if self.pockets.fish() == 0 {
+                return 3;
+            }
+            self.pockets.remove_fish();
+        } else {
+            if self.pockets.moonstripe() == 0 {
+                return 3;
+            }
+            self.pockets.remove_moonstripe();
+        }
+        1
     }
     pub(super) fn advance_fishing(&mut self, moving: bool) {
         if moving {
@@ -246,5 +275,34 @@ mod tests {
         assert_eq!(w.fish_action(), FishAction::FullReleased);
         assert_eq!(w.moonstripe_caught(), 2);
         assert_eq!(w.pockets.moonstripe(), 1);
+    }
+
+    #[test]
+    fn release_is_shore_scoped_and_preserves_discovery() {
+        let mut w = World::new(42);
+        assert_eq!(w.release_fish(0), 4);
+        assert_eq!(w.release_fish(4), 2);
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        w.enter_cottage();
+        assert_eq!(w.release_fish(5), 2);
+        w.leave_cottage();
+        w.x = 16500;
+        w.z = 29500;
+        w.facing = (0, 1);
+        assert_eq!(w.release_fish(4), 3);
+        assert_eq!(w.release_fish(5), 3);
+        w.pockets.insert(Item::Fish, 1);
+        w.pockets.insert(Item::Moonstripe, 1);
+        w.fish_caught = 1;
+        w.moonstripe_caught = 1;
+        assert_eq!(w.release_fish(4), 1);
+        assert_eq!(w.release_fish(5), 1);
+        assert_eq!(w.fish_caught, 1);
+        assert_eq!(w.moonstripe_caught, 1);
+        assert_eq!(w.balance(), 0);
+        assert_eq!(w.pockets.fish(), 0);
+        assert_eq!(w.pockets.moonstripe(), 0);
     }
 }

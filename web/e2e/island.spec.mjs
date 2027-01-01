@@ -1,5 +1,5 @@
 import {readFile} from 'node:fs/promises';
-import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod,atCounterWithGoods,atAlder,atAlderWithShell,besideBed,atGarden,atBloom,atTree,atFullWorkbench,atCanGarden} from './fixtures.mjs';
+import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod,atCounterWithGoods,atAlder,atAlderWithShell,besideBed,atGarden,atBloom,atTree,atFullWorkbench,atCanGarden,atShoreCaught} from './fixtures.mjs';
 import {test,expect} from '@playwright/test';
 const path=process.env.PAGES==='1'?'/clean-room-Animal-Crossing-New-Horizons-rust-OpenAI-ChatGPT-dot/':'/';
 test('world loads and renders; keyboard movement and interaction work',async({page})=>{
@@ -561,4 +561,22 @@ test('keyboard and standard controller d-pad cycle owned tools once per fresh pr
  await page.waitForTimeout(100);await expect(page.locator('#cycle-tool')).toContainText('Watering can');
  await page.evaluate(()=>window.__dwPad[15]=false);await page.waitForTimeout(100);
  await page.evaluate(()=>window.__dwPad[14]=true);await expect(page.locator('#cycle-tool')).toContainText('Hands');
+});
+
+test('return a silverfin to the sea from pockets without losing its journal or earning coins',async({page})=>{
+ const save=await atShoreCaught();
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('i');await page.getByRole('button',{name:'Release silverfin'}).click();
+ await expect(page.locator('#release-status')).toContainText('Released!');await expect(page.getByRole('button',{name:'Release silverfin'})).toBeDisabled();
+ await page.keyboard.press('Escape');await expect(page.locator('#balance')).toHaveText('0');
+ await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('j');await expect(page.locator('#journal-count')).toHaveText('Caught: 1 · In pockets: 0');
+});
+test('fish release refuses inland and leaves inventory intact',async({page})=>{
+ const save=await atCounterWithGoods();
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('i');
+ await page.getByRole('button',{name:'Release silverfin'}).click();await expect(page.locator('#release-status')).toContainText('Face the sea');
+ await expect(page.locator('#pocket-total')).toContainText('1 silverfin');
 });

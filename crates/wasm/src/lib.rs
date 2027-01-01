@@ -226,6 +226,10 @@ pub extern "C" fn toggle_rod() -> u32 {
     WORLD.with(|w| w.borrow_mut().toggle_rod())
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn release_fish(kind: u32) -> u32 {
+    WORLD.with(|w| w.borrow_mut().release_fish(kind))
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn fish_action() -> u32 {
     CLOCK.with(|c| WORLD.with(|w| w.borrow_mut().fish_action_at(*c.borrow()) as u32))
 }
@@ -848,5 +852,11 @@ mod tests {
         assert_eq!(cycle_tool(1), 2);
         assert_eq!(active_tool(), 2);
         assert_eq!(cycle_tool(-1), 0);
+    }
+
+    #[test]
+    fn release_bridge() {
+        reset(42);
+        assert_eq!(release_fish(4), 2);
     }
 }

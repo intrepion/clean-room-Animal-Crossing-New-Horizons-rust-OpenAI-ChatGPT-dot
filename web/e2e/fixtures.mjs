@@ -130,3 +130,13 @@ export async function atCanGarden(){
  for(const x of [14,15]){walkTo(w,x,16);w.step(0,100,0);if(w.tend_garden()!==1)throw Error('plant fixture');}
  return encodeSnapshot(w);
 }
+
+export async function atShoreCaught(night=false){
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ if(!restoreSnapshot(w,await atShoreWithRod())||w.toggle_rod()!==1)throw Error('shore fixture');
+ w.clock_set(2027,1,1,night?22:12,0);
+ if(w.fish_action()!==2)throw Error('catch cast');
+ for(let i=0;i<200&&w.fishing_status()!==2;i++)w.step(0,0,0);
+ if(w.fish_action()!==(night?6:4))throw Error('catch reel');
+ w.toggle_rod();return encodeSnapshot(w);
+}

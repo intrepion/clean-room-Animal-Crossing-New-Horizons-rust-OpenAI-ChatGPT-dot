@@ -239,3 +239,8 @@ WASM size: 20130 bytes
 
 - Empty hands, rod, and watering can form a shared deterministic cycling ring that skips unavailable items. Q and the visible Next tool button cycle forward; standard gamepad d-pad left/right cycle backward/forward. Switching cancels a cast, holding a control does not retrigger, and focus loss requires a fresh neutral controller observation.
 - 84 Rust, 18 Node, and 43 browser checks per root/Pages passed; 100% Rust line and branch coverage (world 2,834/2,834 and 608/608; WASM 827/827 and 40/40). A synthetic standard-gamepad browser fixture verifies fresh presses, held controls, focus loss, and neutral rearming; no physical controller was claimed.
+
+## v0.41.0 — return caught fish to the ocean (41/1024)
+
+- The pockets dialog offers species-specific release actions. A retained silverfin or moonstripe can be released individually from a beach facing open sea. Inland/indoor, invalid-species, and empty-pocket attempts are rejected. Release earns no coins; lifetime discoveries stay in the nature journal. The release uses the same shared shore target as casting, and existing save provenance already represents catches not retained or sold.
+- 86 Rust, 18 Node, and 45 browser checks per root/Pages passed; 100% Rust line and branch coverage (world 2,886/2,886 and 624/624; WASM 835/835 and 40/40). Browser releases a genuine caught fish, verifies journal and zero balance after reload, and rejects an inland release without losing inventory.

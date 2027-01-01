@@ -1004,3 +1004,8 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 
 - SwiftUI Home exposes original cottage layout, unlocked wallpaper, and wardrobe options inside the cottage, preserving outside improvements. Actual iOS SDK compilation required.
 - All seven coverage gates, C/Swift/Kotlin/GLES host checks, 69 Node tests, and 129 browser tests at each route passed.
+
+## v0.185.0 — release benchmark for reviewed native island actions
+
+- Deterministic optimized C workloads review and reverse a chest transfer, reject stale backup restore, and measure selective wallpaper and outfit mesh changes.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 69 Node tests, and 129 browser tests per route passed.

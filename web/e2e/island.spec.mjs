@@ -35,7 +35,7 @@ test('local save survives reload, and a corrupt save is preserved',async({page})
  await expect(page.locator('#message')).toHaveText('Island saved on this device.');
  const key='driftwillow:island:v1';
  const saved=await page.evaluate(k=>localStorage.getItem(k),key);
- expect(saved).toMatch(/^[0-9a-f]{2842}$/);
+ expect(saved).toMatch(/^[0-9a-f]{2852}$/);
  await page.reload();await expect(page.locator('#message')).toHaveText('Welcome back to your island.');
  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe(saved);
  await page.evaluate(k=>localStorage.setItem(k,'damaged'),key);
@@ -43,7 +43,7 @@ test('local save survives reload, and a corrupt save is preserved',async({page})
  await page.keyboard.down('d');await page.waitForTimeout(1100);await page.keyboard.up('d');
  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe('damaged');
  await page.getByRole('button',{name:'Replace damaged save'}).click();
- expect(await page.evaluate(k=>localStorage.getItem(k),key)).toMatch(/^[0-9a-f]{2842}$/);
+ expect(await page.evaluate(k=>localStorage.getItem(k),key)).toMatch(/^[0-9a-f]{2852}$/);
 });
 test('service worker caches the exact app and reloads offline with saved state',async({page,context})=>{
  await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
@@ -294,7 +294,7 @@ test('portable backup downloads, validates malformed input, and requires explici
  const dialog=page.getByRole('dialog',{name:'Island backup'});await expect(dialog).toBeVisible();
  const downloaded=page.waitForEvent('download');await page.getByRole('button',{name:'Download island'}).click();const file=await downloaded;
  const raw=await readFile(await file.path());
- expect(file.suggestedFilename()).toBe('driftwillow-island.driftwillow');expect(raw.toString().trim()).toMatch(/^[0-9a-f]{2842}$/);
+ expect(file.suggestedFilename()).toBe('driftwillow-island.driftwillow');expect(raw.toString().trim()).toMatch(/^[0-9a-f]{2852}$/);
  await page.locator('#backup-input').setInputFiles({name:'bad.driftwillow',mimeType:'text/plain',buffer:Buffer.from('damaged')});
  await expect(page.locator('#backup-status')).toContainText('Invalid backup');await expect(page.getByRole('button',{name:'Replace current island'})).toBeDisabled();
  await page.getByRole('button',{name:'Close backup'}).click();
@@ -695,12 +695,12 @@ test('field guide reveals original finds and remembers gifted dawnbells',async({
  await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
  await page.clock.setFixedTime(new Date(2027,0,2,12,0));
  await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
- await page.keyboard.press('j');await expect(page.locator('#field-total')).toHaveText('1 / 4 kinds discovered');
+ await page.keyboard.press('j');await expect(page.locator('#field-total')).toHaveText('1 / 5 kinds discovered');
  await expect(page.locator('#field-flower-art')).toBeVisible();await expect(page.locator('#field-flower-count')).toHaveText('Collected: 1 · In pockets: 1');
  await expect(page.locator('#field-fruit-art')).toBeHidden();await expect(page.locator('#field-shell-art')).toBeHidden();
  await page.keyboard.press('Escape');await page.keyboard.press('e');await page.getByRole('button',{name:'Give a dawnbell'}).click();
  await page.keyboard.press('Escape');await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('j');
- await expect(page.locator('#field-total')).toHaveText('1 / 4 kinds discovered');await expect(page.locator('#field-flower-count')).toHaveText('Collected: 1 · In pockets: 0');
+ await expect(page.locator('#field-total')).toHaveText('1 / 5 kinds discovered');await expect(page.locator('#field-flower-count')).toHaveText('Collected: 1 · In pockets: 0');
 });
 
 test('real WebGL context loss preserves island and permits an explicit restored 3D retry',async({page})=>{
@@ -822,4 +822,23 @@ test('sell a captured cedarwing once for 140 island coins',async({page})=>{
  await page.keyboard.press('e');await page.getByRole('button',{name:'Sell cedarwing · 140'}).click();await expect(page.locator('#balance')).toHaveText('140');
  await page.getByRole('button',{name:'Sell cedarwing · 140'}).click();await expect(page.locator('#message')).toContainText('none of that item');
  await page.reload();await expect(page.locator('#balance')).toHaveText('140');
+});
+
+test('cedarwing donation populates the persistent wildlife exhibit with no coins',async({page})=>{
+ const save=await atCedarwing(true);
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.setFixedTime(new Date(2027,0,1,12,0));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('e');await page.getByRole('button',{name:'Donate cedarwing'}).click();await expect(page.locator('#message')).toContainText('now in the island collection');
+ await page.getByRole('button',{name:'Donate cedarwing'}).click();await expect(page.locator('#message')).toContainText('already in the collection');
+ await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await expect(page.locator('#balance')).toHaveText('0');
+ await page.keyboard.press('j');await expect(page.locator('#field-insect-art')).toBeVisible();await expect(page.locator('#field-insect-count')).toHaveText('Collected: 1 · In pockets: 0');await expect(page.locator('#insect-exhibit')).toHaveText('Island collection: on display');
+});
+test('release a cedarwing outdoors and retain the lifetime nature entry',async({page})=>{
+ const save=await atCedarwing(true);
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.setFixedTime(new Date(2027,0,1,12,0));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('i');await page.getByRole('button',{name:'Release cedarwing'}).click();await expect(page.locator('#release-insect-status')).toHaveText('Released! Your journal is unchanged.');
+ await expect(page.getByLabel(/Slot .*1 cedarwing/)).toHaveCount(0);
+ await page.keyboard.press('Escape');await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await expect(page.locator('#balance')).toHaveText('0');
+ await page.keyboard.press('j');await expect(page.locator('#field-insect-count')).toHaveText('Collected: 1 · In pockets: 0');await expect(page.locator('#insect-exhibit')).toHaveText('Island collection: not donated');
 });

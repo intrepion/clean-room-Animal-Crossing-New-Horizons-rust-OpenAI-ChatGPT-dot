@@ -71,6 +71,32 @@ impl World {
         self.sold_flowers += 1;
         Sale::Sold
     }
+    pub(super) fn insect_disposed(&self) -> u64 {
+        u64::from(self.insects_sold)
+            + u64::from(self.insects_released)
+            + u64::from(self.insect_donated)
+    }
+    pub fn insect_donated(&self) -> bool {
+        self.insect_donated
+    }
+    /// One cedarwing specimen per island collection; no coin reward.
+    pub fn donate_insect(&mut self) -> u32 {
+        if self.interact() != Action::House {
+            return 2;
+        }
+        if self.insect_donated {
+            return 4;
+        }
+        if self.pockets.insects() == 0 {
+            return 3;
+        }
+        if self.insect_disposed() >= u64::from(self.insects_caught) {
+            return 5;
+        }
+        self.pockets.remove_insect();
+        self.insect_donated = true;
+        1
+    }
     pub fn sell_insect(&mut self) -> Sale {
         if self.interact() != Action::House {
             return Sale::NotAtCounter;
@@ -78,7 +104,7 @@ impl World {
         if self.pockets.insects() == 0 {
             return Sale::Empty;
         }
-        if self.insects_sold >= self.insects_caught {
+        if self.insect_disposed() >= u64::from(self.insects_caught) {
             return Sale::LedgerFull;
         }
         self.pockets.remove_insect();
@@ -162,6 +188,23 @@ mod tests {
         w.x = 13500;
         w.z = 14250;
         w.facing = (0, -1);
+    }
+    #[test]
+    fn insect_donation_consumes_only_one_and_preserves_coins() {
+        let mut w = World::new(42);
+        assert_eq!(w.donate_insect(), 2);
+        counter(&mut w);
+        assert_eq!(w.donate_insect(), 3);
+        w.pockets.insert(Item::Cedarwing, 2);
+        assert_eq!(w.donate_insect(), 5);
+        w.insects_caught = 2;
+        assert_eq!(w.donate_insect(), 1);
+        assert!(w.insect_donated());
+        assert_eq!(w.donate_insect(), 4);
+        assert_eq!(w.balance(), 0);
+        assert_eq!(w.sell_insect(), Sale::Sold);
+        assert_eq!(w.balance(), 140);
+        assert_eq!(w.pockets.insects(), 0);
     }
     #[test]
     fn insect_sale_requires_provenance_and_counter() {

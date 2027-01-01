@@ -324,3 +324,8 @@ WASM size: 20130 bytes
 
 - Deterministic daily cedarwing perches on island trees remain visible in both original renderers. Craft a five-twig net, equip by N, button, or tool cycle, and catch the facing beetle. Captured perches stay empty until a forward island day; full pockets leave the beetle untouched. Captures occupy single slots and sell for 140 coins.
 - DW23 adds net ownership, daily capture bitmap, and lifetime/sales ledgers. Real DW22 fossil-donation saves migrate; impossible net costs and insect provenance are rejected. Both Rust coverage gates remain 100% (world 4,341/4,341, 956/956; WASM 1,068/1,068, 56/56). 27 Node and 65 browser checks per root/Pages passed.
+
+## v0.57.0 — donated and released wildlife, persistent discoveries
+
+- Donate one cedarwing to the island collection or voluntarily release it on outdoor grass from pockets. Both actions consume the retained specimen without coins, preserve lifetime discoveries, and cannot duplicate or sell disposed insects. The original illustrated beetle card shows discovery, pocket count, and exhibit status.
+- DW24 adds the donation flag and release count, with joint sales/donation/release provenance validation; genuine DW23 captured-beetle snapshots migrate. Both Rust coverage gates remain 100% (world 4,472/4,472 lines and 980/980 branches; WASM 1,085/1,085 and 58/58). 28 Node and 67 browser checks per URL layout passed.

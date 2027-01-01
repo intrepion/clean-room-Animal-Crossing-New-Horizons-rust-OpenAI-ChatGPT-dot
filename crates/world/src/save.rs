@@ -1,7 +1,8 @@
 //! Fixed-size, versioned local snapshots, independent of platform storage.
 use super::{Feature, SIZE, TILE, World};
 
-const HEADER: [u8; 4] = *b"DW23";
+const HEADER: [u8; 4] = *b"DW24";
+const V23: [u8; 4] = *b"DW23";
 const V22: [u8; 4] = *b"DW22";
 const V21: [u8; 4] = *b"DW21";
 const V20: [u8; 4] = *b"DW20";
@@ -46,7 +47,8 @@ pub const V19_LEN: usize = V18_LEN + 4;
 pub const V20_LEN: usize = V19_LEN + 1 + BIT_BYTES;
 pub const V21_LEN: usize = V20_LEN + 8 + BIT_BYTES;
 pub const V22_LEN: usize = V21_LEN + 1;
-pub const SAVE_LEN: usize = V22_LEN + 9 + BIT_BYTES;
+pub const V23_LEN: usize = V22_LEN + 9 + BIT_BYTES;
+pub const SAVE_LEN: usize = V23_LEN + 5;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {
     Length,
@@ -153,6 +155,8 @@ impl World {
                 out[V22_LEN + 5 + i / 8] |= 1 << (i % 8);
             }
         }
+        out[V23_LEN - 4] = u8::from(self.insect_donated);
+        out[V23_LEN - 3..V23_LEN + 1].copy_from_slice(&self.insects_released.to_le_bytes());
         let hash = checksum(&out[..SAVE_LEN - 4]);
         out[SAVE_LEN - 4..].copy_from_slice(&hash.to_le_bytes());
         out
@@ -160,6 +164,7 @@ impl World {
     pub fn load(bytes: &[u8]) -> Result<Self, SaveError> {
         let len = bytes.len();
         if len != SAVE_LEN
+            && len != V23_LEN
             && len != V22_LEN
             && len != V21_LEN
             && len != V20_LEN
@@ -201,6 +206,7 @@ impl World {
             || (len == V15_LEN && bytes[..4] != V15)
             || (len == V16_LEN && bytes[..4] != V16)
             || (len == V17_LEN && bytes[..4] != V17)
+            || (len == V23_LEN && bytes[..4] != V23)
             || (len == V22_LEN && bytes[..4] != V22)
             || (len == V21_LEN && bytes[..4] != V21)
             || (len == V20_LEN && bytes[..4] != V20)
@@ -500,7 +506,7 @@ impl World {
                 .ok_or(SaveError::Fossil)?,
         )
         .map_err(|_| SaveError::Fossil)?;
-        let net = if len == SAVE_LEN {
+        let net = if len >= V23_LEN {
             match bytes[V22_LEN - 4] {
                 0 => false,
                 1 => true,
@@ -514,7 +520,7 @@ impl World {
                 .checked_sub(super::crafting::NET_COST)
                 .ok_or(SaveError::Tool)?;
         }
-        if len == SAVE_LEN {
+        if len >= V23_LEN {
             w.insects_caught = at(V22_LEN - 3);
             w.insects_sold = at(V22_LEN + 1);
             let mut captured = 0;
@@ -531,9 +537,17 @@ impl World {
                 return Err(SaveError::Insect);
             }
         }
+        if len == SAVE_LEN {
+            w.insect_donated = match bytes[V23_LEN - 4] {
+                0 => false,
+                1 => true,
+                _ => return Err(SaveError::Insect),
+            };
+            w.insects_released = at(V23_LEN - 3);
+        }
         let insects = u16::try_from(
-            w.insects_caught
-                .checked_sub(w.insects_sold)
+            u64::from(w.insects_caught)
+                .checked_sub(w.insect_disposed())
                 .ok_or(SaveError::Insect)?,
         )
         .map_err(|_| SaveError::Insect)?;
@@ -1386,6 +1400,45 @@ mod tests {
         assert_eq!(World::load(&bad), Err(SaveError::Insect));
         bad = w.save();
         bad[V22_LEN - 3..V22_LEN + 1].copy_from_slice(&u32::MAX.to_le_bytes());
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Insect));
+    }
+    #[test]
+    fn insect_collection_and_release_snapshot_provenance() {
+        let w = World::new(42);
+        let mut old = w.save()[..V23_LEN].to_vec();
+        old[..4].copy_from_slice(&V23);
+        resign(&mut old);
+        assert_eq!(World::load(&old), Ok(w.clone()));
+        old[0] = 0;
+        resign(&mut old);
+        assert_eq!(World::load(&old), Err(SaveError::Version));
+        let mut bad = w.save();
+        bad[V23_LEN - 4] = 2;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Insect));
+        bad = w.save();
+        bad[V23_LEN - 4] = 1;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Insect));
+        let mut w = World::new(42);
+        for (x, z) in [(14, 16), (18, 16), (16, 14), (16, 18), (15, 15)] {
+            w.x = x * TILE + 500;
+            w.z = z * TILE + 500;
+            w.pickup();
+        }
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        w.craft_net();
+        w.refresh_day(crate::calendar::CivilTime::new(2027, 1, 1, 5, 0).unwrap());
+        w.insects_caught = 2;
+        w.pockets.insert(crate::pockets::Item::Cedarwing, 2);
+        assert_eq!(w.donate_insect(), 1);
+        assert_eq!(w.release_insect(), 1);
+        assert_eq!(World::load(&w.save()), Ok(w.clone()));
+        bad = w.save();
+        bad[V23_LEN - 3] = 2;
         resign(&mut bad);
         assert_eq!(World::load(&bad), Err(SaveError::Insect));
     }

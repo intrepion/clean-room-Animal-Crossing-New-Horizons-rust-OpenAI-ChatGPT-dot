@@ -267,6 +267,18 @@ pub extern "C" fn insects_caught() -> u32 {
     WORLD.with(|w| w.borrow().insects_caught())
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn insect_donated() -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().insect_donated()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn donate_insect() -> u32 {
+    WORLD.with(|w| w.borrow_mut().donate_insect())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn release_insect() -> u32 {
+    WORLD.with(|w| w.borrow_mut().release_insect())
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn sell_insect() -> u32 {
     WORLD.with(|w| w.borrow_mut().sell_insect() as u32)
 }
@@ -465,7 +477,7 @@ pub extern "C" fn gift_alder_flower() -> u32 {
 use driftwillow_world::save::{
     OLD_LEN, SAVE_LEN, V3_LEN, V4_LEN, V5_LEN, V6_LEN, V7_LEN, V8_LEN, V9_LEN, V10_LEN, V11_LEN,
     V12_LEN, V13_LEN, V14_LEN, V15_LEN, V16_LEN, V17_LEN, V18_LEN, V19_LEN, V20_LEN, V21_LEN,
-    V22_LEN,
+    V22_LEN, V23_LEN,
 };
 thread_local! { static SNAPSHOT: RefCell<[u8; SAVE_LEN]> = const { RefCell::new([0; SAVE_LEN]) }; static SNAPSHOT_LEN: std::cell::Cell<usize> = const { std::cell::Cell::new(SAVE_LEN) }; }
 #[unsafe(no_mangle)]
@@ -490,6 +502,7 @@ pub extern "C" fn save_byte(index: u32) -> i32 {
 pub extern "C" fn restore_prepare(len: u32) -> u32 {
     let n = len as usize;
     if n != SAVE_LEN
+        && n != V23_LEN
         && n != V22_LEN
         && n != V21_LEN
         && n != V20_LEN
@@ -703,6 +716,7 @@ mod tests {
         assert_eq!(restore_prepare(V20_LEN as u32), 1);
         assert_eq!(restore_prepare(V21_LEN as u32), 1);
         assert_eq!(restore_prepare(V22_LEN as u32), 1);
+        assert_eq!(restore_prepare(V23_LEN as u32), 1);
         assert_eq!(moonstripe_count(), 0);
         assert_eq!(moonstripe_caught(), 0);
         assert_eq!(sell_moonstripe(), 3);
@@ -1083,6 +1097,9 @@ mod tests {
         assert_eq!(insect_count(), 0);
         assert_eq!(insects_caught(), 0);
         assert_eq!(sell_insect(), 2);
+        assert_eq!(insect_donated(), 0);
+        assert_eq!(donate_insect(), 2);
+        assert_eq!(release_insect(), 3);
         WORLD.with(|w| {
             let mut w = w.borrow_mut();
             w.x = 13500;

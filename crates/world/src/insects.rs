@@ -16,6 +16,27 @@ impl World {
         self.fishing = super::fishing::Fishing::Idle;
         if self.net_equipped { 1 } else { 2 }
     }
+    /// Release onto grass outdoors; lifetime discoveries and currency remain unchanged.
+    /// 1 released, 2 unavailable ground, 3 empty, 4 invalid ledger.
+    pub fn release_insect(&mut self) -> u32 {
+        if self.room().is_some()
+            || self
+                .cell(self.x.div_euclid(TILE), self.z.div_euclid(TILE))
+                .ground
+                != super::Ground::Grass
+        {
+            return 2;
+        }
+        if self.pockets.insects() == 0 {
+            return 3;
+        }
+        if self.insect_disposed() >= u64::from(self.insects_caught) {
+            return 4;
+        }
+        self.pockets.remove_insect();
+        self.insects_released += 1;
+        1
+    }
     pub fn insects_caught(&self) -> u32 {
         self.insects_caught
     }
@@ -70,6 +91,29 @@ mod tests {
         w.facing = (0, -1);
         assert_eq!(w.craft_net(), Craft::Built);
         w
+    }
+    #[test]
+    fn release_preserves_lifetime_discovery_and_requires_outdoor_grass() {
+        let mut w = net_world();
+        assert_eq!(w.release_insect(), 3);
+        w.pockets.insert(Item::Cedarwing, 1);
+        assert_eq!(w.release_insect(), 4);
+        w.insects_caught = 1;
+        w.refresh_day(day(1));
+        w.x = 16500;
+        w.z = 29500;
+        assert_eq!(w.release_insect(), 2);
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        w.enter_cottage();
+        assert_eq!(w.release_insect(), 2);
+        w.room = None;
+        assert_eq!(w.release_insect(), 1);
+        assert_eq!(w.insects_caught(), 1);
+        assert_eq!(w.balance(), 0);
+        assert_eq!(w.pockets.insects(), 0);
+        assert_eq!(World::load(&w.save()), Ok(w));
     }
     #[test]
     fn capture_is_facing_limited_atomic_and_renewable_by_day() {

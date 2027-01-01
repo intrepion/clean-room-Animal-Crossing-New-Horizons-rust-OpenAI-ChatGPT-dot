@@ -650,3 +650,17 @@ test('3D fishing shows held tool and bobber without rebuilding island geometry',
  await page.keyboard.press('e');await expect(canvas).toHaveAttribute('data-draw-calls','2');await expect(page.locator('#fish-count')).toHaveText('1');
  expect(await canvas.getAttribute('data-geometry-uploads')).toBe(uploads);
 });
+
+test('3D daylight and weather change without uploading static geometry',async({page})=>{
+ await page.clock.install({time:new Date(2027,0,1,12,0)});
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.getByRole('button',{name:'3D preview'}).click();
+ const c=page.locator('#world-3d');await expect(c).toHaveAttribute('data-renderer','webgl2');
+ const before=await c.screenshot(),uploads=await c.getAttribute('data-geometry-uploads');
+ const initial=Number(await c.getAttribute('data-ambient'));
+ await page.clock.setSystemTime(new Date(2027,0,1,23,0));await page.clock.runFor(1200);
+ expect(Number(await c.getAttribute('data-ambient'))).toBeLessThan(initial);
+ expect(await c.screenshot()).not.toEqual(before);
+ expect(await c.getAttribute('data-geometry-uploads')).toBe(uploads);
+ expect(['Clear','Cloudy','Rain','Snow'][Number(await c.getAttribute('data-weather'))]).toBe(await page.locator('#island-weather').textContent());
+});

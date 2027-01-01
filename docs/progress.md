@@ -273,3 +273,8 @@ WASM size: 20130 bytes
 
 - Original ring-based low-poly ellipsoids replace angular tree crowns and heads, with directional face shading. Tree and resident ground-contact shadows, subtle grass clusters, and readable resident eyes add depth without textures, dependencies, or new draw calls.
 - The geometry test checks deterministic finite meshes, visible shadow geometry, and bounds across all four seasons. 96 Rust, 21 Node, and 51 browser checks per web path passed; 100% Rust line and branch coverage remains intact.
+
+## v0.47.0 — 3D shoreline foam, weather, and atmospheric perspective
+
+- Original procedural foam strips follow the real coastline. A bounded shader adds world-locked ocean ripples, distance haze, weather-dependent ambient lighting, and sparse rain/snow marks with no extra draw calls or texture assets. Idle weather remains stationary, and weather changes reuse the existing mesh.
+- 96 Rust, 22 Node, and 52 browser checks per path passed, including rendered day-to-night variation without terrain buffer uploads. Both Rust coverage gates remain 100%.

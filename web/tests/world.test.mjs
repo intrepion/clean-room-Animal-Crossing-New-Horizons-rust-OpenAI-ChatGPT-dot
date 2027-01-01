@@ -198,3 +198,14 @@ test('rounded canopy and explorer geometry stay bounded across seasons',async()=
  assert.ok(actor.length/6<2000);
  assert.ok(actor.every(Number.isFinite));
 });
+
+test('3D forecast light and haze are deterministic, bounded and phase-sensitive',async()=>{
+ const {islandAtmosphere}=await import('../src/atmosphere-3d.js');
+ for(let phase=0;phase<4;phase++)for(let weather=0;weather<4;weather++){
+  const a=islandAtmosphere(phase,weather);assert.deepEqual(a,islandAtmosphere(phase,weather));
+  assert.ok([a.ambient,a.haze,a.skyBlend,...a.fog].every(v=>v>=0&&v<=1));
+ }
+ assert.ok(islandAtmosphere(2,2).haze>islandAtmosphere(2,0).haze);
+ assert.ok(islandAtmosphere(0,0).ambient<islandAtmosphere(2,0).ambient);
+ assert.deepEqual(islandAtmosphere(-1,-1),islandAtmosphere(2,0));
+});

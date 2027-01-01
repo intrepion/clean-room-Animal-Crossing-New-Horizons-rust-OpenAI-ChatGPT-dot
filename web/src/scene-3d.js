@@ -1,6 +1,6 @@
 // Original low-poly geometry. All island coordinates and interactive objects come from
 // the same Rust world; the renderer cannot mutate gameplay.
-import {groundColor,seasonalTree,tileHash} from './terrain-art.js';
+import {groundColor,seasonalTree,tileHash,shoreEdges} from './terrain-art.js';
 export const rgb=hex=>[parseInt(hex.slice(1,3),16)/255,parseInt(hex.slice(3,5),16)/255,parseInt(hex.slice(5,7),16)/255];
 class Mesh{
   vertices=[];
@@ -86,6 +86,16 @@ export function buildIslandMesh(world,season){
       if(stage>=2){m.box(px,.05,pz,.055,.39,.06,'#53784e');m.crown(px-.09,.12,pz,.23,.16,.16,'#78a657');}
       if(stage===4)m.crown(px,.36,pz,.29,.26,.27,'#efb79e');
     }
+  }
+  // Layered strips hug the actual coast; sea lies below land, so the foam
+  // cannot obscure terrain or affect collision.
+  for(let z=0;z<32;z++)for(let x=0;x<32;x++)if(world.cell(x,z)%8){
+    shoreEdges(x,z,(a,b)=>world.cell(a,b)%8,(a,b,c,d,dx,dz)=>{
+      for(const [inner,outer,color] of [[.025,.085,'#d8f0da'],[.085,.22,'#99d8d2']]){
+        const at=(x,z,o)=>[x+dx*o,-.085,z+dz*o];
+        m.quad(at(a,b,inner),at(c,d,inner),at(c,d,outer),at(a,b,outer),color);
+      }
+    });
   }
   return m.finish();
 }

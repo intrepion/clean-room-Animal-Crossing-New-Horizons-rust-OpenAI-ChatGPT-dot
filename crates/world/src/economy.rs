@@ -34,6 +34,7 @@ impl World {
             + u64::from(self.fossils_sold) * FOSSIL_VALUE
             + u64::from(self.insects_sold) * INSECT_VALUE
             + u64::from(self.moths_sold) * MOTH_VALUE
+            + u64::from(self.mira_errands) * super::errands::SHELL_ERRAND_REWARD
     }
     pub(super) fn purchase_total(&self) -> u64 {
         u64::from(self.path_permit) * super::paths::PATH_PERMIT_COST
@@ -118,10 +119,7 @@ impl World {
         if self.interact() != Action::House {
             return Sale::NotAtCounter;
         }
-        if u64::from(self.sold_shells) + u64::from(self.gifted_shells)
-            >= u64::from(self.shells_gathered)
-            && self.pockets.count() > 0
-        {
+        if self.shell_disposed() >= u64::from(self.shells_gathered) && self.pockets.count() > 0 {
             return Sale::LedgerFull;
         }
         if !self.pockets.remove_shell() {

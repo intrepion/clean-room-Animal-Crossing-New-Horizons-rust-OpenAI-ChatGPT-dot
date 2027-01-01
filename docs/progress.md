@@ -464,3 +464,8 @@ WASM size: 20130 bytes
 
 - Mira accepts shells, dawnbells, and sunpears, with distinct responses and a preference for sunpears. Alder and Mira can each receive one genuine pocket item per island day after a greeting. Gifts never credit the sale ledger, and storage does not count as pocket inventory.
 - DW43 tracks Mira's independent last-gift day and validates both histories against the shared consumed-material ledger. Real DW42 greeting snapshots migrate without using the day's gift. All 170 Rust, 48 Node, and 103 browser checks per path passed; world coverage 7,477/7,477 lines, 1,664/1,664 branches; WASM 1,478/1,478 and 98/98.
+
+## v0.85.0 — optional daily neighbor errand
+
+- After greeting Mira, explicitly accept her coastal shell errand, then deliver a real retained shell. She rewards 100 island coins and two friendship points; the shell leaves pockets and cannot be sold, gifted, or reused. Acceptance and completion persist through reload, and repeat delivery or time rollback cannot duplicate rewards.
+- DW44 adds accepted/completed day keys and a completed count; validates dates, shell provenance, and the requirement that sales funded the expanded cottage before errand rewards. Genuine DW43 gift history migrates. All 172 Rust, 49 Node, and 104 browser checks on each path passed; world coverage 7,624/7,624 lines and 1,702/1,702 branches; WASM 1,500/1,500 and 100/100.

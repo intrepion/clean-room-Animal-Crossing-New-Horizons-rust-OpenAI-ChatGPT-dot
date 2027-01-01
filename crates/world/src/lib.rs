@@ -9,6 +9,7 @@ pub mod context;
 pub mod crafting;
 pub mod digging;
 pub mod economy;
+pub mod errands;
 pub mod fishing;
 pub mod fruit;
 pub mod furniture;
@@ -119,6 +120,9 @@ pub struct World {
     mira_friendship: u16,
     mira_chat_day: u32,
     mira_gift_day: u32,
+    mira_errand_accepted: u32,
+    mira_errand_completed: u32,
+    mira_errands: u32,
     alder_chat_day: u32,
     alder_gift_day: u32,
     gifted_shells: u32,
@@ -195,6 +199,9 @@ impl World {
             mira_friendship: 0,
             mira_chat_day: 0,
             mira_gift_day: 0,
+            mira_errand_accepted: 0,
+            mira_errand_completed: 0,
+            mira_errands: 0,
             alder_chat_day: 0,
             alder_gift_day: 0,
             gifted_shells: 0,

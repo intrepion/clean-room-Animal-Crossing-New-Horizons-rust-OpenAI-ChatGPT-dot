@@ -105,7 +105,7 @@ impl World {
             1 => (
                 Item::Shell,
                 u64::from(self.shells_gathered),
-                u64::from(self.sold_shells) + u64::from(self.gifted_shells),
+                self.shell_disposed(),
                 2,
             ),
             6 => (
@@ -180,9 +180,7 @@ impl World {
         if gate != 0 {
             return gate;
         }
-        if u64::from(self.sold_shells) + u64::from(self.gifted_shells)
-            >= u64::from(self.shells_gathered)
-            || !self.pockets.remove_shell()
+        if self.shell_disposed() >= u64::from(self.shells_gathered) || !self.pockets.remove_shell()
         {
             return 3;
         }

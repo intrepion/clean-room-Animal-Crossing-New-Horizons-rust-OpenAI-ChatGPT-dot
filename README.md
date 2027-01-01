@@ -59,8 +59,22 @@ The native preview uses the same authoritative world, local civil time, seasonal
 | Escape | Close a menu, pause, or resume |
 | F5 / F12 | Save / export a separate draft |
 
-. Browser pads must report Standard Gamepad mapping. These are positional fixtures, not physical-controller validation.
+Browser pads must report Standard Gamepad mapping. These are positional fixtures, not physical-controller validation.
 Browser controllers (Standard Gamepad API): choose Switch-style or Xbox-style in the explorer panel. D-pad up opens the atlas outdoors, Select opens the journal, and Start pauses/resumes. In gameplay dialogs, D-pad moves focus (or inspects atlas tiles), the configured interact button confirms, and Back/Pockets/Start closes. Portable backup and photo file operations remain deliberate pointer/keyboard choices; controller input may close them.
+
+## Native mobile bridge development
+
+The mobile adapters own independent Rust island sessions. They expose deterministic movement, clock, pockets, recipes, context actions, token-owned net gestures, and portable saved bytes. Both use the shared native 3D scene and camera packets, rather than duplicating game logic or using a WebView.
+
+The host checks exercise actual C static/dynamic linking, Swift, and Kotlin/JNI:
+
+```sh
+bash scripts/test-mobile-abi.sh
+bash scripts/test-mobile-swift.sh
+bash scripts/test-mobile-kotlin.sh
+```
+
+The Swift and Kotlin bridge checks need their corresponding local compilers; the Kotlin host uses a JDK with JNI headers. Vertex snapshots are bounded, revision-token-owned, and copied into caller-owned Swift Data or direct Kotlin ByteBuffer storage. Motion updates the shared camera separately. This is host evidence for the native bridges, not yet an installable iOS or Android application or physical GPU/device validation.
 
 ## Optional local island-save service
 

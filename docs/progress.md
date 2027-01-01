@@ -779,3 +779,8 @@ Scene coverage: scene lines: 848/848 (100.00%) scene branches: 56/56 (100.00%)
 
 - Native clients can prepare one exact original terrain/cottage and actor mesh observation, query byte sizes and the 24-byte vertex stride, then copy into caller-owned writable storage. A new preparation or restore invalidates the old token; ordinary movement does not regenerate or reallocate pinned geometry. Terrain and actor mesh sizes are bounded at 4 MiB and 128 KiB per session.
 - Tests compare real shared outdoor and cottage meshes byte-for-byte, reject oversize meshes, prove immutable geometry across motion, token replacement/restore/overflow rejection, and no writes for short, invalid, or stale native buffers. 258 default Rust tests (263 with RPC/executable), 68 Node, and 128 browser cases per path, seven coverage gates 100% (mobile1444/1444 lines96/96 branches). Actual C static/dynamic and existing Swift6/Kotlin host tests pass. No real device claim.
+
+## v0.147.0 — real Swift and Kotlin pinned vertex copy
+
+- Swift uses caller-owned Data for the pinned geometry bytes; Kotlin/JNI writes only into a direct ByteBuffer with enough capacity. Both retrieve immutable terrain/actor sizes, stride, and token from the same Rust session, preserve short/invalid buffers, and reject the old revision after another preparation. Native host tests exercise real terrain bytes, short actor buffer, stale token, and Kotlin heap buffer rejection. README and roadmap now document native host evidence and the remaining phone-app work.
+- 258 default Rust tests (263 with RPC/executable), 68 Node, and 128 browser cases per path; seven coverage gates 100% (mobile1444/1444 lines96/96). C static/dynamic, strict Swift6, and Kotlin/JNI actual hosts passed. No real mobile GPU/device claim.

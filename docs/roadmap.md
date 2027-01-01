@@ -15,4 +15,4 @@ The phases below are scope buckets, not a claim that every commercial feature wi
 | 833–960 | Content depth, island life and relationships, original seasonal events, animation, optional original audio, assist modes, performance and reliability polish |
 | 961–1024 | End-to-end everyday playthroughs, data migration, performance comparisons, coverage and mutation improvements, security/auditing, docs, native candidate verification, deployment and release preparation |
 
-Next: deepen outdoor activities with additional craftable tools, native island critters and capture, resource collection, and persistent player-directed gardening; verify 3D context-loss handoff/recovery without disrupting the island.
+Current development has pulled the shared native scene and mobile host bridges forward to reduce later platform duplication before expansion. Next: exercise the original Android GLES rendering path, fixed-tick native controls, and native app surfaces; continue expanding resource gathering, island life, progression, and original content. The scope buckets remain goals rather than a claim of parity.

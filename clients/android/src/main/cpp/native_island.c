@@ -119,6 +119,22 @@ JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_fillCamer
     (*env)->SetFloatArrayRegion(env,output,0,35,out);
     return (*env)->ExceptionCheck(env)?JNI_FALSE:JNI_TRUE;
 }
+JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_prepareGeometry(JNIEnv *env,jclass cls,jlong handle,jlongArray output){
+    (void)cls;if(output==NULL||(*env)->GetArrayLength(env,output)<4)return JNI_FALSE;
+    DwMobileGeometryV1 g=dw_mobile_prepare_geometry((uint64_t)handle);if(!g.token)return JNI_FALSE;
+    jlong v[4]={(jlong)g.token,(jlong)g.terrain_bytes,(jlong)g.actor_bytes,(jlong)g.stride};
+    (*env)->SetLongArrayRegion(env,output,0,4,v);
+    return (*env)->ExceptionCheck(env)?JNI_FALSE:JNI_TRUE;
+}
+JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_fillGeometry(JNIEnv *env,jclass cls,jlong handle,jlong token,jint kind,jobject output){
+    (void)cls;if(output==NULL)return JNI_FALSE;
+    void *ptr=(*env)->GetDirectBufferAddress(env,output);
+    jlong cap=(*env)->GetDirectBufferCapacity(env,output);
+    if(ptr==NULL||cap<0)return JNI_FALSE;
+    size_t required=dw_mobile_geometry_copy((uint64_t)handle,(uint64_t)token,(uint32_t)kind,NULL,0);
+    if(!required||(uint64_t)cap<required)return JNI_FALSE;
+    return dw_mobile_geometry_copy((uint64_t)handle,(uint64_t)token,(uint32_t)kind,(uint8_t*)ptr,(size_t)cap)==required?JNI_TRUE:JNI_FALSE;
+}
 JNIEXPORT jbyteArray JNICALL Java_org_intrepion_driftwillow_NativeIsland_snapshot(JNIEnv *env,jclass cls,jlong handle){
     (void)cls;
     size_t length=dw_mobile_snapshot((uint64_t)handle,NULL,0);

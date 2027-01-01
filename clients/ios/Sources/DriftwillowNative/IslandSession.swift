@@ -120,6 +120,18 @@ public final class IslandSession {
         let f=dw_mobile_camera(handle,view,width,height)
         return f.valid==1 ? f : nil
     }
+    /// Caller can upload the immutable pinned vertex bytes once, then only update camera uniforms.
+    public func prepareGeometry()->DwMobileGeometryV1? {
+        let geometry=dw_mobile_prepare_geometry(handle)
+        return geometry.token==0 ? nil : geometry
+    }
+    public func fillGeometry(token:UInt64,kind:UInt32,output:inout Data)->Bool{
+        let required=dw_mobile_geometry_copy(handle,token,kind,nil,0)
+        guard required>0,output.count>=required else{return false}
+        return output.withUnsafeMutableBytes{buffer in
+            dw_mobile_geometry_copy(handle,token,kind,buffer.bindMemory(to:UInt8.self).baseAddress,buffer.count)==required
+        }
+    }
     public func snapshot() -> Data? {
         let length = dw_mobile_snapshot(handle, nil, 0)
         guard length > 0, length <= 8192 else { return nil }

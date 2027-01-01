@@ -36,6 +36,16 @@ struct SwiftHost {
         precondition(a.craftRecipe(3)==4)
         precondition(a.camera(view:0,width:720,height:1280)?.valid==1)
         precondition(a.camera(view:3,width:720,height:1280)==nil)
+        guard let g=a.prepareGeometry() else { fatalError("geometry") }
+        precondition(g.stride==24)
+        var vertices=Data(count:Int(g.terrain_bytes))
+        precondition(a.fillGeometry(token:g.token,kind:1,output:&vertices))
+        var short=Data(repeating:7,count:Int(g.actor_bytes)-1)
+        precondition(!a.fillGeometry(token:g.token,kind:2,output:&short))
+        precondition(short.allSatisfy{$0==7})
+        guard let second=a.prepareGeometry() else { fatalError("second geometry") }
+        precondition(second.token != g.token)
+        precondition(!a.fillGeometry(token:g.token,kind:1,output:&vertices))
         guard let snapshot = a.snapshot() else { fatalError("Missing snapshot") }
         precondition(b.restore(snapshot))
         precondition(a.frame.x == b.frame.x && a.frame.tick == b.frame.tick)

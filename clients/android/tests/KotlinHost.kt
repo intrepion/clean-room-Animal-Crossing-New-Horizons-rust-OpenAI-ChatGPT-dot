@@ -92,6 +92,17 @@ fun main() {
             check(b.claimMilestone(5)==1)
             check(!checkNotNull(IslandMenus.milestones(b)).single{it.id==5}.ready)
             check(b.restore(menuOriginal))
+            val neighbor=IntArray(12){99}
+            check(a.fillResidentReview(neighbor)&&neighbor[0]==1&&neighbor[1]==0&&neighbor[11]==99)
+            val shortNeighbor=IntArray(10){99}
+            check(!a.fillResidentReview(shortNeighbor)&&shortNeighbor.all{it==99})
+            val savedNeighbor=b.snapshot()!!
+            val errandFixture=java.io.File("web/tests/fixtures/dw44-accepted-shell.hex").readText().trim().toByteArray()
+            check(b.restore(errandFixture)&&b.fillResidentReview(neighbor))
+            check(neighbor[IslandResident.RESIDENT]==2&&neighbor[IslandResident.ERRAND]==2)
+            check(b.errandReviewed(neighbor[IslandResident.DAY],1,neighbor[IslandResident.ERRAND_KIND])==2)
+            check(b.giftReviewed(1,neighbor[IslandResident.DAY],1)==4)
+            check(b.restore(savedNeighbor))
             val camera=FloatArray(35)
             check(a.fillCamera(0,720,1280,camera))
             check(camera[9]>0f)

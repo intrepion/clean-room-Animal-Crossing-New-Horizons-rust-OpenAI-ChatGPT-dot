@@ -341,6 +341,53 @@ pub extern "C" fn dw_mobile_claim_milestone(id: u64, item: u32) -> u32 {
         s.claim_milestone(id, item).unwrap_or(u32::MAX)
     })
 }
+/// Coherent neighbor menu snapshot. Valid session with no nearby neighbor has resident=0.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct MobileResidentV1 {
+    pub valid: u32,
+    pub resident: u32,
+    pub day: u32,
+    pub line: u32,
+    pub friendship: u32,
+    pub shell: u32,
+    pub flower: u32,
+    pub fruit: u32,
+    pub errand: u32,
+    pub errand_kind: u32,
+    pub reward: u32,
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_resident_review(id: u64) -> MobileResidentV1 {
+    access(MobileResidentV1::default(), |s| {
+        s.resident_review(id)
+            .map_or_else(MobileResidentV1::default, |r| MobileResidentV1 {
+                valid: 1,
+                resident: r.resident,
+                day: r.day,
+                line: r.line,
+                friendship: r.friendship,
+                shell: r.gifts[0],
+                flower: r.gifts[1],
+                fruit: r.gifts[2],
+                errand: r.errand,
+                errand_kind: r.errand_kind,
+                reward: r.reward,
+            })
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_gift_reviewed(id: u64, who: u32, day: u32, item: u32) -> u32 {
+    access(u32::MAX, |s| {
+        s.gift_reviewed(id, who, day, item).unwrap_or(u32::MAX)
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_errand_reviewed(id: u64, day: u32, status: u32, kind: u32) -> u32 {
+    access(u32::MAX, |s| {
+        s.errand_reviewed(id, day, status, kind).unwrap_or(u32::MAX)
+    })
+}
 /// 35 native floats: sky RGB, terrain uniform 16 floats, actor uniform 16 floats.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -586,6 +633,18 @@ mod tests {
         assert_eq!(dw_mobile_milestone_state(0), u32::MAX);
         assert_eq!(dw_mobile_milestone_progress(0, 0), u32::MAX);
         assert_eq!(dw_mobile_claim_milestone(0, 0), u32::MAX);
+        assert_eq!(
+            dw_mobile_resident_review(a),
+            MobileResidentV1 {
+                valid: 1,
+                ..Default::default()
+            }
+        );
+        assert_eq!(dw_mobile_resident_review(0), MobileResidentV1::default());
+        assert_eq!(dw_mobile_gift_reviewed(a, 1, 0, 1), 4);
+        assert_eq!(dw_mobile_errand_reviewed(a, 0, 1, 1), 2);
+        assert_eq!(dw_mobile_gift_reviewed(0, 1, 0, 1), u32::MAX);
+        assert_eq!(dw_mobile_errand_reviewed(0, 0, 1, 1), u32::MAX);
 
         assert_eq!(
             dw_mobile_interact(a),

@@ -42,6 +42,9 @@ internal object NativeIsland {
     @JvmStatic external fun milestoneProgress(handle:Long,item:Int):Int
     @JvmStatic external fun claimMilestone(handle:Long,item:Int):Int
     @JvmStatic external fun craftRecipe(handle:Long,recipe:Int):Int
+    @JvmStatic external fun fillResidentReview(handle:Long,output:IntArray):Boolean
+    @JvmStatic external fun giftReviewed(handle:Long,who:Int,day:Int,item:Int):Int
+    @JvmStatic external fun errandReviewed(handle:Long,day:Int,status:Int,kind:Int):Int
     @JvmStatic external fun fillCamera(handle:Long,view:Int,width:Int,height:Int,output:FloatArray):Boolean
     @JvmStatic external fun prepareGeometry(handle:Long,output:LongArray):Boolean
     @JvmStatic external fun fillGeometry(handle:Long,token:Long,kind:Int,output:ByteBuffer):Boolean
@@ -87,6 +90,20 @@ object IslandClock {
     const val WATERED=8
 }
 
+object IslandResident{
+    const val SIZE=11
+    const val VALID=0
+    const val RESIDENT=1
+    const val DAY=2
+    const val LINE=3
+    const val FRIENDSHIP=4
+    const val SHELL=5
+    const val FLOWER=6
+    const val FRUIT=7
+    const val ERRAND=8
+    const val ERRAND_KIND=9
+    const val REWARD=10
+}
 /** Owns one independent Rust island; keep the owner on the UI's serial thread. */
 class IslandSession private constructor(private var handle: Long) : AutoCloseable {
     companion object {
@@ -146,6 +163,9 @@ class IslandSession private constructor(private var handle: Long) : AutoCloseabl
     fun milestoneState():Int?=NativeIsland.milestoneState(handle).takeIf{it>=0}
     fun milestoneProgress(item:Int):Int?=NativeIsland.milestoneProgress(handle, item).takeIf{it>=0}
     fun claimMilestone(item:Int):Int?=NativeIsland.claimMilestone(handle, item).takeIf{it>=0}
+    fun fillResidentReview(output:IntArray):Boolean=output.size>=IslandResident.SIZE && NativeIsland.fillResidentReview(handle,output)
+    fun giftReviewed(who:Int,day:Int,item:Int):Int?=NativeIsland.giftReviewed(handle,who,day,item).takeIf{it>=0}
+    fun errandReviewed(day:Int,status:Int,kind:Int):Int?=NativeIsland.errandReviewed(handle,day,status,kind).takeIf{it>=0}
     fun craftRecipe(recipe:Int):Int?=NativeIsland.craftRecipe(handle,recipe).takeIf{it>=0}
     fun fillCamera(view:Int,width:Int,height:Int,output:FloatArray):Boolean=NativeIsland.fillCamera(handle,view,width,height,output)
     fun prepareGeometry(output:LongArray):Boolean=NativeIsland.prepareGeometry(handle,output)

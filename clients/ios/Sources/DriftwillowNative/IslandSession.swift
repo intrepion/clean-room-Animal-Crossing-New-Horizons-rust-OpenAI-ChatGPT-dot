@@ -172,6 +172,18 @@ public final class IslandSession {
         let code=dw_mobile_claim_milestone(handle, item)
         return code==UInt32.max ? nil : code
     }
+    public func residentReview()->DwMobileResidentV1? {
+        let review=dw_mobile_resident_review(handle)
+        return review.valid==1 ? review : nil
+    }
+    public func giftReviewed(who:UInt32,day:UInt32,item:UInt32)->UInt32? {
+        let code=dw_mobile_gift_reviewed(handle,who,day,item)
+        return code==UInt32.max ? nil : code
+    }
+    public func errandReviewed(day:UInt32,status:UInt32,kind:UInt32)->UInt32? {
+        let code=dw_mobile_errand_reviewed(handle,day,status,kind)
+        return code==UInt32.max ? nil : code
+    }
     public func camera(view:UInt32,width:UInt32,height:UInt32)->DwMobileCameraV1? {
         let f=dw_mobile_camera(handle,view,width,height)
         return f.valid==1 ? f : nil

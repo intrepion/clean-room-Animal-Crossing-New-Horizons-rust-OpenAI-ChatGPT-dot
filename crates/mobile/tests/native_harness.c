@@ -43,6 +43,9 @@ int main(void) {
     assert(dw_mobile_donation_preview(a,10)==2&&dw_mobile_donate(a,10)==2);
     assert(dw_mobile_milestone_state(a)==0&&dw_mobile_claim_milestone(a,0)==0);
     assert(dw_mobile_milestone_progress(a,0)==(5u<<16));
+    DwMobileResidentV1 neighbor=dw_mobile_resident_review(a);
+    assert(neighbor.valid==1&&neighbor.resident==0&&dw_mobile_resident_review(0).valid==0);
+    assert(dw_mobile_gift_reviewed(a,1,0,1)==4&&dw_mobile_errand_reviewed(a,0,1,1)==2);
     uint32_t pockets[30]={0};
     assert(dw_mobile_pockets(a,pockets,30)==30);
     assert(dw_mobile_activate_pocket(a,0,pockets[0])==0);

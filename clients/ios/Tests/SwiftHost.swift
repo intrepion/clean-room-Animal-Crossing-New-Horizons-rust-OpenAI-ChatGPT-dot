@@ -70,6 +70,15 @@ struct SwiftHost {
         precondition(b.claimMilestone(5)==1)
         precondition(!IslandMenus.choices(.milestones,b)!.first{$0.id==5}!.ready)
         precondition(b.restore(menuOriginal))
+        precondition(a.residentReview()?.resident==0)
+        let previousNeighbor=b.snapshot()!
+        let errand=try! String(contentsOfFile:"web/tests/fixtures/dw44-accepted-shell.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
+        precondition(b.restore(Data(errand.utf8)))
+        let neighbor=b.residentReview()!
+        precondition(neighbor.resident==2 && neighbor.errand==2)
+        precondition(b.errandReviewed(day:neighbor.day,status:1,kind:neighbor.errand_kind)==2)
+        precondition(b.giftReviewed(who:1,day:neighbor.day,item:1)==4)
+        precondition(b.restore(previousNeighbor))
         precondition(a.camera(view:0,width:720,height:1280)?.valid==1)
         precondition(a.camera(view:3,width:720,height:1280)==nil)
         guard let g=a.prepareGeometry() else { fatalError("geometry") }

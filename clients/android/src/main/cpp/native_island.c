@@ -165,6 +165,20 @@ JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_claimMileston
     (void)env;(void)cls;uint32_t code=dw_mobile_claim_milestone((uint64_t)handle, (uint32_t)item);
     return code==UINT32_MAX?-1:(jint)code;
 }
+JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_fillResidentReview(JNIEnv *env,jclass cls,jlong handle,jintArray output){
+    (void)cls;if(output==NULL||(*env)->GetArrayLength(env,output)<11)return JNI_FALSE;
+    DwMobileResidentV1 r=dw_mobile_resident_review((uint64_t)handle);
+    if(!r.valid)return JNI_FALSE;
+    jint fields[11]={(jint)r.valid,(jint)r.resident,(jint)r.day,(jint)r.line,(jint)r.friendship,(jint)r.shell,(jint)r.flower,(jint)r.fruit,(jint)r.errand,(jint)r.errand_kind,(jint)r.reward};
+    (*env)->SetIntArrayRegion(env,output,0,11,fields);
+    return (*env)->ExceptionCheck(env)?JNI_FALSE:JNI_TRUE;
+}
+JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_giftReviewed(JNIEnv *env,jclass cls,jlong handle,jint who,jint day,jint item){
+    (void)env;(void)cls;uint32_t code=dw_mobile_gift_reviewed((uint64_t)handle,(uint32_t)who,(uint32_t)day,(uint32_t)item);return code==UINT32_MAX?-1:(jint)code;
+}
+JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_errandReviewed(JNIEnv *env,jclass cls,jlong handle,jint day,jint status,jint kind){
+    (void)env;(void)cls;uint32_t code=dw_mobile_errand_reviewed((uint64_t)handle,(uint32_t)day,(uint32_t)status,(uint32_t)kind);return code==UINT32_MAX?-1:(jint)code;
+}
 JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_fillCamera(JNIEnv *env,jclass cls,jlong handle,jint view,jint width,jint height,jfloatArray output){
     (void)cls;if(output==NULL||(*env)->GetArrayLength(env,output)<35||width<0||height<0)return JNI_FALSE;
     DwMobileCameraV1 f=dw_mobile_camera((uint64_t)handle,(uint32_t)view,(uint32_t)width,(uint32_t)height);

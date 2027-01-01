@@ -42,6 +42,11 @@ uint32_t dw_mobile_donate(uint64_t id, uint32_t item);
 uint32_t dw_mobile_milestone_state(uint64_t id);
 uint32_t dw_mobile_milestone_progress(uint64_t id, uint32_t item);
 uint32_t dw_mobile_claim_milestone(uint64_t id, uint32_t item);
+/* Read-only neighbor quote; confirmation carries the exact reviewed resident/day or errand/day/status/kind. */
+typedef struct DwMobileResidentV1 {uint32_t valid,resident,day,line,friendship,shell,flower,fruit,errand,errand_kind,reward;} DwMobileResidentV1;
+DwMobileResidentV1 dw_mobile_resident_review(uint64_t id);
+uint32_t dw_mobile_gift_reviewed(uint64_t id,uint32_t who,uint32_t day,uint32_t item);
+uint32_t dw_mobile_errand_reviewed(uint64_t id,uint32_t day,uint32_t status,uint32_t kind);
 typedef struct DwMobileCameraV1 {uint32_t valid; float sky[3],terrain[16],actor[16];} DwMobileCameraV1;
 DwMobileCameraV1 dw_mobile_camera(uint64_t id,uint32_t view,uint32_t width,uint32_t height);
 typedef struct DwMobileGeometryV1 {uint64_t token;uint32_t terrain_bytes,actor_bytes,stride,reserved;} DwMobileGeometryV1;

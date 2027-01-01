@@ -916,3 +916,9 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 - The shared native session now exposes a coherent current-neighbor review with daily key, original dialogue index, friendship, three gift previews, and optional errand status/kind/reward.
 - A gift must still target the same neighbor and gameplay day; an errand must still match the reviewed day, status, and kind. Real gathered shells verify one-time gifts and deliberate acceptance versus delivery, with no accidental second payout or stale confirmation.
 - All seven component coverage gates, Rust, C/Swift/Kotlin, GLES, and both browser paths passed. The prior iOS native app compiled on hosted Intel Mac for unsigned iPhoneOS ARM64; no device or distribution claim.
+
+## v0.169.0 — native neighbor review adapters
+
+- Add a versioned 11-field C ABI snapshot, bounded JNI caller-owned arrays, and Swift/Kotlin confirmations carrying the exact reviewed neighbor/day or errand/day/status/kind.
+- Real Mira accepted-errand saves test stale acceptance, wrong resident, and byte-exact restoration through both native hosts. Invalid and undersized arrays are checked without writing beyond caller bounds; older ABI calls remain compatible.
+- Rust, native C static/dynamic, Swift, Kotlin/JNI, GLES, all seven 100% coverage gates, and both browser paths passed.

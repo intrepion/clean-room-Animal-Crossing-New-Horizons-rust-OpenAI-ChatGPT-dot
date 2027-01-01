@@ -21,7 +21,9 @@ export async function start(root) {
   world.reset(42);
   const ready=root.querySelector('#ready'),shells=root.querySelector('#shells'),twigs=root.querySelector('#twigs'),fishCount=root.querySelector('#fish-count'),balance=root.querySelector('#balance'),message=root.querySelector('#message');
   const saveButton=root.querySelector('#save');
-  let saveAllowed=true,lastX=world.x(),lastZ=world.z(),lastCollected=world.collected_count(),lastFx=world.facing_x(),lastFz=world.facing_z();
+  const roomKey=()=>world.inside()?world.room_x()+":"+world.room_z()+":"+world.room_fx()+":"+world.room_fz():"outside";
+  let lastRoom=roomKey();
+  let saveAllowed=true,lastX=world.x(),lastZ=world.z(),lastCollected=world.collected_count(),lastFx=world.facing_x(),lastFz=world.facing_z();lastRoom=roomKey();
   try {
     const stored=localStorage.getItem(SAVE_KEY);
     if(stored!==null&&!restoreSnapshot(world,stored)){
@@ -30,18 +32,18 @@ export async function start(root) {
     }else if(stored!==null){message.textContent='Welcome back to your island.';}
   }catch{saveAllowed=false;message.textContent='Local storage is unavailable. You can still explore.';}
   shells.textContent=String(world.shells());twigs.textContent=String(world.twigs());fishCount.textContent=String(world.fish_count()+world.moonstripe_count());balance.textContent=String(world.balance());
-  lastX=world.x();lastZ=world.z();lastCollected=world.collected_count();lastFx=world.facing_x();lastFz=world.facing_z();
+  lastX=world.x();lastZ=world.z();lastCollected=world.collected_count();lastFx=world.facing_x();lastFz=world.facing_z();lastRoom=roomKey();
   function persist(explicit=false){
     if(!explicit&&!saveAllowed)return;
     try{
       const value=encodeSnapshot(world);
       localStorage.setItem(SAVE_KEY,value);
       saveAllowed=true;saveButton.textContent='Save island';
-      lastX=world.x();lastZ=world.z();lastCollected=world.collected_count();lastFx=world.facing_x();lastFz=world.facing_z();
+      lastX=world.x();lastZ=world.z();lastCollected=world.collected_count();lastFx=world.facing_x();lastFz=world.facing_z();lastRoom=roomKey();
       if(explicit)message.textContent='Island saved on this device.';
     }catch{message.textContent='Island could not be saved. Local storage may be full or disabled.';}
   }
-  const flush=()=>{if(world.x()!==lastX||world.z()!==lastZ||world.collected_count()!==lastCollected||world.facing_x()!==lastFx||world.facing_z()!==lastFz)persist();};
+  const flush=()=>{if(world.x()!==lastX||world.z()!==lastZ||world.collected_count()!==lastCollected||world.facing_x()!==lastFx||world.facing_z()!==lastFz||roomKey()!==lastRoom)persist();};
   saveButton.addEventListener('click',()=>persist(true));
   setInterval(flush,1000);
   addEventListener('pagehide',flush);
@@ -189,14 +191,14 @@ export async function start(root) {
     actionButton.innerHTML=inside?'Leave cottage <kbd>E / A</kbd>':'Interact <kbd>E / A</kbd>';
     refreshRod();viewportRevision++;clearInput();
   }
-  function enterCottage(){if(paused||anyModal())return;if(world.enter_cottage()){syncScene();message.textContent='Welcome home! Walk around, or return to the marked door to leave.';}else{enterButton.hidden=true;message.textContent='Face the cottage with your rod stowed to enter.';}}
+  function enterCottage(){if(paused||anyModal())return;if(world.enter_cottage()){syncScene();persist();message.textContent='Welcome home! Walk around, or return to the marked door to leave.';}else{enterButton.hidden=true;message.textContent='Face the cottage with your rod stowed to enter.';}}
   enterButton.addEventListener('click',enterCottage);
   function refreshRod(){rodButton.hidden=!!world.inside()||!world.has_rod();rodButton.textContent=world.equipped()?'Stow rod':'Equip rod';rodButton.setAttribute('aria-pressed',String(!!world.equipped()));}
   function toggleRod(){if(paused||anyModal()||world.inside())return;const result=world.toggle_rod();refreshRod();message.textContent=['Make a twig rod first.','Rod equipped. Face the sea from the shore.','Rod stowed.'][result];lastFishing=world.fishing_status();viewportRevision++;}
-  rodButton.addEventListener('click',toggleRod);refreshRod();
+  rodButton.addEventListener('click',toggleRod);refreshRod();if(world.inside()){syncScene();message.textContent='Welcome back to your cottage.';}
   function fish(){const result=world.fish_action();message.textContent=['Equip a rod first.','Stand on the beach and face open water.','Cast out. Watch for a bite.','Too early! Try another cast.','You caught a coastal silverfin!','Your pockets are full. The fish was released.','You caught a moonstripe!'][result];fishCount.textContent=String(world.fish_count()+world.moonstripe_count());if(result>=4)persist();lastFishing=world.fishing_status();viewportRevision++;}
 
-  function interact(){if(paused||anyModal())return;if(world.inside()){if(world.leave_cottage()){syncScene();message.textContent='Back outside your cottage.';}else message.textContent='Walk to the marked door to leave.';return;}if(world.equipped()){fish();return;}const result=world.interact();if(result===4&&!enterButton.hidden){enterCottage();return;}if(result===6){talk();return;}craftButton.hidden=result!==4;sellOptions.hidden=result!==4;enterButton.hidden=result!==4;if(result===4)collapseNotes(false);message.textContent=['Nothing close enough yet.','A shell! Use Pick up to collect it.','A sturdy coastal tree.','A smooth weathered stone.','Your cottage. Craft, sell a find, or interact again to enter.','A fallen twig. Pick it up for later.'][result];}
+  function interact(){if(paused||anyModal())return;if(world.inside()){if(world.leave_cottage()){syncScene();persist();message.textContent='Back outside your cottage.';}else message.textContent='Walk to the marked door to leave.';return;}if(world.equipped()){fish();return;}const result=world.interact();if(result===4&&!enterButton.hidden){enterCottage();return;}if(result===6){talk();return;}craftButton.hidden=result!==4;sellOptions.hidden=result!==4;enterButton.hidden=result!==4;if(result===4)collapseNotes(false);message.textContent=['Nothing close enough yet.','A shell! Use Pick up to collect it.','A sturdy coastal tree.','A smooth weathered stone.','Your cottage. Craft, sell a find, or interact again to enter.','A fallen twig. Pick it up for later.'][result];}
   function pickup(){if(paused||anyModal()||world.inside())return;const result=world.pickup();message.textContent=result===1?'A pretty shell! You tucked it safely away.':result===2?'Your pockets are full.':result===3?'A fallen twig! You tucked it away.':'There is nothing loose within reach.';shells.textContent=String(world.shells());twigs.textContent=String(world.twigs());fishCount.textContent=String(world.fish_count()+world.moonstripe_count());if(result===1||result===3)persist();}
   addEventListener('keydown',e=>{
     const key=e.key.toLowerCase();

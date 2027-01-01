@@ -9,6 +9,18 @@ pub struct Room {
     pub facing: (i32, i32),
 }
 impl Room {
+    pub(super) fn from_saved(x: i32, z: i32, facing: (i32, i32)) -> Option<Self> {
+        if !(180..=WIDTH * TILE - 180).contains(&x)
+            || !(180..=DEPTH * TILE - 180).contains(&z)
+            || !Self::passable(x, z)
+            || !(-1..=1).contains(&facing.0)
+            || !(-1..=1).contains(&facing.1)
+            || facing == (0, 0)
+        {
+            return None;
+        }
+        Some(Self { x, z, facing })
+    }
     fn new() -> Self {
         Self {
             x: 3000,
@@ -115,6 +127,6 @@ mod tests {
         assert_eq!((w.x, w.z, w.facing), (before.x, before.z, before.facing));
         let mut loaded = World::load(&w.save()).unwrap();
         assert!(loaded.enter_cottage());
-        assert_eq!(World::load(&loaded.save()).unwrap().room(), None);
+        assert_eq!(World::load(&loaded.save()).unwrap(), loaded);
     }
 }

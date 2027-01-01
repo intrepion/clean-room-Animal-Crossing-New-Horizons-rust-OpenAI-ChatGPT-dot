@@ -176,3 +176,9 @@ WASM size: 20130 bytes
 - Facing the cottage exposes its workbench, counter, and entry; interact again or select Enter cottage. A separate 6×5 indoor scene uses the same fixed-step movement, keyboard/controller/touch inputs, and shared Rust furniture/wall collision. The marked south doorway is the only normal exit; outside position and facing stay unchanged.
 - Original cutaway wood floor, paint, window, woven rug, bed, shelves, and the existing explorer create an indoor location. Exterior map and camera controls are suspended indoors; pockets and journal remain available. This first indoor milestone restores outside after a reload.
 - 56 Rust, 17 Node, and 29 browser checks per root/Pages; 100% line and branch coverage (world 1,730/1,730 and 386/386; WASM 570/570 and 28/28). Browser enters, walks, rejects remote exit, leaves at door, and confirms identical outside coordinates and inventory.
+
+## v0.30.0 — exact indoor resume and offline save (30/1024)
+
+- DW11 persists the indoor scene, precise local coordinates, and facing while independently preserving exterior coordinates and facing. Older DW01–DW10 snapshots restore outside. Invalid room flags, occupied furniture, out-of-bounds positions, invalid facing, and remote exterior anchors are rejected before changing the current island.
+- Entering and leaving persist immediately; indoor movement and facing participate in the automatic save gate. A reload restores the room, player, and scene controls without exposing outdoor interactions.
+- 57 Rust, 17 Node, and 30 browser checks per root/Pages; 100% Rust line and branch coverage (world 1,810/1,810 and 412/412; WASM 572/572 and 30/30). Offline reload verifies exact room position and facing bytes and rejects leaving from away from the doorway.

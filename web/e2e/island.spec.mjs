@@ -35,7 +35,7 @@ test('local save survives reload, and a corrupt save is preserved',async({page})
  await expect(page.locator('#message')).toHaveText('Island saved on this device.');
  const key='driftwillow:island:v1';
  const saved=await page.evaluate(k=>localStorage.getItem(k),key);
- expect(saved).toMatch(/^[0-9a-f]{410}$/);
+ expect(saved).toMatch(/^[0-9a-f]{432}$/);
  await page.reload();await expect(page.locator('#message')).toHaveText('Welcome back to your island.');
  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe(saved);
  await page.evaluate(k=>localStorage.setItem(k,'damaged'),key);
@@ -43,7 +43,7 @@ test('local save survives reload, and a corrupt save is preserved',async({page})
  await page.keyboard.down('d');await page.waitForTimeout(1100);await page.keyboard.up('d');
  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe('damaged');
  await page.getByRole('button',{name:'Replace damaged save'}).click();
- expect(await page.evaluate(k=>localStorage.getItem(k),key)).toMatch(/^[0-9a-f]{410}$/);
+ expect(await page.evaluate(k=>localStorage.getItem(k),key)).toMatch(/^[0-9a-f]{432}$/);
 });
 test('service worker caches the exact app and reloads offline with saved state',async({page,context})=>{
  await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
@@ -294,7 +294,7 @@ test('portable backup downloads, validates malformed input, and requires explici
  const dialog=page.getByRole('dialog',{name:'Island backup'});await expect(dialog).toBeVisible();
  const downloaded=page.waitForEvent('download');await page.getByRole('button',{name:'Download island'}).click();const file=await downloaded;
  const raw=await readFile(await file.path());
- expect(file.suggestedFilename()).toBe('driftwillow-island.driftwillow');expect(raw.toString().trim()).toMatch(/^[0-9a-f]{410}$/);
+ expect(file.suggestedFilename()).toBe('driftwillow-island.driftwillow');expect(raw.toString().trim()).toMatch(/^[0-9a-f]{432}$/);
  await page.locator('#backup-input').setInputFiles({name:'bad.driftwillow',mimeType:'text/plain',buffer:Buffer.from('damaged')});
  await expect(page.locator('#backup-status')).toContainText('Invalid backup');await expect(page.getByRole('button',{name:'Replace current island'})).toBeDisabled();
  await page.getByRole('button',{name:'Close backup'}).click();
@@ -388,5 +388,21 @@ test('cottage interior has separate movement, doorway exit, and unchanged outdoo
  await page.getByRole('button',{name:'Save island'}).click();
  expect((await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'))).slice(16,36)).toBe(save.slice(16,36));
  await page.keyboard.press('e');await page.getByRole('button',{name:'Enter cottage'}).click();await expect(page.locator('#scene-label')).toBeVisible();
- await page.reload();await expect(page.locator('#scene-label')).not.toBeVisible();await expect(page.locator('#twigs')).toHaveText('5');
+ await page.reload();await expect(page.locator('#scene-label')).toBeVisible();await expect(page.locator('#twigs')).toHaveText('5');
+ await page.keyboard.press('e');await expect(page.locator('#scene-label')).not.toBeVisible();
+});
+
+test('indoor save restores exact position and facing after an offline reload',async({page,context})=>{
+ const save=await atWorkbenchWithTwigs();
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.evaluate(()=>navigator.serviceWorker.ready);await expect.poll(()=>page.evaluate(()=>!!navigator.serviceWorker.controller)).toBe(true);
+ await page.keyboard.press('e');await page.keyboard.press('e');await expect(page.locator('#scene-label')).toBeVisible();
+ await page.keyboard.down('w');await page.waitForTimeout(500);await page.keyboard.up('w');await page.getByRole('button',{name:'Save island'}).click();
+ const saved=await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'));
+ const interior=saved.slice(402,424);expect(interior.slice(0,2)).toBe('01');
+ await context.setOffline(true);await page.reload();await expect(page.locator('#scene-label')).toBeVisible();
+ await page.getByRole('button',{name:'Save island'}).click();
+ expect((await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'))).slice(402,424)).toBe(interior);
+ await page.keyboard.press('e');await expect(page.locator('#message')).toHaveText('Walk to the marked door to leave.');
 });

@@ -1,7 +1,8 @@
 //! Fixed-size, versioned local snapshots, independent of platform storage.
 use super::{Feature, SIZE, TILE, World};
 
-const HEADER: [u8; 4] = *b"DW10";
+const HEADER: [u8; 4] = *b"DW11";
+const V10: [u8; 4] = *b"DW10";
 const V9: [u8; 4] = *b"DW09";
 const V8: [u8; 4] = *b"DW08";
 const V7: [u8; 4] = *b"DW07";
@@ -20,7 +21,8 @@ pub const V6_LEN: usize = V5_LEN + 6;
 pub const V7_LEN: usize = V6_LEN + 10;
 pub const V8_LEN: usize = V7_LEN + 6;
 pub const V9_LEN: usize = V8_LEN + 8;
-pub const SAVE_LEN: usize = V9_LEN + 10;
+pub const V10_LEN: usize = V9_LEN + 10;
+pub const SAVE_LEN: usize = V10_LEN + 11;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {
     Length,
@@ -36,6 +38,7 @@ pub enum SaveError {
     Daily,
     Resident,
     Gift,
+    Room,
 }
 fn checksum(bytes: &[u8]) -> u32 {
     bytes.iter().fold(2166136261u32, |h, &b| {
@@ -73,6 +76,13 @@ impl World {
         out[V9_LEN - 4..V9_LEN - 2].copy_from_slice(&self.pockets.moonstripe().to_le_bytes());
         out[V9_LEN - 2..V9_LEN + 2].copy_from_slice(&self.moonstripe_caught.to_le_bytes());
         out[V9_LEN + 2..V9_LEN + 6].copy_from_slice(&self.sold_moonstripe.to_le_bytes());
+        if let Some(room) = self.room {
+            out[V10_LEN - 4] = 1;
+            out[V10_LEN - 3..V10_LEN + 1].copy_from_slice(&room.x.to_le_bytes());
+            out[V10_LEN + 1..V10_LEN + 5].copy_from_slice(&room.z.to_le_bytes());
+            out[V10_LEN + 5] = room.facing.0 as i8 as u8;
+            out[V10_LEN + 6] = room.facing.1 as i8 as u8;
+        }
         let hash = checksum(&out[..SAVE_LEN - 4]);
         out[SAVE_LEN - 4..].copy_from_slice(&hash.to_le_bytes());
         out
@@ -80,6 +90,7 @@ impl World {
     pub fn load(bytes: &[u8]) -> Result<Self, SaveError> {
         let len = bytes.len();
         if len != SAVE_LEN
+            && len != V10_LEN
             && len != V9_LEN
             && len != V8_LEN
             && len != V7_LEN
@@ -100,6 +111,7 @@ impl World {
             || (len == V7_LEN && bytes[..4] != V7)
             || (len == V8_LEN && bytes[..4] != V8)
             || (len == V9_LEN && bytes[..4] != V9)
+            || (len == V10_LEN && bytes[..4] != V10)
             || (len == SAVE_LEN && bytes[..4] != HEADER)
         {
             return Err(SaveError::Version);
@@ -173,7 +185,7 @@ impl World {
                 return Err(SaveError::Gift);
             }
         }
-        let moonstripe = if len == SAVE_LEN {
+        let moonstripe = if len >= V10_LEN {
             w.moonstripe_caught = at(V9_LEN - 2);
             w.sold_moonstripe = at(V9_LEN + 2);
             u16::from_le_bytes(bytes[V9_LEN - 4..V9_LEN - 2].try_into().unwrap())
@@ -245,6 +257,25 @@ impl World {
         w.pockets =
             super::pockets::Pockets::from_validated_harvest(shells, twigs, rod, fish, moonstripe)
                 .ok_or(SaveError::Fish)?;
+        if len == SAVE_LEN {
+            match bytes[V10_LEN - 4] {
+                0 if bytes[V10_LEN - 3..V10_LEN + 7].iter().all(|&b| b == 0) => (),
+                1 if w.interact() == super::Action::House => {
+                    w.room = Some(
+                        super::room::Room::from_saved(
+                            at(V10_LEN - 3) as i32,
+                            at(V10_LEN + 1) as i32,
+                            (
+                                i32::from(bytes[V10_LEN + 5] as i8),
+                                i32::from(bytes[V10_LEN + 6] as i8),
+                            ),
+                        )
+                        .ok_or(SaveError::Room)?,
+                    );
+                }
+                _ => return Err(SaveError::Room),
+            }
+        }
         Ok(w)
     }
 }
@@ -564,5 +595,51 @@ mod tests {
         bad[V9_LEN + 2] = 3;
         resign(&mut bad);
         assert_eq!(World::load(&bad), Err(SaveError::Trade));
+    }
+
+    #[test]
+    fn indoor_save_migrates_and_validates_scene_anchor_and_collision() {
+        let mut w = World::new(42);
+        let mut old = w.save()[..V10_LEN].to_vec();
+        old[..4].copy_from_slice(&V10);
+        resign(&mut old);
+        assert_eq!(World::load(&old), Ok(w.clone()));
+        old[0] = 0;
+        resign(&mut old);
+        assert_eq!(World::load(&old), Err(SaveError::Version));
+        let mut bad = w.save();
+        bad[V10_LEN - 3] = 1;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Room));
+        let mut bad = w.save();
+        bad[V10_LEN - 4] = 1;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Room));
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        assert!(w.enter_cottage());
+        w.step(0, -100, false);
+        assert_eq!(World::load(&w.save()), Ok(w.clone()));
+        for (x, z, fx, fz) in [
+            (-1, 3000, 0, 1),
+            (3000, 5000, 0, 1),
+            (500, 500, 0, 1),
+            (3000, 3000, 2, 0),
+            (3000, 3000, 0, 2),
+            (3000, 3000, 0, 0),
+        ] {
+            let mut bad = w.save();
+            bad[V10_LEN - 3..V10_LEN + 1].copy_from_slice(&i32::to_le_bytes(x));
+            bad[V10_LEN + 1..V10_LEN + 5].copy_from_slice(&i32::to_le_bytes(z));
+            bad[V10_LEN + 5] = fx;
+            bad[V10_LEN + 6] = fz;
+            resign(&mut bad);
+            assert_eq!(World::load(&bad), Err(SaveError::Room));
+        }
+        let mut bad = w.save();
+        bad[V10_LEN - 4] = 2;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Room));
     }
 }

@@ -2,7 +2,6 @@
 use driftwillow_world::{World, calendar::CivilTime};
 pub const MAX_INPUT: usize = 65_536;
 pub const MAX_STEPS: u32 = 36_000;
-const HEX: &[u8; 16] = b"0123456789abcdef";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReplayError {
@@ -18,24 +17,10 @@ fn number<T: std::str::FromStr>(value: &str) -> Result<T, ReplayError> {
     value.parse().map_err(|_| ReplayError::Command)
 }
 fn decode(value: &str) -> Result<World, ReplayError> {
-    if value.len() > 8192 || !value.len().is_multiple_of(2) || !value.is_ascii() {
-        return Err(ReplayError::Snapshot);
-    }
-    let mut bytes = Vec::with_capacity(value.len() / 2);
-    for chunk in value.as_bytes().as_chunks::<2>().0 {
-        let pair = std::str::from_utf8(chunk).expect("checked ASCII");
-        bytes.push(u8::from_str_radix(pair, 16).map_err(|_| ReplayError::Snapshot)?);
-    }
-    World::load(&bytes).map_err(|_| ReplayError::Snapshot)
+    World::load_hex(value).map_err(|_| ReplayError::Snapshot)
 }
 fn encode(world: &World) -> String {
-    let bytes = world.save();
-    let mut out = String::with_capacity(bytes.len() * 2);
-    for byte in bytes {
-        out.push(char::from(HEX[usize::from(byte >> 4)]));
-        out.push(char::from(HEX[usize::from(byte & 15)]));
-    }
-    out
+    world.save_hex()
 }
 /// Header is `seed N` or `snapshot HEX`. Commands are exact and bounded.
 /// All state comes from the shared engine, with the same save bytes as WASM.

@@ -1,5 +1,6 @@
 //! Original native scene projection and CPU-side static mesh; no platform dependency.
 use driftwillow_world::{Feature, Ground, World};
+pub mod savefile;
 pub const STRIDE: usize = 24;
 pub type Color = [f32; 3];
 #[derive(Default)]

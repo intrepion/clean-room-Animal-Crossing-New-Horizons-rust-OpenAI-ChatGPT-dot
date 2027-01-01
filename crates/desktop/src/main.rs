@@ -1,3 +1,4 @@
+use driftwillow_desktop::savefile::SaveSlot;
 use driftwillow_desktop::{Mesh, Motion, View, actor, terrain};
 use driftwillow_world::{Action, World, calendar::CivilTime};
 use std::{
@@ -402,6 +403,9 @@ async fn render_test() -> Result<()> {
 }
 struct App {
     world: World,
+    save_slot: SaveSlot,
+    dirty: bool,
+    close_armed: bool,
     graphics: Option<Graphics>,
     motion: Motion,
     view: View,
@@ -437,19 +441,42 @@ impl ApplicationHandler for App {
             return;
         }
         match ev {
-            WindowEvent::CloseRequested => event.exit(),
+            WindowEvent::CloseRequested => {
+                if !self.dirty || self.close_armed || self.save_slot.save(&self.world).is_ok() {
+                    event.exit();
+                } else {
+                    self.close_armed = true;
+                    self.paused = true;
+                    self.motion = Motion::default();
+                    g.window.set_title(
+                        "Save failed. F12 exports draft; close again to discard unsaved changes.",
+                    );
+                }
+            }
             WindowEvent::Resized(s) => g.resize(s),
             WindowEvent::Focused(false) => {
                 self.paused = true;
                 self.motion = Motion::default();
                 g.window.set_title("Driftwillow • Paused · Esc resumes");
+                if self.dirty {
+                    match self.save_slot.save(&self.world) {
+                        Ok(()) => self.dirty = false,
+                        Err(e) => g
+                            .window
+                            .set_title(&format!("Save failed: {e}. F12 exports draft.")),
+                    }
+                }
             }
             WindowEvent::KeyboardInput { event: key, .. } => {
                 let PhysicalKey::Code(code) = key.physical_key else {
                     return;
                 };
                 let pressed = key.state == ElementState::Pressed;
-                if self.paused && !(code == KeyCode::Escape && pressed && !key.repeat) {
+                if self.paused
+                    && !(matches!(code, KeyCode::Escape | KeyCode::F5 | KeyCode::F12)
+                        && pressed
+                        && !key.repeat)
+                {
                     return;
                 }
                 match code {
@@ -467,12 +494,34 @@ impl ApplicationHandler for App {
                             "Driftwillow • Exploring"
                         });
                     }
+                    KeyCode::F5 if pressed && !key.repeat => {
+                        match self.save_slot.save(&self.world) {
+                            Ok(()) => {
+                                self.dirty = false;
+                                self.close_armed = false;
+                                g.window.set_title("Driftwillow • Island saved");
+                            }
+                            Err(e) => g
+                                .window
+                                .set_title(&format!("Save failed: {e}. F12 exports draft.")),
+                        }
+                    }
+                    KeyCode::F12 if pressed && !key.repeat => {
+                        match self.save_slot.export_draft(&self.world) {
+                            Ok(path) => g
+                                .window
+                                .set_title(&format!("Draft exported: {}", path.display())),
+                            Err(e) => g.window.set_title(&format!("Draft export failed: {e}")),
+                        }
+                    }
                     KeyCode::KeyC if pressed && !key.repeat => {
                         self.view = self.view.next();
                         g.window.request_redraw();
                     }
                     KeyCode::KeyF if pressed && !key.repeat => {
                         self.world.pickup();
+                        self.dirty = true;
+                        self.close_armed = false;
                         g.rebuild(&self.world);
                         g.window.request_redraw();
                     }
@@ -480,6 +529,8 @@ impl ApplicationHandler for App {
                         if pressed && !key.repeat && self.world.interact() == Action::Tree =>
                     {
                         self.world.shake_tree();
+                        self.dirty = true;
+                        self.close_armed = false;
                         g.rebuild(&self.world);
                         g.window.request_redraw();
                     }
@@ -508,6 +559,8 @@ impl ApplicationHandler for App {
         while self.next <= now && steps < 6 {
             let (dx, dz, run) = self.motion.vector();
             self.world.step(dx, dz, run);
+            self.dirty = true;
+            self.close_armed = false;
             self.next += STEP;
             steps += 1;
         }
@@ -522,18 +575,47 @@ impl ApplicationHandler for App {
         event.set_control_flow(ControlFlow::WaitUntil(self.next));
     }
 }
+fn default_path() -> Result<std::path::PathBuf> {
+    let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
+    let root = if cfg!(target_os = "windows") {
+        std::env::var_os("APPDATA").map(std::path::PathBuf::from)
+    } else if cfg!(target_os = "macos") {
+        home.map(|p| p.join("Library/Application Support"))
+    } else {
+        std::env::var_os("XDG_DATA_HOME")
+            .map(std::path::PathBuf::from)
+            .filter(|p| p.is_absolute())
+            .or_else(|| home.map(|p| p.join(".local/share")))
+    };
+    Ok(root
+        .ok_or("No local data directory; choose --island FILE")?
+        .join("Driftwillow")
+        .join("island.driftwillow"))
+}
 fn main() -> Result<()> {
-    if let Some(arg) = std::env::args().nth(1) {
-        if arg == "--render-test" {
+    let mut args = std::env::args_os().skip(1);
+    let path = match args.next() {
+        None => default_path()?,
+        Some(arg) if arg == "--render-test" && args.next().is_none() => {
             return pollster::block_on(render_test());
         }
-        return Err("Unknown command; use --render-test or no arguments".into());
-    }
-
-    let mut world = World::new(42);
+        Some(arg) if arg == "--island" => {
+            let path = args.next().ok_or("Missing island filename")?;
+            if args.next().is_some() {
+                return Err("Unexpected argument".into());
+            }
+            path.into()
+        }
+        _ => return Err("Use --render-test, --island FILE, or no arguments".into()),
+    };
+    let (save_slot, loaded) = SaveSlot::open(path)?;
+    let mut world = loaded.unwrap_or_else(|| World::new(42));
     world.refresh_day(CivilTime::new(2027, 1, 1, 5, 0).expect("valid preview day"));
     let mut app = App {
         world,
+        save_slot,
+        dirty: false,
+        close_armed: false,
         graphics: None,
         motion: Motion::default(),
         view: View::default(),

@@ -138,6 +138,7 @@ pub enum SaveError {
     Errand,
     Rock,
     Wood,
+    Encoding,
 }
 fn checksum(bytes: &[u8]) -> u32 {
     bytes.iter().fold(2166136261u32, |h, &b| {
@@ -145,6 +146,28 @@ fn checksum(bytes: &[u8]) -> u32 {
     })
 }
 impl World {
+    /// Canonical lowercase portable snapshot, shared by native and browser.
+    pub fn save_hex(&self) -> String {
+        const HEX: &[u8; 16] = b"0123456789abcdef";
+        let bytes = self.save();
+        let mut out = String::with_capacity(bytes.len() * 2);
+        for byte in bytes {
+            out.push(char::from(HEX[usize::from(byte >> 4)]));
+            out.push(char::from(HEX[usize::from(byte & 15)]));
+        }
+        out
+    }
+    pub fn load_hex(value: &str) -> Result<Self, SaveError> {
+        if value.len() > 8192 || !value.len().is_multiple_of(2) || !value.is_ascii() {
+            return Err(SaveError::Encoding);
+        }
+        let mut bytes = Vec::with_capacity(value.len() / 2);
+        for chunk in value.as_bytes().as_chunks::<2>().0 {
+            let text = std::str::from_utf8(chunk).expect("checked ASCII");
+            bytes.push(u8::from_str_radix(text, 16).map_err(|_| SaveError::Encoding)?);
+        }
+        Self::load(&bytes)
+    }
     pub fn save(&self) -> [u8; SAVE_LEN] {
         let mut out = [0; SAVE_LEN];
         out[0..4].copy_from_slice(&HEADER);

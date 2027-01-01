@@ -159,6 +159,7 @@ impl World {
                 break;
             }
         }
+        self.path_mode = false;
         self.rod_equipped = next == 1;
         self.can_equipped = next == 2;
         self.shovel_equipped = next == 3;

@@ -389,3 +389,8 @@ WASM size: 20130 bytes
 
 - The shovel can restore an empty custom garden bed to grass. Growing and blooming flowers are protected until harvested; clearing frees a custom-bed slot without refunding the original flower or altering lifetime discovery totals. Ordinary starter beds remain unchanged.
 - DW32 records removed beds separately from lifetime plantings and validates active bed counts. Genuine DW31 garden snapshots migrate. 144 Rust, 36 Node, and 84 browser checks on each path passed; world 5,939/5,939 lines and 1,298/1,298 branches; WASM 1,258/1,258 and 74/74.
+
+## v0.70.0 — earned landscape permit and persistent packed-earth paths
+
+- Buy a one-time landscape permit for 300 earned island coins. The ledger derives the debit from ownership; insufficient funds and repeat purchase never change currency. P enables a dedicated landscape mode, stowing ordinary tools; Interact lays or erases the facing clear grass tile. Paths are walkable, render in both original views, and prevent digging until erased.
+- DW33 adds permit ownership and a compact 1,024-bit path map. Reload preserves paths and balance but leaves landscape mode off; validates earnings, ownership, and conflicting terrain. Genuine DW32 cleared garden data migrates. 147 Rust, 37 Node, 86 browser checks on each web path passed with world coverage 6,144/6,144 and 1,358/1,358; WASM 1,290/1,290 and 76/76.

@@ -60,6 +60,7 @@ impl World {
             return 0;
         }
         self.rod_equipped = !self.rod_equipped;
+        self.path_mode = false;
         self.can_equipped = false;
         self.shovel_equipped = false;
         self.net_equipped = false;

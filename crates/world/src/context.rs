@@ -26,6 +26,13 @@ impl World {
         }
         let x = (self.x + self.facing.0 * 750).div_euclid(TILE);
         let z = (self.z + self.facing.1 * 750).div_euclid(TILE);
+        if self.path_mode() {
+            return match self.path_preview() {
+                1 => 38,
+                2 => 39,
+                _ => 40,
+            };
+        }
         if self.net_equipped() {
             return match self.insect_kind(x, z) {
                 1 => 30,

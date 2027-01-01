@@ -1,7 +1,8 @@
 //! Fixed-size, versioned local snapshots, independent of platform storage.
 use super::{Feature, SIZE, TILE, World};
 
-const HEADER: [u8; 4] = *b"DW32";
+const HEADER: [u8; 4] = *b"DW33";
+const V32: [u8; 4] = *b"DW32";
 const V31: [u8; 4] = *b"DW31";
 const V30: [u8; 4] = *b"DW30";
 const V29: [u8; 4] = *b"DW29";
@@ -64,7 +65,8 @@ pub const V28_LEN: usize = V27_LEN + 1;
 pub const V29_LEN: usize = V28_LEN + 4 + super::orchard::MAX_ORCHARD_TREES * 2;
 pub const V30_LEN: usize = V29_LEN + 1;
 pub const V31_LEN: usize = V30_LEN + 4 + super::garden::MAX_CUSTOM_BEDS * 2;
-pub const SAVE_LEN: usize = V31_LEN + 4;
+pub const V32_LEN: usize = V31_LEN + 4;
+pub const SAVE_LEN: usize = V32_LEN + 1 + BIT_BYTES;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {
     Length,
@@ -88,6 +90,7 @@ pub enum SaveError {
     Fossil,
     Insect,
     Orchard,
+    Path,
 }
 fn checksum(bytes: &[u8]) -> u32 {
     bytes.iter().fold(2166136261u32, |h, &b| {
@@ -206,6 +209,12 @@ impl World {
             }
         }
         out[V31_LEN - 4..V31_LEN].copy_from_slice(&self.beds_removed.to_le_bytes());
+        out[V32_LEN - 4] = u8::from(self.path_permit);
+        for (i, path) in self.paths.iter().enumerate() {
+            if *path {
+                out[V32_LEN - 3 + i / 8] |= 1 << (i % 8);
+            }
+        }
         let hash = checksum(&out[..SAVE_LEN - 4]);
         out[SAVE_LEN - 4..].copy_from_slice(&hash.to_le_bytes());
         out
@@ -213,6 +222,7 @@ impl World {
     pub fn load(bytes: &[u8]) -> Result<Self, SaveError> {
         let len = bytes.len();
         if len != SAVE_LEN
+            && len != V32_LEN
             && len != V31_LEN
             && len != V30_LEN
             && len != V29_LEN
@@ -263,6 +273,7 @@ impl World {
             || (len == V15_LEN && bytes[..4] != V15)
             || (len == V16_LEN && bytes[..4] != V16)
             || (len == V17_LEN && bytes[..4] != V17)
+            || (len == V32_LEN && bytes[..4] != V32)
             || (len == V31_LEN && bytes[..4] != V31)
             || (len == V30_LEN && bytes[..4] != V30)
             || (len == V29_LEN && bytes[..4] != V29)
@@ -451,7 +462,7 @@ impl World {
                 return Err(SaveError::Orchard);
             }
         }
-        if len == SAVE_LEN {
+        if len >= V32_LEN {
             w.beds_removed = at(V31_LEN - 4);
         }
         if len >= V31_LEN {
@@ -781,6 +792,24 @@ impl World {
                     super::garden::Plot::decode(bytes[V12_LEN - 4 + i]).ok_or(SaveError::Garden)?;
                 if *plot != super::garden::Plot::Empty && w.daily_key == 0 {
                     return Err(SaveError::Garden);
+                }
+            }
+        }
+        if len == SAVE_LEN {
+            w.path_permit = match bytes[V32_LEN - 4] {
+                0 => false,
+                1 => true,
+                _ => return Err(SaveError::Path),
+            };
+            if w.path_permit && w.gross_earnings() < super::paths::PATH_PERMIT_COST {
+                return Err(SaveError::Path);
+            }
+            for i in 0..w.paths.len() {
+                if bytes[V32_LEN - 3 + i / 8] & (1 << (i % 8)) != 0 {
+                    if !w.path_permit || !w.pathable_tile(i as i32 % SIZE, i as i32 / SIZE) {
+                        return Err(SaveError::Path);
+                    }
+                    w.paths[i] = true;
                 }
             }
         }
@@ -1907,5 +1936,36 @@ mod tests {
         bad[V31_LEN - 4] = 1;
         resign(&mut bad);
         assert_eq!(World::load(&bad), Err(SaveError::Garden));
+    }
+    #[test]
+    fn landscape_permit_snapshot_rejects_unpaid_or_invalid_paths() {
+        let w = World::new(42);
+        let mut old = w.save()[..V32_LEN].to_vec();
+        old[..4].copy_from_slice(&V32);
+        resign(&mut old);
+        assert_eq!(World::load(&old), Ok(w.clone()));
+        old[0] = 0;
+        resign(&mut old);
+        assert_eq!(World::load(&old), Err(SaveError::Version));
+        let mut bad = w.save();
+        bad[V32_LEN - 4] = 2;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Path));
+        bad = w.save();
+        bad[V32_LEN - 4] = 1;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Path));
+        bad = w.save();
+        bad[V32_LEN - 3] = 1;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Path));
+        let mut w = World::new(42);
+        w.shells_gathered = 8;
+        w.sold_shells = 8;
+        w.path_permit = true;
+        bad = w.save();
+        bad[V32_LEN - 3] = 1;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Path));
     }
 }

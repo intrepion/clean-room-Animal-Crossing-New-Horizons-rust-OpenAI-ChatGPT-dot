@@ -14,6 +14,7 @@ pub mod fruit;
 pub mod garden;
 pub mod insects;
 pub mod orchard;
+pub mod paths;
 pub mod pockets;
 pub mod resident;
 pub mod room;
@@ -116,6 +117,9 @@ pub struct World {
     custom_garden: [u8; (SIZE * SIZE) as usize],
     flowers_planted: u32,
     beds_removed: u32,
+    path_permit: bool,
+    path_mode: bool,
+    paths: [bool; (SIZE * SIZE) as usize],
     flowers_gathered: u32,
     tree_twigs_gathered: u32,
     fruit_gathered: u32,
@@ -178,6 +182,9 @@ impl World {
             custom_garden: [0; (SIZE * SIZE) as usize],
             flowers_planted: 0,
             beds_removed: 0,
+            path_permit: false,
+            path_mode: false,
+            paths: [false; (SIZE * SIZE) as usize],
             flowers_gathered: 0,
             tree_twigs_gathered: 0,
             fruit_gathered: 0,

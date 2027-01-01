@@ -233,3 +233,18 @@ export async function atCustomFlowerHole(){
  walkTo(w,16,16,false);w.step(0,-100,0);w.toggle_shovel();if(w.dig_action()!==1)throw Error('garden hole');w.toggle_shovel();
  if(w.flower_plant_preview()!==1)throw Error('invalid custom garden target');return encodeSnapshot(w);
 }
+
+export async function atLandscapeCounter(){
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ if(!restoreSnapshot(w,await atCounterWithGoods(true))||w.sell_moonstripe()!==1||w.sell_shell()!==1)throw Error('first landscape funds');
+ w.clock_set(2027,1,1,12,0);walkTo(w,16,29,false);w.step(0,100,0);w.toggle_rod();if(w.fish_action()!==2)throw Error('second cast');
+ for(let i=0;i<300&&w.fishing_status()!==2;i++)w.step(0,0,0);
+ if(w.fish_action()!==4)throw Error('second catch');w.toggle_rod();walkTo(w,13,14,false);w.step(0,-100,0);
+ if(w.sell_fish()!==1||Number(w.balance())!==340)throw Error('landscape funds');
+ return encodeSnapshot(w);
+}
+export async function atLandscapeSite(){
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ if(!restoreSnapshot(w,await atLandscapeCounter())||w.buy_path_permit()!==1)throw Error('permit');
+ walkTo(w,16,16,false);w.step(0,-100,0);return encodeSnapshot(w);
+}

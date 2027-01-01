@@ -10,6 +10,7 @@ impl World {
             return 0;
         }
         self.shovel_equipped = !self.shovel_equipped;
+        self.path_mode = false;
         self.rod_equipped = false;
         self.can_equipped = false;
         self.net_equipped = false;
@@ -22,7 +23,10 @@ impl World {
     }
     pub(super) fn diggable_tile(&self, x: i32, z: i32) -> bool {
         let c = self.cell(x, z);
-        c.ground == Ground::Grass && c.feature == Feature::Empty && (x, z) != (13, 14)
+        c.ground == Ground::Grass
+            && c.feature == Feature::Empty
+            && (x, z) != (13, 14)
+            && !self.path_at(x, z)
     }
     pub(super) fn dig_index(&self) -> Option<usize> {
         let x = (self.x + self.facing.0 * 750).div_euclid(TILE);

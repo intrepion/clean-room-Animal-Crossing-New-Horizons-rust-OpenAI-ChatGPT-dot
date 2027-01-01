@@ -134,6 +134,7 @@ impl World {
             || self.can_equipped()
             || self.shovel_equipped()
             || self.net_equipped()
+            || self.path_mode()
             || self.interact() != Action::House
         {
             return false;
@@ -189,6 +190,9 @@ mod tests {
         w.shovel_equipped = true;
         assert!(!w.enter_cottage());
         w.shovel_equipped = false;
+        w.path_mode = true;
+        assert!(!w.enter_cottage());
+        w.path_mode = false;
         w.net_equipped = true;
         assert!(!w.enter_cottage());
         w.net_equipped = false;

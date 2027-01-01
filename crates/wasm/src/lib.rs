@@ -519,6 +519,30 @@ pub extern "C" fn fish_caught() -> u32 {
     WORLD.with(|w| w.borrow().fish_caught())
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn path_permit() -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().path_permit()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn buy_path_permit() -> u32 {
+    WORLD.with(|w| w.borrow_mut().buy_path_permit())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn path_mode() -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().path_mode()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn toggle_path_mode() -> u32 {
+    WORLD.with(|w| w.borrow_mut().toggle_path_mode())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn path_at(x: i32, z: i32) -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().path_at(x, z)))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn path_action() -> u32 {
+    WORLD.with(|w| w.borrow_mut().path_action())
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn collection_mask() -> u32 {
     WORLD.with(|w| w.borrow().collection_mask())
 }
@@ -587,6 +611,7 @@ use driftwillow_world::save::{
     OLD_LEN, SAVE_LEN, V3_LEN, V4_LEN, V5_LEN, V6_LEN, V7_LEN, V8_LEN, V9_LEN, V10_LEN, V11_LEN,
     V12_LEN, V13_LEN, V14_LEN, V15_LEN, V16_LEN, V17_LEN, V18_LEN, V19_LEN, V20_LEN, V21_LEN,
     V22_LEN, V23_LEN, V24_LEN, V25_LEN, V26_LEN, V27_LEN, V28_LEN, V29_LEN, V30_LEN, V31_LEN,
+    V32_LEN,
 };
 thread_local! { static SNAPSHOT: RefCell<[u8; SAVE_LEN]> = const { RefCell::new([0; SAVE_LEN]) }; static SNAPSHOT_LEN: std::cell::Cell<usize> = const { std::cell::Cell::new(SAVE_LEN) }; }
 #[unsafe(no_mangle)]
@@ -611,6 +636,7 @@ pub extern "C" fn save_byte(index: u32) -> i32 {
 pub extern "C" fn restore_prepare(len: u32) -> u32 {
     let n = len as usize;
     if n != SAVE_LEN
+        && n != V32_LEN
         && n != V31_LEN
         && n != V30_LEN
         && n != V29_LEN
@@ -842,6 +868,7 @@ mod tests {
         assert_eq!(restore_prepare(V29_LEN as u32), 1);
         assert_eq!(restore_prepare(V30_LEN as u32), 1);
         assert_eq!(restore_prepare(V31_LEN as u32), 1);
+        assert_eq!(restore_prepare(V32_LEN as u32), 1);
         assert_eq!(moonstripe_count(), 0);
         assert_eq!(moonstripe_caught(), 0);
         assert_eq!(sell_moonstripe(), 3);
@@ -850,6 +877,12 @@ mod tests {
         assert_eq!(sale_quote(0), 0);
         assert_eq!(sell_bundle(0), 3);
         assert_eq!(collection_mask(), 0);
+        assert_eq!(path_permit(), 0);
+        assert_eq!(buy_path_permit(), 4);
+        assert_eq!(path_mode(), 0);
+        assert_eq!(toggle_path_mode(), 0);
+        assert_eq!(path_at(0, 0), 0);
+        assert_eq!(path_action(), 0);
         assert_eq!(donate_fish(4), 3);
         assert_eq!(fish_count(), 0);
     }

@@ -49,14 +49,14 @@ export function buildIslandMesh(world,season){
   const m=new Mesh(),foliage=seasonalTree(season);
   for(let z=-5;z<37;z++)for(let x=-5;x<37;x++){
     const code=world.cell(x,z),ground=code%8,feature=Math.floor(code/8);
-    const groundY=ground?.01:-.10,color=ground?groundColor(ground,x,z,season):'#79bac5';
+    const isPath=!!world.path_at(x,z),groundY=ground?.01:-.10,color=isPath?'#c6a477':ground?groundColor(ground,x,z,season):'#79bac5';
     m.quad([x,groundY,z],[x+1,groundY,z],[x+1,groundY,z+1],[x,groundY,z+1],color);
     if(!ground)continue;
     const px=x+.5,pz=z+.5;
     if(world.hole_at(x,z)){m.shadow(px,pz,.86,.77,'#98704e');m.ellipsoid(px,.03,pz,.55,.025,.48,'#554638',3,8);continue;}
     if(world.buried_at(x,z)){
       for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]])m.triangle([px-dz*.06,.026,pz+dx*.06],[px+dx*.24,.026,pz+dz*.24],[px+dz*.06,.026,pz-dx*.06],'#896e4e');
-    }else if(!feature&&ground!==1&&tileHash(x,z)%9===0){
+    }else if(!isPath&&!feature&&ground!==1&&tileHash(x,z)%9===0){
       const dx=((tileHash(z,x)%5)-2)*.10;
       for(const k of [-1,0,1])m.triangle([px+dx+k*.05,.025,pz],[px+dx+k*.05+.038,.025,pz],[px+dx+k*.075,.12+Math.abs(k)*.025,pz-.03],foliage.blade);
     }

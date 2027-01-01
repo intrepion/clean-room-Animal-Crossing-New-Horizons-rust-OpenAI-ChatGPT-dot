@@ -25,7 +25,7 @@ impl World {
             | (u32::from(self.insect_donated) << 3)
             | (u32::from(self.moth_donated) << 4)
     }
-    pub fn balance(&self) -> u64 {
+    pub(super) fn gross_earnings(&self) -> u64 {
         u64::from(self.sold_shells) * SHELL_VALUE
             + u64::from(self.sold_fish) * FISH_VALUE
             + u64::from(self.sold_moonstripe) * MOONSTRIPE_VALUE
@@ -34,6 +34,13 @@ impl World {
             + u64::from(self.fossils_sold) * FOSSIL_VALUE
             + u64::from(self.insects_sold) * INSECT_VALUE
             + u64::from(self.moths_sold) * MOTH_VALUE
+    }
+    pub fn balance(&self) -> u64 {
+        self.gross_earnings().saturating_sub(if self.path_permit {
+            super::paths::PATH_PERMIT_COST
+        } else {
+            0
+        })
     }
     fn sale_counts(&self) -> [u16; 8] {
         [

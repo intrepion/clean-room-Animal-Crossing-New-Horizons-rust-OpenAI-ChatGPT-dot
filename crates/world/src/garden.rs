@@ -115,6 +115,7 @@ impl World {
             return 0;
         }
         self.can_equipped = !self.can_equipped;
+        self.path_mode = false;
         self.rod_equipped = false;
         self.shovel_equipped = false;
         self.net_equipped = false;

@@ -10,6 +10,7 @@ impl World {
             return 0;
         }
         self.net_equipped = !self.net_equipped;
+        self.path_mode = false;
         self.net_aiming = false;
         self.rod_equipped = false;
         self.can_equipped = false;

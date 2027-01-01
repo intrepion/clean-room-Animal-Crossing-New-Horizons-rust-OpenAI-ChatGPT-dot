@@ -122,3 +122,11 @@ export async function atFullWorkbench(){
  if(!restoreSnapshot(w,hex)||w.shells()!==190||w.twigs()!==6||w.rod_preview()!==5)throw Error('full workbench fixture');
  return hex;
 }
+
+export async function atCanGarden(){
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ if(!restoreSnapshot(w,await atWorkbenchWithTwigs())||w.craft_can()!==1)throw Error('watering can fixture');
+ w.clock_set(2027,6,4,12,0);w.refresh_day();
+ for(const x of [14,15]){walkTo(w,x,16);w.step(0,100,0);if(w.tend_garden()!==1)throw Error('plant fixture');}
+ return encodeSnapshot(w);
+}

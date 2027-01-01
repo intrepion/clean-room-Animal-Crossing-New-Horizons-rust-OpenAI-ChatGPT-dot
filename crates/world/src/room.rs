@@ -122,7 +122,11 @@ impl World {
     }
     /// Enter from the actual cottage counter, never remotely or with an equipped rod.
     pub fn enter_cottage(&mut self) -> bool {
-        if self.room.is_some() || self.equipped() || self.interact() != Action::House {
+        if self.room.is_some()
+            || self.equipped()
+            || self.can_equipped()
+            || self.interact() != Action::House
+        {
             return false;
         }
         self.room = Some(Room::new());

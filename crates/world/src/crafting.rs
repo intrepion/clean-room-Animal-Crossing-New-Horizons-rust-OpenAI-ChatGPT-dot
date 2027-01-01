@@ -1,6 +1,7 @@
 //! One original craftable starter tool and a bounded recipe transaction.
 use super::World;
 pub const ROD_COST: u16 = 5;
+pub const CAN_COST: u16 = 3;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Craft {
     Built,
@@ -36,6 +37,32 @@ impl World {
             debug_assert!(built);
         }
         status
+    }
+    fn can_plan(&self) -> Result<super::pockets::Pockets, Craft> {
+        if self.pockets.has_can() {
+            return Err(Craft::AlreadyOwned);
+        }
+        if self.interact() != super::Action::House {
+            return Err(Craft::NotAtWorkbench);
+        }
+        if self.pockets.twigs() < CAN_COST {
+            return Err(Craft::MissingMaterials);
+        }
+        self.pockets
+            .tool_proposal(super::pockets::Item::WateringCan, CAN_COST)
+            .ok_or(Craft::PocketsFull)
+    }
+    pub fn can_preview(&self) -> Craft {
+        self.can_plan().err().unwrap_or(Craft::Built)
+    }
+    pub fn craft_can(&mut self) -> Craft {
+        match self.can_plan() {
+            Ok(proposed) => {
+                self.pockets = proposed;
+                Craft::Built
+            }
+            Err(status) => status,
+        }
     }
 }
 #[cfg(test)]
@@ -80,5 +107,26 @@ mod tests {
         assert_eq!(w.rod_preview(), Craft::PocketsFull);
         assert_eq!(w.craft_rod(), Craft::PocketsFull);
         assert_eq!(w, before);
+    }
+
+    #[test]
+    fn can_recipe_requires_location_materials_and_destination_slot() {
+        let mut w = World::new(42);
+        assert_eq!(w.craft_can(), Craft::NotAtWorkbench);
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        assert_eq!(w.can_preview(), Craft::MissingMaterials);
+        w.pockets.insert_shells(190);
+        w.pockets.insert(crate::pockets::Item::Twig, 4);
+        assert_eq!(w.craft_can(), Craft::PocketsFull);
+        assert_eq!(w.pockets.twigs(), 4);
+        for _ in 0..10 {
+            w.pockets.remove_shell();
+        }
+        assert_eq!(w.can_preview(), Craft::Built);
+        assert_eq!(w.craft_can(), Craft::Built);
+        assert_eq!(w.pockets.twigs(), 1);
+        assert_eq!(w.craft_can(), Craft::AlreadyOwned);
     }
 }

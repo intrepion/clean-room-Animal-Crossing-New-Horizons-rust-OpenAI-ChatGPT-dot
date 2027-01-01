@@ -1,5 +1,5 @@
 import {readFile} from 'node:fs/promises';
-import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod,atCounterWithGoods,atAlder,atAlderWithShell,besideBed,atGarden,atBloom,atTree,atFullWorkbench} from './fixtures.mjs';
+import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod,atCounterWithGoods,atAlder,atAlderWithShell,besideBed,atGarden,atBloom,atTree,atFullWorkbench,atCanGarden} from './fixtures.mjs';
 import {test,expect} from '@playwright/test';
 const path=process.env.PAGES==='1'?'/clean-room-Animal-Crossing-New-Horizons-rust-OpenAI-ChatGPT-dot/':'/';
 test('world loads and renders; keyboard movement and interaction work',async({page})=>{
@@ -35,7 +35,7 @@ test('local save survives reload, and a corrupt save is preserved',async({page})
  await expect(page.locator('#message')).toHaveText('Island saved on this device.');
  const key='driftwillow:island:v1';
  const saved=await page.evaluate(k=>localStorage.getItem(k),key);
- expect(saved).toMatch(/^[0-9a-f]{978}$/);
+ expect(saved).toMatch(/^[0-9a-f]{980}$/);
  await page.reload();await expect(page.locator('#message')).toHaveText('Welcome back to your island.');
  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe(saved);
  await page.evaluate(k=>localStorage.setItem(k,'damaged'),key);
@@ -43,7 +43,7 @@ test('local save survives reload, and a corrupt save is preserved',async({page})
  await page.keyboard.down('d');await page.waitForTimeout(1100);await page.keyboard.up('d');
  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe('damaged');
  await page.getByRole('button',{name:'Replace damaged save'}).click();
- expect(await page.evaluate(k=>localStorage.getItem(k),key)).toMatch(/^[0-9a-f]{978}$/);
+ expect(await page.evaluate(k=>localStorage.getItem(k),key)).toMatch(/^[0-9a-f]{980}$/);
 });
 test('service worker caches the exact app and reloads offline with saved state',async({page,context})=>{
  await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
@@ -294,7 +294,7 @@ test('portable backup downloads, validates malformed input, and requires explici
  const dialog=page.getByRole('dialog',{name:'Island backup'});await expect(dialog).toBeVisible();
  const downloaded=page.waitForEvent('download');await page.getByRole('button',{name:'Download island'}).click();const file=await downloaded;
  const raw=await readFile(await file.path());
- expect(file.suggestedFilename()).toBe('driftwillow-island.driftwillow');expect(raw.toString().trim()).toMatch(/^[0-9a-f]{978}$/);
+ expect(file.suggestedFilename()).toBe('driftwillow-island.driftwillow');expect(raw.toString().trim()).toMatch(/^[0-9a-f]{980}$/);
  await page.locator('#backup-input').setInputFiles({name:'bad.driftwillow',mimeType:'text/plain',buffer:Buffer.from('damaged')});
  await expect(page.locator('#backup-status')).toContainText('Invalid backup');await expect(page.getByRole('button',{name:'Replace current island'})).toBeDisabled();
  await page.getByRole('button',{name:'Close backup'}).click();
@@ -503,4 +503,24 @@ test('workbench previews capacity and craft never consumes materials when pocket
  await expect(page.locator('#recipe-status')).toContainText('ready');
  await page.getByRole('button',{name:/Craft twig rod/}).click();await expect(page.locator('#twigs')).toHaveText('1');
  await page.reload();await expect(page.locator('#twigs')).toHaveText('1');await expect(page.locator('#rod')).toBeVisible();
+});
+
+test('craft a watering can, preserve ownership, and water adjacent seedlings with one action',async({page})=>{
+ const save=await atCanGarden();
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.setFixedTime(new Date(2027,5,4,12,0));
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('t');await expect(page.getByRole('button',{name:'Stow watering can'})).toBeVisible();
+ await page.keyboard.press('e');await expect(page.locator('#message')).toHaveText('Watered 2 garden beds.');
+ await page.keyboard.press('e');await expect(page.locator('#message')).toContainText('unwatered sprouts');
+ await page.reload();await expect(page.getByRole('button',{name:'Equip watering can'})).toBeVisible();
+ await expect(page.locator('#twigs')).toHaveText('2');await page.keyboard.press('i');await expect(page.getByLabel('Slot 2: 1 watering can')).toBeVisible();
+});
+test('workbench crafts watering can with explicit three-twig receipt',async({page})=>{
+ const save=await atWorkbenchWithTwigs();
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('e');await expect(page.locator('#can-recipe-status')).toContainText('ready');
+ await page.getByRole('button',{name:/Craft watering can/}).click();await expect(page.locator('#twigs')).toHaveText('2');await expect(page.locator('#message')).toContainText('watering can is ready');
+ await page.getByRole('button',{name:/Craft watering can/}).click();await expect(page.locator('#twigs')).toHaveText('2');
 });

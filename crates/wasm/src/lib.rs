@@ -160,25 +160,46 @@ pub extern "C" fn pocket_kind(index: u32) -> u32 {
             .map_or(0, |(item, _)| item as u32)
     })
 }
-#[unsafe(no_mangle)]
-pub extern "C" fn rod_preview() -> u32 {
-    WORLD.with(|w| match w.borrow().rod_preview() {
+fn craft_code(result: Craft) -> u32 {
+    match result {
         Craft::Built => 1,
         Craft::AlreadyOwned => 2,
         Craft::MissingMaterials => 3,
         Craft::NotAtWorkbench => 4,
         Craft::PocketsFull => 5,
-    })
+    }
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn can_preview() -> u32 {
+    WORLD.with(|w| craft_code(w.borrow().can_preview()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn craft_can() -> u32 {
+    WORLD.with(|w| craft_code(w.borrow_mut().craft_can()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn has_can() -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().has_can()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn can_equipped() -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().can_equipped()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn toggle_can() -> u32 {
+    WORLD.with(|w| w.borrow_mut().toggle_can())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn water_zone() -> u32 {
+    WORLD.with(|w| w.borrow_mut().water_zone())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn rod_preview() -> u32 {
+    WORLD.with(|w| craft_code(w.borrow().rod_preview()))
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn craft_rod() -> u32 {
-    WORLD.with(|w| match w.borrow_mut().craft_rod() {
-        Craft::Built => 1,
-        Craft::AlreadyOwned => 2,
-        Craft::MissingMaterials => 3,
-        Craft::NotAtWorkbench => 4,
-        Craft::PocketsFull => 5,
-    })
+    WORLD.with(|w| craft_code(w.borrow_mut().craft_rod()))
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn has_rod() -> u32 {
@@ -302,7 +323,7 @@ pub extern "C" fn gift_alder_shell() -> u32 {
 // Copy through indexed bytes, avoiding unchecked host pointers or variable lengths.
 use driftwillow_world::save::{
     OLD_LEN, SAVE_LEN, V3_LEN, V4_LEN, V5_LEN, V6_LEN, V7_LEN, V8_LEN, V9_LEN, V10_LEN, V11_LEN,
-    V12_LEN, V13_LEN, V14_LEN,
+    V12_LEN, V13_LEN, V14_LEN, V15_LEN,
 };
 thread_local! { static SNAPSHOT: RefCell<[u8; SAVE_LEN]> = const { RefCell::new([0; SAVE_LEN]) }; static SNAPSHOT_LEN: std::cell::Cell<usize> = const { std::cell::Cell::new(SAVE_LEN) }; }
 #[unsafe(no_mangle)]
@@ -327,6 +348,7 @@ pub extern "C" fn save_byte(index: u32) -> i32 {
 pub extern "C" fn restore_prepare(len: u32) -> u32 {
     let n = len as usize;
     if n != SAVE_LEN
+        && n != V15_LEN
         && n != V14_LEN
         && n != V13_LEN
         && n != V12_LEN
@@ -523,6 +545,7 @@ mod tests {
         assert_eq!(restore_prepare(V12_LEN as u32), 1);
         assert_eq!(restore_prepare(V13_LEN as u32), 1);
         assert_eq!(restore_prepare(V14_LEN as u32), 1);
+        assert_eq!(restore_prepare(V15_LEN as u32), 1);
         assert_eq!(moonstripe_count(), 0);
         assert_eq!(moonstripe_caught(), 0);
         assert_eq!(sell_moonstripe(), 3);
@@ -773,5 +796,26 @@ mod tests {
         assert_eq!(craft_rod(), 5);
         assert_eq!(twigs(), 6);
         assert_eq!(has_rod(), 0);
+    }
+
+    #[test]
+    fn watering_can_bridge() {
+        reset(42);
+        assert_eq!(has_can(), 0);
+        assert_eq!(can_equipped(), 0);
+        assert_eq!(can_preview(), 4);
+        WORLD.with(|w| {
+            let mut w = w.borrow_mut();
+            w.x = 13500;
+            w.z = 14250;
+            w.facing = (0, -1);
+            w.pockets.insert(driftwillow_world::pockets::Item::Twig, 3);
+        });
+        assert_eq!(can_preview(), 1);
+        assert_eq!(craft_can(), 1);
+        assert_eq!(has_can(), 1);
+        assert_eq!(toggle_can(), 1);
+        assert_eq!(can_equipped(), 1);
+        assert_eq!(water_zone(), 0);
     }
 }

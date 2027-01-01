@@ -18,7 +18,7 @@ impl World {
     /// 0=not facing tree, 1=branch dropped, 2=branch waiting, 3=already gathered,
     /// 4=tool equipped or island day not initialized.
     pub fn shake_tree(&mut self) -> u32 {
-        if self.equipped() || self.daily_key == 0 {
+        if self.equipped() || self.can_equipped() || self.daily_key == 0 {
             return 4;
         }
         let Some(i) = self.tree_target() else {
@@ -92,6 +92,9 @@ mod tests {
         w.rod_equipped = true;
         assert_eq!(w.shake_tree(), 4);
         w.rod_equipped = false;
+        w.can_equipped = true;
+        assert_eq!(w.shake_tree(), 4);
+        w.can_equipped = false;
         w.x = 16500;
         w.z = 16500;
         w.facing = (0, 1);

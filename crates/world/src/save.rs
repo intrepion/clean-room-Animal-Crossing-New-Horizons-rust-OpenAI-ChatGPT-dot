@@ -1,7 +1,8 @@
 //! Fixed-size, versioned local snapshots, independent of platform storage.
 use super::{Feature, SIZE, TILE, World};
 
-const HEADER: [u8; 4] = *b"DW15";
+const HEADER: [u8; 4] = *b"DW16";
+const V15: [u8; 4] = *b"DW15";
 const V14: [u8; 4] = *b"DW14";
 const V13: [u8; 4] = *b"DW13";
 const V12: [u8; 4] = *b"DW12";
@@ -30,7 +31,8 @@ pub const V11_LEN: usize = V10_LEN + 11;
 pub const V12_LEN: usize = V11_LEN + 1;
 pub const V13_LEN: usize = V12_LEN + 4;
 pub const V14_LEN: usize = V13_LEN + 8;
-pub const SAVE_LEN: usize = V14_LEN + 4 + BIT_BYTES * 2;
+pub const V15_LEN: usize = V14_LEN + 4 + BIT_BYTES * 2;
+pub const SAVE_LEN: usize = V15_LEN + 1;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {
     Length,
@@ -103,6 +105,7 @@ impl World {
         for (i, state) in self.tree_drops.iter().enumerate() {
             out[V14_LEN + i / 4] |= *state << ((i % 4) * 2);
         }
+        out[V15_LEN - 4] = u8::from(self.has_can());
         let hash = checksum(&out[..SAVE_LEN - 4]);
         out[SAVE_LEN - 4..].copy_from_slice(&hash.to_le_bytes());
         out
@@ -110,6 +113,7 @@ impl World {
     pub fn load(bytes: &[u8]) -> Result<Self, SaveError> {
         let len = bytes.len();
         if len != SAVE_LEN
+            && len != V15_LEN
             && len != V14_LEN
             && len != V13_LEN
             && len != V12_LEN
@@ -140,6 +144,7 @@ impl World {
             || (len == V12_LEN && bytes[..4] != V12)
             || (len == V13_LEN && bytes[..4] != V13)
             || (len == V14_LEN && bytes[..4] != V14)
+            || (len == V15_LEN && bytes[..4] != V15)
             || (len == SAVE_LEN && bytes[..4] != HEADER)
         {
             return Err(SaveError::Version);
@@ -259,7 +264,7 @@ impl World {
                 w.harvested[i] = true;
             }
         }
-        if len == SAVE_LEN {
+        if len >= V15_LEN {
             w.tree_twigs_gathered = at(V14_LEN - 4);
             let mut collected = 0u32;
             for i in 0..w.tree_drops.len() {
@@ -290,6 +295,20 @@ impl World {
         if rod {
             twigs = twigs
                 .checked_sub(super::crafting::ROD_COST)
+                .ok_or(SaveError::Tool)?;
+        }
+        let can = if len == SAVE_LEN {
+            match bytes[V15_LEN - 4] {
+                0 => false,
+                1 => true,
+                _ => return Err(SaveError::Tool),
+            }
+        } else {
+            false
+        };
+        if can {
+            twigs = twigs
+                .checked_sub(super::crafting::CAN_COST)
                 .ok_or(SaveError::Tool)?;
         }
         if len < V7_LEN {
@@ -323,7 +342,7 @@ impl World {
         )
         .map_err(|_| SaveError::Trade)?;
         w.pockets = super::pockets::Pockets::from_validated_harvest(
-            shells, twigs, rod, fish, moonstripe, flowers,
+            shells, twigs, rod, can, fish, moonstripe, flowers,
         )
         .ok_or(SaveError::Fish)?;
         if len >= V12_LEN {
@@ -848,5 +867,37 @@ mod tests {
         b[V14_LEN - 4..V14_LEN].copy_from_slice(&u32::MAX.to_le_bytes());
         resign(&mut b);
         assert_eq!(World::load(&b), Err(SaveError::Tree));
+    }
+
+    #[test]
+    fn watering_tool_migration_and_consumed_material_validation() {
+        let mut w = World::new(42);
+        let mut old = w.save()[..V15_LEN].to_vec();
+        old[..4].copy_from_slice(&V15);
+        resign(&mut old);
+        assert_eq!(World::load(&old), Ok(w.clone()));
+        old[0] = 0;
+        resign(&mut old);
+        assert_eq!(World::load(&old), Err(SaveError::Version));
+        let mut bad = w.save();
+        bad[V15_LEN - 4] = 2;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Tool));
+        bad = w.save();
+        bad[V15_LEN - 4] = 1;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Tool));
+        for (x, z) in [(14, 16), (18, 16), (16, 14)] {
+            w.x = x * TILE + 500;
+            w.z = z * TILE + 500;
+            w.pickup();
+        }
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        assert_eq!(w.craft_can(), crate::crafting::Craft::Built);
+        assert_eq!(World::load(&w.save()), Ok(w.clone()));
+        w.toggle_can();
+        assert!(!World::load(&w.save()).unwrap().can_equipped());
     }
 }

@@ -223,3 +223,9 @@ WASM size: 20130 bytes
 
 - The workbench now previews missing materials, available capacity, and existing ownership. Crafting a rod requires a valid final pocket arrangement: spending five twigs may leave a partly filled twig stack, so the new tool cannot exceed the 20 slots. A rejected recipe does not consume any materials.
 - 76 Rust, 17 Node, and 38 browser checks per root/Pages passed with both Rust components at 100% line and branch coverage (world 2,459/2,459 and 544/544; WASM 755/755 and 38/38). A validated full-pocket browser fixture rejects crafting with six twigs and 190 shells, then accepts after ten shells are sold, retains one twig, and restores the rod after reload.
+
+## v0.38.0 — craftable watering can and area watering (38/1024)
+
+- The second tool uses three twigs, occupies one pocket slot, and is owned persistently. Its workbench preview is atomic, and equipping it stows the rod and cancels any cast. Press T or tap Equip watering can, then use interact on a garden bed to water it and its orthogonally adjacent seedlings; an already-watered or empty bed cannot produce extra progress.
+- DW16 adds one validated ownership flag and deducts its recipe cost on restore; earlier snapshots have no can. Original held-tool art, separate recipe, and scrollable notes keep the full workbench accessible on smaller screens.
+- 81 Rust, 17 Node, and 40 browser checks per root/Pages passed, both Rust components 100% line and branch coverage. Browser proves actual crafting, two-bed watering, preserved ownership, and repeat rejection.

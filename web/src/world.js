@@ -152,14 +152,14 @@ export async function start(root) {
     let used=0;
     for(let i=0;i<world.pocket_slots();i++){
       const count=world.pocket_stack(i),kind=world.pocket_kind(i),slot=document.createElement('li');
-      const label=kind===6?'dawnbell':kind===5?'moonstripe':kind===4?'silverfin':kind===3?'twig rod':kind===2?'twig':'shell';
+      const label=kind===7?'watering can':kind===6?'dawnbell':kind===5?'moonstripe':kind===4?'silverfin':kind===3?'twig rod':kind===2?'twig':'shell';
       slot.className='pocket-slot';
-      slot.textContent=count?(kind===6?'✿ ':kind===5?'☾ ':kind===4?'≋ ':kind===3?'⌇ ':kind===2?'⌁ ':'◒ ')+count:'·';
+      slot.textContent=count?(kind===7?'♧ ':kind===6?'✿ ':kind===5?'☾ ':kind===4?'≋ ':kind===3?'⌇ ':kind===2?'⌁ ':'◒ ')+count:'·';
       slot.setAttribute('aria-label',count?('Slot '+(i+1)+': '+count+(' '+label+(count===1?'':'s'))):'Slot '+(i+1)+': empty');
       if(count){slot.classList.add('occupied');used++;}
       pocketsGrid.append(slot);
     }
-    root.querySelector('#pocket-total').textContent=used+' / '+world.pocket_slots()+' slots · '+world.shells()+(world.shells()===1?' shell':' shells')+(world.twigs()?' · '+world.twigs()+(world.twigs()===1?' twig':' twigs'):'')+(world.has_rod()?' · Twig rod':'')+(world.fish_count()?' · '+world.fish_count()+' silverfin':'')+(world.moonstripe_count()?' · '+world.moonstripe_count()+' moonstripe':'')+(world.flower_count()?' · '+world.flower_count()+' dawnbell':'');
+    root.querySelector('#pocket-total').textContent=used+' / '+world.pocket_slots()+' slots · '+world.shells()+(world.shells()===1?' shell':' shells')+(world.twigs()?' · '+world.twigs()+(world.twigs()===1?' twig':' twigs'):'')+(world.has_rod()?' · Twig rod':'')+(world.has_can()?' · Watering can':'')+(world.fish_count()?' · '+world.fish_count()+' silverfin':'')+(world.moonstripe_count()?' · '+world.moonstripe_count()+' moonstripe':'')+(world.flower_count()?' · '+world.flower_count()+' dawnbell':'');
   }
   function togglePockets(){
     if(paused||journal.open||backup.open||conversation.open)return;
@@ -185,8 +185,8 @@ export async function start(root) {
   cameraButton.addEventListener('click',cycleCamera);
   function resize(){const box=canvas.getBoundingClientRect(),ratio=Math.min(devicePixelRatio||1,2);width=box.width;height=box.height;canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);viewportRevision++;}
   new ResizeObserver(resize).observe(canvas);resize();
-  const craftButton=root.querySelector('#craft'),rodButton=root.querySelector('#rod'),sellOptions=root.querySelector('#sell-options'),enterButton=root.querySelector('#enter-cottage'),actionButton=root.querySelector('#action'),sceneLabel=root.querySelector('#scene-label'),arrangeButton=root.querySelector('#arrange-cottage'),recipeStatus=root.querySelector('#recipe-status');
-  function refreshRecipe(){recipeStatus.hidden=craftButton.hidden;if(!craftButton.hidden){recipeStatus.textContent=['','Rod recipe: ready · 5 twigs','Rod recipe: already owned','Rod recipe: '+world.twigs()+' / 5 twigs','Rod recipe: return to the workbench','Rod recipe: make room in your pockets'][world.rod_preview()];}}
+  const craftButton=root.querySelector('#craft'),rodButton=root.querySelector('#rod'),sellOptions=root.querySelector('#sell-options'),enterButton=root.querySelector('#enter-cottage'),actionButton=root.querySelector('#action'),sceneLabel=root.querySelector('#scene-label'),arrangeButton=root.querySelector('#arrange-cottage'),recipeStatus=root.querySelector('#recipe-status'),canCraft=root.querySelector('#craft-can'),canRecipe=root.querySelector('#can-recipe-status'),canButton=root.querySelector('#can');
+  function refreshRecipe(){recipeStatus.hidden=craftButton.hidden;canCraft.hidden=craftButton.hidden;canRecipe.hidden=craftButton.hidden;if(!craftButton.hidden){canRecipe.textContent=['','Watering can recipe: ready · 3 twigs','Watering can recipe: already owned','Watering can recipe: '+world.twigs()+' / 3 twigs','Watering can recipe: return to the workbench','Watering can recipe: make room in your pockets'][world.can_preview()];recipeStatus.textContent=['','Rod recipe: ready · 5 twigs','Rod recipe: already owned','Rod recipe: '+world.twigs()+' / 5 twigs','Rod recipe: return to the workbench','Rod recipe: make room in your pockets'][world.rod_preview()];}}
   function refreshArrangement(){arrangeButton.hidden=!world.inside();arrangeButton.textContent=world.cottage_layout()?'Furniture: Framed window':'Furniture: By the walls';}
   arrangeButton.addEventListener('click',()=>{if(paused||anyModal())return;const result=world.arrange_cottage(1-world.cottage_layout());if(result===1){refreshArrangement();viewportRevision++;persist();message.textContent='Furniture rearranged.';}else message.textContent='Step clear of the new furniture first.';});
   function syncScene(){
@@ -198,12 +198,14 @@ export async function start(root) {
   }
   function enterCottage(){if(paused||anyModal())return;if(world.enter_cottage()){syncScene();persist();message.textContent='Welcome home! Walk around, or return to the marked door to leave.';}else{enterButton.hidden=true;message.textContent='Face the cottage with your rod stowed to enter.';}}
   enterButton.addEventListener('click',enterCottage);
-  function refreshRod(){rodButton.hidden=!!world.inside()||!world.has_rod();rodButton.textContent=world.equipped()?'Stow rod':'Equip rod';rodButton.setAttribute('aria-pressed',String(!!world.equipped()));}
+  function refreshRod(){canButton.hidden=!!world.inside()||!world.has_can();canButton.textContent=world.can_equipped()?'Stow watering can':'Equip watering can';canButton.setAttribute('aria-pressed',String(!!world.can_equipped()));rodButton.hidden=!!world.inside()||!world.has_rod();rodButton.textContent=world.equipped()?'Stow rod':'Equip rod';rodButton.setAttribute('aria-pressed',String(!!world.equipped()));}
   function toggleRod(){if(paused||anyModal()||world.inside())return;const result=world.toggle_rod();refreshRod();message.textContent=['Make a twig rod first.','Rod equipped. Face the sea from the shore.','Rod stowed.'][result];lastFishing=world.fishing_status();viewportRevision++;}
+  function toggleCan(){if(paused||anyModal()||world.inside())return;const result=world.toggle_can();refreshRod();lastFishing=world.fishing_status();message.textContent=['Craft a watering can first.','Watering can equipped. Face a garden bed and interact.','Watering can stowed.'][result];viewportRevision++;}
+  canButton.addEventListener('click',toggleCan);
   rodButton.addEventListener('click',toggleRod);refreshRod();if(world.inside()){syncScene();message.textContent='Welcome back to your cottage.';}
   function fish(){const result=world.fish_action();message.textContent=['Equip a rod first.','Stand on the beach and face open water.','Cast out. Watch for a bite.','Too early! Try another cast.','You caught a coastal silverfin!','Your pockets are full. The fish was released.','You caught a moonstripe!'][result];fishCount.textContent=String(world.fish_count()+world.moonstripe_count());if(result>=4)persist();lastFishing=world.fishing_status();viewportRevision++;}
 
-  function interact(){if(paused||anyModal())return;if(world.inside()){if(world.leave_cottage()){syncScene();persist();message.textContent='Back outside your cottage.';}else {const result=world.use_furniture();message.textContent=['','You settle into a quiet rest. Move or interact to stand.','You get back up.','You read a few pages about coastal plants.','Walk to the marked door to leave.'][result]||'Walk to the marked door to leave.';viewportRevision++;}return;}if(world.equipped()){fish();return;}const result=world.interact();if(result===4&&!enterButton.hidden){enterCottage();return;}if(result===6){talk();return;}if(result===2){const shaken=world.shake_tree();message.textContent=['Face a tree.','A branch dropped! Use Pick up.','A branch is lying at the base.','You already gathered a branch from this tree today.','Stow your rod and wait for the island clock.'][shaken];if(shaken===1){persist();viewportRevision++;}return;}if(result===7){const action=world.tend_garden();message.textContent=['Face a garden bed.','A little dawnbell seed is planted. Interact again to water.','Watered! Come back after the next 05:00 island day begins.','Already watered today.','Your dawnbell is in bloom! Use Pick up to harvest.','Stow your rod and wait for the island clock.'][action];if(action===1||action===2){persist();viewportRevision++;}return;}craftButton.hidden=result!==4;sellOptions.hidden=result!==4;enterButton.hidden=result!==4;refreshRecipe();if(result===4)collapseNotes(false);message.textContent=['Nothing close enough yet.','A shell! Use Pick up to collect it.','A sturdy coastal tree.','A smooth weathered stone.','Your cottage. Craft, sell a find, or interact again to enter.','A fallen twig. Pick it up for later.'][result];}
+  function interact(){if(paused||anyModal())return;if(world.inside()){if(world.leave_cottage()){syncScene();persist();message.textContent='Back outside your cottage.';}else {const result=world.use_furniture();message.textContent=['','You settle into a quiet rest. Move or interact to stand.','You get back up.','You read a few pages about coastal plants.','Walk to the marked door to leave.'][result]||'Walk to the marked door to leave.';viewportRevision++;}return;}if(world.can_equipped()){const n=world.water_zone();message.textContent=n?'Watered '+n+(n===1?' garden bed.':' garden beds.'):'Face a garden bed with unwatered sprouts.';if(n){persist();viewportRevision++;}return;}if(world.equipped()){fish();return;}const result=world.interact();if(result===4&&!enterButton.hidden){enterCottage();return;}if(result===6){talk();return;}if(result===2){const shaken=world.shake_tree();message.textContent=['Face a tree.','A branch dropped! Use Pick up.','A branch is lying at the base.','You already gathered a branch from this tree today.','Stow your rod and wait for the island clock.'][shaken];if(shaken===1){persist();viewportRevision++;}return;}if(result===7){const action=world.tend_garden();message.textContent=['Face a garden bed.','A little dawnbell seed is planted. Interact again to water.','Watered! Come back after the next 05:00 island day begins.','Already watered today.','Your dawnbell is in bloom! Use Pick up to harvest.','Stow your rod and wait for the island clock.'][action];if(action===1||action===2){persist();viewportRevision++;}return;}craftButton.hidden=result!==4;sellOptions.hidden=result!==4;enterButton.hidden=result!==4;refreshRecipe();if(result===4)collapseNotes(false);message.textContent=['Nothing close enough yet.','A shell! Use Pick up to collect it.','A sturdy coastal tree.','A smooth weathered stone.','Your cottage. Craft, sell a find, or interact again to enter.','A fallen twig. Pick it up for later.'][result];}
   function pickup(){if(paused||anyModal()||world.inside())return;const result=world.pickup();message.textContent=result===1?'A pretty shell! You tucked it safely away.':result===2?'Your pockets are full.':result===3?'A fallen twig! You tucked it away.':result===4?'You picked a dawnbell!':'There is nothing loose within reach.';shells.textContent=String(world.shells());twigs.textContent=String(world.twigs());fishCount.textContent=String(world.fish_count()+world.moonstripe_count());if(result===1||result===3||result===4){persist();viewportRevision++;}}
   addEventListener('keydown',e=>{
     const key=e.key.toLowerCase();
@@ -211,6 +213,7 @@ export async function start(root) {
     if(key==='h'&&!e.repeat){e.preventDefault();if(!paused&&!anyModal())collapseNotes(notesPanel.dataset.collapsed!=='true');return;}
     if(key==='j'&&!e.repeat){e.preventDefault();showJournal();return;}
     if(key==='i'&&!e.repeat){e.preventDefault();togglePockets();return;}
+    if(key==='t'&&!e.repeat){e.preventDefault();toggleCan();return;}
     if(key==='r'&&!e.repeat){e.preventDefault();toggleRod();return;}
     if(key==='m'&&!e.repeat){e.preventDefault();if(!paused&&!anyModal())toggleMap();return;}
     if(!['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright','shift','e','c','f'].includes(key))return;
@@ -244,6 +247,7 @@ export async function start(root) {
     if(result===4)craftButton.hidden=true;refreshRecipe();
   });
 
+  canCraft.addEventListener('click',()=>{if(paused||anyModal())return;const result=world.craft_can();message.textContent=['','Your watering can is ready!','You already have a watering can.','You need three twigs.','Face the cottage workbench to craft.','Make room in your pockets before crafting.'][result];twigs.textContent=String(world.twigs());refreshRod();refreshRecipe();if(result===1)persist();});
   let ground=groundCache(world);
   const p=(x,z,y=0)=>project(x,z,y,cx,cz,width,height,VIEWS[viewIndex]);
   const ellipse=(x,y,rx,ry,color)=>{ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,Math.max(.1,rx),Math.max(.1,ry),0,0,Math.PI*2);ctx.fill();};
@@ -302,7 +306,7 @@ export async function start(root) {
   }
   function player(moving) {
     const [px,py,s]=p(world.x()/1000,world.z()/1000);
-    drawExplorer(px,py,viewUnit(width,height)*s,world.facing_x(),world.facing_z(),moving);
+    const u=viewUnit(width,height)*s;drawExplorer(px,py,u,world.facing_x(),world.facing_z(),moving);if(world.can_equipped()){ellipse(px+u*.30,py-u*.25,u*.16,u*.14,'#76a6a4');poly([[px+u*.37,py-u*.26],[px+u*.58,py-u*.41],[px+u*.6,py-u*.35],[px+u*.42,py-u*.20]],'#76a6a4');ellipse(px+u*.28,py-u*.39,u*.09,u*.05,'#c6e0c7');}
   }
   function drawExplorer(px,py,u,fx,fz,moving){
     const bob=moving?Math.sin(phase)*u*.035:0;

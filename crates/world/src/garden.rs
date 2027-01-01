@@ -25,6 +25,40 @@ impl Plot {
     }
 }
 impl World {
+    pub fn has_can(&self) -> bool {
+        self.pockets.has_can()
+    }
+    pub fn can_equipped(&self) -> bool {
+        self.can_equipped
+    }
+    pub fn toggle_can(&mut self) -> u32 {
+        if self.room.is_some() || !self.has_can() {
+            return 0;
+        }
+        self.can_equipped = !self.can_equipped;
+        self.rod_equipped = false;
+        self.fishing = super::fishing::Fishing::Idle;
+        if self.can_equipped { 1 } else { 2 }
+    }
+    /// Water a target plot and its immediately adjacent beds, never remotely.
+    pub fn water_zone(&mut self) -> u32 {
+        if !self.can_equipped || self.daily_key == 0 {
+            return 0;
+        }
+        let x = (self.x + self.facing.0 * 750).div_euclid(TILE);
+        let z = (self.z + self.facing.1 * 750).div_euclid(TILE);
+        if plot_index(x, z).is_none() {
+            return 0;
+        }
+        let mut count = 0;
+        for (i, &(px, pz)) in PLOTS.iter().enumerate() {
+            if (px - x).abs() + (pz - z).abs() <= 1 && self.garden[i] == Plot::Sprout {
+                self.garden[i] = Plot::Watered;
+                count += 1;
+            }
+        }
+        count
+    }
     pub fn garden_at(&self, x: i32, z: i32) -> u32 {
         plot_index(x, z).map_or(0, |i| self.garden[i] as u32)
     }
@@ -182,5 +216,43 @@ mod tests {
             w.garden,
             [Plot::Bloom, Plot::Empty, Plot::Bloom, Plot::Bloom]
         );
+    }
+
+    #[test]
+    fn watering_tool_targets_adjacent_sprouts_and_is_mutually_exclusive() {
+        let mut w = World::new(42);
+        assert_eq!(w.toggle_can(), 0);
+        assert_eq!(w.water_zone(), 0);
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        w.pockets.insert(crate::pockets::Item::Twig, 8);
+        w.craft_can();
+        w.craft_rod();
+        assert_eq!(w.toggle_can(), 1);
+        assert_eq!(w.water_zone(), 0);
+        assert!(!w.enter_cottage());
+        assert_eq!(w.toggle_rod(), 1);
+        assert!(!w.can_equipped());
+        assert_eq!(w.toggle_can(), 1);
+        assert!(!w.equipped());
+        w.refresh_day(crate::calendar::CivilTime::new(2027, 1, 1, 5, 0).unwrap());
+        assert_eq!(w.water_zone(), 0);
+        w.x = 15500;
+        w.z = 16250;
+        w.facing = (0, 1);
+        w.garden = [Plot::Sprout, Plot::Sprout, Plot::Sprout, Plot::Empty];
+        assert_eq!(w.water_zone(), 2);
+        assert_eq!(
+            w.garden,
+            [Plot::Watered, Plot::Watered, Plot::Sprout, Plot::Empty]
+        );
+        assert_eq!(w.water_zone(), 0);
+        assert_eq!(w.toggle_can(), 2);
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        w.enter_cottage();
+        assert_eq!(w.toggle_can(), 0);
     }
 }

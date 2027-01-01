@@ -60,6 +60,7 @@ impl World {
             return 0;
         }
         self.rod_equipped = !self.rod_equipped;
+        self.can_equipped = false;
         self.fishing = Fishing::Idle;
         if self.rod_equipped { 1 } else { 2 }
     }

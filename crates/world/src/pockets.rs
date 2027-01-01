@@ -10,12 +10,14 @@ pub enum Item {
     Fish = 4,
     Moonstripe = 5,
     DawnBell = 6,
+    WateringCan = 7,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Pockets {
     shells: u16,
     twigs: u16,
     rod: bool,
+    can: bool,
     fish: u16,
     moonstripe: u16,
     flowers: u16,
@@ -27,6 +29,7 @@ impl Pockets {
         shells: u16,
         twigs: u16,
         rod: bool,
+        can: bool,
         fish: u16,
         moonstripe: u16,
         flowers: u16,
@@ -35,6 +38,7 @@ impl Pockets {
             shells,
             twigs,
             rod,
+            can,
             fish,
             moonstripe,
             flowers,
@@ -48,7 +52,13 @@ impl Pockets {
         self.twigs
     }
     pub fn total(&self) -> u16 {
-        self.shells + self.twigs + u16::from(self.rod) + self.fish + self.moonstripe + self.flowers
+        self.shells
+            + self.twigs
+            + u16::from(self.rod)
+            + u16::from(self.can)
+            + self.fish
+            + self.moonstripe
+            + self.flowers
     }
     pub fn fish(&self) -> u16 {
         self.fish
@@ -63,6 +73,7 @@ impl Pockets {
         usize::from(self.shells.div_ceil(STACK_LIMIT))
             + usize::from(self.twigs.div_ceil(STACK_LIMIT))
             + usize::from(self.rod)
+            + usize::from(self.can)
             + usize::from(self.fish)
             + usize::from(self.moonstripe)
             + usize::from(self.flowers.div_ceil(STACK_LIMIT))
@@ -70,14 +81,25 @@ impl Pockets {
     pub fn has_rod(&self) -> bool {
         self.rod
     }
-    pub(super) fn rod_proposal(&self, cost: u16) -> Option<Self> {
-        if self.rod {
+    pub fn has_can(&self) -> bool {
+        self.can
+    }
+    pub(super) fn tool_proposal(&self, item: Item, cost: u16) -> Option<Self> {
+        let mut proposed = *self;
+        let flag = match item {
+            Item::Rod => &mut proposed.rod,
+            Item::WateringCan => &mut proposed.can,
+            _ => return None,
+        };
+        if *flag {
             return None;
         }
-        let mut proposed = *self;
         proposed.twigs = proposed.twigs.checked_sub(cost)?;
-        proposed.rod = true;
+        *flag = true;
         (proposed.used() <= SLOTS).then_some(proposed)
+    }
+    pub(super) fn rod_proposal(&self, cost: u16) -> Option<Self> {
+        self.tool_proposal(Item::Rod, cost)
     }
     pub(super) fn consume_twigs_for_rod(&mut self, cost: u16) -> bool {
         let Some(proposed) = self.rod_proposal(cost) else {
@@ -114,15 +136,23 @@ impl Pockets {
             let after_twigs = twig_index - usize::from(self.twigs.div_ceil(STACK_LIMIT));
             if self.rod && after_twigs == 0 {
                 Some((Item::Rod, 1))
-            } else if after_twigs - usize::from(self.rod) < usize::from(self.fish) {
+            } else if self.can && after_twigs == usize::from(self.rod) {
+                Some((Item::WateringCan, 1))
+            } else if after_twigs - usize::from(self.rod) - usize::from(self.can)
+                < usize::from(self.fish)
+            {
                 Some((Item::Fish, 1))
-            } else if after_twigs - usize::from(self.rod) - usize::from(self.fish)
+            } else if after_twigs
+                - usize::from(self.rod)
+                - usize::from(self.can)
+                - usize::from(self.fish)
                 < usize::from(self.moonstripe)
             {
                 Some((Item::Moonstripe, 1))
             } else {
                 let index = after_twigs
                     - usize::from(self.rod)
+                    - usize::from(self.can)
                     - usize::from(self.fish)
                     - usize::from(self.moonstripe);
                 if index < usize::from(self.flowers.div_ceil(STACK_LIMIT)) {
@@ -165,7 +195,7 @@ impl Pockets {
             Item::Fish => &mut proposed.fish,
             Item::Moonstripe => &mut proposed.moonstripe,
             Item::DawnBell => &mut proposed.flowers,
-            Item::Rod => return false,
+            Item::Rod | Item::WateringCan => return false,
         };
         let Some(next) = field.checked_add(count) else {
             return false;
@@ -278,5 +308,23 @@ mod tests {
         assert_eq!(p.twigs(), 1);
         assert!(!p.consume_twigs_for_rod(1));
         assert_eq!(p.twigs(), 1);
+    }
+
+    #[test]
+    fn watering_can_uses_one_slot_and_generic_proposal_rejects_non_tools() {
+        let mut p = Pockets::default();
+        assert!(!p.insert(Item::WateringCan, 1));
+        assert!(p.tool_proposal(Item::Twig, 1).is_none());
+        p.insert(Item::Twig, 8);
+        p = p.tool_proposal(Item::WateringCan, 3).unwrap();
+        assert!(p.has_can());
+        assert_eq!(p.slot(1), Some((Item::WateringCan, 1)));
+        assert!(p.consume_twigs_for_rod(5));
+        assert_eq!(p.slot(0), Some((Item::Rod, 1)));
+        assert_eq!(p.slot(1), Some((Item::WateringCan, 1)));
+        assert_eq!(p.total(), 2);
+        assert!(p.tool_proposal(Item::WateringCan, 3).is_none());
+        assert!(p.insert(Item::Fish, 1));
+        assert_eq!(p.slot(2), Some((Item::Fish, 1)));
     }
 }

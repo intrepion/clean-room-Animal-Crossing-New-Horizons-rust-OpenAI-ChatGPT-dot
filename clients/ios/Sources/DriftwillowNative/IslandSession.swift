@@ -99,6 +99,15 @@ public final class IslandSession {
         return result.valid==1 ? result : nil
     }
 
+    public func fillPockets(_ output:inout [UInt32])->Bool{
+        guard output.count>=30 else{return false}
+        return output.withUnsafeMutableBufferPointer{dw_mobile_pockets(handle,$0.baseAddress,$0.count)==30}
+    }
+    public func activatePocket(index:Int,expected:UInt32)->UInt32? {
+        guard index>=0 else{return nil}
+        let code=dw_mobile_activate_pocket(handle,index,expected)
+        return code==UInt32.max ? nil : code
+    }
     public func snapshot() -> Data? {
         let length = dw_mobile_snapshot(handle, nil, 0)
         guard length > 0, length <= 8192 else { return nil }

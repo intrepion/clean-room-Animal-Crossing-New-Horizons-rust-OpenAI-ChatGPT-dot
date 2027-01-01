@@ -29,6 +29,9 @@ struct SwiftHost {
         precondition(!a.netAiming && a.pressNet()==nil && a.releaseNet(token:1)==nil && !a.cancelNet())
         precondition(a.toolAction()?.kind==0)
         precondition(a.interact()?.kind==0)
+        var pockets=[UInt32](repeating:0,count:30)
+        precondition(a.fillPockets(&pockets))
+        precondition(a.activatePocket(index:0,expected:pockets[0])==0)
         guard let snapshot = a.snapshot() else { fatalError("Missing snapshot") }
         precondition(b.restore(snapshot))
         precondition(a.frame.x == b.frame.x && a.frame.tick == b.frame.tick)

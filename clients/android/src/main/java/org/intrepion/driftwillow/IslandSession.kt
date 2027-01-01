@@ -23,6 +23,8 @@ internal object NativeIsland {
     @JvmStatic external fun netCancel(handle:Long):Int
     @JvmStatic external fun toolAction(handle:Long,output:IntArray):Boolean
     @JvmStatic external fun interact(handle:Long,output:IntArray):Boolean
+    @JvmStatic external fun fillPockets(handle:Long,output:IntArray):Boolean
+    @JvmStatic external fun activatePocket(handle:Long,index:Int,expected:Int):Int
     @JvmStatic external fun snapshot(handle: Long): ByteArray?
     @JvmStatic external fun restore(handle: Long, snapshot: ByteArray): Boolean
 }
@@ -101,6 +103,8 @@ class IslandSession private constructor(private var handle: Long) : AutoCloseabl
 
     fun interact(output:IntArray):Boolean=NativeIsland.interact(handle,output)
 
+    fun fillPockets(output:IntArray):Boolean=NativeIsland.fillPockets(handle,output)
+    fun activatePocket(index:Int,expected:Int):Int?=NativeIsland.activatePocket(handle,index,expected).takeIf{it>=0}
     fun snapshot(): ByteArray? = NativeIsland.snapshot(handle)
 
     fun restore(snapshot: ByteArray): Boolean = NativeIsland.restore(handle, snapshot)

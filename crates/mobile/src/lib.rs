@@ -2,6 +2,7 @@
 //! No global single-world assumption: each bounded handle has its own authoritative island.
 pub mod ffi;
 pub mod interaction;
+pub mod pocket;
 pub mod tool;
 use driftwillow_world::{SIZE, World, calendar::CivilTime};
 pub const MAX_SESSIONS: usize = 8;
@@ -252,6 +253,18 @@ impl Sessions {
         let slot = self.slots.get_mut(i)?.as_mut()?;
         Some(interaction::perform(&mut slot.world))
     }
+    pub fn pockets(&self, id: Handle) -> Option<[u32; pocket::POCKET_COUNT]> {
+        self.world(id).map(pocket::snapshot)
+    }
+    pub fn activate_pocket(&mut self, id: Handle, index: usize, expected: u32) -> Option<u32> {
+        let i = self.index(id)?;
+        let slot = self.slots.get_mut(i)?.as_mut()?;
+        let code = pocket::activate(&mut slot.world, index, expected);
+        if !slot.world.net_aiming() {
+            slot.held_net = None;
+        }
+        Some(code)
+    }
     pub fn snapshot(&self, id: Handle) -> Option<String> {
         self.world(id).map(World::save_hex)
     }
@@ -454,6 +467,25 @@ mod tests {
         let _ = w.rain_water(future);
         assert_eq!(s.snapshot(a), Some(w.save_hex()));
         assert_eq!(w.garden_at(15, 17), 4);
+    }
+    #[test]
+    fn pocket_equipping_invalidates_only_real_tool_switches() {
+        let mut s = Sessions::default();
+        let id = s.create(42).unwrap();
+        let fixture = include_str!("../../../web/tests/fixtures/dw23-beetle-counter.hex").trim();
+        assert!(s.restore(id, fixture));
+        let slots = s.pockets(id).unwrap();
+        let index = slots
+            .iter()
+            .position(|word| word & 65535 == driftwillow_world::pockets::Item::Net as u32)
+            .unwrap();
+        let exp = slots[index];
+        assert_eq!(s.activate_pocket(id, index, exp), Some(1));
+        let token = s.net_press(id).unwrap();
+        assert_eq!(s.activate_pocket(id, index, exp ^ 65536), Some(0));
+        assert_eq!(s.net_aiming(id), Some(true));
+        assert_eq!(s.activate_pocket(id, index, exp), Some(2));
+        assert_eq!(s.net_release(id, token), None);
     }
     #[test]
     fn mobile_net_tokens_reject_stale_and_cancelled_releases_and_catch_real_cedarwing() {

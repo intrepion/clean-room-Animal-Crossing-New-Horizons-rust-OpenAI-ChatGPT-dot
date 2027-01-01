@@ -151,6 +151,30 @@ pub unsafe extern "C" fn dw_mobile_tiles(id: u64, out: *mut u32, capacity: usize
     }
     count
 }
+/// Packed slot words: lower 16 bits item code, upper 16 bits count; zero empty.
+/// Null or short capacity queries 30 words without writing.
+/// # Safety
+/// Caller supplies aligned writable space for 30 words when capacity is sufficient.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dw_mobile_pockets(id: u64, out: *mut u32, capacity: usize) -> usize {
+    let Some(slots) = access(None, |s| s.pockets(id)) else {
+        return 0;
+    };
+    let count = slots.len();
+    if !out.is_null() && capacity >= count {
+        // SAFETY: caller contract and private stack source.
+        unsafe {
+            std::ptr::copy_nonoverlapping(slots.as_ptr(), out, count);
+        }
+    }
+    count
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_activate_pocket(id: u64, index: usize, expected: u32) -> u32 {
+    access(u32::MAX, |s| {
+        s.activate_pocket(id, index, expected).unwrap_or(u32::MAX)
+    })
+}
 /// UINT32_MAX indicates an invalid session; zero is a legitimate game hint/result.
 #[unsafe(no_mangle)]
 pub extern "C" fn dw_mobile_hint(id: u64) -> u32 {
@@ -393,6 +417,19 @@ mod tests {
             }
             assert_eq!(dw_mobile_tiles(0, values.as_mut_ptr(), count), 0);
         }
+        let mut slots = [u32::MAX; 31];
+        // SAFETY: caller storage is valid; null and short capacity query only.
+        unsafe {
+            assert_eq!(dw_mobile_pockets(id, std::ptr::null_mut(), 0), 30);
+            assert_eq!(dw_mobile_pockets(id, slots.as_mut_ptr(), 29), 30);
+            assert_eq!(slots, [u32::MAX; 31]);
+            assert_eq!(dw_mobile_pockets(id, slots.as_mut_ptr(), 30), 30);
+            assert_eq!(slots[..30], [0; 30]);
+            assert_eq!(slots[30], u32::MAX);
+            assert_eq!(dw_mobile_pockets(0, slots.as_mut_ptr(), 30), 0);
+        }
+        assert_eq!(dw_mobile_activate_pocket(id, 0, 0), 0);
+        assert_eq!(dw_mobile_activate_pocket(0, 0, 0), u32::MAX);
         assert_eq!(dw_mobile_destroy(id), 1);
     }
 }

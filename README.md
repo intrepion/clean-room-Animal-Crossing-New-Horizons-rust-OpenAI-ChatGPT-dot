@@ -13,7 +13,7 @@ npm run build
 node serve-dist.mjs
 ```
 
-Open http://127.0.0.1:4179/ in a browser. WASD or arrow keys move, Shift runs, and E interacts. A standard gamepad's left stick moves, B runs, and A interacts. Touch controls are available on smaller displays. After the first online load the web app can reload offline. Progress saves locally after movement and gathering; Save island is also available. A damaged save is retained until explicitly replaced. Walk to beach shells and interact to collect them. The prototype uses original procedural 2.5D art and a following camera, not a final 3D renderer. Camera, input, and gameplay parity are iterative targets, not verified exact matches yet.
+Open http://127.0.0.1:4179/ in a browser. WASD or arrow keys move, Shift runs, and E interacts. Press C or use View to cycle the island, vista, and overhead cameras. A standard gamepad's left stick moves, B runs, and A interacts. Touch controls are available on smaller displays. After the first online load the web app can reload offline. Progress saves locally after movement and gathering; Save island is also available. A damaged save is retained until explicitly replaced. Walk to beach shells and interact to collect them. The prototype uses original procedural 2.5D art and a following camera, not a final 3D renderer. Camera, input, and gameplay parity are iterative targets, not verified exact matches yet.
 
 ## Verification
 

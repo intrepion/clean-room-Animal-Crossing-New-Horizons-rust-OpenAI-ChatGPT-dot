@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {project,inputVector} from '../src/world.js';
 test('camera keeps explorer centered and moves ground by camera translation',()=>{
- assert.ok(Math.abs(project(16,16,0,16,16,1000,700)[1]-385)<1e-9);
+ assert.ok(Math.abs(project(16,16,0,16,16,1000,700)[1]-420)<1e-9);
  assert.ok(project(17,16,0,16,16,1000,700)[0]>500);
- assert.ok(project(16,15,0,16,16,1000,700)[1]<385);
- assert.ok(project(16,16,1,16,16,1000,700)[1]<385);
+ assert.ok(project(16,15,0,16,16,1000,700)[1]<420);
+ assert.ok(project(16,16,1,16,16,1000,700)[1]<420);
  assert.ok(project(16,16,0,17,16,1000,700)[0]<500);
 });
 test('keyboard, touch, controller and release',()=>{
@@ -32,4 +32,20 @@ test('local save is exact and damaged snapshots cannot replace state',async()=>{
  for(const bad of [null,'',saved.slice(0,-2),saved.replace(/^../,'zz'),saved.replace(/^../,'00')]){
   assert.equal(restoreSnapshot(w,bad),false);assert.equal(w.x(),old);
  }
+});
+
+test('camera modes, portrait geometry, and time-correct follow',async()=>{
+ const {VIEWS,nextView,viewUnit,follow,project}=await import('../src/camera.js');
+ assert.equal(nextView(2),0);assert.equal(nextView(0),1);
+ for(const view of VIEWS){
+  assert.deepEqual(project(5,5,0,5,5,390,844,view).slice(0,2),[195,506.4]);
+  const rows=Array.from({length:view.far+15},(_,i)=>project(5,5+i-view.far,0,5,5,1000,700,view)[1]);
+  for(let i=1;i<rows.length;i++)assert.ok(rows[i]>rows[i-1],view.id+' '+i);
+ }
+ assert.ok(viewUnit(390,844)>390/19);
+ const a=follow(0,10,100);let b=0;for(let i=0;i<5;i++)b=follow(b,10,20);
+ assert.ok(Math.abs(a-b)<1e-9);
+ assert.equal(follow(9.999999,10,5),10);
+ assert.equal(follow(0,10,-10),0);
+ assert.notDeepEqual(project(7,8,0,5,5,1000,700,VIEWS[0]),project(7,8,0,5,5,1000,700,VIEWS[1]));
 });

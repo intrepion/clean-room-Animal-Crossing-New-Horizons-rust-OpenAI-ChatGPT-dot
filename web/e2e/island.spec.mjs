@@ -56,3 +56,17 @@ test('service worker caches the exact app and reloads offline with saved state',
  await expect(page.locator('#message')).toHaveText('Island saved on this device.');
  await context.setOffline(false);
 });
+test('three camera modes change the canvas and leave saved world position unchanged',async({page})=>{
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ const camera=page.getByRole('button',{name:/Change camera view/});
+ const canvas=page.locator('#world');
+ await page.waitForTimeout(100);
+ const before=await canvas.evaluate(c=>c.toDataURL());
+ await page.keyboard.press('c');await expect(camera).toHaveText('View: Vista');
+ await page.waitForTimeout(100);expect(await canvas.evaluate(c=>c.toDataURL())).not.toBe(before);
+ await camera.click();await expect(camera).toHaveText('View: Overhead');
+ await camera.click();await expect(camera).toHaveText('View: Island');
+ await page.getByRole('button',{name:'Save island'}).click();
+ const saved=await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'));
+ expect(saved.slice(16,32)).toBe('7440000074400000');
+});

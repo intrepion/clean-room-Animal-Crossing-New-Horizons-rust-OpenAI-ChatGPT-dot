@@ -20,16 +20,16 @@ import wasmPath from "../generated-wasm.mjs";
       <h1>Find your own pace.</h1>
       <p id="message" role="status">Take a stroll to the shore and look for shells.</p>
       <div class="inventory"><span>◉ Shells collected</span><strong id="shells">0</strong></div>
-      <button id="save" class="save">Save island</button>
+      <button id="save" class="save">Save island</button> <button id="camera" class="save" aria-label="Change camera view, current Island">View: Island</button>
     </section>
     <div class="controls">
       <div class="pad" aria-label="Touch movement">
         <button data-dir="0,-100" aria-label="Move north">↑</button><div class="pad-row"><button data-dir="-100,0" aria-label="Move west">←</button><button data-dir="0,100" aria-label="Move south">↓</button><button data-dir="100,0" aria-label="Move east">→</button></div>
       </div>
-      <div class="hint">WASD / arrows · Shift to run · E to interact <span>· Controller supported</span></div>
+      <div class="hint">WASD / arrows · Shift to run · E to interact · C camera <span>· Controller supported</span></div>
       <button id="action" class="action">✦ Interact <kbd>E / A</kbd></button>
     </div>
-    <footer>Original prototype · v0.3.0 <span id="ready" role="status">Loading island…</span></footer>
+    <footer>Original prototype · v0.4.0 <span id="ready" role="status">Loading island…</span></footer>
   </main>
 </body>
 </html>

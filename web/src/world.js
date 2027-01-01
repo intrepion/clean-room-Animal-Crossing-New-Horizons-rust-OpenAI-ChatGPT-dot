@@ -1,11 +1,7 @@
 import {SAVE_KEY,encodeSnapshot,restoreSnapshot} from './save.js';
+import {VIEWS,nextView,viewUnit,project,follow} from './camera.js';
+export {project} from './camera.js';
 // Original procedural art; all world rules are in Rust.
-export function project(x,z,y,cx,cz,width,height) {
-  const dx=x-cx, dz=z-cz;
-  // A gentle roll away from the viewer, with a perspective-like depth scale.
-  const scale=Math.max(.45,1-dz*-0.026);
-  return [width/2+dx*scale*width/18, height*.55+dz*scale*width/32+y*-scale*width/18-(dz<0?dz*dz*width/2800:0),scale];
-}
 export function inputVector(keys, touch, gamepad) {
   const dx=(keys.has('d')||keys.has('arrowright')?100:0)-(keys.has('a')||keys.has('arrowleft')?100:0);
   const dz=(keys.has('s')||keys.has('arrowdown')?100:0)-(keys.has('w')||keys.has('arrowup')?100:0);
@@ -46,11 +42,14 @@ export async function start(root) {
   addEventListener('pagehide',()=>{if(world.x()!==lastX||world.z()!==lastZ||world.shells()!==lastShells)persist();});
   ready.textContent='Island ready';
   const keys=new Set(); const pointers=new Map(); let cx=world.x()/1000,cz=world.z()/1000,previous=performance.now(),acc=0,lastAction=false,face=1,phase=0;
-  let width=1,height=1;
+  let width=1,height=1,viewIndex=0,lastCamera=false;
+  const cameraButton=root.querySelector('#camera');
+  function cycleCamera(){viewIndex=nextView(viewIndex);cameraButton.textContent='View: '+VIEWS[viewIndex].label;cameraButton.setAttribute('aria-label','Change camera view, current '+VIEWS[viewIndex].label);}
+  cameraButton.addEventListener('click',cycleCamera);
   function resize(){const box=canvas.getBoundingClientRect(),ratio=Math.min(devicePixelRatio||1,2);width=box.width;height=box.height;canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);}
   new ResizeObserver(resize).observe(canvas);resize();
   function interact(){const result=world.interact();message.textContent=['Nothing close enough yet.','A pretty shell! You tucked it safely away.','A sturdy coastal tree.','A smooth weathered stone.','Your little cottage awaits.'][result];shells.textContent=String(world.shells());if(result===1)persist();}
-  addEventListener('keydown',e=>{const key=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright','shift','e'].includes(key)) {e.preventDefault();keys.add(key);if(key==='e'&&!e.repeat)interact();}});
+  addEventListener('keydown',e=>{const key=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright','shift','e','c'].includes(key)) {e.preventDefault();keys.add(key);if(key==='e'&&!e.repeat)interact();if(key==='c'&&!e.repeat)cycleCamera();}});
   addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
   addEventListener('blur',()=>{keys.clear();pointers.clear();});
   root.querySelectorAll('[data-dir]').forEach(button=>{
@@ -58,11 +57,11 @@ export async function start(root) {
     for(const name of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(name,e=>pointers.delete(e.pointerId));
   });
   root.querySelector('#action').addEventListener('click',interact);
-  const p=(x,z,y=0)=>project(x,z,y,cx,cz,width,height);
+  const p=(x,z,y=0)=>project(x,z,y,cx,cz,width,height,VIEWS[viewIndex]);
   const ellipse=(x,y,rx,ry,color)=>{ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,Math.max(.1,rx),Math.max(.1,ry),0,0,Math.PI*2);ctx.fill();};
   const poly=(points,color)=>{ctx.fillStyle=color;ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();};
   function feature(n,x,z) {
-    const [px,py,s]=p(x+.5,z+.5),u=width/18*s;
+    const [px,py,s]=p(x+.5,z+.5),u=viewUnit(width,height)*s;
     ellipse(px+u*.09,py+u*.07,u*.51,u*.18,'#315d4230');
     if(n===1){
       poly([[px-u*.12,py],[px+u*.13,py],[px+u*.1,py-u*1.42],[px-u*.1,py-u*1.42]],'#906844');
@@ -84,7 +83,7 @@ export async function start(root) {
     }
   }
   function player(moving) {
-    const [px,py,s]=p(world.x()/1000,world.z()/1000),u=width/18*s, bob=moving?Math.sin(phase)*u*.035:0;
+    const [px,py,s]=p(world.x()/1000,world.z()/1000),u=viewUnit(width,height)*s, bob=moving?Math.sin(phase)*u*.035:0;
     ellipse(px,py+u*.05,u*.31,u*.12,'#315d4250');
     const stride=moving?Math.sin(phase)*u*.10:0;
     ellipse(px-u*.11+stride,py-u*.09,u*.10,u*.13,'#554c57');
@@ -101,7 +100,7 @@ export async function start(root) {
   }
   function draw(moving) {
     const grad=ctx.createLinearGradient(0,0,0,height);grad.addColorStop(0,'#b8dedb');grad.addColorStop(.26,'#7bc5c0');grad.addColorStop(1,'#70b5c3');ctx.fillStyle=grad;ctx.fillRect(0,0,width,height);
-    const x0=Math.floor(cx)-12,x1=Math.floor(cx)+13,z0=Math.floor(cz)-13,z1=Math.floor(cz)+14;
+    const x0=Math.floor(cx)-12,x1=Math.floor(cx)+13,z0=Math.ceil(cz-VIEWS[viewIndex].far),z1=Math.floor(cz)+14;
     for(let z=z0;z<z1;z++)for(let x=x0;x<x1;x++){
       const n=world.cell(x,z)%8;
       if(n===0)continue;
@@ -118,15 +117,17 @@ export async function start(root) {
     }
   }
   function frame(now){
-    acc+=Math.min(100,now-previous);previous=now;
+    const elapsed=Math.min(100,now-previous);acc+=elapsed;previous=now;
     const gamepad=Array.from(navigator.getGamepads?.()||[]).find(Boolean);
     const touch=[...pointers.values()].reduce((a,b)=>[a[0]+b[0],a[1]+b[1]],[0,0]);
     const [dx,dz,run]=inputVector(keys,touch,gamepad);
     if(dx)face=Math.sign(dx);
     if(gamepad?.buttons[0]?.pressed&&!lastAction)interact();
     lastAction=!!gamepad?.buttons[0]?.pressed;
+    if(gamepad?.buttons[3]?.pressed&&!lastCamera)cycleCamera();
+    lastCamera=!!gamepad?.buttons[3]?.pressed;
     while(acc>=1000/60){world.step(dx,dz,run?1:0);acc-=1000/60;if(dx||dz)phase+=run?.26:.18;}
-    cx+=(world.x()/1000-cx)*.13;cz+=(world.z()/1000-cz)*.13;draw(!!(dx||dz));requestAnimationFrame(frame);
+    cx=follow(cx,world.x()/1000,elapsed);cz=follow(cz,world.z()/1000,elapsed);draw(!!(dx||dz));requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
   if('serviceWorker' in navigator){

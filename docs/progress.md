@@ -379,3 +379,8 @@ WASM size: 20130 bytes
 
 - A facing shovel can lift a young tree into one potted-sapling pocket slot, preserving its exact growth stage; the old site becomes a hole. Replant in a valid facing hole without consuming another sunpear. The portable tree pauses growth and survives reload; full pockets, occupied pot slot, and invalid spacing leave state unchanged. Mature trees are not movable in this slice.
 - DW30 adds one bounded portable stage byte and checks total planted fruit against live plus carried trees, requiring a legitimate shovel. Genuine DW29 saplings migrate. 139 Rust, 34 Node, and 82 browser checks per path passed; world 5,600/5,600 lines and 1,210/1,210 branches; WASM 1,234/1,234 and 70/70.
+
+## v0.68.0 — player-directed dawnbell garden beds
+
+- Plant a harvested dawnbell into a real facing hole to establish a reusable custom bed (up to 16). Water by hand or watering can; observed rain also waters new beds. The next forward island day blooms a watered custom bed, and harvesting yields a dawnbell while retaining the empty bed for future tending.
+- DW31 stores sorted sparse custom bed entries and a flower planting ledger, validates ground and tile overlap, and preserves real DW30 carried-sapling snapshots. 142 Rust, 35 Node, and 83 browser checks per path passed; world 5,848/5,848 lines and 1,278/1,278 branches; WASM 1,251/1,251 and 72/72.

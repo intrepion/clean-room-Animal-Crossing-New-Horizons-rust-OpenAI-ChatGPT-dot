@@ -223,3 +223,13 @@ export async function atOrchardHole(){
  }
  throw Error('no orchard site');
 }
+
+export async function atCustomFlowerHole(){
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ if(!restoreSnapshot(w,await atWorkbenchWithTwigs())||w.craft_shovel()!==1)throw Error('garden shovel');
+ w.clock_set(2027,1,1,5,0);w.refresh_day();walkTo(w,15,16,false);w.step(0,100,0);
+ if(w.tend_garden()!==1||w.tend_garden()!==2)throw Error('garden prep');
+ w.clock_set(2027,1,2,5,0);w.refresh_day();if(w.pickup()!==4)throw Error('flower harvest');
+ walkTo(w,16,16,false);w.step(0,-100,0);w.toggle_shovel();if(w.dig_action()!==1)throw Error('garden hole');w.toggle_shovel();
+ if(w.flower_plant_preview()!==1)throw Error('invalid custom garden target');return encodeSnapshot(w);
+}

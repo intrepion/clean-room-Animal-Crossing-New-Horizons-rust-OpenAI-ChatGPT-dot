@@ -113,6 +113,8 @@ pub struct World {
     sold_fish: u32,
     seed: u32,
     garden: [garden::Plot; 4],
+    custom_garden: [u8; (SIZE * SIZE) as usize],
+    flowers_planted: u32,
     flowers_gathered: u32,
     tree_twigs_gathered: u32,
     fruit_gathered: u32,
@@ -172,6 +174,8 @@ impl World {
             sold_fish: 0,
             seed,
             garden: [garden::Plot::Empty; 4],
+            custom_garden: [0; (SIZE * SIZE) as usize],
+            flowers_planted: 0,
             flowers_gathered: 0,
             tree_twigs_gathered: 0,
             fruit_gathered: 0,
@@ -232,6 +236,9 @@ impl World {
     }
     pub fn cell(&self, x: i32, z: i32) -> Cell {
         let mut c = self.base_cell(x, z);
+        if self.custom_garden_stage(x, z) != 0 {
+            c.feature = Feature::Garden;
+        }
         match self.orchard_stage(x, z) {
             0 => {}
             4 => c.feature = Feature::Tree,

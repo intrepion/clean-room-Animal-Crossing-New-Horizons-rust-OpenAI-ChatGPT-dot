@@ -1,7 +1,8 @@
 //! Fixed-size, versioned local snapshots, independent of platform storage.
 use super::{Feature, SIZE, TILE, World};
 
-const HEADER: [u8; 4] = *b"DW30";
+const HEADER: [u8; 4] = *b"DW31";
+const V30: [u8; 4] = *b"DW30";
 const V29: [u8; 4] = *b"DW29";
 const V28: [u8; 4] = *b"DW28";
 const V27: [u8; 4] = *b"DW27";
@@ -60,7 +61,8 @@ pub const V26_LEN: usize = V25_LEN + 8;
 pub const V27_LEN: usize = V26_LEN + 5;
 pub const V28_LEN: usize = V27_LEN + 1;
 pub const V29_LEN: usize = V28_LEN + 4 + super::orchard::MAX_ORCHARD_TREES * 2;
-pub const SAVE_LEN: usize = V29_LEN + 1;
+pub const V30_LEN: usize = V29_LEN + 1;
+pub const SAVE_LEN: usize = V30_LEN + 4 + super::garden::MAX_CUSTOM_BEDS * 2;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {
     Length,
@@ -191,6 +193,16 @@ impl World {
             }
         }
         out[V29_LEN - 4] = self.potted_stage();
+        out[V30_LEN - 4..V30_LEN].copy_from_slice(&self.flowers_planted.to_le_bytes());
+        let mut entry = 0;
+        for (i, stage) in self.custom_garden.iter().enumerate() {
+            if *stage != 0 {
+                let word = i as u16 | (u16::from(*stage) << 10);
+                let p = V30_LEN + entry * 2;
+                out[p..p + 2].copy_from_slice(&word.to_le_bytes());
+                entry += 1;
+            }
+        }
         let hash = checksum(&out[..SAVE_LEN - 4]);
         out[SAVE_LEN - 4..].copy_from_slice(&hash.to_le_bytes());
         out
@@ -198,6 +210,7 @@ impl World {
     pub fn load(bytes: &[u8]) -> Result<Self, SaveError> {
         let len = bytes.len();
         if len != SAVE_LEN
+            && len != V30_LEN
             && len != V29_LEN
             && len != V28_LEN
             && len != V27_LEN
@@ -246,6 +259,7 @@ impl World {
             || (len == V15_LEN && bytes[..4] != V15)
             || (len == V16_LEN && bytes[..4] != V16)
             || (len == V17_LEN && bytes[..4] != V17)
+            || (len == V30_LEN && bytes[..4] != V30)
             || (len == V29_LEN && bytes[..4] != V29)
             || (len == V28_LEN && bytes[..4] != V28)
             || (len == V27_LEN && bytes[..4] != V27)
@@ -395,7 +409,7 @@ impl World {
                 w.harvested[i] = true;
             }
         }
-        let potted = if len == SAVE_LEN {
+        let potted = if len >= V30_LEN {
             let stage = bytes[V29_LEN - 4];
             if stage > 3 {
                 return Err(SaveError::Orchard);
@@ -430,6 +444,34 @@ impl World {
             }
             if count + u32::from(potted != 0) != w.fruit_planted || !w.passable(w.x, w.z) {
                 return Err(SaveError::Orchard);
+            }
+        }
+        if len == SAVE_LEN {
+            w.flowers_planted = at(V30_LEN - 4);
+            let mut count = 0;
+            let mut last = None;
+            for entry in 0..super::garden::MAX_CUSTOM_BEDS {
+                let p = V30_LEN + entry * 2;
+                let word = u16::from_le_bytes([bytes[p], bytes[p + 1]]);
+                if word == 0 {
+                    continue;
+                }
+                let i = usize::from(word & 1023);
+                let stage = (word >> 10) as u8;
+                if !(1..=4).contains(&stage)
+                    || entry != count as usize
+                    || last.is_some_and(|prior| i <= prior)
+                    || w.daily_key == 0
+                    || !w.custom_bed_tile(i as i32 % SIZE, i as i32 / SIZE)
+                {
+                    return Err(SaveError::Garden);
+                }
+                w.custom_garden[i] = stage;
+                count += 1;
+                last = Some(i);
+            }
+            if count != w.flowers_planted {
+                return Err(SaveError::Garden);
             }
         }
         if len >= V15_LEN {
@@ -488,7 +530,7 @@ impl World {
         } else {
             false
         };
-        if w.fruit_planted > 0 && !shovel {
+        if (w.fruit_planted > 0 || w.flowers_planted > 0) && !shovel {
             return Err(SaveError::Orchard);
         }
         if shovel {
@@ -538,7 +580,11 @@ impl World {
         }
         let flowers = u16::try_from(
             u64::from(w.flowers_gathered)
-                .checked_sub(u64::from(w.sold_flowers) + u64::from(w.gifted_flowers))
+                .checked_sub(
+                    u64::from(w.sold_flowers)
+                        + u64::from(w.gifted_flowers)
+                        + u64::from(w.flowers_planted),
+                )
                 .ok_or(SaveError::Trade)?,
         )
         .map_err(|_| SaveError::Trade)?;
@@ -1800,5 +1846,43 @@ mod tests {
         w.fruit_planted = 1;
         w.pockets.store_sapling(1);
         assert_eq!(World::load(&w.save()), Err(SaveError::Orchard));
+    }
+    #[test]
+    fn custom_bed_snapshot_validates_sparse_entries_and_counts() {
+        let w = World::new(42);
+        let mut old = w.save()[..V30_LEN].to_vec();
+        old[..4].copy_from_slice(&V30);
+        resign(&mut old);
+        assert_eq!(World::load(&old), Ok(w.clone()));
+        old[0] = 0;
+        resign(&mut old);
+        assert_eq!(World::load(&old), Err(SaveError::Version));
+        let entry = |b: &mut [u8], n: usize, x: usize, z: usize, stage: u16| {
+            let p = V30_LEN + n * 2;
+            let word = (z * SIZE as usize + x) as u16 | (stage << 10);
+            b[p..p + 2].copy_from_slice(&word.to_le_bytes());
+            resign(b);
+        };
+        let mut bad = w.save();
+        entry(&mut bad, 0, 16, 15, 5);
+        assert_eq!(World::load(&bad), Err(SaveError::Garden));
+        bad = w.save();
+        entry(&mut bad, 0, 16, 15, 1);
+        assert_eq!(World::load(&bad), Err(SaveError::Garden));
+        let mut w = World::new(42);
+        w.refresh_day(crate::calendar::CivilTime::new(2027, 1, 1, 5, 0).unwrap());
+        bad = w.save();
+        entry(&mut bad, 1, 16, 15, 1);
+        assert_eq!(World::load(&bad), Err(SaveError::Garden));
+        bad = w.save();
+        entry(&mut bad, 0, 16, 15, 1);
+        entry(&mut bad, 1, 16, 15, 2);
+        assert_eq!(World::load(&bad), Err(SaveError::Garden));
+        bad = w.save();
+        entry(&mut bad, 0, 13, 13, 1);
+        assert_eq!(World::load(&bad), Err(SaveError::Garden));
+        bad = w.save();
+        entry(&mut bad, 0, 16, 15, 1);
+        assert_eq!(World::load(&bad), Err(SaveError::Garden));
     }
 }

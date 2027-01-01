@@ -1,6 +1,6 @@
 //! Read-only contextual control hints used by keyboard, touch, and controller frontends.
 //! The codes deliberately depend on the same facing footprint and scene state as actions.
-use super::{Action, TILE, World, garden::plot_index, room::Room};
+use super::{Action, TILE, World, room::Room};
 impl World {
     pub fn context_hint(&self) -> u32 {
         if let Some(room) = self.room() {
@@ -43,7 +43,7 @@ impl World {
             };
         }
         if self.can_equipped() {
-            return if plot_index(x, z).is_some() { 20 } else { 21 };
+            return if self.garden_at(x, z) != 0 { 20 } else { 21 };
         }
         if self.equipped() {
             return match self.fishing().status() {

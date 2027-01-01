@@ -61,6 +61,7 @@ impl World {
             || (x, z) == (13, 14)
             || matches!((x, z), (14, 16) | (18, 16) | (16, 14) | (16, 18) | (15, 15))
             || self.orchard_stage(x, z) != 0
+            || self.custom_garden_stage(x, z) != 0
         {
             return false;
         }

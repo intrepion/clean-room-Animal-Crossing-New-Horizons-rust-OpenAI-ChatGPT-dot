@@ -80,7 +80,9 @@ impl World {
         if gate != 0 {
             return gate;
         }
-        if u64::from(self.sold_flowers) + u64::from(self.gifted_flowers)
+        if u64::from(self.sold_flowers)
+            + u64::from(self.gifted_flowers)
+            + u64::from(self.flowers_planted)
             >= u64::from(self.flowers_gathered)
             || self.pockets.flowers() == 0
         {

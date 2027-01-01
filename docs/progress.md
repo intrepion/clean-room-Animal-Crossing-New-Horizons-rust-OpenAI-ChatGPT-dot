@@ -934,3 +934,9 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 - Native iOS opens a contextual resident conversation only after interacting with an actual nearby neighbor. Original dialogue, friendship, gifts, and daily errand acceptance/delivery are exposed through SwiftUI with explicit review and confirmation.
 - The Swift menu host reviews the same genuine accepted-errand fixture, verifies Mira's delivery status, rejects absent nearby residents, and preserves exact saved state. Backgrounding clears the menu and requires fresh input. Rust, C/Swift/Kotlin, GLES, all seven coverage gates, and both browser paths passed.
 - Prior Android neighbor candidate passed exact hosted SDK assembly; actual hosted iPhoneOS ARM64 compilation is required before counting this candidate. No physical phone or signed/distributed build claim.
+
+## v0.172.0 — reviewed native home chest transactions
+
+- Native engine presents exact held/stored quantities for all eleven supported materials and bounded 100-item chest occupancy. The review fingerprint packs source, destination, and total counts without a hash collision; transfer rechecks actual chest context and rejects changed values before mutating.
+- Four genuine portable fixtures prove preview leaves bytes unchanged, withdrawal/deposit inverse restores exact state, and stale, malformed, or out-of-context operations do not transfer.
+- All local Rust, native C/Swift/Kotlin, GLES, both browser paths, and seven 100% coverage gates passed. Prior iOS neighbor candidate passed exact hosted native compilation without device claims.

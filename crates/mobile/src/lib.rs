@@ -7,6 +7,7 @@ pub mod geometry;
 pub mod interaction;
 pub mod pocket;
 pub mod resident;
+pub mod storage;
 pub mod tool;
 pub mod trade;
 pub mod workbench;
@@ -360,6 +361,31 @@ impl Sessions {
     pub fn craft_recipe(&mut self, id: Handle, recipe: u32) -> Option<u32> {
         self.world_mut(id).map(|w| workbench::craft(w, recipe))
     }
+    pub fn storage_review(&self, id: Handle) -> Option<storage::StorageReview> {
+        self.world(id).map(storage::StorageReview::of)
+    }
+    pub fn storage_preview(&self, id: Handle, kind: u32, count: u32, deposit: bool) -> Option<u32> {
+        self.world(id)
+            .map(|w| storage::preview(w, kind, count, deposit))
+    }
+    pub fn storage_transfer_reviewed(
+        &mut self,
+        id: Handle,
+        kind: u32,
+        count: u32,
+        deposit: bool,
+        expected: u64,
+    ) -> Option<u32> {
+        let i = self.index(id)?;
+        let slot = self.slots.get_mut(i)?.as_mut()?;
+        Some(storage::transfer_reviewed(
+            &mut slot.world,
+            kind,
+            count,
+            deposit,
+            expected,
+        ))
+    }
     pub fn resident_review(&self, id: Handle) -> Option<resident::ResidentReview> {
         let slot = self.slots.get(self.index(id)?)?.as_ref()?;
         Some(resident::ResidentReview::of(&slot.world, slot.time))
@@ -600,6 +626,32 @@ impl Sessions {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn native_chest_sessions_use_current_review_without_copying_game_rules() {
+        let mut s = Sessions::default();
+        let id = s.create(42).unwrap();
+        assert_eq!(s.storage_review(0), None);
+        assert_eq!(s.storage_preview(0, 1, 1, false), None);
+        assert_eq!(s.storage_transfer_reviewed(0, 1, 1, false, 0), None);
+        assert!(!s.storage_review(id).unwrap().at_chest);
+        assert_eq!(s.storage_transfer_reviewed(id, 1, 1, false, 0), Some(2));
+        assert!(s.restore(
+            id,
+            include_str!("../../../web/tests/fixtures/dw38-stored-shell.hex").trim()
+        ));
+        let before = s.snapshot(id);
+        let quote = s.storage_review(id).unwrap().expectation(1).unwrap();
+        assert_eq!(s.storage_preview(id, 1, 1, false), Some(1));
+        assert_eq!(s.snapshot(id), before);
+        assert_eq!(s.storage_transfer_reviewed(id, 1, 1, false, quote), Some(1));
+        assert_eq!(s.storage_transfer_reviewed(id, 1, 1, false, quote), Some(7));
+        let changed = s.storage_review(id).unwrap().expectation(1).unwrap();
+        assert_eq!(
+            s.storage_transfer_reviewed(id, 1, 1, true, changed),
+            Some(1)
+        );
+        assert_eq!(s.snapshot(id), before);
+    }
     #[test]
     fn native_neighbor_review_uses_the_serial_island_and_explicit_day() {
         let mut s = Sessions::default();

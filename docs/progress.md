@@ -798,3 +798,8 @@ GLES3 native shader rendered pinned geometry: terrain=244883 actor=1358 moving=9
 - Actual Rust tests compare 60 native-driven steps to 60 direct authoritative steps, cap a huge elapsed interval, verify substep/pause/restore and net cancellation, and exercise the C ABI for invalid handles and run codes. 261 default Rust tests (266 with RPC/executable), 68 Node, and 128 browser cases per path; seven coverage gates 100%, C/Swift/Kotlin host tests and GLES3 real readback pass.
 mobile lines: 1553/1553 (100.00%)
 mobile branches: 100/100 (100.00%)
+
+## v0.150.0 — native platform frame-driver adapters
+
+- Swift and Kotlin/JNI now submit bounded monotonic elapsed intervals to the same exact Rust 60 Hz engine, with explicit reset for focus loss, pause, or rebase. Host tests verify that partial intervals do not advance a tick, reset discards that phase, and negative Kotlin elapsed values are rejected. No duplicate platform simulation is introduced.
+- 261 default Rust tests (266 with RPC/executable), 68 Node, and 128 browser cases per path; seven coverage gates 100%. Actual C/Swift/Kotlin native hosts and headless GLES rendering passed, with no physical phone claim.

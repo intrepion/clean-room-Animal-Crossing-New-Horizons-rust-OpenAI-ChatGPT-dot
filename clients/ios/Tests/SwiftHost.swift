@@ -46,6 +46,10 @@ struct SwiftHost {
         guard let second=a.prepareGeometry() else { fatalError("second geometry") }
         precondition(second.token != g.token)
         precondition(!a.fillGeometry(token:g.token,kind:1,output:&vertices))
+        precondition(a.drive(elapsedNanoseconds:8_000_000,dx:0,dz:0)==0)
+        precondition(a.resetDriver())
+        precondition(a.drive(elapsedNanoseconds:8_000_000,dx:0,dz:0)==0)
+        precondition(a.resetDriver())
         guard let snapshot = a.snapshot() else { fatalError("Missing snapshot") }
         precondition(b.restore(snapshot))
         precondition(a.frame.x == b.frame.x && a.frame.tick == b.frame.tick)

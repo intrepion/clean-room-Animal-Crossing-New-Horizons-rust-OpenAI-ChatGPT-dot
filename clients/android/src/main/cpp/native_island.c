@@ -135,6 +135,14 @@ JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_fillGeome
     if(!required||(uint64_t)cap<required)return JNI_FALSE;
     return dw_mobile_geometry_copy((uint64_t)handle,(uint64_t)token,(uint32_t)kind,(uint8_t*)ptr,(size_t)cap)==required?JNI_TRUE:JNI_FALSE;
 }
+JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_drive(JNIEnv *env,jclass cls,jlong handle,jlong elapsed,jint dx,jint dz,jboolean run){
+    (void)env;(void)cls;if(elapsed<0)return -1;
+    uint32_t count=dw_mobile_drive((uint64_t)handle,(uint64_t)elapsed,(int32_t)dx,(int32_t)dz,run?1:0);
+    return count==UINT32_MAX?-1:(jint)count;
+}
+JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_resetDriver(JNIEnv *env,jclass cls,jlong handle){
+    (void)env;(void)cls;return dw_mobile_reset_driver((uint64_t)handle)==1?JNI_TRUE:JNI_FALSE;
+}
 JNIEXPORT jbyteArray JNICALL Java_org_intrepion_driftwillow_NativeIsland_snapshot(JNIEnv *env,jclass cls,jlong handle){
     (void)cls;
     size_t length=dw_mobile_snapshot((uint64_t)handle,NULL,0);

@@ -132,6 +132,13 @@ public final class IslandSession {
             dw_mobile_geometry_copy(handle,token,kind,buffer.bindMemory(to:UInt8.self).baseAddress,buffer.count)==required
         }
     }
+    /// Feed a monotonic elapsed interval; the Rust driver caps long frames at six ticks.
+    public func drive(elapsedNanoseconds:UInt64,dx:Int32,dz:Int32,running:Bool=false)->UInt32? {
+        let count=dw_mobile_drive(handle,elapsedNanoseconds,dx,dz,running ? 1 : 0)
+        return count==UInt32.max ? nil : count
+    }
+    /// Pause, focus loss, disconnection, or timestamp rebasing must discard partial progress and held net.
+    public func resetDriver()->Bool { dw_mobile_reset_driver(handle)==1 }
     public func snapshot() -> Data? {
         let length = dw_mobile_snapshot(handle, nil, 0)
         guard length > 0, length <= 8192 else { return nil }

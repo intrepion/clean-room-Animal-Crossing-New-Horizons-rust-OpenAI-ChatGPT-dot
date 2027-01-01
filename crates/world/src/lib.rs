@@ -69,6 +69,23 @@ pub enum Pickup {
     CollectedLantern,
     Full,
 }
+impl Pickup {
+    /// Stable input feedback codes shared by browser and native clients.
+    pub const fn code(self) -> u32 {
+        match self {
+            Self::Nothing => 0,
+            Self::Collected => 1,
+            Self::Full => 2,
+            Self::CollectedTwig => 3,
+            Self::CollectedFlower => 4,
+            Self::CollectedFruit => 5,
+            Self::CollectedBench => 6,
+            Self::CollectedStone => 7,
+            Self::CollectedWood => 8,
+            Self::CollectedLantern => 9,
+        }
+    }
+}
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
     Nothing,

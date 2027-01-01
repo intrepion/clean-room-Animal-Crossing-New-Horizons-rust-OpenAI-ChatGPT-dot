@@ -145,6 +145,15 @@ impl Sessions {
         w.step(dx, dz, run);
         true
     }
+    pub fn hint(&self, id: Handle) -> Option<u32> {
+        self.world(id).map(World::context_hint)
+    }
+    pub fn pickup(&mut self, id: Handle) -> Option<u32> {
+        self.world_mut(id).map(|w| w.pickup().code())
+    }
+    pub fn cycle_tool(&mut self, id: Handle, direction: i32) -> Option<u32> {
+        self.world_mut(id).map(|w| w.cycle_tool(direction))
+    }
     pub fn snapshot(&self, id: Handle) -> Option<String> {
         self.world(id).map(World::save_hex)
     }
@@ -252,5 +261,40 @@ mod tests {
         assert_eq!(sessions.snapshot(id), Some(save));
         assert!(sessions.close(id));
         assert_eq!(sessions.tiles(id), None);
+    }
+    #[test]
+    fn mobile_actions_use_real_shell_and_owned_tool_state() {
+        use driftwillow_world::{Feature, TILE};
+        let mut sessions = Sessions::default();
+        let id = sessions.create(42).unwrap();
+        let mut world = World::new(42);
+        let (x, z) = (0..SIZE)
+            .flat_map(|z| (0..SIZE).map(move |x| (x, z)))
+            .find(|&(x, z)| world.cell(x, z).feature == Feature::Shell)
+            .unwrap();
+        world.x = x * TILE + 500;
+        world.z = z * TILE + 500;
+        assert!(sessions.restore(id, &world.save_hex()));
+        assert_eq!(sessions.hint(id), Some(world.context_hint()));
+        let collected = world.pickup().code();
+        assert_eq!(collected, 1);
+        assert_eq!(sessions.pickup(id), Some(collected));
+        assert_eq!(sessions.snapshot(id), Some(world.save_hex()));
+        let old = include_str!("../../../web/tests/fixtures/dw20-shovel-hole.hex").trim();
+        let mut owned = World::load_hex(old).unwrap();
+        assert!(owned.has_shovel());
+        assert!(owned.room().is_none());
+        assert!(sessions.restore(id, old));
+        for direction in [1, 1, -1, 0] {
+            assert_eq!(
+                sessions.cycle_tool(id, direction),
+                Some(owned.cycle_tool(direction))
+            );
+            assert_eq!(sessions.frame(id).unwrap().tool, owned.active_tool());
+            assert_eq!(sessions.hint(id), Some(owned.context_hint()));
+        }
+        assert_eq!(sessions.hint(0), None);
+        assert_eq!(sessions.pickup(0), None);
+        assert_eq!(sessions.cycle_tool(0, 1), None);
     }
 }

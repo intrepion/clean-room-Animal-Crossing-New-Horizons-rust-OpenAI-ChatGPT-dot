@@ -10,6 +10,9 @@ internal object NativeIsland {
     @JvmStatic external fun tile(handle: Long, x: Int, z: Int): Int
     @JvmStatic external fun fillFrame(handle: Long, output: LongArray): Boolean
     @JvmStatic external fun fillTiles(handle: Long, output: IntArray): Boolean
+    @JvmStatic external fun hint(handle: Long): Int
+    @JvmStatic external fun pickup(handle: Long): Int
+    @JvmStatic external fun cycleTool(handle: Long, direction: Int): Int
     @JvmStatic external fun snapshot(handle: Long): ByteArray?
     @JvmStatic external fun restore(handle: Long, snapshot: ByteArray): Boolean
 }
@@ -55,6 +58,10 @@ class IslandSession private constructor(private var handle: Long) : AutoCloseabl
 
     /** North-up outdoor terrain, copied into a reusable caller-owned array. */
     fun fillTiles(output: IntArray): Boolean = NativeIsland.fillTiles(handle, output)
+
+    val contextHint: Int? get() = NativeIsland.hint(handle).takeIf { it >= 0 }
+    fun pickup(): Int? = NativeIsland.pickup(handle).takeIf { it >= 0 }
+    fun cycleTool(direction: Int): Int? = NativeIsland.cycleTool(handle,direction).takeIf { it >= 0 }
 
     fun snapshot(): ByteArray? = NativeIsland.snapshot(handle)
 

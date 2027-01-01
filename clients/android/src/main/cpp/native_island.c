@@ -38,6 +38,15 @@ JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_fillTiles
     (*env)->SetIntArrayRegion(env,output,0,1024,values);
     return (*env)->ExceptionCheck(env)?JNI_FALSE:JNI_TRUE;
 }
+JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_hint(JNIEnv *env,jclass cls,jlong handle){
+    (void)env;(void)cls;uint32_t value=dw_mobile_hint((uint64_t)handle);return value==UINT32_MAX?-1:(jint)value;
+}
+JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_pickup(JNIEnv *env,jclass cls,jlong handle){
+    (void)env;(void)cls;uint32_t value=dw_mobile_pickup((uint64_t)handle);return value==UINT32_MAX?-1:(jint)value;
+}
+JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_cycleTool(JNIEnv *env,jclass cls,jlong handle,jint direction){
+    (void)env;(void)cls;uint32_t value=dw_mobile_cycle_tool((uint64_t)handle,direction);return value==UINT32_MAX?-1:(jint)value;
+}
 JNIEXPORT jbyteArray JNICALL Java_org_intrepion_driftwillow_NativeIsland_snapshot(JNIEnv *env,jclass cls,jlong handle){
     (void)cls;
     size_t length=dw_mobile_snapshot((uint64_t)handle,NULL,0);

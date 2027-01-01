@@ -1,4 +1,4 @@
-use driftwillow_world::{Action, Pickup, World, crafting::Craft};
+use driftwillow_world::{Action, World, crafting::Craft};
 use std::cell::RefCell;
 thread_local! { static WORLD: RefCell<World> = RefCell::new(World::new(42)); }
 #[unsafe(no_mangle)]
@@ -235,18 +235,7 @@ pub extern "C" fn tend_garden() -> u32 {
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn pickup() -> u32 {
-    WORLD.with(|w| match w.borrow_mut().pickup() {
-        Pickup::Nothing => 0,
-        Pickup::Collected => 1,
-        Pickup::Full => 2,
-        Pickup::CollectedTwig => 3,
-        Pickup::CollectedFlower => 4,
-        Pickup::CollectedFruit => 5,
-        Pickup::CollectedBench => 6,
-        Pickup::CollectedStone => 7,
-        Pickup::CollectedWood => 8,
-        Pickup::CollectedLantern => 9,
-    })
+    WORLD.with(|w| w.borrow_mut().pickup().code())
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn pocket_slots() -> u32 {
@@ -987,6 +976,7 @@ pub extern "C" fn restore_commit() -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use driftwillow_world::Pickup;
     #[test]
     fn bridge_reset_and_movement() {
         reset(17);

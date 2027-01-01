@@ -18,6 +18,7 @@ struct SwiftHost {
         }
         var tooShort = [UInt32](repeating: 55,count: 1023)
         precondition(!a.fillTiles(&tooShort) && tooShort.allSatisfy { $0==55 })
+        precondition(a.contextHint != nil && a.pickup()==0 && a.cycleTool(direction:1)==0)
         guard let snapshot = a.snapshot() else { fatalError("Missing snapshot") }
         precondition(b.restore(snapshot))
         precondition(a.frame.x == b.frame.x && a.frame.tick == b.frame.tick)
@@ -25,7 +26,7 @@ struct SwiftHost {
         precondition(!b.restore(Data([0xff])))
         precondition(b.snapshot() == snapshot)
         precondition(a.close() && !a.close() && a.frame.valid == 0)
-        precondition(a.snapshot() == nil)
+        precondition(a.snapshot() == nil && a.contextHint == nil && a.pickup() == nil)
         precondition(b.close())
         print("Swift native host verified \(snapshot.count) portable bytes, independent Rust handles, and exact restore")
     }

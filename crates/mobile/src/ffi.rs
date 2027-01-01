@@ -98,6 +98,21 @@ pub unsafe extern "C" fn dw_mobile_tiles(id: u64, out: *mut u32, capacity: usize
     }
     count
 }
+/// UINT32_MAX indicates an invalid session; zero is a legitimate game hint/result.
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_hint(id: u64) -> u32 {
+    access(u32::MAX, |s| s.hint(id).unwrap_or(u32::MAX))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_pickup(id: u64) -> u32 {
+    access(u32::MAX, |s| s.pickup(id).unwrap_or(u32::MAX))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_cycle_tool(id: u64, direction: i32) -> u32 {
+    access(u32::MAX, |s| {
+        s.cycle_tool(id, direction).unwrap_or(u32::MAX)
+    })
+}
 /// Return required bytes, or zero on an invalid handle. No trailing NUL.
 /// A null output or insufficient capacity returns the required size without writing.
 ///
@@ -158,6 +173,12 @@ mod tests {
         assert_eq!(dw_mobile_step(a, 100, 0, 0), 1);
         assert_eq!(dw_mobile_frame(a).x, 16560);
         assert_eq!(dw_mobile_step(a, 0, 0, 2), 0);
+        assert_ne!(dw_mobile_hint(a), u32::MAX);
+        assert_eq!(dw_mobile_pickup(a), 0);
+        assert_eq!(dw_mobile_cycle_tool(a, 1), 0);
+        assert_eq!(dw_mobile_hint(0), u32::MAX);
+        assert_eq!(dw_mobile_pickup(0), u32::MAX);
+        assert_eq!(dw_mobile_cycle_tool(0, 1), u32::MAX);
         assert_eq!(dw_mobile_frame(b), other);
         assert_ne!(dw_mobile_tile(a, 16, 16), u32::MAX);
         assert_eq!(dw_mobile_tile(a, -1, 0), u32::MAX);

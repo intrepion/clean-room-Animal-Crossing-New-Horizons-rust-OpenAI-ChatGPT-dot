@@ -41,6 +41,19 @@ public final class IslandSession {
         }
     }
 
+    public var contextHint: UInt32? {
+        let hint=dw_mobile_hint(handle)
+        return hint==UInt32.max ? nil : hint
+    }
+    @discardableResult public func pickup() -> UInt32? {
+        let result=dw_mobile_pickup(handle)
+        return result==UInt32.max ? nil : result
+    }
+    @discardableResult public func cycleTool(direction:Int32) -> UInt32? {
+        let result=dw_mobile_cycle_tool(handle,direction)
+        return result==UInt32.max ? nil : result
+    }
+
     public func snapshot() -> Data? {
         let length = dw_mobile_snapshot(handle, nil, 0)
         guard length > 0, length <= 8192 else { return nil }

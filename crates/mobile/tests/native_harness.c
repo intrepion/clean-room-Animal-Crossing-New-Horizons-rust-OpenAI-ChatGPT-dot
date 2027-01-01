@@ -13,6 +13,9 @@ int main(void) {
     DwMobileFrameV1 moved = dw_mobile_frame(a);
     assert(moved.x == 16560 && moved.tick == 1);
     assert(dw_mobile_tile(a,16,16) != UINT32_MAX);
+    assert(dw_mobile_hint(a) != UINT32_MAX);
+    assert(dw_mobile_pickup(a)==0 && dw_mobile_cycle_tool(a,1)==0);
+    assert(dw_mobile_hint(0)==UINT32_MAX);
     uint32_t tiles[1025];
     for (size_t i=0;i<1025;i++) tiles[i]=UINT32_MAX;
     assert(dw_mobile_tiles(a,NULL,0)==1024);

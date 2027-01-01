@@ -22,6 +22,7 @@ fun main() {
             for (i in 0 until 1024) check(a.tile(i % 32, i / 32) == tiles[i])
             val shortTiles = IntArray(1023) { 55 }
             check(!a.fillTiles(shortTiles) && shortTiles.all { it == 55 })
+            check(a.contextHint != null && a.pickup()==0 && a.cycleTool(1)==0)
             val save = checkNotNull(a.snapshot())
             check(b.restore(save))
             check(b.fillFrame(other) && frame.contentEquals(other))
@@ -35,7 +36,7 @@ fun main() {
     check(a.isClosed && b.isClosed)
     check(!a.fillFrame(LongArray(IslandFrame.SIZE)))
     check(!a.step(0, 0))
-    check(a.snapshot() == null)
+    check(a.snapshot() == null && a.contextHint == null && a.pickup() == null)
     val capacity = List(8) { checkNotNull(IslandSession.open(it)) }
     check(IslandSession.open(99) == null)
     capacity.forEach { it.close() }

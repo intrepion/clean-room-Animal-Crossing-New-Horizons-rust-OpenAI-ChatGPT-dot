@@ -162,3 +162,21 @@ export async function atDigSite(){
  walkTo(w,16,16);w.step(0,-100,0);
  return encodeSnapshot(w);
 }
+export async function atFossilSite(counter=false){
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ const start=await atDigSite();
+ if(!restoreSnapshot(w,start))throw Error('fossil fixture');
+ w.clock_set(2027,1,1,5,0);w.refresh_day();
+ const candidates=[];
+ for(let z=1;z<31;z++)for(let x=1;x<31;x++)if(w.buried_at(x,z))for(const [dx,dz]of[[1,0],[-1,0],[0,1],[0,-1]]){
+  const c=w.cell(x-dx,z-dz);if(c%8&&![1,2,4].includes(Math.floor(c/8)))candidates.push([x-dx,z-dz,dx,dz]);
+ }
+ const initial=encodeSnapshot(w);
+ for(const [x,z,dx,dz]of candidates){
+  restoreSnapshot(w,initial);try{walkTo(w,x,z);w.step(dx*100,dz*100,0);w.toggle_shovel();if(w.context_hint()!==28)continue;
+   if(counter){if(w.dig_action()!==4||w.dig_action()!==2)throw Error('dig');w.toggle_shovel();walkTo(w,13,14);w.step(0,-100,0);if(w.interact()!==4)throw Error('counter');}
+   return encodeSnapshot(w);
+  }catch{}
+ }
+ throw Error('no accessible buried find');
+}

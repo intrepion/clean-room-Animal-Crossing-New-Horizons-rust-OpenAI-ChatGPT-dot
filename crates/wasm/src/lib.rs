@@ -207,6 +207,22 @@ pub extern "C" fn cycle_tool(direction: i32) -> u32 {
     WORLD.with(|w| w.borrow_mut().cycle_tool(direction))
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn buried_at(x: i32, z: i32) -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().buried_at(x, z)))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn fossil_count() -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().pockets.fossils()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn fossils_gathered() -> u32 {
+    WORLD.with(|w| w.borrow().fossils_gathered())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn sell_fossil() -> u32 {
+    WORLD.with(|w| w.borrow_mut().sell_fossil() as u32)
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn shovel_preview() -> u32 {
     WORLD.with(|w| craft_code(w.borrow().shovel_preview()))
 }
@@ -396,7 +412,7 @@ pub extern "C" fn gift_alder_flower() -> u32 {
 // Copy through indexed bytes, avoiding unchecked host pointers or variable lengths.
 use driftwillow_world::save::{
     OLD_LEN, SAVE_LEN, V3_LEN, V4_LEN, V5_LEN, V6_LEN, V7_LEN, V8_LEN, V9_LEN, V10_LEN, V11_LEN,
-    V12_LEN, V13_LEN, V14_LEN, V15_LEN, V16_LEN, V17_LEN, V18_LEN, V19_LEN,
+    V12_LEN, V13_LEN, V14_LEN, V15_LEN, V16_LEN, V17_LEN, V18_LEN, V19_LEN, V20_LEN,
 };
 thread_local! { static SNAPSHOT: RefCell<[u8; SAVE_LEN]> = const { RefCell::new([0; SAVE_LEN]) }; static SNAPSHOT_LEN: std::cell::Cell<usize> = const { std::cell::Cell::new(SAVE_LEN) }; }
 #[unsafe(no_mangle)]
@@ -421,6 +437,7 @@ pub extern "C" fn save_byte(index: u32) -> i32 {
 pub extern "C" fn restore_prepare(len: u32) -> u32 {
     let n = len as usize;
     if n != SAVE_LEN
+        && n != V20_LEN
         && n != V19_LEN
         && n != V18_LEN
         && n != V17_LEN
@@ -628,6 +645,7 @@ mod tests {
         assert_eq!(restore_prepare(V17_LEN as u32), 1);
         assert_eq!(restore_prepare(V18_LEN as u32), 1);
         assert_eq!(restore_prepare(V19_LEN as u32), 1);
+        assert_eq!(restore_prepare(V20_LEN as u32), 1);
         assert_eq!(moonstripe_count(), 0);
         assert_eq!(moonstripe_caught(), 0);
         assert_eq!(sell_moonstripe(), 3);
@@ -985,6 +1003,10 @@ mod tests {
         assert_eq!(dig_action(), 1);
         assert_eq!(hole_at(16, 15), 1);
         assert_eq!(dig_action(), 2);
+        assert_eq!(buried_at(16, 15), 0);
+        assert_eq!(fossil_count(), 0);
+        assert_eq!(fossils_gathered(), 0);
+        assert_eq!(sell_fossil(), 2);
         assert_eq!(hole_at(16, 15), 0);
     }
 }

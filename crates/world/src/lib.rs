@@ -75,6 +75,9 @@ pub struct World {
     can_equipped: bool,
     shovel_equipped: bool,
     holes: [bool; (SIZE * SIZE) as usize],
+    excavated: [bool; (SIZE * SIZE) as usize],
+    fossils_gathered: u32,
+    fossils_sold: u32,
     room: Option<room::Room>,
     cottage_layout: u8,
     fishing: fishing::Fishing,
@@ -114,6 +117,9 @@ impl World {
             can_equipped: false,
             shovel_equipped: false,
             holes: [false; (SIZE * SIZE) as usize],
+            excavated: [false; (SIZE * SIZE) as usize],
+            fossils_gathered: 0,
+            fossils_sold: 0,
             room: None,
             cottage_layout: 0,
             fishing: fishing::Fishing::Idle,
@@ -168,6 +174,7 @@ impl World {
         self.advance_garden();
         self.tree_drops.fill(0);
         self.holes.fill(false);
+        self.excavated.fill(false);
         self.daily_key = day;
         true
     }

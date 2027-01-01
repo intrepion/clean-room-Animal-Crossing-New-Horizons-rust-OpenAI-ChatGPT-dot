@@ -5,6 +5,7 @@ pub const FISH_VALUE: u64 = 120;
 pub const MOONSTRIPE_VALUE: u64 = 180;
 pub const FLOWER_VALUE: u64 = 60;
 pub const FRUIT_VALUE: u64 = 100;
+pub const FOSSIL_VALUE: u64 = 250;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u32)]
 pub enum Sale {
@@ -20,6 +21,7 @@ impl World {
             + u64::from(self.sold_moonstripe) * MOONSTRIPE_VALUE
             + u64::from(self.sold_flowers) * FLOWER_VALUE
             + u64::from(self.sold_fruit) * FRUIT_VALUE
+            + u64::from(self.fossils_sold) * FOSSIL_VALUE
     }
     pub fn sell_shell(&mut self) -> Sale {
         if self.interact() != Action::House {
@@ -67,6 +69,20 @@ impl World {
         self.sold_flowers += 1;
         Sale::Sold
     }
+    pub fn sell_fossil(&mut self) -> Sale {
+        if self.interact() != Action::House {
+            return Sale::NotAtCounter;
+        }
+        if self.pockets.fossils() == 0 {
+            return Sale::Empty;
+        }
+        if self.fossils_sold >= self.fossils_gathered {
+            return Sale::LedgerFull;
+        }
+        self.pockets.remove_fossil();
+        self.fossils_sold += 1;
+        Sale::Sold
+    }
     pub fn sell_fruit(&mut self) -> Sale {
         if self.interact() != Action::House {
             return Sale::NotAtCounter;
@@ -106,6 +122,14 @@ mod tests {
         w.x = 13500;
         w.z = 14250;
         w.facing = (0, -1);
+    }
+    #[test]
+    fn fossil_sale_rejects_inland_and_impossible_ledger() {
+        let mut w = World::new(42);
+        assert_eq!(w.sell_fossil(), Sale::NotAtCounter);
+        counter(&mut w);
+        w.pockets.insert(Item::Fossil, 1);
+        assert_eq!(w.sell_fossil(), Sale::LedgerFull);
     }
     #[test]
     fn shell_sale_removes_once_and_persists() {

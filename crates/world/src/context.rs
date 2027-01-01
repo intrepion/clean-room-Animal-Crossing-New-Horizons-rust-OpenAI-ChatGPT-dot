@@ -24,6 +24,7 @@ impl World {
             return match self.dig_preview() {
                 1 => 25,
                 2 => 26,
+                4 => 28,
                 _ => 27,
             };
         }

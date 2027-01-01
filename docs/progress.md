@@ -303,3 +303,9 @@ WASM size: 20130 bytes
 
 - Craft a twig shovel for four twigs at the cottage workbench. It occupies one pocket slot, supports button/G/tool-cycle equip and mutual exclusion with existing tools, and has distinct original 2D/3D geometry. Dig or fill the actual facing tile; reject water, solid features, cottage access, and the player's own footprint. Holes obstruct movement and persist across reload until filled or the next forward island day.
 - DW20 adds the shovel flag and a compact 1,024-bit hole map; validation rejects invalid tool costs, holes under the player, and holes without a legitimate shovel/day. A genuine DW19 flower-gift save migrates. Both Rust components retain 100% line/branch coverage; 24 Node and 58 browser checks per path passed, including craft, equip, dig, reload, fill, and next-day reset.
+
+## v0.53.0 — renewable buried fossils and cottage trade
+
+- Deterministic grass marks select buried fossils from seed and island day. Excavation adds a single fossil pocket slot and leaves a hole; filling or reopening the hole cannot duplicate the find. Full pockets leave the buried find untouched. A fossil sells for 250 coins.
+- DW21 adds the daily excavation bitmap and separate lifetime/sales ledgers. Real DW20 shovel/holes migrate without losing edits; malformed markers and impossible fossil provenance are rejected.
+- 108 Rust, 25 Node, and 60 browser checks per root/Pages passed. World coverage 3,846/3,846 lines and 852/852 branches; WASM 983/983 and 52/52. Browser verifies digging, filling, reload, no duplicate excavation, sale, and retained balance.

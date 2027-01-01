@@ -1,7 +1,8 @@
 //! Fixed-size, versioned local snapshots, independent of platform storage.
 use super::{Feature, SIZE, TILE, World};
 
-const HEADER: [u8; 4] = *b"DW20";
+const HEADER: [u8; 4] = *b"DW21";
+const V20: [u8; 4] = *b"DW20";
 const V19: [u8; 4] = *b"DW19";
 const V18: [u8; 4] = *b"DW18";
 const V17: [u8; 4] = *b"DW17";
@@ -40,7 +41,8 @@ pub const V16_LEN: usize = V15_LEN + 1;
 pub const V17_LEN: usize = V16_LEN + 4 + BIT_BYTES * 4;
 pub const V18_LEN: usize = V17_LEN + 8;
 pub const V19_LEN: usize = V18_LEN + 4;
-pub const SAVE_LEN: usize = V19_LEN + 1 + BIT_BYTES;
+pub const V20_LEN: usize = V19_LEN + 1 + BIT_BYTES;
+pub const SAVE_LEN: usize = V20_LEN + 8 + BIT_BYTES;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {
     Length,
@@ -61,6 +63,7 @@ pub enum SaveError {
     Tree,
     Fruit,
     Hole,
+    Fossil,
 }
 fn checksum(bytes: &[u8]) -> u32 {
     bytes.iter().fold(2166136261u32, |h, &b| {
@@ -129,6 +132,13 @@ impl World {
                 out[V19_LEN - 3 + i / 8] |= 1 << (i % 8);
             }
         }
+        out[V20_LEN - 4..V20_LEN].copy_from_slice(&self.fossils_gathered.to_le_bytes());
+        out[V20_LEN..V20_LEN + 4].copy_from_slice(&self.fossils_sold.to_le_bytes());
+        for (i, found) in self.excavated.iter().enumerate() {
+            if *found {
+                out[V20_LEN + 4 + i / 8] |= 1 << (i % 8);
+            }
+        }
         let hash = checksum(&out[..SAVE_LEN - 4]);
         out[SAVE_LEN - 4..].copy_from_slice(&hash.to_le_bytes());
         out
@@ -136,6 +146,7 @@ impl World {
     pub fn load(bytes: &[u8]) -> Result<Self, SaveError> {
         let len = bytes.len();
         if len != SAVE_LEN
+            && len != V20_LEN
             && len != V19_LEN
             && len != V18_LEN
             && len != V17_LEN
@@ -174,6 +185,7 @@ impl World {
             || (len == V15_LEN && bytes[..4] != V15)
             || (len == V16_LEN && bytes[..4] != V16)
             || (len == V17_LEN && bytes[..4] != V17)
+            || (len == V20_LEN && bytes[..4] != V20)
             || (len == V19_LEN && bytes[..4] != V19)
             || (len == V18_LEN && bytes[..4] != V18)
             || (len == SAVE_LEN && bytes[..4] != HEADER)
@@ -350,7 +362,7 @@ impl World {
                 .checked_sub(super::crafting::CAN_COST)
                 .ok_or(SaveError::Tool)?;
         }
-        let shovel = if len == SAVE_LEN {
+        let shovel = if len >= V20_LEN {
             match bytes[V19_LEN - 4] {
                 0 => false,
                 1 => true,
@@ -364,7 +376,7 @@ impl World {
                 .checked_sub(super::crafting::SHOVEL_COST)
                 .ok_or(SaveError::Tool)?;
         }
-        if len == SAVE_LEN {
+        if len >= V20_LEN {
             for i in 0..w.holes.len() {
                 if bytes[V19_LEN - 3 + i / 8] & (1 << (i % 8)) != 0 {
                     if !shovel
@@ -438,6 +450,31 @@ impl World {
                 .ok_or(SaveError::Fruit)?,
         )
         .map_err(|_| SaveError::Fruit)?;
+        if len == SAVE_LEN {
+            w.fossils_gathered = at(V20_LEN - 4);
+            w.fossils_sold = at(V20_LEN);
+            let mut found = 0;
+            for i in 0..w.excavated.len() {
+                if bytes[V20_LEN + 4 + i / 8] & (1 << (i % 8)) != 0 {
+                    if !w.fossil_tile(i as i32 % SIZE, i as i32 / SIZE) {
+                        return Err(SaveError::Fossil);
+                    }
+                    w.excavated[i] = true;
+                    found += 1;
+                }
+            }
+            if found > w.fossils_gathered
+                || (w.fossils_gathered > 0 && (!shovel || w.daily_key == 0))
+            {
+                return Err(SaveError::Fossil);
+            }
+        }
+        let fossils = u16::try_from(
+            w.fossils_gathered
+                .checked_sub(w.fossils_sold)
+                .ok_or(SaveError::Fossil)?,
+        )
+        .map_err(|_| SaveError::Fossil)?;
         w.pockets = super::pockets::Pockets::from_validated_harvest(
             shells,
             twigs,
@@ -445,7 +482,7 @@ impl World {
             fish,
             moonstripe,
             flowers,
-            fruit,
+            (fruit, fossils),
         )
         .ok_or(SaveError::Fish)?;
         if len >= V12_LEN {
@@ -1141,5 +1178,56 @@ mod tests {
         bad = w.save();
         hole(&mut bad, 16, 16);
         assert_eq!(World::load(&bad), Err(SaveError::Hole));
+    }
+    #[test]
+    fn fossil_snapshot_migration_and_provenance_rejections() {
+        let w = World::new(42);
+        let mut old = w.save()[..V20_LEN].to_vec();
+        old[..4].copy_from_slice(&V20);
+        resign(&mut old);
+        assert_eq!(World::load(&old), Ok(w.clone()));
+        old[0] = 0;
+        resign(&mut old);
+        assert_eq!(World::load(&old), Err(SaveError::Version));
+        let mut bad = w.save();
+        bad[V20_LEN - 4] = 1;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Fossil));
+        let mut w = World::new(42);
+        for (x, z) in [(14, 16), (18, 16), (16, 14), (16, 18)] {
+            w.x = x * TILE + 500;
+            w.z = z * TILE + 500;
+            w.pickup();
+        }
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        w.craft_shovel();
+        bad = w.save();
+        bad[V20_LEN - 4] = 1;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Fossil));
+        w.refresh_day(crate::calendar::CivilTime::new(2027, 1, 1, 5, 0).unwrap());
+        bad = w.save();
+        bad[V20_LEN + 4] = 1;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Fossil));
+        let (x, z) = (0..SIZE)
+            .flat_map(|x| (0..SIZE).map(move |z| (x, z)))
+            .find(|&(x, z)| w.fossil_tile(x, z))
+            .unwrap();
+        let i = (z * SIZE + x) as usize;
+        bad = w.save();
+        bad[V20_LEN + 4 + i / 8] |= 1 << (i % 8);
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Fossil));
+        bad = w.save();
+        bad[V20_LEN] = 1;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Fossil));
+        bad = w.save();
+        bad[V20_LEN - 4..V20_LEN].copy_from_slice(&u32::MAX.to_le_bytes());
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Fossil));
     }
 }

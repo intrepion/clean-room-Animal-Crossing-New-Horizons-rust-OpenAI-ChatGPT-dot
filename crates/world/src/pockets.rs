@@ -13,6 +13,7 @@ pub enum Item {
     WateringCan = 7,
     Sunpear = 8,
     Shovel = 9,
+    Fossil = 10,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Pockets {
@@ -25,6 +26,7 @@ pub struct Pockets {
     moonstripe: u16,
     flowers: u16,
     fruit: u16,
+    fossils: u16,
 }
 impl Pockets {
     /// The loader validates all collected tiles. The 180-cell sand annulus
@@ -36,7 +38,7 @@ impl Pockets {
         fish: u16,
         moonstripe: u16,
         flowers: u16,
-        fruit: u16,
+        fruit_and_fossils: (u16, u16),
     ) -> Option<Self> {
         let p = Self {
             shells,
@@ -47,7 +49,8 @@ impl Pockets {
             fish,
             moonstripe,
             flowers,
-            fruit,
+            fruit: fruit_and_fossils.0,
+            fossils: fruit_and_fossils.1,
         };
         (p.used() <= SLOTS).then_some(p)
     }
@@ -67,6 +70,7 @@ impl Pockets {
             + self.moonstripe
             + self.flowers
             + self.fruit
+            + self.fossils
     }
     pub fn fish(&self) -> u16 {
         self.fish
@@ -76,6 +80,12 @@ impl Pockets {
     }
     pub fn flowers(&self) -> u16 {
         self.flowers
+    }
+    pub fn fossils(&self) -> u16 {
+        self.fossils
+    }
+    pub(super) fn remove_fossil(&mut self) {
+        self.fossils -= 1;
     }
     pub fn fruit(&self) -> u16 {
         self.fruit
@@ -90,6 +100,7 @@ impl Pockets {
             + usize::from(self.moonstripe)
             + usize::from(self.flowers.div_ceil(STACK_LIMIT))
             + usize::from(self.fruit.div_ceil(STACK_LIMIT))
+            + usize::from(self.fossils)
     }
     pub fn has_rod(&self) -> bool {
         self.rod
@@ -195,6 +206,10 @@ impl Pockets {
                                 .saturating_sub(index as u16 * STACK_LIMIT)
                                 .min(STACK_LIMIT),
                         ))
+                    } else if index - usize::from(self.fruit.div_ceil(STACK_LIMIT))
+                        < usize::from(self.fossils)
+                    {
+                        Some((Item::Fossil, 1))
                     } else {
                         None
                     }
@@ -237,6 +252,7 @@ impl Pockets {
             Item::Moonstripe => &mut proposed.moonstripe,
             Item::DawnBell => &mut proposed.flowers,
             Item::Sunpear => &mut proposed.fruit,
+            Item::Fossil => &mut proposed.fossils,
             Item::Rod | Item::WateringCan | Item::Shovel => return false,
         };
         let Some(next) = field.checked_add(count) else {
@@ -370,6 +386,20 @@ mod tests {
         assert_eq!(p.slot(2), Some((Item::Fish, 1)));
     }
 
+    #[test]
+    fn fossils_take_individual_slots_after_fruit() {
+        let mut p = Pockets::default();
+        assert!(p.insert(Item::Sunpear, 11));
+        assert!(p.insert(Item::Fossil, 2));
+        assert_eq!(p.slot(2), Some((Item::Fossil, 1)));
+        assert_eq!(p.slot(3), Some((Item::Fossil, 1)));
+        assert_eq!(p.slot(4), None);
+        assert_eq!(p.total(), 13);
+        assert!(p.insert(Item::Shell, 160));
+        assert!(!p.insert(Item::Fossil, 1));
+        p.remove_fossil();
+        assert_eq!(p.fossils(), 1);
+    }
     #[test]
     fn shovel_uses_one_slot_between_tools_and_fish() {
         let mut p = Pockets::default();

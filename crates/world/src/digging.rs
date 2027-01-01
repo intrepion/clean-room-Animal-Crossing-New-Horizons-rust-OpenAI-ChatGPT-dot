@@ -38,20 +38,57 @@ impl World {
         }
         Some((z * SIZE + x) as usize)
     }
-    /// 0 unavailable, 1 dig, 2 fill, 3 invalid ground.
+    pub fn fossils_gathered(&self) -> u32 {
+        self.fossils_gathered
+    }
+    pub(super) fn fossil_tile(&self, x: i32, z: i32) -> bool {
+        self.daily_key != 0
+            && self.diggable_tile(x, z)
+            && ((x - 16).abs() > 2 || (z - 16).abs() > 2)
+            && super::mix(
+                self.seed
+                    ^ self.daily_key.wrapping_mul(0x85ebca6b)
+                    ^ (x as u32).wrapping_mul(0x9e3779b9)
+                    ^ (z as u32).wrapping_mul(0xc2b2ae35),
+            )
+            .is_multiple_of(67)
+    }
+    pub fn buried_at(&self, x: i32, z: i32) -> bool {
+        self.fossil_tile(x, z) && !self.excavated[(z * SIZE + x) as usize] && !self.hole_at(x, z)
+    }
+    /// 0 unavailable, 1 dig, 2 fill, 3 invalid ground, 4 excavate fossil.
     pub fn dig_preview(&self) -> u32 {
         if !self.shovel_equipped || self.daily_key == 0 {
             return 0;
         }
-        self.dig_index()
-            .map_or(3, |i| if self.holes[i] { 2 } else { 1 })
+        self.dig_index().map_or(3, |i| {
+            if self.holes[i] {
+                2
+            } else if self.buried_at(i as i32 % SIZE, i as i32 / SIZE) {
+                4
+            } else {
+                1
+            }
+        })
     }
     pub fn dig_action(&mut self) -> u32 {
         let result = self.dig_preview();
-        if let Some(i) = self.dig_index()
-            && (result == 1 || result == 2)
-        {
-            self.holes[i] = result == 1;
+        if let Some(i) = self.dig_index() {
+            match result {
+                1 => self.holes[i] = true,
+                2 => self.holes[i] = false,
+                4 => {
+                    if self.fossils_gathered == u32::MAX
+                        || !self.pockets.insert(super::pockets::Item::Fossil, 1)
+                    {
+                        return 5;
+                    }
+                    self.fossils_gathered += 1;
+                    self.excavated[i] = true;
+                    self.holes[i] = true;
+                }
+                _ => {}
+            }
         }
         result
     }
@@ -116,6 +153,58 @@ mod tests {
         w.facing = (0, -1);
         assert!(w.enter_cottage());
         assert_eq!(w.toggle_shovel(), 0);
+    }
+    #[test]
+    fn marked_fossil_is_atomic_and_not_replenished_by_refilling() {
+        let mut w = with_shovel();
+        assert!(!w.buried_at(16, 10));
+        w.refresh_day(day(1));
+        let _ = w.buried_at(16, 10);
+        w.toggle_shovel();
+        let (x, z) = (0..SIZE)
+            .flat_map(|x| (0..SIZE).map(move |z| (x, z)))
+            .find(|&(x, z)| w.buried_at(x, z) && w.passable(x * TILE + 500, z * TILE - 250))
+            .unwrap();
+        w.x = x * TILE + 500;
+        w.z = z * TILE - 250;
+        w.facing = (0, 1);
+        assert_eq!(w.dig_preview(), 4);
+        assert_eq!(w.context_hint(), 28);
+        w.pockets.insert_shells(190);
+        let before = w.clone();
+        assert_eq!(w.dig_action(), 5);
+        assert_eq!(w, before);
+        w.pockets = before.pockets;
+        for _ in 0..10 {
+            w.pockets.remove_shell();
+        }
+        w.fossils_gathered = u32::MAX;
+        assert_eq!(w.dig_action(), 5);
+        w.fossils_gathered = 0;
+        // Reset the synthetic capacity stress without changing the genuine tool.
+        for _ in 0..180 {
+            w.pockets.remove_shell();
+        }
+        assert_eq!(w.dig_action(), 4);
+        assert_eq!(w.fossils_gathered(), 1);
+        assert_eq!(w.pockets.fossils(), 1);
+        assert!(!w.buried_at(x, z));
+        assert_eq!(w.dig_action(), 2);
+        assert_eq!(w.dig_action(), 1);
+        assert_eq!(w.dig_action(), 2);
+        assert_eq!(w.pockets.fossils(), 1);
+        let copy = World::load(&w.save()).unwrap();
+        assert!(!copy.buried_at(x, z));
+        assert_eq!(copy.pockets.fossils(), 1);
+        w.refresh_day(day(2));
+        assert!(!w.excavated[(z * SIZE + x) as usize]);
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        assert_eq!(w.sell_fossil(), crate::economy::Sale::Sold);
+        assert_eq!(w.balance(), 250);
+        assert_eq!(w.sell_fossil(), crate::economy::Sale::Empty);
+        assert_eq!(World::load(&w.save()).unwrap().balance(), 250);
     }
     #[test]
     fn invalid_targets_never_mutate() {

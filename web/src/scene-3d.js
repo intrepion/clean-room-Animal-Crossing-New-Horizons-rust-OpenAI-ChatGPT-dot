@@ -54,7 +54,9 @@ export function buildIslandMesh(world,season){
     if(!ground)continue;
     const px=x+.5,pz=z+.5;
     if(world.hole_at(x,z)){m.shadow(px,pz,.86,.77,'#98704e');m.ellipsoid(px,.03,pz,.55,.025,.48,'#554638',3,8);continue;}
-    if(!feature&&ground!==1&&tileHash(x,z)%9===0){
+    if(world.buried_at(x,z)){
+      for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]])m.triangle([px-dz*.06,.026,pz+dx*.06],[px+dx*.24,.026,pz+dz*.24],[px+dz*.06,.026,pz-dx*.06],'#896e4e');
+    }else if(!feature&&ground!==1&&tileHash(x,z)%9===0){
       const dx=((tileHash(z,x)%5)-2)*.10;
       for(const k of [-1,0,1])m.triangle([px+dx+k*.05,.025,pz],[px+dx+k*.05+.038,.025,pz],[px+dx+k*.075,.12+Math.abs(k)*.025,pz-.03],foliage.blade);
     }

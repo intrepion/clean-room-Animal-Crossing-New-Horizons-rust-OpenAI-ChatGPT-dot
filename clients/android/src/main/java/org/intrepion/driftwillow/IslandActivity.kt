@@ -90,6 +90,8 @@ class IslandActivity:Activity() {
             {codes->runOnUiThread{if(alive)showRecipes(codes)}},
             {options,coins,stamps->runOnUiThread{if(alive)showImprovements(options,coins,stamps)}},
             {state->runOnUiThread{if(alive)showLandscape(state)}},
+            {options,coins->runOnUiThread{if(alive)showTrade(options,coins)}},
+            {options,stamps->runOnUiThread{if(alive)showMilestones(options,stamps)}},
             {text->runOnUiThread{if(alive)hud.text=text}})
         surface.setRenderer(renderer);surface.renderMode=GLSurfaceView.RENDERMODE_WHEN_DIRTY
         root.addView(surface,LinearLayout.LayoutParams(-1,0,1f))
@@ -116,8 +118,8 @@ class IslandActivity:Activity() {
         }
         root.addView(utilities)
         val menus=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
-        for((title,request) in listOf<Pair<String,()->Unit>>("Workbench" to {renderer.requestRecipes()},"Improvements" to {renderer.requestImprovements()},"Landscape" to {renderer.requestLandscape()})){
-            menus.addView(Button(this).apply{text=title;isAllCaps=false;setOnClickListener{surface.queueEvent{request()}}},LinearLayout.LayoutParams(0,-2,1f))
+        for((title,request) in listOf<Pair<String,()->Unit>>("Craft" to {renderer.requestRecipes()},"Build" to {renderer.requestImprovements()},"Paths" to {renderer.requestLandscape()},"Trade" to {renderer.requestTrade()},"Journal" to {renderer.requestMilestones()})){
+            menus.addView(Button(this).apply{text=title;isAllCaps=false;minWidth=0;minimumWidth=0;setPadding(4,0,4,0);textSize=12f;setOnClickListener{surface.queueEvent{request()}}},LinearLayout.LayoutParams(0,-2,1f))
         }
         root.addView(menus)
         if(Build.VERSION.SDK_INT>=30){
@@ -205,6 +207,36 @@ class IslandActivity:Activity() {
             pushMotion();return true
         }
         return super.onGenericMotionEvent(event)
+    }
+    private fun showTrade(options:List<TradeOption>,coins:Long){
+        val labels=options.map{option->
+            if(option.donation)"Donate "+IslandFeedback.itemName(option.id)+" — "+IslandFeedback.donationResult(option.result)
+            else "Sell "+IslandFeedback.saleName(option.id)+" — "+if(option.quote>0)option.quote.toString()+" coins (all retained)" else "None retained"
+        }.toTypedArray()
+        AlertDialog.Builder(this).setTitle("Cottage counter • $coins coins").setItems(labels){_,index->
+            val option=options[index]
+            if(option.result!=1){
+                status.text=if(option.donation)IslandFeedback.donationResult(option.result) else "No retained finds of this kind."
+                surface.queueEvent{renderer.closeModal()}
+            }else{
+                val message=if(option.donation)"Donate one "+IslandFeedback.itemName(option.id)+" to the collection? No coin reward."
+                    else "Sell all retained "+IslandFeedback.saleName(option.id).lowercase()+" for "+option.quote+" coins?"
+                AlertDialog.Builder(this).setTitle("Review transaction").setMessage(message)
+                    .setPositiveButton("Confirm"){_,_->surface.queueEvent{renderer.commitTrade(option)}}
+                    .setNegativeButton("Cancel"){_,_->surface.queueEvent{renderer.closeModal()}}
+                    .setOnCancelListener{surface.queueEvent{renderer.closeModal()}}.show()
+            }
+        }.setNegativeButton("Close"){_,_->surface.queueEvent{renderer.closeModal()}}
+            .setOnCancelListener{surface.queueEvent{renderer.closeModal()}}.show()
+    }
+    private fun showMilestones(options:List<MilestoneOption>,stamps:Int){
+        val labels=options.map{option->IslandFeedback.milestoneName(option.id)+" — "+option.progress+"/"+option.goal+" — "+option.status}.toTypedArray()
+        AlertDialog.Builder(this).setTitle("Island journal • $stamps stamps").setItems(labels){_,index->
+            val option=options[index]
+            if(option.ready)surface.queueEvent{renderer.claimMilestone(option.id)}
+            else {status.text=option.status;surface.queueEvent{renderer.closeModal()}}
+        }.setNegativeButton("Close"){_,_->surface.queueEvent{renderer.closeModal()}}
+            .setOnCancelListener{surface.queueEvent{renderer.closeModal()}}.show()
     }
     private fun showImprovements(options:List<ImprovementOption>,coins:Long,stamps:Int){
         val labels=options.map{option->

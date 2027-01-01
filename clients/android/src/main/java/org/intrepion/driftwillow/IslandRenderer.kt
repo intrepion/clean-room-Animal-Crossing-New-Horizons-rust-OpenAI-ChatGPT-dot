@@ -25,6 +25,8 @@ class IslandRenderer(
     private val recipesRequested:(IntArray)->Unit,
     private val improvementsRequested:(List<ImprovementOption>,Long,Int)->Unit,
     private val landscapeRequested:(Int)->Unit,
+    private val tradeRequested:(List<TradeOption>,Long)->Unit,
+    private val milestonesRequested:(List<MilestoneOption>,Int)->Unit,
     private val hudChanged:(String)->Unit,
 ):GLSurfaceView.Renderer {
     private var island:IslandSession?=null
@@ -210,6 +212,42 @@ class IslandRenderer(
         }
         try{if(refreshVisual(s))requestDraw()}catch(failure:Exception){graphicsFailed=true;paused=true;resetInput();notify("Native rendering stopped. Reopen the island to retry.")}
     }
+    fun requestTrade(){
+        val s=island?:return
+        if(paused||modal||graphicsFailed||!s.fillFrame(frame))return
+        val options=IslandMenus.trade(s)?:run{notify("Face the cottage counter to sell or donate finds.");return}
+        modal=true;resetInput()
+        tradeRequested(options,frame[IslandFrame.COINS])
+    }
+    fun commitTrade(option:TradeOption){
+        if(!modal)return
+        if(paused||graphicsFailed){closeModal();notify("Selection canceled. Reopen trade when ready.");return}
+        val s=island?:return
+        if(option.result!=1){closeModal();return}
+        if(option.donation){
+            val result=s.donate(option.id)?:0
+            notify(if(result==1)"One "+IslandFeedback.itemName(option.id)+" donated to the island collection." else IslandFeedback.donationResult(result))
+        }else{
+            val result=s.sellReviewed(option.id,option.quote)?:0
+            notify(if(result==1)"Sale complete. Earned "+option.quote+" coins." else IslandFeedback.saleResult(result))
+        }
+        finishMenu(s)
+    }
+    fun requestMilestones(){
+        val s=island?:return
+        if(paused||modal||graphicsFailed)return
+        val options=IslandMenus.milestones(s)?:return
+        modal=true;resetInput()
+        milestonesRequested(options,s.islandStamps()?:0)
+    }
+    fun claimMilestone(id:Int){
+        if(!modal)return
+        if(paused||graphicsFailed){closeModal();notify("Selection canceled. Reopen journal when ready.");return}
+        val s=island?:return
+        val result=s.claimMilestone(id)?:0
+        notify(when(result){1->"Island stamp earned: "+IslandFeedback.milestoneName(id)+".";2->"That stamp is already claimed.";else->"This milestone is still in progress."})
+        finishMenu(s)
+    }
     fun requestImprovements(){
         val s=island?:return
         if(paused||modal||graphicsFailed||!s.fillFrame(frame))return
@@ -223,7 +261,7 @@ class IslandRenderer(
         val s=island?:return
         val result=s.purchaseImprovement(item)?:0
         notify(if(result==1)IslandFeedback.improvementName(item)+" unlocked." else IslandFeedback.improvement(item,result))
-        finishImprovementMenu(s)
+        finishMenu(s)
     }
     fun requestLandscape(){
         val s=island?:return
@@ -242,9 +280,9 @@ class IslandRenderer(
         }else{
             notify(if(s.selectLandscapeMaterial(action)==1)IslandFeedback.landscapeMaterial(action)+" selected." else "Enable landscape mode before selecting a material.")
         }
-        finishImprovementMenu(s)
+        finishMenu(s)
     }
-    private fun finishImprovementMenu(s:IslandSession){
+    private fun finishMenu(s:IslandSession){
         closeModal()
         if(!graphicsFailed)try{if(refreshVisual(s))requestDraw()}catch(failure:Exception){graphicsFailed=true;paused=true;resetInput();notify("Native rendering stopped. Reopen the island to retry.")}
     }

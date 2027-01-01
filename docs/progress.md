@@ -898,3 +898,9 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 - Share the authoritative cottage counter rules for single-kind sales, explicit reviewed totals, stale-quote rejection, and irreversible one-specimen donations. Exact fixed-price kind prevents aggregate-quote collisions; selling or donating a retained item twice cannot create coins.
 - Expose island milestones, capped goal progress, and one-time stamp claims through the C ABI, Swift, and Kotlin/JNI bridges. Host tests check sentinels and genuine saved files cover exact retained finds, zero-coin donations, changed quotes, and repeated claims.
 - Local Rust, C/Swift/Kotlin, GLES, both browser paths, and all seven 100% coverage gates passed. Prior v0.164 Android app passed exact hosted SDK assembly (run 53209290014), without physical device testing.
+
+## v0.166.0 candidate — Android trade, collection, and island journal
+
+- Native Android now has actual counter sales and donations, ten earned island milestones with goal progress, and stamp claims. Explicit confirmation reviews the single-kind total or one specimen; the Rust owner revalidates the selection. The compact menu row leaves the island view available.
+- Pure Kotlin menu models use live native session values. A real fossil-at-counter save proves that opening the menu changes no bytes, donation consumes one specimen with no reward, stale price is rejected, and the donated specimen remains displayed. A real earned-milestone save proves claim status changes only after explicit authoritative claim.
+- All local gates and host tests passed. Exact hosted Android SDK assembly verifies this application candidate before counting the milestone; physical phone testing is not claimed.

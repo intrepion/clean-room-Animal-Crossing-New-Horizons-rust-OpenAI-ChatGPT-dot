@@ -56,11 +56,48 @@ object IslandFeedback {
         5->if(id==6)"Expand your cottage first" else "Pockets full"
         else->"Unavailable"
     }
+    fun saleName(kind:Int):String=when(kind){
+        0->"Shells";1->"Silverfin";2->"Moonstripe";3->"Dawnbells";4->"Sunpears";5->"Fossils";6->"Cedarwings";7->"Amber lantern moths";8->"Stones";9->"Wood";else->"Unknown find"
+    }
+    fun saleResult(code:Int):String=when(code){
+        1->"Sale complete.";2->"Face the cottage counter.";3->"No retained finds of this kind.";4->"Island ledger could not confirm these finds.";5->"Sale unavailable.";6->"Your quote changed. Review again.";else->"Sale unavailable."
+    }
+    fun donationResult(code:Int):String=when(code){
+        1->"Ready to donate";2->"Face the cottage counter";3->"No retained specimen";4->"Already exhibited";5->"Island ledger unavailable";else->"Donation unavailable"
+    }
+    fun milestoneName(id:Int):String=when(id){
+        0->"Shore Walker";1->"Patient Angler";2->"Garden Keeper";3->"Orchard Planter";4->"Collection Maker";5->"Room to Grow";6->"Good Neighbor";7->"Stone Gatherer";8->"Timber Tender";9->"Helping Hand";else->"Unknown milestone"
+    }
+    fun milestoneStatus(state:Int,id:Int):String=when{
+        id !in 0..9->"Unavailable"
+        state and (1 shl (16+id))!=0->"Claimed"
+        state and (1 shl id)!=0->"Claim stamp"
+        else->"In progress"
+    }
     fun landscapeMaterial(id:Int):String=when(id){1->"Packed earth";2->"Flagstone";3->"Boardwalk";else->"Unknown material"}
     fun pocket(item:Int,code:Int):String=when(item){
         3,7,9,11,17->when(code){1->"${itemName(item)} equipped.";2->"${itemName(item)} stowed.";else->"That tool is unavailable."}
         15,19->if(code==1)"Placed the ${itemName(item).lowercase()}." else "Cannot place that item here."
         6,8,14->if(code==1)"Planted the ${itemName(item).lowercase()}." else "Cannot plant that item here."
         else->"That pocket selection is unavailable."
+    }
+}
+
+data class TradeOption(val id:Int,val donation:Boolean,val quote:Int,val result:Int)
+data class MilestoneOption(val id:Int,val goal:Int,val progress:Int,val status:String,val ready:Boolean)
+object IslandMenus {
+    fun trade(session:IslandSession):List<TradeOption>? {
+        val counter=session.donationPreview(4)?:return null
+        if(counter==2)return null
+        val sales=(0..9).map{kind->val quote=session.saleQuote(kind)?:0;TradeOption(kind,false,quote,if(quote>0)1 else 3)}
+        val donations=listOf(4,5,10,12,13).map{item->TradeOption(item,true,0,session.donationPreview(item)?:0)}
+        return sales+donations
+    }
+    fun milestones(session:IslandSession):List<MilestoneOption>? {
+        val state=session.milestoneState()?:return null
+        return (0..9).map{id->
+            val encoded=session.milestoneProgress(id)?:0
+            MilestoneOption(id,encoded ushr 16,encoded and 65535,IslandFeedback.milestoneStatus(state,id),(state and (1 shl id))!=0 && (state and (1 shl (16+id)))==0)
+        }
     }
 }

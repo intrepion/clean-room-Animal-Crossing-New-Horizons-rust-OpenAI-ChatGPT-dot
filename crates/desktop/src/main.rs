@@ -1,3 +1,4 @@
+use driftwillow_desktop::bench::BenchPanel;
 use driftwillow_desktop::clock::{Clock, Visual};
 use driftwillow_desktop::hud::Hud;
 use driftwillow_desktop::pocket::PocketPanel;
@@ -516,6 +517,18 @@ async fn render_test() -> Result<()> {
     if pockets == overlay || pockets == paused_overlay {
         return Err("Pocket panel did not render".into());
     }
+    scene.update_hud(
+        &device,
+        Hud {
+            bench: Some(BenchPanel::new(&world, 0)),
+            ..hud
+        },
+    );
+    scene.render(&device, &queue, &target_view, &world, View::Island);
+    let bench = readback(&device, &queue, &target, size)?;
+    if bench == pockets || bench == overlay {
+        return Err("Workbench panel did not render".into());
+    }
     let distinct = first
         .as_chunks::<4>()
         .0
@@ -532,7 +545,7 @@ async fn render_test() -> Result<()> {
         return Err("Offscreen island frames failed image invariants".into());
     }
     println!(
-        "Offscreen island verified: backend={:?}, device_type={:?}, {} opaque colors, repeat/camera/movement/night/HUD/pockets checks passed",
+        "Offscreen island verified: backend={:?}, device_type={:?}, {} opaque colors, repeat/camera/movement/night/HUD/pockets/workbench checks passed",
         adapter.get_info().backend,
         adapter.get_info().device_type,
         distinct
@@ -552,6 +565,7 @@ struct App {
     view: View,
     paused: bool,
     pocket: Option<usize>,
+    bench: Option<usize>,
     next: Instant,
     error: Option<String>,
 }
@@ -604,6 +618,7 @@ impl ApplicationHandler for App {
                 g.window.request_redraw();
                 self.paused = true;
                 self.pocket = None;
+                self.bench = None;
                 self.motion = Motion::default();
                 g.window.set_title("Driftwillow • Paused · Esc resumes");
                 if self.dirty {
@@ -620,6 +635,35 @@ impl ApplicationHandler for App {
                     return;
                 };
                 let pressed = key.state == ElementState::Pressed;
+                if let Some(cursor) = self.bench {
+                    if !pressed || key.repeat {
+                        return;
+                    }
+                    let panel = BenchPanel::new(&self.world, cursor);
+                    match code {
+                        KeyCode::KeyB | KeyCode::Escape => {
+                            self.bench = None;
+                            self.motion = Motion::default();
+                            self.next = Instant::now();
+                        }
+                        KeyCode::ArrowUp => self.bench = Some(panel.moved(-1)),
+                        KeyCode::ArrowDown => self.bench = Some(panel.moved(1)),
+                        KeyCode::Enter => {
+                            if BenchPanel::activate(&mut self.world, cursor)
+                                == driftwillow_world::crafting::Craft::Built
+                            {
+                                self.dirty = true;
+                                self.close_armed = false;
+                            }
+                        }
+                        KeyCode::F5 | KeyCode::F12 => {}
+                        _ => return,
+                    }
+                    g.window.request_redraw();
+                    if !matches!(code, KeyCode::F5 | KeyCode::F12) {
+                        return;
+                    }
+                }
                 if let Some(cursor) = self.pocket {
                     if !pressed || key.repeat {
                         return;
@@ -691,6 +735,12 @@ impl ApplicationHandler for App {
                             Err(e) => g.window.set_title(&format!("Draft export failed: {e}")),
                         }
                     }
+                    KeyCode::KeyB
+                        if pressed && !key.repeat && BenchPanel::can_open(&self.world) =>
+                    {
+                        self.bench = Some(0);
+                        self.motion = Motion::default();
+                    }
                     KeyCode::KeyI if pressed && !key.repeat => {
                         self.pocket = Some(0);
                         self.motion = Motion::default();
@@ -759,6 +809,9 @@ impl ApplicationHandler for App {
                     &self.world,
                     self.view,
                     Hud {
+                        bench: self
+                            .bench
+                            .map(|cursor| BenchPanel::new(&self.world, cursor)),
                         pocket: self
                             .pocket
                             .map(|cursor| PocketPanel::new(&self.world, cursor)),
@@ -805,6 +858,7 @@ impl ApplicationHandler for App {
         }
         if self.paused
             || self.pocket.is_some()
+            || self.bench.is_some()
             || (!self.motion.active() && !matches!(self.world.fishing().status(), 1 | 2))
         {
             event.set_control_flow(ControlFlow::WaitUntil(self.next_clock));
@@ -919,6 +973,7 @@ fn main() -> Result<()> {
         view: View::default(),
         paused: false,
         pocket: None,
+        bench: None,
         next: Instant::now(),
         error: None,
     };

@@ -582,3 +582,8 @@ WASM size: 20130 bytes
 
 - I opens a keyboard-driven pocket modal with actual 20 or 30 slots, stack quantities, bounded selection, and equipped tool status. Arrow navigation, Enter equip/stow, and Q/X owned-tool cycling use the authoritative Rust pocket/tool transactions. Modal and focus loss clear movement; closing the modal requires fresh input. Native context actions can cast/reel fish, catch insects, dig, water, and cut wood; fixed simulation ticks advance fishing while stationary, with redraw only on movement or visible status changes.
 - Tests craft and toggle every tool with real inventory, verify a redeemed 30-slot save, and exercise the actual native GPU modal render. Verified 212 workspace Rust tests, native-feature Clippy/tests/linkage, 66 Node, 122 browser tests per path, and 100% all four Rust component gates (desktop 964/964 lines, 50/50 branches). Physical live-control testing remains unverified.
+
+## v0.108.0 — native workbench
+
+- B opens the cottage workbench only while facing it. The raw-wgpu panel displays owned materials, exact costs for six recipes, and authoritative readiness (ready, owned, missing materials, unavailable, or full). Up/Down select, Enter crafts using the shared atomic transactions, and B/Escape closes without movement.
+- Unit tests verify unavailable and duplicate requests leave the world unchanged, and craft all six recipes. Native feature Clippy/tests/build and genuine GL GPU readback verified the workbench panel. All 213 workspace Rust, 66 Node, and 122 browser checks per path passed; four Rust coverage gates remain 100% (desktop 1,080/1,080 lines, 52/52 branches).

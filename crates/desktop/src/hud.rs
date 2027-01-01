@@ -1,5 +1,5 @@
 //! Small original bitmap lettering, rendered as opaque triangles without a font library.
-use super::{Mesh, View, pocket::PocketPanel};
+use super::{Mesh, View, bench::BenchPanel, pocket::PocketPanel};
 use driftwillow_world::{World, calendar::CivilTime};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -13,6 +13,7 @@ pub struct Hud {
     pub paused: bool,
     pub dirty: bool,
     pub pocket: Option<PocketPanel>,
+    pub bench: Option<BenchPanel>,
 }
 impl Hud {
     pub fn new(world: &World, time: CivilTime, view: View, paused: bool, dirty: bool) -> Self {
@@ -26,6 +27,7 @@ impl Hud {
             paused,
             dirty,
             pocket: None,
+            bench: None,
         }
     }
     pub fn lines(self) -> [String; 3] {
@@ -46,6 +48,7 @@ impl Hud {
                 30 | 32 => "E CATCH",
                 49 => "E CHOP",
                 2 | 22 => "E SHAKE",
+                6 => "B WORKBENCH",
                 8..=10 | 20 => "E TEND",
                 42 => "E ROTATE BENCH",
                 43 => "E STAND",
@@ -67,9 +70,13 @@ impl Hud {
     }
     /// Fit the three lines inside the viewport, including narrow resized windows.
     pub fn mesh(self, width: u32, height: u32) -> Mesh {
-        let lines = self
-            .pocket
-            .map_or_else(|| Vec::from(self.lines()), PocketPanel::lines);
+        let lines = self.bench.map_or_else(
+            || {
+                self.pocket
+                    .map_or_else(|| Vec::from(self.lines()), PocketPanel::lines)
+            },
+            BenchPanel::lines,
+        );
         let columns = lines.iter().map(String::len).max().unwrap_or(0) as f32;
         let w = width.max(1) as f32;
         let h = height.max(1) as f32;
@@ -189,7 +196,7 @@ mod tests {
         );
         h = Hud::new(&world, time, View::Island, false, false);
         assert_eq!(h.lines()[1], "POCKET 2/20  ISLAND");
-        for hint in [0, 1, 2, 8, 17, 18, 19, 20, 25, 30, 42, 43, 49, 53] {
+        for hint in [0, 1, 2, 6, 8, 17, 18, 19, 20, 25, 30, 42, 43, 49, 53] {
             h.hint = hint;
             assert!(h.lines()[2].ends_with("SAVED  I POCKETS"));
         }
@@ -211,6 +218,15 @@ mod tests {
                 }
             }
             assert_eq!(m.bytes, h.mesh(w, t).bytes);
+            assert!(
+                Hud {
+                    bench: Some(BenchPanel::new(&world, 0)),
+                    ..h
+                }
+                .mesh(w, t)
+                .count()
+                    > 6
+            );
             assert!(
                 Hud {
                     pocket: Some(PocketPanel::new(&world, 0)),

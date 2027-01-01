@@ -139,6 +139,11 @@ public final class IslandSession {
     }
     /// Pause, focus loss, disconnection, or timestamp rebasing must discard partial progress and held net.
     public func resetDriver()->Bool { dw_mobile_reset_driver(handle)==1 }
+    /// Upload only the nonzero changed bits; an unchanged token needs no vertex copy.
+    public func refreshGeometry()->DwMobileGeometryRefreshV1?{
+        let result=dw_mobile_refresh_geometry(handle)
+        return result.geometry.token==0 ? nil : result
+    }
     public func snapshot() -> Data? {
         let length = dw_mobile_snapshot(handle, nil, 0)
         guard length > 0, length <= 8192 else { return nil }

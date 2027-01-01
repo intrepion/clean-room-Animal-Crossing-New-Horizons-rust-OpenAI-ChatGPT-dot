@@ -63,6 +63,8 @@ fun main() {
             check(a.drive(8_000_000,0,0)==0)
             check(a.drive(-1,0,0)==null)
             check(a.resetDriver())
+            val refresh=LongArray(5)
+            check(a.refreshGeometry(refresh) && refresh[0]==newer[0] && refresh[4]==0L)
             val save = checkNotNull(a.snapshot())
             check(b.restore(save))
             check(b.fillFrame(other) && frame.contentEquals(other))

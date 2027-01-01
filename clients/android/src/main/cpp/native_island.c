@@ -143,6 +143,14 @@ JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_drive(JNIEnv 
 JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_resetDriver(JNIEnv *env,jclass cls,jlong handle){
     (void)env;(void)cls;return dw_mobile_reset_driver((uint64_t)handle)==1?JNI_TRUE:JNI_FALSE;
 }
+JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_refreshGeometry(JNIEnv *env,jclass cls,jlong handle,jlongArray output){
+    (void)cls;if(output==NULL||(*env)->GetArrayLength(env,output)<5)return JNI_FALSE;
+    DwMobileGeometryRefreshV1 r=dw_mobile_refresh_geometry((uint64_t)handle);DwMobileGeometryV1 g=r.geometry;
+    if(!g.token)return JNI_FALSE;
+    jlong v[5]={(jlong)g.token,(jlong)g.terrain_bytes,(jlong)g.actor_bytes,(jlong)g.stride,(jlong)r.changed};
+    (*env)->SetLongArrayRegion(env,output,0,5,v);
+    return (*env)->ExceptionCheck(env)?JNI_FALSE:JNI_TRUE;
+}
 JNIEXPORT jbyteArray JNICALL Java_org_intrepion_driftwillow_NativeIsland_snapshot(JNIEnv *env,jclass cls,jlong handle){
     (void)cls;
     size_t length=dw_mobile_snapshot((uint64_t)handle,NULL,0);

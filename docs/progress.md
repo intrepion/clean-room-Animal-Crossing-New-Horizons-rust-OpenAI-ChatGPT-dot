@@ -822,3 +822,8 @@ mobile branches: 110/110 (100.00%)
 - Actual tests compare 60 consecutive movement steps with identical mesh token and pointer, driver motion, shift to a new island day, tool/net pose changes, real bench pickup/placement and stale selection, restore, capacity failure, and invalid session/token. Seven coverage gates at 100%; native C/Swift/Kotlin hosts, headless GLES, Node, and both browser paths pass.
 mobile lines: 2016/2016 (100.00%)
 mobile branches: 150/150 (100.00%)
+
+## v0.154.0 — native selective refresh adapters
+
+- Swift and Kotlin/JNI expose the native refresh report: unchanged revision means no vertex upload; new reports explicitly identify terrain/cottage and actor changes. Kotlin reuses five fixed words, and Swift receives the same versioned C result. The strict host harnesses check actual unchanged scene token and zero upload mask.
+- All seven coverage gates remain at 100% (mobile2016/2016 lines150/150 branches); C static/dynamic, Swift6, Kotlin/JNI and GLES rendering, Node, and both browser paths pass. Physical mobile GPU/device testing remains pending.

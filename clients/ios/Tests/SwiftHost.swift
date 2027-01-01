@@ -50,6 +50,8 @@ struct SwiftHost {
         precondition(a.resetDriver())
         precondition(a.drive(elapsedNanoseconds:8_000_000,dx:0,dz:0)==0)
         precondition(a.resetDriver())
+        guard let same=a.refreshGeometry() else {fatalError("geometry refresh")}
+        precondition(same.geometry.token==second.token && same.changed==0)
         guard let snapshot = a.snapshot() else { fatalError("Missing snapshot") }
         precondition(b.restore(snapshot))
         precondition(a.frame.x == b.frame.x && a.frame.tick == b.frame.tick)

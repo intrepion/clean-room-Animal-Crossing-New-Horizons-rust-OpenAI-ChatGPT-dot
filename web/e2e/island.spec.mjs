@@ -1,5 +1,5 @@
 import {readFile} from 'node:fs/promises';
-import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod,atCounterWithGoods,atAlder,atAlderWithShell,besideBed,atGarden,atBloom,atTree,atFullWorkbench,atCanGarden,atShoreCaught,atFruitRecipient,atFlowerRecipient,atDigSite,atFossilSite,atCedarwing,atAmbermoth,besideCollection,atOrchardHole,atCustomFlowerHole,atLandscapeCounter,atLandscapeSite,atBenchSite,atPlacedBench,atExpansionCounter,atStorageChest} from './fixtures.mjs';
+import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod,atCounterWithGoods,atAlder,atAlderWithShell,besideBed,atGarden,atBloom,atTree,atFullWorkbench,atCanGarden,atShoreCaught,atFruitRecipient,atFlowerRecipient,atDigSite,atFossilSite,atCedarwing,atAmbermoth,besideCollection,atOrchardHole,atCustomFlowerHole,atLandscapeCounter,atLandscapeSite,atBenchSite,atPlacedBench,atExpansionCounter,atStorageChest,atGardenStorageChest} from './fixtures.mjs';
 import {test,expect} from '@playwright/test';
 const path=process.env.PAGES==='1'?'/clean-room-Animal-Crossing-New-Horizons-rust-OpenAI-ChatGPT-dot/':'/';
 test('world loads and renders; keyboard movement and interaction work',async({page})=>{
@@ -35,7 +35,7 @@ test('local save survives reload, and a corrupt save is preserved',async({page})
  await expect(page.locator('#message')).toHaveText('Island saved on this device.');
  const key='driftwillow:island:v1';
  const saved=await page.evaluate(k=>localStorage.getItem(k),key);
- expect(saved).toMatch(/^[0-9a-f]{3884}$/);
+ expect(saved).toMatch(/^[0-9a-f]{3892}$/);
  await page.reload();await expect(page.locator('#message')).toHaveText('Welcome back to your island.');
  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe(saved);
  await page.evaluate(k=>localStorage.setItem(k,'damaged'),key);
@@ -43,7 +43,7 @@ test('local save survives reload, and a corrupt save is preserved',async({page})
  await page.keyboard.down('d');await page.waitForTimeout(1100);await page.keyboard.up('d');
  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe('damaged');
  await page.getByRole('button',{name:'Replace damaged save'}).click();
- expect(await page.evaluate(k=>localStorage.getItem(k),key)).toMatch(/^[0-9a-f]{3884}$/);
+ expect(await page.evaluate(k=>localStorage.getItem(k),key)).toMatch(/^[0-9a-f]{3892}$/);
 });
 test('service worker caches the exact app and reloads offline with saved state',async({page,context})=>{
  await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
@@ -294,7 +294,7 @@ test('portable backup downloads, validates malformed input, and requires explici
  const dialog=page.getByRole('dialog',{name:'Island backup'});await expect(dialog).toBeVisible();
  const downloaded=page.waitForEvent('download');await page.getByRole('button',{name:'Download island'}).click();const file=await downloaded;
  const raw=await readFile(await file.path());
- expect(file.suggestedFilename()).toBe('driftwillow-island.driftwillow');expect(raw.toString().trim()).toMatch(/^[0-9a-f]{3884}$/);
+ expect(file.suggestedFilename()).toBe('driftwillow-island.driftwillow');expect(raw.toString().trim()).toMatch(/^[0-9a-f]{3892}$/);
  await page.locator('#backup-input').setInputFiles({name:'bad.driftwillow',mimeType:'text/plain',buffer:Buffer.from('damaged')});
  await expect(page.locator('#backup-status')).toContainText('Invalid backup');await expect(page.getByRole('button',{name:'Replace current island'})).toBeDisabled();
  await page.getByRole('button',{name:'Close backup'}).click();
@@ -1136,7 +1136,7 @@ test('earned cottage expansion gives actual larger floor space and a new exit an
  const raw=await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'));const bytes=Buffer.from(raw,'hex');
  // Room-coordinate fields are verified separately through the shared engine ABI.
  await expect(page.locator('#context-hint')).not.toContainText('Leave cottage');
- expect(bytes.subarray(0,4).toString()).toBe('DW38');
+ expect(bytes.subarray(0,4).toString()).toBe('DW39');
 });
 test('3D bench seating changes the actor without rebuilding static terrain',async({page})=>{
  const save=await atPlacedBench();await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
@@ -1158,4 +1158,13 @@ test('home chest stores and withdraws real harvested shells across reload',async
  await expect(dialog.locator('#storage-capacity')).toHaveText('1 / 100 materials stored');await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');
  await page.keyboard.press('e');await expect(dialog.locator('#storage-shells')).toHaveText('Pockets: 0 · Chest: 1');await dialog.getByRole('button',{name:'Take 1 shell',exact:true}).click();
  await expect(dialog.locator('#storage-shells')).toHaveText('Pockets: 1 · Chest: 0');await page.keyboard.press('Escape');await expect(dialog).toBeHidden();await expect(page.locator('#balance')).toHaveText('80');
+});
+
+test('garden chest retains harvested dawnbells and sunpears across reload',async({page})=>{
+ const save=await atGardenStorageChest();await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.setFixedTime(new Date(2027,0,2,5,0));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('e');const dialog=page.getByRole('dialog',{name:'Material chest'});
+ await expect(dialog.locator('#storage-flowers')).toHaveText('Pockets: 1 · Chest: 0');await expect(dialog.locator('#storage-fruit')).toHaveText('Pockets: 1 · Chest: 0');
+ await dialog.getByRole('button',{name:'Store 1 dawnbell',exact:true}).click();await dialog.getByRole('button',{name:'Store 1 sunpear',exact:true}).click();await expect(dialog.locator('#storage-capacity')).toHaveText('2 / 100 materials stored');
+ await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('e');await expect(dialog.locator('#storage-flowers')).toHaveText('Pockets: 0 · Chest: 1');await expect(dialog.locator('#storage-fruit')).toHaveText('Pockets: 0 · Chest: 1');
+ await dialog.getByRole('button',{name:'Take 1 dawnbell',exact:true}).click();await dialog.getByRole('button',{name:'Take 1 sunpear',exact:true}).click();await expect(dialog.locator('#storage-capacity')).toHaveText('0 / 100 materials stored');
 });

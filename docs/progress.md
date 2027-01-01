@@ -439,3 +439,8 @@ WASM size: 20130 bytes
 
 - The upgraded cottage includes a real chest with a shared 100-material capacity. Face it to store or withdraw exact quantities of shells and twigs. Deposits and withdrawals are atomic, respect pocket capacity, and preserve harvested material provenance. The chest has original artwork and collision, and stored items cannot be spent from pockets.
 - DW38 records two stored counts; load rejects invalid capacity, unsupported ownership, and forged materials. Genuine DW37 expanded cottages migrate. All 160 Rust, 43 Node, and 97 browser checks per path passed; world coverage 6,873/6,873 lines and 1,534/1,534 branches; WASM 1,418/1,418 and 88/88.
+
+## v0.80.0 — keep harvested garden materials in home storage
+
+- The same chest now stores dawnbells and sunpears alongside shells and twigs using its shared capacity. Transfers keep harvested, sold, gifted, and planted counts distinct, and stored garden materials are unavailable for planting or gifting until withdrawn.
+- DW39 adds two stored quantities, validates garden provenance, and migrates a genuine DW38 stored-shell snapshot. All 162 Rust, 44 Node, and 98 browser checks on each path passed; world coverage 6,939/6,939 lines and 1,542/1,542 branches; WASM 1,420/1,420 and 90/90.

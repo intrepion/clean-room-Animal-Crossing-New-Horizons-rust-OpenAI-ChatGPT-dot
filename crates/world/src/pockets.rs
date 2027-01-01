@@ -318,6 +318,8 @@ impl Pockets {
         let held = match item {
             Item::Shell => &mut self.shells,
             Item::Twig => &mut self.twigs,
+            Item::DawnBell => &mut self.flowers,
+            Item::Sunpear => &mut self.fruit,
             _ => return false,
         };
         let Some(next) = held.checked_sub(amount) else {

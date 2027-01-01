@@ -282,3 +282,14 @@ export async function atStorageChest(){
  if(w.context_hint()!==44)throw Error('chest access '+w.room_x()+','+w.room_z());
  return encodeSnapshot(w);
 }
+
+export async function atGardenStorageChest(){
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ if(!restoreSnapshot(w,await atExpansionCounter())||w.buy_cottage_expansion()!==1)throw Error('garden chest upgrade');
+ w.clock_set(2027,1,1,12,0);w.refresh_day();walkTo(w,15,16,false);w.step(0,100,0);if(w.tend_garden()!==1||w.tend_garden()!==2)throw Error('garden chest planting '+w.x()+','+w.z());
+ w.clock_set(2027,1,2,5,0);w.refresh_day();if(w.pickup()!==4)throw Error('garden chest flower');
+ const current=encodeSnapshot(w);if(!restoreSnapshot(w,await atTree(true)))throw Error('fruit tree site');const [x,z,dx,dz]=[Math.floor(w.x()/1000),Math.floor(w.z()/1000),w.facing_x(),w.facing_z()];
+ if(!restoreSnapshot(w,current))throw Error('restore garden progress');w.clock_set(2027,1,2,5,0);walkTo(w,x,z,false);w.step(dx*100,dz*100,0);if(w.shake_tree()!==5||w.pickup()!==5)throw Error('garden chest fruit');
+ walkTo(w,13,14,false);w.step(0,-100,0);if(!w.enter_cottage())throw Error('garden chest entry');for(let i=0;i<80;i++)w.step(0,-100,0);if(w.context_hint()!==44)throw Error('garden chest access');
+ return encodeSnapshot(w);
+}

@@ -173,9 +173,10 @@ export async function start(root) {
   }
   collection.querySelector('button').addEventListener('click',closeCollection);
   collectionButton.addEventListener('click',()=>{if(world.context_hint()===6)showCollection();});
-  function drawStorage(){const shellsHeld=world.shells(),twigsHeld=world.twigs(),storedShells=world.stored_material(1),storedTwigs=world.stored_material(2);
-    root.querySelector('#storage-capacity').textContent=(storedShells+storedTwigs)+' / 100 materials stored';
-    root.querySelector('#storage-shells').textContent='Pockets: '+shellsHeld+' · Chest: '+storedShells;root.querySelector('#storage-twigs').textContent='Pockets: '+twigsHeld+' · Chest: '+storedTwigs;
+  function drawStorage(){
+    const rows=[[1,'shells',world.shells()],[2,'twigs',world.twigs()],[6,'flowers',world.flower_count()],[8,'fruit',world.fruit_count()]];
+    let total=0;for(const [kind,name,held] of rows){const stored=world.stored_material(kind);total+=stored;root.querySelector('#storage-'+name).textContent='Pockets: '+held+' · Chest: '+stored;}
+    root.querySelector('#storage-capacity').textContent=total+' / 100 materials stored';
   }
   function showStorage(){if(paused||anyModal())return;clearInput();drawStorage();root.querySelector('#storage-feedback').textContent='';storageDialog.showModal();flush();}
   function closeStorage(){storageDialog.close();clearInput();previous=performance.now();if(!paused)actionButton.focus();}

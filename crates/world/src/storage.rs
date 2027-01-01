@@ -6,6 +6,8 @@ impl World {
         match kind {
             1 => self.home_storage[0],
             2 => self.home_storage[1],
+            6 => self.home_storage[2],
+            8 => self.home_storage[3],
             _ => 0,
         }
     }
@@ -29,6 +31,8 @@ impl World {
         let (index, item) = match kind {
             1 => (0, Item::Shell),
             2 => (1, Item::Twig),
+            6 => (2, Item::DawnBell),
+            8 => (3, Item::Sunpear),
             _ => return 3,
         };
         if !(1..=u32::from(STORAGE_LIMIT)).contains(&count) {
@@ -36,7 +40,7 @@ impl World {
         }
         let count = count as u16;
         if deposit {
-            if u32::from(self.home_storage[0]) + u32::from(self.home_storage[1]) + u32::from(count)
+            if self.home_storage.iter().map(|&v| u32::from(v)).sum::<u32>() + u32::from(count)
                 > u32::from(STORAGE_LIMIT)
             {
                 return 5;
@@ -106,5 +110,37 @@ mod tests {
         assert_eq!(w.storage_transfer(2, 1, false), 6);
         assert_eq!(w, before);
         assert!(!w.pockets.remove_material(Item::Rod, 1));
+    }
+    #[test]
+    fn chest_preserves_flower_and_fruit_provenance() {
+        let mut w = World::new(42);
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        w.sold_shells = 13;
+        w.shells_gathered = 13;
+        w.cottage_expanded = true;
+        w.refresh_day(crate::calendar::CivilTime::new(2027, 1, 1, 5, 0).unwrap());
+        w.flowers_gathered = 2;
+        w.fruit_gathered = 3;
+        assert!(w.pockets.insert(Item::DawnBell, 2));
+        assert!(w.pockets.insert(Item::Sunpear, 3));
+        assert!(w.enter_cottage());
+        let r = w.room.as_mut().unwrap();
+        r.x = 4500;
+        r.z = 1500;
+        r.facing = (0, -1);
+        assert_eq!(w.storage_transfer(6, 2, true), 1);
+        assert_eq!(w.storage_transfer(8, 3, true), 1);
+        assert_eq!(w.pockets.flowers(), 0);
+        assert_eq!(w.pockets.fruit(), 0);
+        assert_eq!(w.stored_material(6), 2);
+        assert_eq!(w.stored_material(8), 3);
+        assert_eq!(World::load(&w.save()), Ok(w.clone()));
+        assert_eq!(w.storage_transfer(6, 1, false), 1);
+        assert_eq!(w.storage_transfer(8, 2, false), 1);
+        assert_eq!(w.pockets.flowers(), 1);
+        assert_eq!(w.pockets.fruit(), 2);
+        assert_eq!(World::load(&w.save()), Ok(w));
     }
 }

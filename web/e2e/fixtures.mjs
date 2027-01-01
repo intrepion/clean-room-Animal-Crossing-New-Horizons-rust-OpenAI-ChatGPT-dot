@@ -20,11 +20,11 @@ export async function islandAtShell(){
  if(Math.floor(w.cell(Math.floor(w.x()/1000),Math.floor(w.z()/1000))/8)!==3)throw Error('Shell path did not reach target');
  return encodeSnapshot(w);
 }
-function walkTo(w,gx,gz){
+function walkTo(w,gx,gz,run=true){
   const sx=Math.floor(w.x()/1000),sz=Math.floor(w.z()/1000),pending=[[sx,sz,[]]],seen=new Set([sx+','+sz]);
   while(pending.length){
    const [x,z,path]=pending.shift();
-   if(x===gx&&z===gz){for(const [dx,dz] of path)for(let i=0;i<10;i++)w.step(dx*100,dz*100,1);return;}
+   if(x===gx&&z===gz){for(const [dx,dz] of path){if(run){for(let i=0;i<10;i++)w.step(dx*100,dz*100,1);}else{for(let i=0;i<16;i++)w.step(dx*100,dz*100,0);w.step(dx*67,dz*67,0);}}return;}
    for(const [dx,dz]of[[1,0],[-1,0],[0,1],[0,-1]]){
     const nx=x+dx,nz=z+dz,c=w.cell(nx,nz),key=nx+','+nz;
     if(c%8===0||[1,2,4].includes(Math.floor(c/8))||seen.has(key))continue;
@@ -189,7 +189,7 @@ export async function atCedarwing(counter=false){
   const c=w.cell(x-dx,z-dz);if(c%8&&![1,2,4].includes(Math.floor(c/8)))candidates.push([x-dx,z-dz,dx,dz]);
  }
  for(const [x,z,dx,dz]of candidates){
-  restoreSnapshot(w,start);try{walkTo(w,x,z);w.step(dx*100,dz*100,0);w.toggle_net();if(w.context_hint()!==30)continue;
+  restoreSnapshot(w,start);try{walkTo(w,x,z,false);w.step(dx*100,dz*100,0);w.toggle_net();if(w.context_hint()!==30)continue;
    if(counter){if(w.catch_insect()!==1)throw Error('catch');w.toggle_net();walkTo(w,13,14);w.step(0,-100,0);if(w.interact()!==4)throw Error('counter');}
    return encodeSnapshot(w);
   }catch{}

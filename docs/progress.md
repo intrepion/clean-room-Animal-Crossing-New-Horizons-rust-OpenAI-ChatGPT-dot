@@ -329,3 +329,8 @@ WASM size: 20130 bytes
 
 - Donate one cedarwing to the island collection or voluntarily release it on outdoor grass from pockets. Both actions consume the retained specimen without coins, preserve lifetime discoveries, and cannot duplicate or sell disposed insects. The original illustrated beetle card shows discovery, pocket count, and exhibit status.
 - DW24 adds the donation flag and release count, with joint sales/donation/release provenance validation; genuine DW23 captured-beetle snapshots migrate. Both Rust coverage gates remain 100% (world 4,472/4,472 lines and 980/980 branches; WASM 1,085/1,085 and 58/58). 28 Node and 67 browser checks per URL layout passed.
+
+## v0.58.0 — running frightens wildlife
+
+- Running within 1.35 m of a perched cedarwing scares it away until the next forward island day, while walking does not. The simulation checks only a bounded neighborhood after actual running movement. The renderer removes the beetle, reports the scare, and saves the new state; flight never counts as a capture.
+- DW25 packs fled perches separately from captured perches and rejects impossible or overlapping outcomes. Genuine DW24 exhibit saves migrate. 122 Rust, 29 Node, and 68 browser checks per URL layout passed. World coverage 4,580/4,580 lines, 1,008/1,008 branches; WASM 1,092/1,092 and 60/60.

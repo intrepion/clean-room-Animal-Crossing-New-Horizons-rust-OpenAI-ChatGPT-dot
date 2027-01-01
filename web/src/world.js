@@ -102,7 +102,7 @@ export async function start(root) {
   });
   importButton.addEventListener('click',()=>{
     if(!candidate||!restoreSnapshot(world,candidate)){backupStatus.textContent='Backup no longer valid. Your island has not changed.';return;}
-    cx=world.x()/1000;cz=world.z()/1000;phase=0;moving=false;lastFishing=0;viewportRevision++;
+    cx=world.x()/1000;cz=world.z()/1000;phase=0;moving=false;lastFishing=0;lastFled=world.insect_fled_count();lastFledDay=world.gameplay_day();viewportRevision++;
     ground=groundCache(world);mapUpdate=makeMap(world,minimap.querySelector('canvas'),minimap.querySelector('figcaption'));mapUpdate();
     shells.textContent=String(world.shells());twigs.textContent=String(world.twigs());fishCount.textContent=String(world.fish_count()+world.moonstripe_count());balance.textContent=String(world.balance());
     craftButton.hidden=true;sellOptions.hidden=true;enterButton.hidden=true;refreshRecipe();syncScene();refreshRod();saveAllowed=true;sceneRevision++;refreshClock();persist(true);
@@ -149,7 +149,7 @@ export async function start(root) {
       ['flower',world.flowers_gathered(),world.flower_count(),'Dawnbell','Plant and water a garden bed, then harvest after the next island day.','A soft coral bloom tended in the cottage garden.'],
       ['fruit',world.fruit_gathered(),world.fruit_count(),'Sunpear','Shake a tree with ripe golden fruit and collect the drop.','A golden fruit that regrows three island days after shaking.'],
       ['fossil',world.fossils_gathered(),world.fossil_count(),'Spiral imprint fossil','Look for a dark ground mark and excavate with a shovel.','A curled imprint in coastal stone. Donate one to the island collection.'],
-      ['insect',world.insects_caught(),world.insect_count(),'Cedarwing beetle','Look for a teal beetle on a coastal tree, then use a net.','A year-round tree beetle with a golden wing-case seam.'],
+      ['insect',world.insects_caught(),world.insect_count(),'Cedarwing beetle','Walk slowly near a teal beetle on a coastal tree, then use a net.','A year-round tree beetle with a golden wing-case seam.'],
     ];
     root.querySelector('#field-total').textContent=finds.filter(f=>f[1]>0).length+' / 5 kinds discovered';
     for(const [id,count,held,name,hint,description]of finds){
@@ -457,7 +457,7 @@ export async function start(root) {
   }
   const contextLabel=root.querySelector('#context-hint');
   const contextLines=['','F / Y · Pick up','E / A · Shake tree','F / Y · Pick up branch','Tree already gathered today','E / A · Inspect stone','E / A · Cottage workbench','E / A · Talk to Alder','E / A · Plant seed','E / A · Water seedling','Watered · Wait until 05:00','F / Y · Harvest dawnbell','E / A · Leave cottage','E / A · Rest in bed','E / A · Stand up','E / A · Read a book','Walk to door or furniture','E / A · Cast rod','Watch for a bite','E / A · Reel in now','E / A · Water nearby beds','Face a garden bed','E / A · Shake for sunpear','F / Y · Pick up sunpear','Face open water from the beach','E / A · Dig a hole','E / A · Fill hole','Face empty grass','E / A · Excavate buried find','E / A · Kick soil into hole','E / A · Catch cedarwing beetle','Face a tree with a beetle'];
-  let lastContext=-1;
+  let lastContext=-1,lastFled=world.insect_fled_count(),lastFledDay=world.gameplay_day();
   function refreshContext(){
     const hint=world.context_hint();
     if(hint!==lastContext){lastContext=hint;contextLabel.hidden=hint===0;contextLabel.textContent=contextLines[hint]||'';}
@@ -488,6 +488,10 @@ export async function start(root) {
     lastCamera=cameraTilt;
     while(acc>=1000/60){const inside=world.inside(),oldRest=world.room_resting(),oldX=inside?world.room_x():world.x(),oldZ=inside?world.room_z():world.z();world.step(dx,dz,run?1:0);acc-=1000/60;if(oldRest&&!world.room_resting()){viewportRevision++;message.textContent='You get back up.';}
       moving=oldX!==(inside?world.room_x():world.x())||oldZ!==(inside?world.room_z():world.z());if(moving)phase+=run?.26:.18;}
+    const fledDay=world.gameplay_day(),fled=world.insect_fled_count();
+    if(fledDay!==lastFledDay){lastFledDay=fledDay;lastFled=0;}
+    if(fled>lastFled){message.textContent='A cedarwing flew away! Walk slowly near trees.';sceneRevision++;viewportRevision++;persist();}
+    lastFled=fled;
     const fishStatus=world.fishing_status();
     if(fishStatus!==lastFishing){
       if(fishStatus===2)message.textContent='A bite! Reel in now.';

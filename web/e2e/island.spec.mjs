@@ -35,7 +35,7 @@ test('local save survives reload, and a corrupt save is preserved',async({page})
  await expect(page.locator('#message')).toHaveText('Island saved on this device.');
  const key='driftwillow:island:v1';
  const saved=await page.evaluate(k=>localStorage.getItem(k),key);
- expect(saved).toMatch(/^[0-9a-f]{2852}$/);
+ expect(saved).toMatch(/^[0-9a-f]{3108}$/);
  await page.reload();await expect(page.locator('#message')).toHaveText('Welcome back to your island.');
  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe(saved);
  await page.evaluate(k=>localStorage.setItem(k,'damaged'),key);
@@ -43,7 +43,7 @@ test('local save survives reload, and a corrupt save is preserved',async({page})
  await page.keyboard.down('d');await page.waitForTimeout(1100);await page.keyboard.up('d');
  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe('damaged');
  await page.getByRole('button',{name:'Replace damaged save'}).click();
- expect(await page.evaluate(k=>localStorage.getItem(k),key)).toMatch(/^[0-9a-f]{2852}$/);
+ expect(await page.evaluate(k=>localStorage.getItem(k),key)).toMatch(/^[0-9a-f]{3108}$/);
 });
 test('service worker caches the exact app and reloads offline with saved state',async({page,context})=>{
  await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
@@ -294,7 +294,7 @@ test('portable backup downloads, validates malformed input, and requires explici
  const dialog=page.getByRole('dialog',{name:'Island backup'});await expect(dialog).toBeVisible();
  const downloaded=page.waitForEvent('download');await page.getByRole('button',{name:'Download island'}).click();const file=await downloaded;
  const raw=await readFile(await file.path());
- expect(file.suggestedFilename()).toBe('driftwillow-island.driftwillow');expect(raw.toString().trim()).toMatch(/^[0-9a-f]{2852}$/);
+ expect(file.suggestedFilename()).toBe('driftwillow-island.driftwillow');expect(raw.toString().trim()).toMatch(/^[0-9a-f]{3108}$/);
  await page.locator('#backup-input').setInputFiles({name:'bad.driftwillow',mimeType:'text/plain',buffer:Buffer.from('damaged')});
  await expect(page.locator('#backup-status')).toContainText('Invalid backup');await expect(page.getByRole('button',{name:'Replace current island'})).toBeDisabled();
  await page.getByRole('button',{name:'Close backup'}).click();
@@ -841,4 +841,19 @@ test('release a cedarwing outdoors and retain the lifetime nature entry',async({
  await expect(page.getByLabel(/Slot .*1 cedarwing/)).toHaveCount(0);
  await page.keyboard.press('Escape');await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await expect(page.locator('#balance')).toHaveText('0');
  await page.keyboard.press('j');await expect(page.locator('#field-insect-count')).toHaveText('Collected: 1 · In pockets: 0');await expect(page.locator('#insect-exhibit')).toHaveText('Island collection: not donated');
+});
+
+test('running near a cedarwing frightens it and persists the empty perch without a capture',async({page})=>{
+ const save=await atCedarwing();
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.setFixedTime(new Date(2027,0,1,12,0));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('n');await expect(page.locator('#context-hint')).toContainText('Catch cedarwing');
+ // Running in any available direction will scare a nearby beetle; pick
+ // the direction opposite its saved facing vector so terrain cannot block.
+ const bytes=Uint8Array.from(save.match(/../g),v=>parseInt(v,16)),fx=(bytes[16]<<24)>>24,fz=(bytes[17]<<24)>>24;
+ const away=fx===1?'a':fx===-1?'d':fz===1?'w':'s';
+ await page.keyboard.down('Shift');await page.keyboard.down(away);await page.waitForTimeout(100);await page.keyboard.up(away);await page.keyboard.up('Shift');
+ await expect(page.locator('#message')).toContainText('cedarwing flew away');
+ await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('j');
+ await expect(page.locator('#field-insect-count')).toHaveText('Not yet discovered');
 });

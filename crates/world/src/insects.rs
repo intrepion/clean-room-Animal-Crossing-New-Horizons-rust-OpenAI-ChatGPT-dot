@@ -52,7 +52,27 @@ impl World {
             .is_multiple_of(3)
     }
     pub fn insect_at(&self, x: i32, z: i32) -> bool {
-        self.insect_tree(x, z) && !self.insect_captured[(z * SIZE + x) as usize]
+        self.insect_tree(x, z)
+            && !self.insect_captured[(z * SIZE + x) as usize]
+            && !self.insect_fled[(z * SIZE + x) as usize]
+    }
+    pub fn insect_fled_count(&self) -> u16 {
+        self.insect_fled_count
+    }
+    /// A short bounded neighborhood only: no island-wide scan during movement.
+    pub(super) fn scare_insects(&mut self) {
+        let (tx, tz) = (self.x.div_euclid(TILE), self.z.div_euclid(TILE));
+        for z in tz - 2..=tz + 2 {
+            for x in tx - 2..=tx + 2 {
+                let dx = x * TILE + TILE / 2 - self.x;
+                let dz = z * TILE + TILE / 2 - self.z;
+                if dx * dx + dz * dz <= 1350 * 1350 && self.insect_at(x, z) {
+                    let i = (z * SIZE + x) as usize;
+                    self.insect_fled[i] = true;
+                    self.insect_fled_count += 1;
+                }
+            }
+        }
     }
     /// 0 unavailable, 1 caught, 2 no reachable beetle, 3 pockets/ledger full.
     pub fn catch_insect(&mut self) -> u32 {
@@ -91,6 +111,39 @@ mod tests {
         w.facing = (0, -1);
         assert_eq!(w.craft_net(), Craft::Built);
         w
+    }
+    #[test]
+    fn running_startles_beetles_but_walking_does_not() {
+        let mut w = net_world();
+        w.refresh_day(day(1));
+        let (x, z) = (0..SIZE)
+            .flat_map(|x| (0..SIZE).map(move |z| (x, z)))
+            .find(|&(x, z)| w.insect_at(x, z) && w.passable(x * TILE + 500, z * TILE - 250))
+            .unwrap();
+        w.x = x * TILE + 500;
+        w.z = z * TILE - 250;
+        w.facing = (0, 1);
+        w.step(0, -100, false);
+        assert!(w.insect_at(x, z));
+        assert_eq!(w.insect_fled_count(), 0);
+        w.step(0, -100, true);
+        assert!(!w.insect_at(x, z));
+        assert!(w.insect_fled_count() > 0);
+        let n = w.insect_fled_count();
+        w.step(0, -100, true);
+        assert_eq!(w.insect_fled_count(), n);
+        let restored = World::load(&w.save()).unwrap();
+        assert_eq!(restored.insect_fled_count(), n);
+        assert!(!restored.insect_at(x, z));
+        assert_eq!(restored.insects_caught(), 0);
+        w.refresh_day(day(2));
+        assert_eq!(w.insect_fled_count(), 0);
+        // A blocked running request does not mutate the scare ledger.
+        w.x = 13500;
+        w.z = 14180;
+        w.facing = (0, -1);
+        w.step(0, -100, true);
+        assert_eq!(w.insect_fled_count(), 0);
     }
     #[test]
     fn release_preserves_lifetime_discovery_and_requires_outdoor_grass() {

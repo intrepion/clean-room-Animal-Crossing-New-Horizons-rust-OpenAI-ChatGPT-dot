@@ -1,7 +1,8 @@
 //! Fixed-size, versioned local snapshots, independent of platform storage.
 use super::{Feature, SIZE, TILE, World};
 
-const HEADER: [u8; 4] = *b"DW24";
+const HEADER: [u8; 4] = *b"DW25";
+const V24: [u8; 4] = *b"DW24";
 const V23: [u8; 4] = *b"DW23";
 const V22: [u8; 4] = *b"DW22";
 const V21: [u8; 4] = *b"DW21";
@@ -48,7 +49,8 @@ pub const V20_LEN: usize = V19_LEN + 1 + BIT_BYTES;
 pub const V21_LEN: usize = V20_LEN + 8 + BIT_BYTES;
 pub const V22_LEN: usize = V21_LEN + 1;
 pub const V23_LEN: usize = V22_LEN + 9 + BIT_BYTES;
-pub const SAVE_LEN: usize = V23_LEN + 5;
+pub const V24_LEN: usize = V23_LEN + 5;
+pub const SAVE_LEN: usize = V24_LEN + BIT_BYTES;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {
     Length,
@@ -157,6 +159,11 @@ impl World {
         }
         out[V23_LEN - 4] = u8::from(self.insect_donated);
         out[V23_LEN - 3..V23_LEN + 1].copy_from_slice(&self.insects_released.to_le_bytes());
+        for (i, fled) in self.insect_fled.iter().enumerate() {
+            if *fled {
+                out[V24_LEN - 4 + i / 8] |= 1 << (i % 8);
+            }
+        }
         let hash = checksum(&out[..SAVE_LEN - 4]);
         out[SAVE_LEN - 4..].copy_from_slice(&hash.to_le_bytes());
         out
@@ -164,6 +171,7 @@ impl World {
     pub fn load(bytes: &[u8]) -> Result<Self, SaveError> {
         let len = bytes.len();
         if len != SAVE_LEN
+            && len != V24_LEN
             && len != V23_LEN
             && len != V22_LEN
             && len != V21_LEN
@@ -206,6 +214,7 @@ impl World {
             || (len == V15_LEN && bytes[..4] != V15)
             || (len == V16_LEN && bytes[..4] != V16)
             || (len == V17_LEN && bytes[..4] != V17)
+            || (len == V24_LEN && bytes[..4] != V24)
             || (len == V23_LEN && bytes[..4] != V23)
             || (len == V22_LEN && bytes[..4] != V22)
             || (len == V21_LEN && bytes[..4] != V21)
@@ -537,13 +546,24 @@ impl World {
                 return Err(SaveError::Insect);
             }
         }
-        if len == SAVE_LEN {
+        if len >= V24_LEN {
             w.insect_donated = match bytes[V23_LEN - 4] {
                 0 => false,
                 1 => true,
                 _ => return Err(SaveError::Insect),
             };
             w.insects_released = at(V23_LEN - 3);
+        }
+        if len == SAVE_LEN {
+            for i in 0..w.insect_fled.len() {
+                if bytes[V24_LEN - 4 + i / 8] & (1 << (i % 8)) != 0 {
+                    if !w.insect_tree(i as i32 % SIZE, i as i32 / SIZE) || w.insect_captured[i] {
+                        return Err(SaveError::Insect);
+                    }
+                    w.insect_fled[i] = true;
+                    w.insect_fled_count += 1;
+                }
+            }
         }
         let insects = u16::try_from(
             u64::from(w.insects_caught)
@@ -1439,6 +1459,44 @@ mod tests {
         assert_eq!(World::load(&w.save()), Ok(w.clone()));
         bad = w.save();
         bad[V23_LEN - 3] = 2;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Insect));
+    }
+    #[test]
+    fn fleeing_mask_migrates_and_rejects_impossible_or_duplicate_perches() {
+        let w = World::new(42);
+        let mut old = w.save()[..V24_LEN].to_vec();
+        old[..4].copy_from_slice(&V24);
+        resign(&mut old);
+        assert_eq!(World::load(&old), Ok(w.clone()));
+        old[0] = 0;
+        resign(&mut old);
+        assert_eq!(World::load(&old), Err(SaveError::Version));
+        let mut bad = w.save();
+        bad[V24_LEN - 4] = 1;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Insect));
+        let mut w = World::new(42);
+        for (x, z) in [(14, 16), (18, 16), (16, 14), (16, 18), (15, 15)] {
+            w.x = x * TILE + 500;
+            w.z = z * TILE + 500;
+            w.pickup();
+        }
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        w.craft_net();
+        w.refresh_day(crate::calendar::CivilTime::new(2027, 1, 1, 5, 0).unwrap());
+        let (x, z) = (0..SIZE)
+            .flat_map(|x| (0..SIZE).map(move |z| (x, z)))
+            .find(|&(x, z)| w.insect_at(x, z))
+            .unwrap();
+        let i = (z * SIZE + x) as usize;
+        w.insect_captured[i] = true;
+        w.insects_caught = 1;
+        w.pockets.insert(crate::pockets::Item::Cedarwing, 1);
+        bad = w.save();
+        bad[V24_LEN - 4 + i / 8] |= 1 << (i % 8);
         resign(&mut bad);
         assert_eq!(World::load(&bad), Err(SaveError::Insect));
     }

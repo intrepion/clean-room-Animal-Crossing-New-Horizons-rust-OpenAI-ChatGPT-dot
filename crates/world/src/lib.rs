@@ -77,6 +77,8 @@ pub struct World {
     shovel_equipped: bool,
     net_equipped: bool,
     insect_captured: [bool; (SIZE * SIZE) as usize],
+    insect_fled: [bool; (SIZE * SIZE) as usize],
+    insect_fled_count: u16,
     insects_caught: u32,
     insects_sold: u32,
     insects_released: u32,
@@ -126,6 +128,8 @@ impl World {
             shovel_equipped: false,
             net_equipped: false,
             insect_captured: [false; (SIZE * SIZE) as usize],
+            insect_fled: [false; (SIZE * SIZE) as usize],
+            insect_fled_count: 0,
             insects_caught: 0,
             insects_sold: 0,
             insects_released: 0,
@@ -191,6 +195,8 @@ impl World {
         self.holes.fill(false);
         self.excavated.fill(false);
         self.insect_captured.fill(false);
+        self.insect_fled.fill(false);
+        self.insect_fled_count = 0;
         self.daily_key = day;
         true
     }
@@ -273,12 +279,16 @@ impl World {
             return;
         }
         self.facing = facing;
+        let previous = (self.x, self.z);
         let (nx, nz) = (self.x + dx, self.z + dz);
         if self.passable(nx, self.z) {
             self.x = nx;
         }
         if self.passable(self.x, nz) {
             self.z = nz;
+        }
+        if run && previous != (self.x, self.z) {
+            self.scare_insects();
         }
     }
     pub fn interact(&self) -> Action {

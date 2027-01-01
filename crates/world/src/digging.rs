@@ -86,6 +86,10 @@ impl World {
         if !self.shovel_equipped || self.daily_key == 0 {
             return 0;
         }
+        let rock = self.rock_preview();
+        if rock != 0 {
+            return rock;
+        }
         if let Some(i) = self.facing_custom_bed() {
             return if self.custom_garden[i] == 1 { 8 } else { 9 };
         }
@@ -104,6 +108,10 @@ impl World {
     }
     pub fn dig_action(&mut self) -> u32 {
         let result = self.dig_preview();
+        if result == 10 {
+            self.hit_rock();
+            return result;
+        }
         if result == 8 {
             return self.remove_custom_bed();
         }

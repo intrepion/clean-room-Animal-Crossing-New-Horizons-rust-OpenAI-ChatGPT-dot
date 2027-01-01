@@ -328,3 +328,12 @@ export async function atMiraWithTwig(){
  if(!restoreSnapshot(w,current))throw Error('restore Mira progress');w.clock_set(2027,1,2,5,0);w.refresh_day();walkTo(w,x,z,false);w.step(dx*100,dz*100,0);if(w.shake_tree()!==1||w.pickup()!==3)throw Error('errand twig');
  const i=w.mira_site()-1;walkTo(w,i%32,Math.floor(i/32)+1,false);w.step(0,-100,0);if(w.facing_resident()!==2)throw Error('cannot reach Mira with twig');return encodeSnapshot(w);
 }
+
+export async function atRockSite(){
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ if(!restoreSnapshot(w,await atDigSite()))throw Error('rock shovel');w.clock_set(2027,1,1,5,0);w.refresh_day();
+ const start=encodeSnapshot(w),candidates=[];
+ for(let z=1;z<31;z++)for(let x=1;x<31;x++)if(Math.floor(w.cell(x,z)/8)===2)for(const [dx,dz]of[[1,0],[-1,0],[0,1],[0,-1]]){const c=w.cell(x-dx,z-dz);if(c%8&&![1,2,4,8,9].includes(Math.floor(c/8)))candidates.push([x-dx,z-dz,dx,dz]);}
+ for(const [x,z,dx,dz]of candidates){restoreSnapshot(w,start);try{walkTo(w,x,z,false);w.step(dx*100,dz*100,0);w.toggle_shovel();if(w.context_hint()!==46)continue;w.toggle_shovel();return encodeSnapshot(w);}catch{}}
+ throw Error('no reachable rock');
+}

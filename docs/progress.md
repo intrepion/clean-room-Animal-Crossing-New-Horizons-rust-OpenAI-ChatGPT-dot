@@ -474,3 +474,8 @@ WASM size: 20130 bytes
 
 - Mira's requested material varies by island day. A shell delivery earns 100 coins, and a twig delivery earns 80; each requires explicit acceptance, one real pocket item, and the same once-per-day completion rule. Accepted requests retain their agreed item and reward through reload, including genuine DW44 accepted shell errands on even-numbered days.
 - DW45 records the accepted kind and separate twig deliveries; validates reward, material provenance, expiry, and aggregate counts. All 174 Rust, 50 Node, and 105 browser checks per path passed; world coverage 7,734/7,734 and 1,728/1,728; WASM 1,512/1,512 and 102/102.
+
+## v0.87.0 — renewable rock harvesting
+
+- Strike a facing rock using the twig shovel to loosen a stone, then pick up the actual loose object. Up to three strikes per rock per forward island day; a pending stone blocks another strike, and full pockets leave the drop intact. Both original renderers show the loose material; pockets stack stones in tens.
+- DW46 packs rock hit and drop state into three bitplanes and validates lifetime stones against the shovel and actual terrain. Genuine DW45 completed twig errands migrate unchanged. The bounded backup limit grows to 8,192 hex characters (new snapshots are 4,748 characters). All 178 Rust, 51 Node, and 106 browser checks per path passed; world coverage 7,976/7,976 lines and 1,784/1,784 branches; WASM 1,565/1,565 and 106/106.

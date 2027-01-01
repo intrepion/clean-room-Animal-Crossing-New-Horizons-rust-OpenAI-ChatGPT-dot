@@ -19,6 +19,7 @@ pub mod orchard;
 pub mod paths;
 pub mod pockets;
 pub mod resident;
+pub mod rocks;
 pub mod room;
 pub mod save;
 pub mod storage;
@@ -60,6 +61,7 @@ pub enum Pickup {
     CollectedFlower,
     CollectedFruit,
     CollectedBench,
+    CollectedStone,
     Full,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -99,6 +101,8 @@ pub struct World {
     insect_donated: bool,
     holes: [bool; (SIZE * SIZE) as usize],
     excavated: [bool; (SIZE * SIZE) as usize],
+    rock_states: [u8; (SIZE * SIZE) as usize],
+    stones_gathered: u32,
     fossils_gathered: u32,
     fossils_sold: u32,
     fossil_donated: bool,
@@ -180,6 +184,8 @@ impl World {
             insect_donated: false,
             holes: [false; (SIZE * SIZE) as usize],
             excavated: [false; (SIZE * SIZE) as usize],
+            rock_states: [0; (SIZE * SIZE) as usize],
+            stones_gathered: 0,
             fossils_gathered: 0,
             fossils_sold: 0,
             fossil_donated: false,
@@ -265,6 +271,7 @@ impl World {
         self.tree_drops.fill(0);
         self.holes.fill(false);
         self.excavated.fill(false);
+        self.rock_states.fill(0);
         self.insect_captured.fill(false);
         self.insect_fled.fill(false);
         self.insect_fled_count = 0;
@@ -435,6 +442,9 @@ impl World {
             return result;
         }
         if let Some(result) = self.collect_tree_branch() {
+            return result;
+        }
+        if let Some(result) = self.pickup_rock() {
             return result;
         }
         if let Some(result) = self.harvest_bloom() {

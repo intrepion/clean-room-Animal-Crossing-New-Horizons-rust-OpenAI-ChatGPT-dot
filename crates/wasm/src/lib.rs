@@ -243,6 +243,7 @@ pub extern "C" fn pickup() -> u32 {
         Pickup::CollectedFlower => 4,
         Pickup::CollectedFruit => 5,
         Pickup::CollectedBench => 6,
+        Pickup::CollectedStone => 7,
     })
 }
 #[unsafe(no_mangle)]
@@ -290,6 +291,22 @@ pub extern "C" fn cycle_tool(direction: i32) -> u32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn buried_at(x: i32, z: i32) -> u32 {
     WORLD.with(|w| u32::from(w.borrow().buried_at(x, z)))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn stone_count() -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().pockets.stones()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn stones_gathered() -> u32 {
+    WORLD.with(|w| w.borrow().stones_gathered())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn rock_hits(x: i32, z: i32) -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().rock_hits(x, z)))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn rock_drop(x: i32, z: i32) -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().rock_drop(x, z)))
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn fossil_count() -> u32 {
@@ -744,7 +761,7 @@ use driftwillow_world::save::{
     V12_LEN, V13_LEN, V14_LEN, V15_LEN, V16_LEN, V17_LEN, V18_LEN, V19_LEN, V20_LEN, V21_LEN,
     V22_LEN, V23_LEN, V24_LEN, V25_LEN, V26_LEN, V27_LEN, V28_LEN, V29_LEN, V30_LEN, V31_LEN,
     V32_LEN, V33_LEN, V34_LEN, V35_LEN, V36_LEN, V37_LEN, V38_LEN, V39_LEN, V40_LEN, V41_LEN,
-    V42_LEN, V43_LEN, V44_LEN,
+    V42_LEN, V43_LEN, V44_LEN, V45_LEN,
 };
 thread_local! { static SNAPSHOT: RefCell<[u8; SAVE_LEN]> = const { RefCell::new([0; SAVE_LEN]) }; static SNAPSHOT_LEN: std::cell::Cell<usize> = const { std::cell::Cell::new(SAVE_LEN) }; }
 #[unsafe(no_mangle)]
@@ -769,6 +786,7 @@ pub extern "C" fn save_byte(index: u32) -> i32 {
 pub extern "C" fn restore_prepare(len: u32) -> u32 {
     let n = len as usize;
     if n != SAVE_LEN
+        && n != V45_LEN
         && n != V44_LEN
         && n != V43_LEN
         && n != V42_LEN
@@ -1026,6 +1044,7 @@ mod tests {
         assert_eq!(restore_prepare(V42_LEN as u32), 1);
         assert_eq!(restore_prepare(V43_LEN as u32), 1);
         assert_eq!(restore_prepare(V44_LEN as u32), 1);
+        assert_eq!(restore_prepare(V45_LEN as u32), 1);
         assert_eq!(moonstripe_count(), 0);
         assert_eq!(moonstripe_caught(), 0);
         assert_eq!(sell_moonstripe(), 3);
@@ -1086,6 +1105,41 @@ mod tests {
         assert_eq!(stand_bench(), 0);
         assert_eq!(pickup(), 6);
         assert_eq!(bench_location(), 1);
+    }
+    #[test]
+    fn stone_pickup_bridge() {
+        reset(42);
+        WORLD.with(|w| {
+            let mut w = w.borrow_mut();
+            for (x, z) in [(14, 16), (18, 16), (16, 14), (16, 18)] {
+                w.x = x * 1000 + 500;
+                w.z = z * 1000 + 500;
+                assert_eq!(w.pickup(), Pickup::CollectedTwig);
+            }
+            w.x = 13500;
+            w.z = 14250;
+            w.facing = (0, -1);
+            assert_eq!(w.craft_shovel(), Craft::Built);
+            w.toggle_shovel();
+            w.refresh_day(driftwillow_world::calendar::CivilTime::new(2027, 1, 1, 5, 0).unwrap());
+            let (x, z) = (2..30)
+                .flat_map(|z| (2..30).map(move |x| (x, z)))
+                .find(|&(x, z)| {
+                    w.cell(x, z).feature == driftwillow_world::Feature::Stone
+                        && w.cell(x, z + 1).feature == driftwillow_world::Feature::Empty
+                })
+                .unwrap();
+            w.x = x * 1000 + 500;
+            w.z = z * 1000 + 1250;
+            w.facing = (0, -1);
+        });
+        assert_eq!(stone_count(), 0);
+        assert_eq!(stones_gathered(), 0);
+        assert_eq!(rock_hits(0, 0), 0);
+        assert_eq!(rock_drop(0, 0), 0);
+        assert_eq!(dig_action(), 10);
+        assert_eq!(pickup(), 7);
+        assert_eq!(stone_count(), 1);
     }
     #[test]
     fn fishing_bridge() {

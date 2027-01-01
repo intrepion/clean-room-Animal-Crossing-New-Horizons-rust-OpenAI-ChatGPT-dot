@@ -4,11 +4,11 @@ version = 4
 
 [[package]]
 name = "driftwillow-wasm"
-version = "0.86.0"
+version = "0.87.0"
 dependencies = [
  "driftwillow-world",
 ]
 
 [[package]]
 name = "driftwillow-world"
-version = "0.86.0"
+version = "0.87.0"

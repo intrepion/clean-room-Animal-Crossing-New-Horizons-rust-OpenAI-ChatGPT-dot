@@ -53,6 +53,9 @@ impl World {
                 6 => 35,
                 8 => 36,
                 9 => 37,
+                10 => 46,
+                11 => 47,
+                12 => 48,
                 _ => 27,
             };
         }
@@ -86,7 +89,13 @@ impl World {
                 3 => 23,
                 _ => 2 + self.tree_drop(x, z),
             },
-            Action::Stone => 5,
+            Action::Stone => {
+                if self.rock_drop(x, z) {
+                    47
+                } else {
+                    5
+                }
+            }
             Action::House => 6,
             Action::Resident => {
                 if self.facing_resident() == 2 {

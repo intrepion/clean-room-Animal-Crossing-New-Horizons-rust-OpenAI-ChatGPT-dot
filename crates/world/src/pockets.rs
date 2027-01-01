@@ -19,6 +19,7 @@ pub enum Item {
     Ambermoth = 13,
     PottedSapling = 14,
     Bench = 15,
+    Stone = 16,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Pockets {
@@ -37,6 +38,7 @@ pub struct Pockets {
     moths: u16,
     potted_stage: u8,
     bench: bool,
+    stones: u16,
 }
 impl Pockets {
     /// The loader validates all collected tiles. The 180-cell sand annulus
@@ -48,7 +50,7 @@ impl Pockets {
         fish: u16,
         moonstripe: u16,
         flowers: u16,
-        fruit_fossils_insects: (u16, u16, u16, u16, u8),
+        fruit_fossils_insects: (u16, u16, u16, u16, u8, u16),
     ) -> Option<Self> {
         let p = Self {
             shells,
@@ -66,6 +68,7 @@ impl Pockets {
             moths: fruit_fossils_insects.3,
             potted_stage: fruit_fossils_insects.4,
             bench: false,
+            stones: fruit_fossils_insects.5,
         };
         (p.used() <= SLOTS).then_some(p)
     }
@@ -91,6 +94,10 @@ impl Pockets {
             + self.moths
             + u16::from(self.potted_stage != 0)
             + u16::from(self.bench)
+            + self.stones
+    }
+    pub fn stones(&self) -> u16 {
+        self.stones
     }
     pub fn fish(&self) -> u16 {
         self.fish
@@ -126,6 +133,7 @@ impl Pockets {
             + usize::from(self.moths)
             + usize::from(self.potted_stage != 0)
             + usize::from(self.bench)
+            + usize::from(self.stones.div_ceil(STACK_LIMIT))
     }
     pub(super) fn store_bench(&mut self) -> bool {
         if self.bench || self.used() >= SLOTS {
@@ -209,6 +217,15 @@ impl Pockets {
         }
         if self.bench && index == self.used() - 1 {
             return Some((Item::Bench, 1));
+        }
+        let stone_slots = usize::from(self.stones.div_ceil(STACK_LIMIT));
+        let stone_end = self.used() - usize::from(self.bench);
+        let stone_start = stone_end - stone_slots;
+        if (stone_start..stone_end).contains(&index) {
+            return Some((
+                Item::Stone,
+                (self.stones - (index - stone_start) as u16 * STACK_LIMIT).min(STACK_LIMIT),
+            ));
         }
         let shells = self.shells.div_ceil(STACK_LIMIT) as usize;
         if index < shells {
@@ -364,6 +381,7 @@ impl Pockets {
         let field = match item {
             Item::Shell => &mut proposed.shells,
             Item::Twig => &mut proposed.twigs,
+            Item::Stone => &mut proposed.stones,
             Item::Fish => &mut proposed.fish,
             Item::Moonstripe => &mut proposed.moonstripe,
             Item::DawnBell => &mut proposed.flowers,

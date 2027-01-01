@@ -1,7 +1,8 @@
 //! Fixed-size, versioned local snapshots, independent of platform storage.
 use super::{Feature, SIZE, TILE, World};
 
-const HEADER: [u8; 4] = *b"DW45";
+const HEADER: [u8; 4] = *b"DW46";
+const V45: [u8; 4] = *b"DW45";
 const V44: [u8; 4] = *b"DW44";
 const V43: [u8; 4] = *b"DW43";
 const V42: [u8; 4] = *b"DW42";
@@ -90,7 +91,8 @@ pub const V41_LEN: usize = V40_LEN + 1;
 pub const V42_LEN: usize = V41_LEN + 8;
 pub const V43_LEN: usize = V42_LEN + 4;
 pub const V44_LEN: usize = V43_LEN + 12;
-pub const SAVE_LEN: usize = V44_LEN + 5;
+pub const V45_LEN: usize = V44_LEN + 5;
+pub const SAVE_LEN: usize = V45_LEN + 4 + BIT_BYTES * 3;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {
     Length,
@@ -118,6 +120,7 @@ pub enum SaveError {
     Furniture,
     Storage,
     Errand,
+    Rock,
 }
 fn checksum(bytes: &[u8]) -> u32 {
     bytes.iter().fold(2166136261u32, |h, &b| {
@@ -264,6 +267,14 @@ impl World {
         out[V43_LEN + 4..V43_LEN + 8].copy_from_slice(&self.mira_errands.to_le_bytes());
         out[V44_LEN - 4] = self.mira_errand_kind;
         out[V44_LEN - 3..V44_LEN + 1].copy_from_slice(&self.mira_twig_errands.to_le_bytes());
+        out[V45_LEN - 4..V45_LEN].copy_from_slice(&self.stones_gathered.to_le_bytes());
+        for (i, &state) in self.rock_states.iter().enumerate() {
+            for plane in 0..3 {
+                if state & (1 << plane) != 0 {
+                    out[V45_LEN + plane * BIT_BYTES + i / 8] |= 1 << (i % 8);
+                }
+            }
+        }
         let hash = checksum(&out[..SAVE_LEN - 4]);
         out[SAVE_LEN - 4..].copy_from_slice(&hash.to_le_bytes());
         out
@@ -271,6 +282,7 @@ impl World {
     pub fn load(bytes: &[u8]) -> Result<Self, SaveError> {
         let len = bytes.len();
         if len != SAVE_LEN
+            && len != V45_LEN
             && len != V44_LEN
             && len != V43_LEN
             && len != V42_LEN
@@ -361,6 +373,7 @@ impl World {
             || (len == V42_LEN && bytes[..4] != V42)
             || (len == V43_LEN && bytes[..4] != V43)
             || (len == V44_LEN && bytes[..4] != V44)
+            || (len == V45_LEN && bytes[..4] != V45)
             || (len == SAVE_LEN && bytes[..4] != HEADER)
         {
             return Err(SaveError::Version);
@@ -405,7 +418,7 @@ impl World {
             w.mira_errands = at(V43_LEN + 4);
             w.mira_errand_kind = u8::from(w.mira_errand_accepted != 0);
         }
-        if len == SAVE_LEN {
+        if len >= V45_LEN {
             w.mira_errand_kind = bytes[V44_LEN - 4];
             w.mira_twig_errands = at(V44_LEN - 3);
             if w.mira_errand_kind > 2
@@ -890,6 +903,31 @@ impl World {
                 .checked_sub(w.home_storage[8])
                 .ok_or(SaveError::Storage)?;
         }
+        if len == SAVE_LEN {
+            w.stones_gathered = at(V45_LEN - 4);
+            let mut today = 0u32;
+            for i in 0..w.rock_states.len() {
+                let mut state = 0u8;
+                for plane in 0..3 {
+                    state |= ((bytes[V45_LEN + plane * BIT_BYTES + i / 8] >> (i % 8)) & 1) << plane;
+                }
+                if state != 0 {
+                    if state & 3 == 0
+                        || w.daily_key == 0
+                        || !shovel
+                        || w.cell(i as i32 % SIZE, i as i32 / SIZE).feature != Feature::Stone
+                    {
+                        return Err(SaveError::Rock);
+                    }
+                    today += u32::from(state & 3) - u32::from(state & 4 != 0);
+                    w.rock_states[i] = state;
+                }
+            }
+            if today > w.stones_gathered || (w.stones_gathered != 0 && !shovel) {
+                return Err(SaveError::Rock);
+            }
+        }
+        let stones = u16::try_from(w.stones_gathered).map_err(|_| SaveError::Rock)?;
         w.pockets = super::pockets::Pockets::from_validated_harvest(
             shells,
             twigs,
@@ -897,7 +935,7 @@ impl World {
             fish,
             moonstripe,
             flowers,
-            (fruit, fossils, insects, moths, potted),
+            (fruit, fossils, insects, moths, potted, stones),
         )
         .ok_or(SaveError::Fish)?;
         if len >= V37_LEN {
@@ -2551,5 +2589,47 @@ mod tests {
         bad[V43_LEN + 4..V43_LEN + 8].copy_from_slice(&1u32.to_le_bytes());
         resign(&mut bad);
         assert_eq!(World::load(&bad), Err(SaveError::Errand));
+    }
+    #[test]
+    fn rock_snapshot_migration_and_corrupt_state_or_ledger() {
+        let w = World::new(42);
+        let mut old = w.save()[..V45_LEN].to_vec();
+        old[..4].copy_from_slice(&V45);
+        resign(&mut old);
+        assert_eq!(World::load(&old), Ok(w.clone()));
+        old[0] = 0;
+        resign(&mut old);
+        assert_eq!(World::load(&old), Err(SaveError::Version));
+        let (mut w, x, z) = crate::rocks::tests::beside_rock();
+        let i = (z * SIZE + x) as usize;
+        let mut bad = w.save();
+        bad[V45_LEN + 2 * BIT_BYTES + i / 8] |= 1 << (i % 8);
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Rock));
+        bad = w.save();
+        bad[V45_LEN + i / 8] |= 1 << (i % 8);
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Rock));
+        bad = w.save();
+        bad[V45_LEN] |= 1;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Rock));
+        w.dig_action();
+        assert_eq!(World::load(&w.save()).unwrap().rock_hits(x, z), 1);
+        w.pickup();
+        let mut bad = w.save();
+        bad[V45_LEN - 4..V45_LEN].copy_from_slice(&u32::MAX.to_le_bytes());
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Rock));
+        let mut no_day = w.clone();
+        no_day.daily_key = 0;
+        assert_eq!(World::load(&no_day.save()), Err(SaveError::Rock));
+        let mut no_tool = World::new(42);
+        no_tool.stones_gathered = 1;
+        assert_eq!(World::load(&no_tool.save()), Err(SaveError::Rock));
+        no_tool.stones_gathered = 0;
+        no_tool.refresh_day(crate::calendar::CivilTime::new(2027, 1, 1, 5, 0).unwrap());
+        no_tool.rock_states[i] = 5;
+        assert_eq!(World::load(&no_tool.save()), Err(SaveError::Rock));
     }
 }

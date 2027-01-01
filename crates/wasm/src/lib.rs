@@ -18,6 +18,14 @@ pub extern "C" fn z() -> i32 {
     WORLD.with(|w| w.borrow().z)
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn facing_x() -> i32 {
+    WORLD.with(|w| w.borrow().facing.0)
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn facing_z() -> i32 {
+    WORLD.with(|w| w.borrow().facing.1)
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn shells() -> u32 {
     WORLD.with(|w| w.borrow().shells())
 }
@@ -182,5 +190,17 @@ mod tests {
             assert!(w.pockets.insert_shells(200));
         });
         assert_eq!(pickup(), 2);
+    }
+    #[test]
+    fn facing_survives_release_and_restore() {
+        reset(42);
+        assert_eq!((facing_x(), facing_z()), (0, 1));
+        step(-100, -100, 0);
+        assert_eq!((facing_x(), facing_z()), (-1, -1));
+        step(0, 0, 0);
+        save_prepare();
+        reset(42);
+        assert_eq!(restore_commit(), 1);
+        assert_eq!((facing_x(), facing_z()), (-1, -1));
     }
 }

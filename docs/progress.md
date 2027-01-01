@@ -53,3 +53,8 @@ WASM size: 20130 bytes
 
 - Exact terrain/cottage map from shared WASM world cells, labelled acre sectors, live explorer marker, toggleable map independent of view rotation, and compact touch layout. No item locations leaked to map.
 - Pre-rendered terrain, updates only when explorer position changes. 17 Rust tests, 7 Node tests, and 9 browser tests each root/Pages; both Rust components maintain 100% line and branch coverage.
+
+## v0.9.0 — directional explorer art and gait (9/1024)
+
+- Original front, profile, and rear explorer art from the authoritative Rust facing direction; hair, eyes, satchel, and limbs visibly respond to movement. Walking/running animation only advances on actual motion, preserving stride across high-refresh frames and stopping at obstacles or release. Both facing axes survive saves.
+- 18 Rust tests, 8 Node tests, and 10 browser tests each root/Pages; Rust line and branch coverage remains 100% in both components.

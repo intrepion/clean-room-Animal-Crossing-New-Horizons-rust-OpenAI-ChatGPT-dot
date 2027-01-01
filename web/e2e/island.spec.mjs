@@ -134,3 +134,13 @@ test('minimap updates with real movement and toggles independently of camera',as
  await page.keyboard.press('m');await expect(map).not.toBeVisible();
  await page.getByRole('button',{name:'Map',exact:true}).click();await expect(map).toBeVisible();
 });
+test('facing direction persists after walking north, release, save, and reload',async({page})=>{
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.down('w');await page.waitForTimeout(300);await page.keyboard.up('w');
+ await page.getByRole('button',{name:'Save island'}).click();
+ const read=()=>page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'));
+ const saved=await read();expect(saved.slice(32,36)).toBe('00ff');
+ await page.reload();await expect(page.locator('#message')).toHaveText('Welcome back to your island.');
+ await page.getByRole('button',{name:'Save island'}).click();
+ expect((await read()).slice(32,36)).toBe('00ff');
+});

@@ -71,3 +71,12 @@ test('map sectors clamp safely and terrain colors follow encoded Rust cells',asy
  assert.equal(terrainColor(1+3*8),'#efd39a');
  assert.equal(terrainColor(2+4*8),'#7fad6c');
 });
+test('WASM exposes the actual facing direction after input release and snapshot restoration',async()=>{
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ const {encodeSnapshot,restoreSnapshot}=await import('../src/save.js');
+ w.reset(42);w.step(0,-100,0);
+ assert.deepEqual([w.facing_x(),w.facing_z()],[0,-1]);
+ w.step(0,0,0);const save=encodeSnapshot(w);w.reset(42);
+ assert.equal(restoreSnapshot(w,save),true);
+ assert.deepEqual([w.facing_x(),w.facing_z()],[0,-1]);
+});

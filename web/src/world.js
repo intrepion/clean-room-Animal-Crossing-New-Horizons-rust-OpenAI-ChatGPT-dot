@@ -14,7 +14,7 @@ export async function start(root) {
   world.reset(42);
   const ready=root.querySelector('#ready'),shells=root.querySelector('#shells'),message=root.querySelector('#message');
   const saveButton=root.querySelector('#save');
-  let saveAllowed=true,lastX=world.x(),lastZ=world.z(),lastShells=world.shells();
+  let saveAllowed=true,lastX=world.x(),lastZ=world.z(),lastShells=world.shells(),lastFx=world.facing_x(),lastFz=world.facing_z();
   try {
     const stored=localStorage.getItem(SAVE_KEY);
     if(stored!==null&&!restoreSnapshot(world,stored)){
@@ -23,23 +23,23 @@ export async function start(root) {
     }else if(stored!==null){message.textContent='Welcome back to your island.';}
   }catch{saveAllowed=false;message.textContent='Local storage is unavailable. You can still explore.';}
   shells.textContent=String(world.shells());
-  lastX=world.x();lastZ=world.z();lastShells=world.shells();
+  lastX=world.x();lastZ=world.z();lastShells=world.shells();lastFx=world.facing_x();lastFz=world.facing_z();
   function persist(explicit=false){
     if(!explicit&&!saveAllowed)return;
     try{
       const value=encodeSnapshot(world);
       localStorage.setItem(SAVE_KEY,value);
       saveAllowed=true;saveButton.textContent='Save island';
-      lastX=world.x();lastZ=world.z();lastShells=world.shells();
+      lastX=world.x();lastZ=world.z();lastShells=world.shells();lastFx=world.facing_x();lastFz=world.facing_z();
       if(explicit)message.textContent='Island saved on this device.';
     }catch{message.textContent='Island could not be saved. Local storage may be full or disabled.';}
   }
-  const flush=()=>{if(world.x()!==lastX||world.z()!==lastZ||world.shells()!==lastShells)persist();};
+  const flush=()=>{if(world.x()!==lastX||world.z()!==lastZ||world.shells()!==lastShells||world.facing_x()!==lastFx||world.facing_z()!==lastFz)persist();};
   saveButton.addEventListener('click',()=>persist(true));
   setInterval(flush,1000);
   addEventListener('pagehide',flush);
   ready.textContent='Island ready';
-  const keys=new Set(); const pointers=new Map(); let cx=world.x()/1000,cz=world.z()/1000,previous=performance.now(),acc=0,lastAction=false,face=1,phase=0;
+  const keys=new Set(); const pointers=new Map(); let cx=world.x()/1000,cz=world.z()/1000,previous=performance.now(),acc=0,lastAction=false,phase=0,moving=false;
   let width=1,height=1,viewIndex=0,lastCamera=false,lastPickup=false,lastPocket=false,paused=false;
   const gate=new InputGate();
   const pauseButton=root.querySelector('#pause'),pauseScreen=root.querySelector('#pause-screen');
@@ -132,20 +132,38 @@ export async function start(root) {
     }
   }
   function player(moving) {
-    const [px,py,s]=p(world.x()/1000,world.z()/1000),u=viewUnit(width,height)*s, bob=moving?Math.sin(phase)*u*.035:0;
+    const [px,py,s]=p(world.x()/1000,world.z()/1000),u=viewUnit(width,height)*s;
+    const fx=world.facing_x(),fz=world.facing_z(),bob=moving?Math.sin(phase)*u*.035:0;
+    const back=fz<0,side=fx!==0&&fz===0,front=!back&&!side;
     ellipse(px,py+u*.05,u*.31,u*.12,'#315d4250');
     const stride=moving?Math.sin(phase)*u*.10:0;
-    ellipse(px-u*.11+stride,py-u*.09,u*.10,u*.13,'#554c57');
-    ellipse(px+u*.11-stride,py-u*.09,u*.10,u*.13,'#554c57');
-    ellipse(px,py-u*.34+bob,u*.27,u*.31,'#dd9b59');
-    ellipse(px-u*.27,py-u*.38+bob,u*.09,u*.18,'#e5b495');
-    ellipse(px+u*.27,py-u*.38+bob,u*.09,u*.18,'#e5b495');
-    ellipse(px,py-u*.76+bob,u*.30,u*.30,'#e6b997');
-    ellipse(px,py-u*.91+bob,u*.32,u*.23,'#664a41');
-    ellipse(px,py-u*.64+bob,u*.13,u*.065,'#f4c9a8');
-    ellipse(px+face*u*.09,py-u*.75+bob,u*.025,u*.035,'#423e36');
-    ellipse(px+face*u*.22,py-u*.75+bob,u*.025,u*.035,'#423e36');
-    ellipse(px-u*.18,py-u*.35+bob,u*.17,u*.24,'#548e9f');
+    ellipse(px-u*.11+(side?stride:0),py-u*.09+(side?0:stride),u*.10,u*.13,'#554c57');
+    ellipse(px+u*.11-(side?stride:0),py-u*.09-(side?0:stride),u*.10,u*.13,'#554c57');
+    ellipse(px,py-u*.34+bob,side?u*.21:u*.27,u*.31,'#dd9b59');
+    ellipse(px-u*.24,py-u*.38+bob+(front?stride:0),u*.09,u*.18,'#e5b495');
+    ellipse(px+u*.24,py-u*.38+bob-(front?stride:0),u*.09,u*.18,'#e5b495');
+    ellipse(px,py-u*.76+bob,side?u*.27:u*.30,u*.30,'#e6b997');
+    if(back){
+      ellipse(px,py-u*.81+bob,u*.32,u*.29,'#664a41');
+      ellipse(px-u*.12,py-u*.96+bob,u*.21,u*.15,'#79574b');
+      ellipse(px,py-u*.37+bob,u*.20,u*.25,'#548e9f');
+      ellipse(px,py-u*.45+bob,u*.13,u*.10,'#78aeb2');
+      ellipse(px,py-u*.36+bob,u*.035,u*.035,'#e4c78e');
+    }else{
+      ellipse(px-fx*u*.06,py-u*.94+bob,u*.31,u*.23,'#664a41');
+      ellipse(px-fx*u*.1,py-u*.88+bob,u*.19,u*.15,'#79574b');
+      if(side){
+        ellipse(px+fx*u*.20,py-u*.74+bob,u*.027,u*.038,'#423e36');
+        ellipse(px+fx*u*.26,py-u*.65+bob,u*.06,u*.038,'#f4c9a8');
+        ellipse(px-fx*u*.20,py-u*.37+bob,u*.15,u*.22,'#548e9f');
+      }else{
+        ellipse(px-u*.10+fx*u*.04,py-u*.75+bob,u*.025,u*.035,'#423e36');
+        ellipse(px+u*.10+fx*u*.04,py-u*.75+bob,u*.025,u*.035,'#423e36');
+        ellipse(px+fx*u*.04,py-u*.64+bob,u*.075,u*.037,'#c17a66');
+        // Front-facing diagonal satchel strap.
+        poly([[px-u*.18,py-u*.60+bob],[px-u*.10,py-u*.61+bob],[px+u*.20,py-u*.21+bob],[px+u*.12,py-u*.18+bob]],'#548e9f');
+      }
+    }
   }
   function draw(moving) {
     const grad=ctx.createLinearGradient(0,0,0,height);grad.addColorStop(0,'#b8dedb');grad.addColorStop(.26,'#7bc5c0');grad.addColorStop(1,'#70b5c3');ctx.fillStyle=grad;ctx.fillRect(0,0,width,height);
@@ -175,7 +193,6 @@ export async function start(root) {
     acc+=elapsed;
     const touch=[...pointers.values()].reduce((a,b)=>[a[0]+b[0],a[1]+b[1]],[0,0]);
     const [dx,dz,run]=inputVector(keys,touch,gamepad);
-    if(dx)face=Math.sign(dx);
     if(gamepad?.buttons[0]?.pressed&&!lastAction)interact();
     lastAction=!!gamepad?.buttons[0]?.pressed;
     if(gamepad?.buttons[3]?.pressed&&!lastPickup)pickup();
@@ -183,8 +200,11 @@ export async function start(root) {
     const cameraTilt=Math.abs(gamepad?.axes?.[3]??0)>.65;
     if(cameraTilt&&!lastCamera)cycleCamera();
     lastCamera=cameraTilt;
-    while(acc>=1000/60){world.step(dx,dz,run?1:0);acc-=1000/60;if(dx||dz)phase+=run?.26:.18;}
-    cx=follow(cx,world.x()/1000,elapsed);cz=follow(cz,world.z()/1000,elapsed);if(!minimap.hidden)mapUpdate();draw(!!(dx||dz));requestAnimationFrame(frame);
+    while(acc>=1000/60){const oldX=world.x(),oldZ=world.z();world.step(dx,dz,run?1:0);acc-=1000/60;
+      moving=oldX!==world.x()||oldZ!==world.z();if(moving)phase+=run?.26:.18;}
+    // Preserve stride across high refresh frame boundaries, but stop at obstacles.
+    if(!dx&&!dz){phase=0;moving=false;}
+    cx=follow(cx,world.x()/1000,elapsed);cz=follow(cz,world.z()/1000,elapsed);if(!minimap.hidden)mapUpdate();draw(moving);requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
   if('serviceWorker' in navigator){

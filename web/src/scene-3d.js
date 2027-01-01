@@ -1,5 +1,6 @@
 // Original low-poly geometry. All island coordinates and interactive objects come from
 // the same Rust world; the renderer cannot mutate gameplay.
+import {PATH_COLORS} from './path-art.js';
 import {groundColor,seasonalTree,tileHash,shoreEdges} from './terrain-art.js';
 export const rgb=hex=>[parseInt(hex.slice(1,3),16)/255,parseInt(hex.slice(3,5),16)/255,parseInt(hex.slice(5,7),16)/255];
 class Mesh{
@@ -49,9 +50,11 @@ export function buildIslandMesh(world,season){
   const m=new Mesh(),foliage=seasonalTree(season);
   for(let z=-5;z<37;z++)for(let x=-5;x<37;x++){
     const code=world.cell(x,z),ground=code%8,feature=Math.floor(code/8);
-    const isPath=!!world.path_at(x,z),groundY=ground?.01:-.10,color=isPath?'#c6a477':ground?groundColor(ground,x,z,season):'#79bac5';
+    const style=world.path_style(x,z),isPath=!!style,groundY=ground?.01:-.10,color=isPath?PATH_COLORS[style]:ground?groundColor(ground,x,z,season):'#79bac5';
     m.quad([x,groundY,z],[x+1,groundY,z],[x+1,groundY,z+1],[x,groundY,z+1],color);
     if(!ground)continue;
+    if(style===2){m.quad([x+.48,.018,z],[x+.52,.018,z],[x+.52,.018,z+1],[x+.48,.018,z+1],'#858d88');m.quad([x,.019,z+.48],[x+1,.019,z+.48],[x+1,.019,z+.52],[x,.019,z+.52],'#858d88');}
+    if(style===3)for(const o of [.24,.49,.74])m.quad([x,.018,z+o],[x+1,.018,z+o],[x+1,.018,z+o+.03],[x,.018,z+o+.03],'#8c6244');
     const px=x+.5,pz=z+.5;
     if(world.hole_at(x,z)){m.shadow(px,pz,.86,.77,'#98704e');m.ellipsoid(px,.03,pz,.55,.025,.48,'#554638',3,8);continue;}
     if(world.buried_at(x,z)){

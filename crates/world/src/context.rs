@@ -30,6 +30,7 @@ impl World {
             return match self.path_preview() {
                 1 => 38,
                 2 => 39,
+                4 => 41,
                 _ => 40,
             };
         }

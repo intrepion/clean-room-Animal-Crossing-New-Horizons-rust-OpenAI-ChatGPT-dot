@@ -1,7 +1,8 @@
 //! Fixed-size, versioned local snapshots, independent of platform storage.
 use super::{Feature, SIZE, TILE, World};
 
-const HEADER: [u8; 4] = *b"DW33";
+const HEADER: [u8; 4] = *b"DW34";
+const V33: [u8; 4] = *b"DW33";
 const V32: [u8; 4] = *b"DW32";
 const V31: [u8; 4] = *b"DW31";
 const V30: [u8; 4] = *b"DW30";
@@ -66,7 +67,8 @@ pub const V29_LEN: usize = V28_LEN + 4 + super::orchard::MAX_ORCHARD_TREES * 2;
 pub const V30_LEN: usize = V29_LEN + 1;
 pub const V31_LEN: usize = V30_LEN + 4 + super::garden::MAX_CUSTOM_BEDS * 2;
 pub const V32_LEN: usize = V31_LEN + 4;
-pub const SAVE_LEN: usize = V32_LEN + 1 + BIT_BYTES;
+pub const V33_LEN: usize = V32_LEN + 1 + BIT_BYTES;
+pub const SAVE_LEN: usize = V33_LEN + BIT_BYTES;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {
     Length,
@@ -211,8 +213,11 @@ impl World {
         out[V31_LEN - 4..V31_LEN].copy_from_slice(&self.beds_removed.to_le_bytes());
         out[V32_LEN - 4] = u8::from(self.path_permit);
         for (i, path) in self.paths.iter().enumerate() {
-            if *path {
+            if *path & 1 != 0 {
                 out[V32_LEN - 3 + i / 8] |= 1 << (i % 8);
+            }
+            if *path & 2 != 0 {
+                out[V33_LEN - 4 + i / 8] |= 1 << (i % 8);
             }
         }
         let hash = checksum(&out[..SAVE_LEN - 4]);
@@ -222,6 +227,7 @@ impl World {
     pub fn load(bytes: &[u8]) -> Result<Self, SaveError> {
         let len = bytes.len();
         if len != SAVE_LEN
+            && len != V33_LEN
             && len != V32_LEN
             && len != V31_LEN
             && len != V30_LEN
@@ -273,6 +279,7 @@ impl World {
             || (len == V15_LEN && bytes[..4] != V15)
             || (len == V16_LEN && bytes[..4] != V16)
             || (len == V17_LEN && bytes[..4] != V17)
+            || (len == V33_LEN && bytes[..4] != V33)
             || (len == V32_LEN && bytes[..4] != V32)
             || (len == V31_LEN && bytes[..4] != V31)
             || (len == V30_LEN && bytes[..4] != V30)
@@ -795,7 +802,7 @@ impl World {
                 }
             }
         }
-        if len == SAVE_LEN {
+        if len >= V33_LEN {
             w.path_permit = match bytes[V32_LEN - 4] {
                 0 => false,
                 1 => true,
@@ -805,11 +812,18 @@ impl World {
                 return Err(SaveError::Path);
             }
             for i in 0..w.paths.len() {
-                if bytes[V32_LEN - 3 + i / 8] & (1 << (i % 8)) != 0 {
+                let low = (bytes[V32_LEN - 3 + i / 8] >> (i % 8)) & 1;
+                let high = if len == SAVE_LEN {
+                    (bytes[V33_LEN - 4 + i / 8] >> (i % 8)) & 1
+                } else {
+                    0
+                };
+                let style = low | (high << 1);
+                if style != 0 {
                     if !w.path_permit || !w.pathable_tile(i as i32 % SIZE, i as i32 / SIZE) {
                         return Err(SaveError::Path);
                     }
-                    w.paths[i] = true;
+                    w.paths[i] = style;
                 }
             }
         }
@@ -1967,5 +1981,27 @@ mod tests {
         bad[V32_LEN - 3] = 1;
         resign(&mut bad);
         assert_eq!(World::load(&bad), Err(SaveError::Path));
+    }
+    #[test]
+    fn second_path_bitplane_migrates_old_earth_and_rejects_unpaid_materials() {
+        let mut w = World::new(42);
+        w.sold_shells = 8;
+        w.shells_gathered = 8;
+        w.path_permit = true;
+        let i = (15 * SIZE + 16) as usize;
+        w.paths[i] = 1;
+        let mut old = w.save()[..V33_LEN].to_vec();
+        old[..4].copy_from_slice(&V33);
+        resign(&mut old);
+        assert_eq!(World::load(&old), Ok(w.clone()));
+        old[0] = 0;
+        resign(&mut old);
+        assert_eq!(World::load(&old), Err(SaveError::Version));
+        let mut bad = w.save();
+        bad[V33_LEN - 4] = 1;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Path));
+        w.paths[i] = 2;
+        assert_eq!(World::load(&w.save()), Ok(w));
     }
 }

@@ -37,7 +37,23 @@ impl World {
         if self.path_mode { 1 } else { 2 }
     }
     pub fn path_at(&self, x: i32, z: i32) -> bool {
-        (0..SIZE).contains(&x) && (0..SIZE).contains(&z) && self.paths[(z * SIZE + x) as usize]
+        self.path_style(x, z) != 0
+    }
+    pub fn path_style(&self, x: i32, z: i32) -> u8 {
+        if !(0..SIZE).contains(&x) || !(0..SIZE).contains(&z) {
+            return 0;
+        }
+        self.paths[(z * SIZE + x) as usize]
+    }
+    pub fn path_material(&self) -> u8 {
+        self.path_material
+    }
+    pub fn select_path_material(&mut self, style: u32) -> bool {
+        if !self.path_mode || !(1..=3).contains(&style) {
+            return false;
+        }
+        self.path_material = style as u8;
+        true
     }
     pub(super) fn pathable_tile(&self, x: i32, z: i32) -> bool {
         let c = self.cell(x, z);
@@ -53,15 +69,18 @@ impl World {
         if !self.path_mode || self.room.is_some() {
             return 0;
         }
-        self.path_target()
-            .map_or(3, |i| if self.paths[i] { 2 } else { 1 })
+        self.path_target().map_or(3, |i| match self.paths[i] {
+            0 => 1,
+            n if n == self.path_material => 2,
+            _ => 4,
+        })
     }
     pub fn path_action(&mut self) -> u32 {
         let result = self.path_preview();
         if let Some(i) = self.path_target()
-            && (result == 1 || result == 2)
+            && (result == 1 || result == 2 || result == 4)
         {
-            self.paths[i] = result == 1;
+            self.paths[i] = if result == 2 { 0 } else { self.path_material };
         }
         result
     }
@@ -115,6 +134,36 @@ mod tests {
         assert_eq!(w.toggle_path_mode(), 0);
         w.path_mode = true;
         assert_eq!(w.path_preview(), 0);
+    }
+    #[test]
+    fn path_material_replaces_or_erases_without_extra_purchase() {
+        let mut w = World::new(42);
+        assert!(!w.select_path_material(2));
+        w.path_permit = true;
+        w.sold_shells = 8;
+        w.shells_gathered = 8;
+        w.toggle_path_mode();
+        assert!(!w.select_path_material(4));
+        assert_eq!(w.path_material(), 1);
+        w.x = 16500;
+        w.z = 16500;
+        w.facing = (0, -1);
+        assert_eq!(w.path_action(), 1);
+        assert_eq!(w.path_style(16, 15), 1);
+        assert!(w.select_path_material(2));
+        assert_eq!(w.path_preview(), 4);
+        assert_eq!(w.context_hint(), 41);
+        assert_eq!(w.path_action(), 4);
+        assert_eq!(w.path_style(16, 15), 2);
+        assert!(w.select_path_material(3));
+        assert_eq!(w.path_action(), 4);
+        assert_eq!(w.path_style(16, 15), 3);
+        let copy = World::load(&w.save()).unwrap();
+        assert_eq!(copy.path_style(16, 15), 3);
+        assert_eq!(copy.path_material(), 1);
+        assert_eq!(copy.balance(), 20);
+        assert_eq!(w.path_action(), 2);
+        assert_eq!(w.path_style(16, 15), 0);
     }
     #[test]
     fn path_cannot_overlap_hole_or_blocked_terrain() {

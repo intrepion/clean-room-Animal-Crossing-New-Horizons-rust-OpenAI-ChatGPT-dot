@@ -394,3 +394,8 @@ WASM size: 20130 bytes
 
 - Buy a one-time landscape permit for 300 earned island coins. The ledger derives the debit from ownership; insufficient funds and repeat purchase never change currency. P enables a dedicated landscape mode, stowing ordinary tools; Interact lays or erases the facing clear grass tile. Paths are walkable, render in both original views, and prevent digging until erased.
 - DW33 adds permit ownership and a compact 1,024-bit path map. Reload preserves paths and balance but leaves landscape mode off; validates earnings, ownership, and conflicting terrain. Genuine DW32 cleared garden data migrates. 147 Rust, 37 Node, 86 browser checks on each web path passed with world coverage 6,144/6,144 and 1,358/1,358; WASM 1,290/1,290 and 76/76.
+
+## v0.71.0 — three original landscape materials
+
+- Cycle packed earth, flagstone, and boardwalk with K or the landscape palette. Applying another material replaces the facing tile, and applying the same material erases it. Both renderers distinguish the materials through original colors and patterns.
+- DW34 stores two compact material bitplanes and migrates genuine DW33 earth paths. All 149 Rust, 38 Node, and 87 browser checks per path passed; world coverage 6,225/6,225 lines and 1,376/1,376 branches; WASM 1,307/1,307 and 78/78.

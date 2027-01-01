@@ -27,6 +27,12 @@ jobs:
       - name: Linux host native mobile C ABI
         if: runner.os == 'Linux'
         run: bash scripts/test-mobile-abi.sh
+      - name: Linux native GLES3 renderer host
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1-mesa-dev libgles2-mesa-dev
+          bash scripts/test-mobile-gles.sh
       - name: Linux Kotlin/JNI host
         if: runner.os == 'Linux'
         shell: bash

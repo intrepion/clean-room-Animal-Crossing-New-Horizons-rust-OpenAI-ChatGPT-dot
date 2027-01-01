@@ -784,3 +784,10 @@ Scene coverage: scene lines: 848/848 (100.00%) scene branches: 56/56 (100.00%)
 
 - Swift uses caller-owned Data for the pinned geometry bytes; Kotlin/JNI writes only into a direct ByteBuffer with enough capacity. Both retrieve immutable terrain/actor sizes, stride, and token from the same Rust session, preserve short/invalid buffers, and reject the old revision after another preparation. Native host tests exercise real terrain bytes, short actor buffer, stale token, and Kotlin heap buffer rejection. README and roadmap now document native host evidence and the remaining phone-app work.
 - 258 default Rust tests (263 with RPC/executable), 68 Node, and 128 browser cases per path; seven coverage gates 100% (mobile1444/1444 lines96/96). C static/dynamic, strict Swift6, and Kotlin/JNI actual hosts passed. No real mobile GPU/device claim.
+
+## v0.148.0 — original native GLES3 island renderer rehearsal
+
+- Android-target OpenGL ES 3.0 vertex and fragment shaders consume the same original terrain, cottage, avatar, and rolling camera used by raw wgpu. GLES clip-depth conversion preserves the shared camera projection. A real surfaceless EGL host renders depth-tested pinned Rust geometry, compares terrain/background and avatar visibility, walks and changes camera without reallocating the mesh, and restores an actual saved cottage.
+- The host test uses in-memory readback only; no screen or image is saved. Hosted Linux CI is configured to compile and execute this same native GLES harness. 258 default Rust tests (263 with RPC/executable), 68 Node, and 128 browser cases per path; all seven component coverage gates 100%. C/Swift/Kotlin native hosts passed. This is real GLES host rendering, not yet an Android APK or physical phone validation.
+
+GLES3 native shader rendered pinned geometry: terrain=244883 actor=1358 moving=94218 camera=114607 indoor=345600 changed pixels, no still saved

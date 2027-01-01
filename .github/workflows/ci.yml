@@ -17,6 +17,8 @@ jobs:
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - run: cargo test --locked --workspace
       - run: cargo build --locked --release --workspace
+      - run: cargo clippy --locked -p driftwillow-desktop --features native --all-targets -- -D warnings
+      - run: cargo test --locked -p driftwillow-desktop --features native
   coverage:
     runs-on: ubuntu-latest
     steps:

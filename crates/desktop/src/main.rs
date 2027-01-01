@@ -1,0 +1,410 @@
+use driftwillow_desktop::{Mesh, Motion, View, actor, terrain};
+use driftwillow_world::{Action, World, calendar::CivilTime};
+use std::{
+    sync::Arc,
+    time::{Duration, Instant},
+};
+use wgpu::util::DeviceExt;
+use winit::{
+    application::ApplicationHandler,
+    dpi::{LogicalSize, PhysicalSize},
+    event::{ElementState, WindowEvent},
+    event_loop::{ActiveEventLoop, ControlFlow, EventLoop},
+    keyboard::{KeyCode, PhysicalKey},
+    window::{Window, WindowId},
+};
+type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+const STEP: Duration = Duration::from_nanos(16_666_667);
+fn buffer(device: &wgpu::Device, mesh: &Mesh) -> wgpu::Buffer {
+    device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some("Island mesh"),
+        contents: &mesh.bytes,
+        usage: wgpu::BufferUsages::VERTEX,
+    })
+}
+fn depth(device: &wgpu::Device, size: PhysicalSize<u32>) -> wgpu::TextureView {
+    device
+        .create_texture(&wgpu::TextureDescriptor {
+            label: Some("Island depth"),
+            size: wgpu::Extent3d {
+                width: size.width.max(1),
+                height: size.height.max(1),
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Depth24Plus,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            view_formats: &[],
+            texture_binding_view_dimension: None,
+        })
+        .create_view(&Default::default())
+}
+struct Graphics {
+    window: Arc<Window>,
+    surface: wgpu::Surface<'static>,
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+    config: wgpu::SurfaceConfiguration,
+    size: PhysicalSize<u32>,
+    pipeline: wgpu::RenderPipeline,
+    depth: wgpu::TextureView,
+    mesh: wgpu::Buffer,
+    count: u32,
+    actor: wgpu::Buffer,
+    actor_count: u32,
+    uniforms: [wgpu::Buffer; 2],
+    groups: [wgpu::BindGroup; 2],
+}
+impl Graphics {
+    async fn new(window: Arc<Window>, event: &ActiveEventLoop, world: &World) -> Result<Self> {
+        let instance =
+            wgpu::Instance::new(wgpu::InstanceDescriptor::new_with_display_handle_from_env(
+                Box::new(event.owned_display_handle()),
+            ));
+        let surface = instance.create_surface(window.clone())?;
+        let adapter = instance
+            .request_adapter(&wgpu::RequestAdapterOptions {
+                compatible_surface: Some(&surface),
+                ..Default::default()
+            })
+            .await?;
+        let (device, queue) = adapter
+            .request_device(&wgpu::DeviceDescriptor::default())
+            .await?;
+        let size = window.inner_size();
+        let config = surface
+            .get_default_config(&adapter, size.width.max(1), size.height.max(1))
+            .ok_or("No surface format")?;
+        surface.configure(&device, &config);
+        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("Rolling island"),
+            source: wgpu::ShaderSource::Wgsl(include_str!("island.wgsl").into()),
+        });
+        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("Island native pipeline"),
+            layout: None,
+            vertex: wgpu::VertexState {
+                module: &shader,
+                entry_point: Some("vs"),
+                buffers: &[Some(wgpu::VertexBufferLayout {
+                    array_stride: 24,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &wgpu::vertex_attr_array![0=>Float32x3,1=>Float32x3],
+                })],
+                compilation_options: Default::default(),
+            },
+            primitive: Default::default(),
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: wgpu::TextureFormat::Depth24Plus,
+                depth_write_enabled: Some(true),
+                depth_compare: Some(wgpu::CompareFunction::LessEqual),
+                stencil: Default::default(),
+                bias: Default::default(),
+            }),
+            multisample: Default::default(),
+            fragment: Some(wgpu::FragmentState {
+                module: &shader,
+                entry_point: Some("fs"),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format: config.format,
+                    blend: None,
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+                compilation_options: Default::default(),
+            }),
+            multiview_mask: None,
+            cache: None,
+        });
+        let uniforms = std::array::from_fn(|_| {
+            device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("Camera"),
+                size: 48,
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            })
+        });
+        let groups = std::array::from_fn(|i| {
+            device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("Camera binding"),
+                layout: &pipeline.get_bind_group_layout(0),
+                entries: &[wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: uniforms[i].as_entire_binding(),
+                }],
+            })
+        });
+        let m = terrain(world);
+        let count = m.count();
+        let mesh = buffer(&device, &m);
+        let a = actor();
+        let actor_count = a.count();
+        let actor = buffer(&device, &a);
+        let depth = depth(&device, size);
+        Ok(Self {
+            window,
+            surface,
+            device,
+            queue,
+            config,
+            size,
+            pipeline,
+            depth,
+            mesh,
+            count,
+            actor,
+            actor_count,
+            uniforms,
+            groups,
+        })
+    }
+    fn resize(&mut self, size: PhysicalSize<u32>) {
+        self.size = size;
+        if size.width == 0 || size.height == 0 {
+            return;
+        }
+        self.config.width = size.width;
+        self.config.height = size.height;
+        self.surface.configure(&self.device, &self.config);
+        self.depth = depth(&self.device, size);
+        self.window.request_redraw();
+    }
+    fn rebuild(&mut self, world: &World) {
+        let m = terrain(world);
+        self.count = m.count();
+        self.mesh = buffer(&self.device, &m);
+    }
+    fn draw(&mut self, world: &World, view: View) -> Result<()> {
+        if self.size.width == 0 || self.size.height == 0 {
+            return Ok(());
+        }
+        let frame = match self.surface.get_current_texture() {
+            wgpu::CurrentSurfaceTexture::Success(t)
+            | wgpu::CurrentSurfaceTexture::Suboptimal(t) => t,
+            wgpu::CurrentSurfaceTexture::Outdated => {
+                self.surface.configure(&self.device, &self.config);
+                self.window.request_redraw();
+                return Ok(());
+            }
+            wgpu::CurrentSurfaceTexture::Timeout | wgpu::CurrentSurfaceTexture::Occluded => {
+                return Ok(());
+            }
+            _ => return Err("Island surface unavailable".into()),
+        };
+        let camera = [world.x as f32 / 1000., world.z as f32 / 1000.];
+        self.queue.write_buffer(
+            &self.uniforms[0],
+            0,
+            &view.uniform(self.size.width, self.size.height, camera, [0., 0., 0.]),
+        );
+        self.queue.write_buffer(
+            &self.uniforms[1],
+            0,
+            &view.uniform(
+                self.size.width,
+                self.size.height,
+                camera,
+                [camera[0], 0., camera[1]],
+            ),
+        );
+        let target = frame.texture.create_view(&Default::default());
+        let mut encoder = self.device.create_command_encoder(&Default::default());
+        {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("Island frame"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &target,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color {
+                            r: 0.68,
+                            g: 0.84,
+                            b: 0.82,
+                            a: 1.,
+                        }),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: &self.depth,
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(1.),
+                        store: wgpu::StoreOp::Discard,
+                    }),
+                    stencil_ops: None,
+                }),
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            pass.set_pipeline(&self.pipeline);
+            for (i, mesh, count) in [
+                (0, &self.mesh, self.count),
+                (1, &self.actor, self.actor_count),
+            ] {
+                pass.set_bind_group(0, &self.groups[i], &[]);
+                pass.set_vertex_buffer(0, mesh.slice(..));
+                pass.draw(0..count, 0..1);
+            }
+        }
+        self.queue.submit([encoder.finish()]);
+        self.queue.present(frame);
+        Ok(())
+    }
+}
+struct App {
+    world: World,
+    graphics: Option<Graphics>,
+    motion: Motion,
+    view: View,
+    paused: bool,
+    next: Instant,
+    error: Option<String>,
+}
+impl ApplicationHandler for App {
+    fn resumed(&mut self, event: &ActiveEventLoop) {
+        if self.graphics.is_some() {
+            return;
+        }
+        let result = (|| -> Result<Graphics> {
+            let window=Arc::new(event.create_window(Window::default_attributes().with_title("Driftwillow • WASD/arrows · Shift run · F pickup · E shake · C camera · Esc pause").with_inner_size(LogicalSize::new(960,680)))?);
+            pollster::block_on(Graphics::new(window, event, &self.world))
+        })();
+        match result {
+            Ok(g) => {
+                g.window.request_redraw();
+                self.graphics = Some(g)
+            }
+            Err(e) => {
+                self.error = Some(e.to_string());
+                event.exit();
+            }
+        }
+    }
+    fn window_event(&mut self, event: &ActiveEventLoop, id: WindowId, ev: WindowEvent) {
+        let Some(g) = self.graphics.as_mut() else {
+            return;
+        };
+        if g.window.id() != id {
+            return;
+        }
+        match ev {
+            WindowEvent::CloseRequested => event.exit(),
+            WindowEvent::Resized(s) => g.resize(s),
+            WindowEvent::Focused(false) => {
+                self.paused = true;
+                self.motion = Motion::default();
+                g.window.set_title("Driftwillow • Paused · Esc resumes");
+            }
+            WindowEvent::KeyboardInput { event: key, .. } => {
+                let PhysicalKey::Code(code) = key.physical_key else {
+                    return;
+                };
+                let pressed = key.state == ElementState::Pressed;
+                if self.paused && !(code == KeyCode::Escape && pressed && !key.repeat) {
+                    return;
+                }
+                match code {
+                    KeyCode::KeyW | KeyCode::ArrowUp => self.motion.north = pressed,
+                    KeyCode::KeyA | KeyCode::ArrowLeft => self.motion.west = pressed,
+                    KeyCode::KeyS | KeyCode::ArrowDown => self.motion.south = pressed,
+                    KeyCode::KeyD | KeyCode::ArrowRight => self.motion.east = pressed,
+                    KeyCode::ShiftLeft | KeyCode::ShiftRight => self.motion.running = pressed,
+                    KeyCode::Escape if pressed && !key.repeat => {
+                        self.paused = !self.paused;
+                        self.motion = Motion::default();
+                        g.window.set_title(if self.paused {
+                            "Driftwillow • Paused · Esc resumes"
+                        } else {
+                            "Driftwillow • Exploring"
+                        });
+                    }
+                    KeyCode::KeyC if pressed && !key.repeat => {
+                        self.view = self.view.next();
+                        g.window.request_redraw();
+                    }
+                    KeyCode::KeyF if pressed && !key.repeat => {
+                        self.world.pickup();
+                        g.rebuild(&self.world);
+                        g.window.request_redraw();
+                    }
+                    KeyCode::KeyE
+                        if pressed && !key.repeat && self.world.interact() == Action::Tree =>
+                    {
+                        self.world.shake_tree();
+                        g.rebuild(&self.world);
+                        g.window.request_redraw();
+                    }
+                    _ => {}
+                }
+                if pressed && !key.repeat {
+                    self.next = Instant::now();
+                }
+            }
+            WindowEvent::RedrawRequested => {
+                if let Err(e) = g.draw(&self.world, self.view) {
+                    self.error = Some(e.to_string());
+                    event.exit();
+                }
+            }
+            _ => {}
+        }
+    }
+    fn about_to_wait(&mut self, event: &ActiveEventLoop) {
+        if self.paused || !self.motion.active() {
+            event.set_control_flow(ControlFlow::Wait);
+            return;
+        }
+        let now = Instant::now();
+        let mut steps = 0;
+        while self.next <= now && steps < 6 {
+            let (dx, dz, run) = self.motion.vector();
+            self.world.step(dx, dz, run);
+            self.next += STEP;
+            steps += 1;
+        }
+        if self.next <= now {
+            self.next = now + STEP;
+        }
+        if steps > 0
+            && let Some(g) = self.graphics.as_ref()
+        {
+            g.window.request_redraw();
+        }
+        event.set_control_flow(ControlFlow::WaitUntil(self.next));
+    }
+}
+fn main() -> Result<()> {
+    let mut world = World::new(42);
+    world.refresh_day(CivilTime::new(2027, 1, 1, 5, 0).expect("valid preview day"));
+    let mut app = App {
+        world,
+        graphics: None,
+        motion: Motion::default(),
+        view: View::default(),
+        paused: false,
+        next: Instant::now(),
+        error: None,
+    };
+    EventLoop::new()?.run_app(&mut app)?;
+    if let Some(error) = app.error {
+        return Err(error.into());
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod native_tests {
+    #[test]
+    fn shader_is_valid_wgsl() {
+        let module = wgpu::naga::front::wgsl::parse_str(include_str!("island.wgsl")).unwrap();
+        wgpu::naga::valid::Validator::new(
+            wgpu::naga::valid::ValidationFlags::all(),
+            wgpu::naga::valid::Capabilities::all(),
+        )
+        .validate(&module)
+        .unwrap();
+    }
+}

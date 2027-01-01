@@ -10,5 +10,9 @@
   "replay": {
     "lines": 100,
     "branches": 100
+  },
+  "desktop": {
+    "lines": 100,
+    "branches": 100
   }
 }

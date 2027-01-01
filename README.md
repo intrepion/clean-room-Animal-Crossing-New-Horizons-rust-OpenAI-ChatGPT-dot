@@ -16,11 +16,27 @@ node serve-dist.mjs
 Open http://127.0.0.1:4179/ in a browser. The current branch is a playable work-in-progress, not a finished commercial-feature equivalent.
 
 - **Move:** WASD or arrows, Shift to run, E to interact, F to pick up, and Escape to pause. A standard gamepad uses the left stick, B to run, A to interact, Y to pick up, X for pockets, D-pad left/right to cycle tools, and right-stick tilt to change camera. Touch controls appear on smaller displays.
-- **Explore:** C changes between island, vista, and overhead cameras; M toggles the live map, I opens the 20-slot pockets, J opens the nature journal and field guide, and H collapses notes. Select **3D preview** for the original depth-tested low-poly outdoor view; the original 2.5D view is available as a fallback and indoors.
+- **Explore:** C changes between island, vista, and overhead cameras; M toggles the live map, I opens the pockets (20 slots initially, expandable to 30), J opens the nature journal and field guide, and H collapses notes. Select **3D preview** for the original depth-tested low-poly outdoor view; the original 2.5D view is available as a fallback and indoors.
 - **Island life:** collect shells and branches, craft a twig rod and watering can, fish at the beach, plant and water dawnbells, shake sunpear trees, sell finds at the cottage, greet Alder Finch, and give daily gifts. The island day begins at 05:00 local time, with deterministic seasonal weather, daily shell and branch renewal, and three-day fruit regrowth.
-- **Save:** progress is stored locally, with explicit Save island and portable backup/restore. After the first online load, the web app can reload offline. Focus loss pauses and requires explicit resume; a damaged save is retained until explicitly replaced.
+- **Save:** progress is stored locally, with explicit Save island and portable backup/restore. The current browser app allows one cooperating save writer at a time; other tabs can export separate drafts. After the first online load, the web app can reload offline. Focus loss pauses and requires explicit resume; a damaged save is retained until explicitly replaced.
 
 Camera, controls, art, and gameplay are original and iterated independently; exact parity has not been established.
+
+## Native development preview
+
+The native replay adapter can verify deterministic save bytes without a graphics adapter:
+
+```sh
+printf 'seed 42\nstep 100 0 1 10\npickup\n' | cargo run --locked -q -p driftwillow-replay
+```
+
+Build or run the initial raw-wgpu/winit graphical client on a supported desktop:
+
+```sh
+cargo run --locked -p driftwillow-desktop --features native --bin driftwillow
+```
+
+The native preview uses the shared world, a fixed-seed island, a rolling-ground camera, original simplified geometry, WASD/arrows and Shift, E for tree shaking, F for picking up finds, C to change camera, and Escape to pause/resume. Native cottage gameplay, menus, settings, and portable save integration are not implemented yet; use the web client for the full current game.
 
 ## Verification
 
@@ -28,6 +44,8 @@ Camera, controls, art, and gameplay are original and iterated independently; exa
 cargo fmt --all --check
 cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace
+cargo clippy --locked -p driftwillow-desktop --features native --all-targets -- -D warnings
+cargo test --locked -p driftwillow-desktop --features native
 cd web
 npm run build
 npm test

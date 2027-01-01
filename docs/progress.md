@@ -545,3 +545,9 @@ WASM size: 20130 bytes
 
 - The browser holds one origin-scoped Web Lock for the island writer. Each autosave, explicit save, pagehide flush, and reviewed backup replacement compares the exact stored baseline while that lock is held. Other tabs can play separately and export their drafts, but cannot overwrite newer progress. Browsers lacking safe locking retain local export and clearly indicate that saving is unavailable. This protects cooperating current versions; old versions that ignore the lock are not guaranteed concurrent-write protection.
 - The portable Rust snapshot format is unchanged. Real same-profile two-tab tests verify earned wardrobe/stamp progress and reviewed backup protection, plus independent draft export. All 201 Rust, 66 Node, and 122 browser tests per path passed; all three Rust component gates remain at 100% line and branch coverage.
+
+## v0.101.0 — first raw-wgpu native graphical client
+
+- An optional native winit/raw-wgpu client now links on Linux ARM64 using the same world simulation, original depth-tested geometry, rolling-ground camera presets, fixed-step movement, basic pickup/tree interactions, resize, and focus-loss pause. Static terrain is uploaded only when an interaction changes the scene; camera and actor are driven by small uniforms. No webview, external engine, or physical window rehearsal is claimed. Native UI, full gameplay, time, and save integration remain future work.
+- The desktop scene component passed 184/184 line and 2/2 branch coverage. Native-feature Clippy, shader validation, and actual local ARM64 binary linking passed; cached cargo audit exited successfully. Hosted CI now includes native feature lint/tests, but no hosted run or release is claimed at this development checkpoint.
+- All 203 workspace Rust tests, the additional native shader test, 66 Node tests, and 122 browser checks per path passed. Other Rust component gates remain at 100% line and branch coverage.

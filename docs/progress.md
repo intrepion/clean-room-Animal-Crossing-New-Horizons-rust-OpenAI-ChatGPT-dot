@@ -922,3 +922,9 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 - Add a versioned 11-field C ABI snapshot, bounded JNI caller-owned arrays, and Swift/Kotlin confirmations carrying the exact reviewed neighbor/day or errand/day/status/kind.
 - Real Mira accepted-errand saves test stale acceptance, wrong resident, and byte-exact restoration through both native hosts. Invalid and undersized arrays are checked without writing beyond caller bounds; older ABI calls remain compatible.
 - Rust, native C static/dynamic, Swift, Kotlin/JNI, GLES, all seven 100% coverage gates, and both browser paths passed.
+
+## v0.170.0 candidate — native Android neighbor conversations
+
+- Interacting with an actual nearby resident opens the original contextual greeting, friendship indicator, three reviewed gift options, and Mira's accepted/offered daily errand. Gift or delivery needs explicit confirmation; stale day, resident, kind, or phase cannot consume an item or pay coins.
+- Pure Kotlin menu host reviews a real accepted-errand save, verifies the delivery option and dialogue, and restores the prior exact snapshot. All local Rust, native hosts, coverage, GLES, and browser paths passed.
+- Exact hosted Android SDK assembly verifies the actual candidate before counting; no physical phone testing claimed.

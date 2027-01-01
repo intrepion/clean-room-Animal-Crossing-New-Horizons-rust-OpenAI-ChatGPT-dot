@@ -92,6 +92,7 @@ class IslandActivity:Activity() {
             {state->runOnUiThread{if(alive)showLandscape(state)}},
             {options,coins->runOnUiThread{if(alive)showTrade(options,coins)}},
             {options,stamps->runOnUiThread{if(alive)showMilestones(options,stamps)}},
+            {menu->runOnUiThread{if(alive)showNeighbor(menu)}},
             {text->runOnUiThread{if(alive)hud.text=text}})
         surface.setRenderer(renderer);surface.renderMode=GLSurfaceView.RENDERMODE_WHEN_DIRTY
         root.addView(surface,LinearLayout.LayoutParams(-1,0,1f))
@@ -207,6 +208,28 @@ class IslandActivity:Activity() {
             pushMotion();return true
         }
         return super.onGenericMotionEvent(event)
+    }
+    private fun showNeighbor(menu:NeighborMenu){
+        val labels=menu.options.map{it.label}.toTypedArray()
+        val content=LinearLayout(this).apply{
+            orientation=LinearLayout.VERTICAL
+            setPadding(24,12,24,8)
+            addView(TextView(this@IslandActivity).apply{text=IslandFeedback.neighborLine(menu.who,menu.line);textSize=18f})
+            addView(TextView(this@IslandActivity).apply{text="Friendship "+menu.friendship+"/100";textSize=14f})
+        }
+        AlertDialog.Builder(this).setTitle(IslandFeedback.neighborName(menu.who)).setView(content)
+            .setItems(labels){_,index->
+                val option=menu.options[index]
+                if(!option.ready){status.text=option.label;surface.queueEvent{renderer.closeModal()}}
+                else{
+                    AlertDialog.Builder(this).setTitle(if(option.errand)"Review errand" else "Offer gift")
+                        .setMessage(option.label+"?")
+                        .setPositiveButton("Confirm"){_,_->surface.queueEvent{renderer.commitNeighbor(menu,option)}}
+                        .setNegativeButton("Cancel"){_,_->surface.queueEvent{renderer.closeModal()}}
+                        .setOnCancelListener{surface.queueEvent{renderer.closeModal()}}.show()
+                }
+            }.setNegativeButton("Goodbye"){_,_->surface.queueEvent{renderer.closeModal()}}
+            .setOnCancelListener{surface.queueEvent{renderer.closeModal()}}.show()
     }
     private fun showTrade(options:List<TradeOption>,coins:Long){
         val labels=options.map{option->

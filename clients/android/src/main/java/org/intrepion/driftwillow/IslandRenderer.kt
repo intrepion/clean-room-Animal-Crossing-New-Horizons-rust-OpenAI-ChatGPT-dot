@@ -27,6 +27,7 @@ class IslandRenderer(
     private val landscapeRequested:(Int)->Unit,
     private val tradeRequested:(List<TradeOption>,Long)->Unit,
     private val milestonesRequested:(List<MilestoneOption>,Int)->Unit,
+    private val neighborRequested:(NeighborMenu)->Unit,
     private val hudChanged:(String)->Unit,
 ):GLSurfaceView.Renderer {
     private var island:IslandSession?=null
@@ -205,12 +206,36 @@ class IslandRenderer(
                 check(s.fillPockets(items));pocketsRequested(items)
             }
             if(buttonResult[3]!=0)view=(view+1)%3
-            if(buttonResult[7]!=0)notify(IslandFeedback.context(buttonResult[8]!=0,buttonResult[9],buttonResult[10]))
+            if(buttonResult[7]!=0){
+                notify(IslandFeedback.context(buttonResult[8]!=0,buttonResult[9],buttonResult[10]))
+                if(buttonResult[8]==0&&(buttonResult[9]==7||buttonResult[9]==8)&&buttonResult[10]!=0){
+                    val menu=IslandMenus.neighbor(s)
+                    if(menu!=null){modal=true;resetInput();neighborRequested(menu)}
+                }
+            }
             if(buttonResult[5]!=0)notify(IslandFeedback.pickup(buttonResult[6]))
             if(buttonResult[11]!=0)notify(IslandFeedback.netCatch(buttonResult[12]))
             if(buttonResult[13]!=0)notify(IslandFeedback.tool(buttonResult[14]))
         }
         try{if(refreshVisual(s))requestDraw()}catch(failure:Exception){graphicsFailed=true;paused=true;resetInput();notify("Native rendering stopped. Reopen the island to retry.")}
+    }
+    fun commitNeighbor(menu:NeighborMenu,option:NeighborOption){
+        if(!modal)return
+        if(paused||graphicsFailed){closeModal();notify("Conversation paused. Speak to your neighbor again.");return}
+        val s=island?:return
+        if(!option.ready){closeModal();return}
+        if(option.errand){
+            val result=s.errandReviewed(menu.day,menu.errand,menu.kind)?:0
+            notify(when(result){
+                1->if(menu.errand==1)"Errand accepted. Return with the requested item." else "Delivered! Earned "+menu.reward+" coins."
+                3->"You don't have the requested item."
+                else->"The errand changed. Speak to Mira again."
+            })
+        }else{
+            val result=s.giftReviewed(menu.who,menu.day,option.item)?:0
+            notify(if(result==1)IslandFeedback.neighborName(menu.who)+" accepted your gift." else IslandFeedback.giftStatus(result))
+        }
+        finishMenu(s)
     }
     fun requestTrade(){
         val s=island?:return

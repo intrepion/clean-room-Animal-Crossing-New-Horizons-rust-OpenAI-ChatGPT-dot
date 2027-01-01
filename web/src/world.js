@@ -4,6 +4,7 @@ export {project} from './camera.js';
 // Original procedural art; all world rules are in Rust.
 import {InputGate,inputVector} from './input.js';
 import {makeMap} from './map.js';
+import {FrameGate} from './frame-gate.js';
 export {inputVector} from './input.js';
 export async function start(root) {
   const canvas=root.querySelector('canvas'),ctx=canvas.getContext('2d',{alpha:false});
@@ -40,8 +41,8 @@ export async function start(root) {
   addEventListener('pagehide',flush);
   ready.textContent='Island ready';
   const keys=new Set(); const pointers=new Map(); let cx=world.x()/1000,cz=world.z()/1000,previous=performance.now(),acc=0,lastAction=false,phase=0,moving=false;
-  let width=1,height=1,viewIndex=0,lastCamera=false,lastPickup=false,lastPocket=false,paused=false;
-  const gate=new InputGate();
+  let width=1,height=1,viewportRevision=0,viewIndex=0,lastCamera=false,lastPickup=false,lastPocket=false,paused=false;
+  const gate=new InputGate(),frameGate=new FrameGate();
   const pauseButton=root.querySelector('#pause'),pauseScreen=root.querySelector('#pause-screen');
   const minimap=root.querySelector('#minimap'),mapButton=root.querySelector('#map-toggle');
   const mapUpdate=makeMap(world,minimap.querySelector('canvas'),minimap.querySelector('figcaption'));
@@ -84,7 +85,7 @@ export async function start(root) {
   const cameraButton=root.querySelector('#camera');
   function cycleCamera(){viewIndex=nextView(viewIndex);cameraButton.textContent='View: '+VIEWS[viewIndex].label;cameraButton.setAttribute('aria-label','Change camera view, current '+VIEWS[viewIndex].label);}
   cameraButton.addEventListener('click',cycleCamera);
-  function resize(){const box=canvas.getBoundingClientRect(),ratio=Math.min(devicePixelRatio||1,2);width=box.width;height=box.height;canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);}
+  function resize(){const box=canvas.getBoundingClientRect(),ratio=Math.min(devicePixelRatio||1,2);width=box.width;height=box.height;canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);viewportRevision++;}
   new ResizeObserver(resize).observe(canvas);resize();
   function interact(){if(paused||pockets.open)return;const result=world.interact();message.textContent=['Nothing close enough yet.','A shell! Use Pick up to collect it.','A sturdy coastal tree.','A smooth weathered stone.','Your little cottage awaits.'][result];}
   function pickup(){if(paused||pockets.open)return;const result=world.pickup();message.textContent=result===1?'A pretty shell! You tucked it safely away.':result===2?'Your pockets are full.':'There is nothing loose within reach.';shells.textContent=String(world.shells());if(result===1)persist();}
@@ -183,13 +184,16 @@ export async function start(root) {
       for(let x=x0;x<x1;x++){const n=Math.floor(world.cell(x,z)/8);if(n!==0&&z+.5>wz)feature(n,x,z);}
     }
   }
+  function render(moving){
+    if(frameGate.dirty(world.x(),world.z(),cx,cz,world.facing_x(),world.facing_z(),viewIndex,moving?phase:0,world.shells(),viewportRevision))draw(moving);
+  }
   function frame(now){
     const elapsed=Math.max(0,Math.min(100,now-previous));previous=now;
-    if(paused){draw(false);requestAnimationFrame(frame);return;}
+    if(paused){render(false);requestAnimationFrame(frame);return;}
     const gamepad=gate.read(Array.from(navigator.getGamepads?.()||[]).find(Boolean));
-    if(gamepad?.buttons[2]?.pressed&&!lastPocket){togglePockets();lastPocket=true;draw(false);requestAnimationFrame(frame);return;}
+    if(gamepad?.buttons[2]?.pressed&&!lastPocket){togglePockets();lastPocket=true;render(false);requestAnimationFrame(frame);return;}
     lastPocket=!!gamepad?.buttons[2]?.pressed;
-    if(pockets.open){acc=0;draw(false);requestAnimationFrame(frame);return;}
+    if(pockets.open){acc=0;render(false);requestAnimationFrame(frame);return;}
     acc+=elapsed;
     const touch=[...pointers.values()].reduce((a,b)=>[a[0]+b[0],a[1]+b[1]],[0,0]);
     const [dx,dz,run]=inputVector(keys,touch,gamepad);
@@ -204,7 +208,7 @@ export async function start(root) {
       moving=oldX!==world.x()||oldZ!==world.z();if(moving)phase+=run?.26:.18;}
     // Preserve stride across high refresh frame boundaries, but stop at obstacles.
     if(!dx&&!dz){phase=0;moving=false;}
-    cx=follow(cx,world.x()/1000,elapsed);cz=follow(cz,world.z()/1000,elapsed);if(!minimap.hidden)mapUpdate();draw(moving);requestAnimationFrame(frame);
+    cx=follow(cx,world.x()/1000,elapsed);cz=follow(cz,world.z()/1000,elapsed);if(!minimap.hidden)mapUpdate();render(moving);requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
   if('serviceWorker' in navigator){

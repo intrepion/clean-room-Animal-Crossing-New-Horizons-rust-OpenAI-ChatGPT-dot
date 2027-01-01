@@ -144,3 +144,20 @@ test('facing direction persists after walking north, release, save, and reload',
  await page.getByRole('button',{name:'Save island'}).click();
  expect((await read()).slice(32,36)).toBe('00ff');
 });
+test('idle and paused world canvas do not repaint; movement, camera, and resize invalidate',async({page})=>{
+ await page.addInitScript(()=>{
+  const real=CanvasRenderingContext2D.prototype.fillRect;window.worldPaints=0;
+  CanvasRenderingContext2D.prototype.fillRect=function(...args){if(this.canvas.id==='world')window.worldPaints++;return real.apply(this,args);};
+ });
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ const paints=()=>page.evaluate(()=>window.worldPaints);
+ await expect.poll(paints).toBeGreaterThan(0);
+ await page.waitForTimeout(100);const idle=await paints();
+ await page.waitForTimeout(500);expect(await paints()).toBe(idle);
+ await page.keyboard.down('d');await expect.poll(paints).toBeGreaterThan(idle);await page.keyboard.up('d');
+ await page.keyboard.press('Escape');await expect(page.getByRole('button',{name:'Resume island'})).toBeVisible();
+ await page.waitForTimeout(100);const paused=await paints();await page.waitForTimeout(300);expect(await paints()).toBe(paused);
+ await page.setViewportSize({width:900,height:600});await expect.poll(paints).toBeGreaterThan(paused);
+ await page.keyboard.press('Escape');const resumed=await paints();
+ await page.keyboard.press('c');await expect.poll(paints).toBeGreaterThan(resumed);
+});

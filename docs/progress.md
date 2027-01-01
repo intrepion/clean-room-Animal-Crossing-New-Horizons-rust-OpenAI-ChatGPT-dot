@@ -58,3 +58,10 @@ WASM size: 20130 bytes
 
 - Original front, profile, and rear explorer art from the authoritative Rust facing direction; hair, eyes, satchel, and limbs visibly respond to movement. Walking/running animation only advances on actual motion, preserving stride across high-refresh frames and stopping at obstacles or release. Both facing axes survive saves.
 - 18 Rust tests, 8 Node tests, and 10 browser tests each root/Pages; Rust line and branch coverage remains 100% in both components.
+
+## v0.10.0 — redraw only when visual state changes (10/1024)
+
+- Allocation-free frame gate compares position, camera, facing, view, gait, collected items, and viewport revision. Fixed-step simulation and controller polling continue, but redundant full canvas draws are skipped while still or paused.
+- Instrumented Chromium test observes zero full world paints during 500 ms idle and 300 ms paused windows, and verifies redraw after movement, camera change, and resizing. These are paint-count checks, not physical GPU/CPU measurements.
+- 18 Rust, 9 Node, and 11 browser tests each root/Pages; both Rust components maintain 100% line and branch coverage.
+- Next: richer terrain and natural ground art, more gathering and actual tools, inventory item kinds and save evolution, followed by real daily life and social systems.

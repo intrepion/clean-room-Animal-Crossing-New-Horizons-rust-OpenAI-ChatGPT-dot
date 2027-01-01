@@ -80,3 +80,10 @@ test('WASM exposes the actual facing direction after input release and snapshot 
  assert.equal(restoreSnapshot(w,save),true);
  assert.deepEqual([w.facing_x(),w.facing_z()],[0,-1]);
 });
+test('render gate skips unchanged frames and reacts to each visual state field',async()=>{
+ const {FrameGate}=await import('../src/frame-gate.js');
+ const gate=new FrameGate(),state=[1,2,3,4,5,6,7,8,9,10];
+ assert.equal(gate.dirty(...state),true);
+ assert.equal(gate.dirty(...state),false);
+ for(let i=0;i<state.length;i++){state[i]++;assert.equal(gate.dirty(...state),true);assert.equal(gate.dirty(...state),false);}
+});

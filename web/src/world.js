@@ -3,6 +3,7 @@ import {VIEWS,nextView,viewUnit,project,follow} from './camera.js';
 export {project} from './camera.js';
 // Original procedural art; all world rules are in Rust.
 import {InputGate,ToolCycleGate,inputVector} from './input.js';
+import {photoFilename,photoData} from './photo.js';
 import {outfitPalette,OUTFIT_NAMES} from './outfit-art.js';
 import {lanternParts,lanternLight} from './lantern-art.js';
 import {benchParts,benchFacing,benchSeat} from './bench-art.js';
@@ -138,7 +139,8 @@ export async function start(root) {
 
   const conversation=root.querySelector('#conversation'),collection=root.querySelector('#collection'),collectionButton=root.querySelector('#open-collection'),saleTray=root.querySelector('#sale-tray'),bulkSaleButton=root.querySelector('#bulk-sale');
   const storageDialog=root.querySelector("#home-storage");
-  const anyModal=()=>pockets.open||journal.open||backup.open||conversation.open||collection.open||saleTray.open||atlas.open||storageDialog.open;
+  const photoDialog=root.querySelector('#photo-dialog'),photoButton=root.querySelector('#open-photo'),photoView=root.querySelector('#photo-view'),photoPreview=root.querySelector('#photo-preview'),photoSave=root.querySelector('#save-photo'),photoStatus=root.querySelector('#photo-status');
+  const anyModal=()=>photoDialog.open||pockets.open||journal.open||backup.open||conversation.open||collection.open||saleTray.open||atlas.open||storageDialog.open;
   function closeConversation(){clearInput();previous=performance.now();conversation.close();if(!paused)root.querySelector('#action').focus();}
   conversation.querySelector('button').addEventListener('click',closeConversation);
   const giftReplies={1:['Alder: Thank you! I’ll put this on my windowsill.','Mira: What a lovely shell. I’ll sketch its little ridges.'],6:['Alder: You grew this? It will brighten my kitchen.','Mira: I can’t wait to see how it looks on my table.'],8:['Alder: A sunpear! I was saving an afternoon snack.','Mira: Oh, sunpears are my favorite! Thank you.']};
@@ -214,7 +216,7 @@ export async function start(root) {
     root.querySelector('#storage-feedback').textContent=['','Material moved.','Face the chest.','Choose a valid amount.','Not enough materials in the source.','Chest is full.','Pockets are full.'][result];
     if(result===1){shells.textContent=String(world.shells());twigs.textContent=String(world.twigs());fishCount.textContent=String(world.fish_count()+world.moonstripe_count());drawStorage();persist();refreshRecipe();}}));
   function showJournal(){
-    if(paused||pockets.open||backup.open||conversation.open||collection.open||saleTray.open||atlas.open||storageDialog.open)return;
+    if(paused||pockets.open||backup.open||conversation.open||collection.open||saleTray.open||atlas.open||storageDialog.open||photoDialog.open)return;
     if(journal.open){journal.close();return;}
     clearInput();const caught=world.fish_caught(),moon=world.moonstripe_caught();
     root.querySelector('#journal-total').textContent=(Number(!!caught)+Number(!!moon))+' / 2 species discovered';
@@ -288,7 +290,7 @@ export async function start(root) {
   replantButton.addEventListener('click',()=>{if(!pockets.open||paused)return;const r=world.replant_sapling(),feedback=['','Sapling replanted at its original growth stage.','Face a dug hole outside first.','No potted sapling in pockets.','','This tile needs clearance from trees and reserved features.'][r];if(r===1){drawPockets();persist();sceneRevision++;landscapeRevision++;viewportRevision++;plantOptions.hidden=false;message.textContent=feedback;}plantStatus.textContent=feedback;});
   plantButton.addEventListener('click',()=>{if(!pockets.open||paused)return;const result=world.plant_fruit(),feedback=['','Sunpear planted! It will mature in three island days.','Face a dug hole outside first.','No sunpear in pockets.','The island orchard is full.','This tile needs clearance from trees and reserved features.'][result];if(result===1){drawPockets();persist();sceneRevision++;landscapeRevision++;viewportRevision++;plantOptions.hidden=false;message.textContent=feedback;}plantStatus.textContent=feedback;});
   function togglePockets(){
-    if(paused||journal.open||backup.open||conversation.open||collection.open||saleTray.open||atlas.open||storageDialog.open)return;
+    if(paused||journal.open||backup.open||conversation.open||collection.open||saleTray.open||atlas.open||storageDialog.open||photoDialog.open)return;
     if(pockets.open){pockets.close();return;}
     clearInput();releaseStatus.textContent='';releaseInsectStatus.textContent='';plantStatus.textContent='';benchStatus.textContent='';root.querySelector('#lantern-status').textContent='';drawPockets();pockets.showModal();flush();
   }
@@ -377,7 +379,7 @@ export async function start(root) {
   function pickup(){if(paused||anyModal()||world.inside())return;const result=world.pickup();message.textContent=result===1?'A pretty shell! You tucked it safely away.':result===2?'Your pockets are full.':result===3?'A fallen twig! You tucked it away.':result===4?'You picked a dawnbell!':result===5?'You picked a sunpear!':result===6?'Cedar bench returned to pockets.':result===7?'You picked up a stone!':result===8?'You picked up a piece of wood!':result===9?'Coastal lantern returned to pockets.':'There is nothing loose within reach.';shells.textContent=String(world.shells());twigs.textContent=String(world.twigs());fishCount.textContent=String(world.fish_count()+world.moonstripe_count());if(result===1||result===3||result===4||result===5||result===6||result===7||result===8||result===9){if(result===6||result===9)landscapeRevision++;persist();viewportRevision++;sceneRevision++;}}
   addEventListener('keydown',e=>{
     const key=e.key.toLowerCase();
-    if(key==='escape'&&!e.repeat){e.preventDefault();if(pockets.open)pockets.close();else if(journal.open)journal.close();else if(backup.open)closeBackup();else if(conversation.open)closeConversation();else if(collection.open)closeCollection();else if(saleTray.open)closeSale();else if(atlas.open)atlas.close();else if(storageDialog.open)closeStorage();else setPaused(!paused);return;}
+    if(key==='escape'&&!e.repeat){e.preventDefault();if(pockets.open)pockets.close();else if(journal.open)journal.close();else if(backup.open)closeBackup();else if(conversation.open)closeConversation();else if(collection.open)closeCollection();else if(saleTray.open)closeSale();else if(atlas.open)atlas.close();else if(storageDialog.open)closeStorage();else if(photoDialog.open)photoDialog.close();else setPaused(!paused);return;}
     if(key==='h'&&!e.repeat){e.preventDefault();if(!paused&&!anyModal())collapseNotes(notesPanel.dataset.collapsed!=='true');return;}
     if(key==='j'&&!e.repeat){e.preventDefault();showJournal();return;}
     if(key==='i'&&!e.repeat){e.preventDefault();togglePockets();return;}
@@ -637,6 +639,23 @@ export async function start(root) {
     if(hint!==lastContext){lastContext=hint;contextLabel.hidden=hint===0;contextLabel.textContent=contextLines[hint]||'';}
     if(hint!==6&&!craftButton.hidden){craftButton.hidden=true;sellOptions.hidden=true;enterButton.hidden=true;refreshRecipe();}
   }
+  function capturePhoto(){
+    if(!photoDialog.open)return;
+    photoSave.removeAttribute('href');photoPreview.removeAttribute('src');const prior=viewIndex;
+    try{
+      viewIndex=Number(photoView.value);const source=gpuActive&&!world.inside()?gpuCanvas:canvas;
+      if(source===gpuCanvas)gpu.draw(world,width,height,cx,cz,VIEWS[viewIndex],sceneRevision+gardenRevision,0,false);
+      else draw(false);
+      const png=photoData(source);photoPreview.src=png;photoSave.href=png;photoSave.download=photoFilename();photoStatus.textContent=source.width+' × '+source.height+' · '+(source===gpuCanvas?'3D':'Original')+' scene';
+    }catch{photoStatus.textContent='Photo unavailable. Try the original view or refresh the photo.';}
+    finally{viewIndex=prior;viewportRevision++;}
+  }
+  photoButton.addEventListener('click',()=>{if(paused||anyModal())return;clearInput();flush();photoView.value=String(viewIndex);photoView.disabled=!!world.inside();photoDialog.showModal();capturePhoto();});
+  photoDialog.querySelector('button').addEventListener('click',()=>photoDialog.close());
+  photoView.addEventListener('change',capturePhoto);
+  photoView.addEventListener('keydown',event=>{if(event.key!=='Escape')event.stopPropagation();});
+  root.querySelector('#retake-photo').addEventListener('click',capturePhoto);
+  photoDialog.addEventListener('close',()=>{photoPreview.removeAttribute('src');photoSave.removeAttribute('href');clearInput();previous=performance.now();viewportRevision++;if(!paused)photoButton.focus();});
   function render(moving){
     const inside=world.inside();
     if(frameGate.dirty(inside?world.room_x():world.x(),inside?world.room_z():world.z(),cx,cz,inside?world.room_fx():world.facing_x(),inside?world.room_fz():world.facing_z(),viewIndex,moving?phase:0,world.collected_count(),viewportRevision+gardenRevision,world.clock_phase()+world.clock_season()*4+world.clock_weather()*16+world.gameplay_day()*64)){refreshContext();if(gpuActive&&!inside&&width>0&&height>0){try{gpuCanvas.hidden=false;gpu.draw(world,width,height,cx,cz,VIEWS[viewIndex],sceneRevision+gardenRevision,moving?phase:0,!!netStrikeUntil);return;}catch{stopGpu('3D rendering failed. Returned to the original view.');}}gpuCanvas.hidden=true;draw(moving);}

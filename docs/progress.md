@@ -529,3 +529,8 @@ WASM size: 20130 bytes
 
 - Spend two earned, unspent stamps at the cottage counter to permanently expand from twenty to thirty real inventory slots. The shared engine enforces the new bound for every harvest, recipe, retrieval, and storage transfer. The wardrobe and pocket upgrade cannot spend the same stamp twice.
 - DW54 validates aggregate stamp spending and restores a genuinely full thirty-slot native state. Genuine DW53 wardrobe history migrates with twenty slots until upgraded. All 197 Rust, 62 Node, and 118 browser checks on each path passed; world coverage 9,089/9,089 lines, 2,040/2,040 branches; WASM 1,796/1,796 lines, 126/126 branches.
+
+## v0.98.0 — game-only photo mode
+
+- Open a photo studio with a paused island or cottage, preview the original scene, select any outdoor camera framing, and download the actual game canvas as PNG. The photo contains no desktop or other browser content, never moves the player, and never changes the persisted framing. The 3D capture redraws immediately to avoid exporting a cleared WebGL back buffer.
+- All 197 Rust, 63 Node, and 120 browser checks per path passed, including the real PNG signature and nonempty WebGL pixels. Rust world and WASM line and branch coverage remain at 100%.

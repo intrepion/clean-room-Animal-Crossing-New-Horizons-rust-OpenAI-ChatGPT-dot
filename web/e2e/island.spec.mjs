@@ -1320,3 +1320,16 @@ test('redeem two island stamps for thirty persistent pocket slots',async({page})
  await page.keyboard.press('i');await expect(page.getByRole('list',{name:'Thirty pocket slots'}).locator('li')).toHaveCount(30);await expect(page.locator('#pocket-total')).toContainText('/ 30 slots');await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('i');await expect(page.getByRole('list',{name:'Thirty pocket slots'}).locator('li')).toHaveCount(30);
  await page.keyboard.press('Escape');await page.keyboard.press('j');await expect(journal.locator('#island-stamps')).toHaveText('0 island stamps');
 });
+
+test('photo mode previews game-only PNG framing and exports without moving or saving over the island',async({page})=>{
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');await page.getByRole('button',{name:'Save island'}).click();const saved=await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'));
+ await page.getByRole('button',{name:'Photo mode'}).click();const dialog=page.getByRole('dialog',{name:'Photo mode'}),image=dialog.locator('#photo-preview');
+ await expect(image).toHaveAttribute('src',/^data:image\/png;base64,/);const first=await image.getAttribute('src');await dialog.getByLabel('Framing').selectOption('2');await expect.poll(()=>image.getAttribute('src')).not.toBe(first);
+ await page.keyboard.down('w');await page.waitForTimeout(300);await page.keyboard.up('w');await dialog.getByRole('button',{name:'Refresh photo'}).click();await expect(image).toHaveAttribute('src',/^data:image\/png;base64,/);const dl=page.waitForEvent('download');await dialog.getByRole('link',{name:'Download PNG'}).click();const file=await dl;expect(file.suggestedFilename()).toMatch(/^driftwillow-\d{8}-\d{6}\.png$/);const bytes=await readFile(await file.path());expect(bytes.subarray(0,8).toString('hex')).toBe('89504e470d0a1a0a');expect(bytes.length).toBeGreaterThan(2000);
+ await page.keyboard.press('Escape');await page.getByRole('button',{name:'Save island'}).click();const after=await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'));expect(after.slice(16,36)).toBe(saved.slice(16,36));
+});
+test('photo mode captures the actually drawn WebGL scene without a blank buffer',async({page})=>{
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');await page.getByRole('button',{name:'3D preview'}).click();await expect(page.locator('#world-3d')).toHaveAttribute('data-renderer','webgl2');await page.getByRole('button',{name:'Photo mode'}).click();const dialog=page.getByRole('dialog',{name:'Photo mode'});await expect(dialog.locator('#photo-status')).toContainText('3D scene');
+ const colors=await dialog.locator('#photo-preview').evaluate(async img=>{await img.decode();const c=document.createElement('canvas');c.width=c.height=32;const ctx=c.getContext('2d');ctx.drawImage(img,0,0,32,32);const data=ctx.getImageData(0,0,32,32).data;return new Set(Array.from({length:1024},(_,i)=>[data[i*4],data[i*4+1],data[i*4+2]].join(','))).size;});expect(colors).toBeGreaterThan(20);
+ await page.keyboard.press('Escape');await expect(page.locator('#world-3d')).toBeVisible();
+});

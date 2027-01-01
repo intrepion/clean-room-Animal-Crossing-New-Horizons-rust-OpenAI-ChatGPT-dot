@@ -481,3 +481,9 @@ test('genuine DW53 wardrobe migration preserves its spent stamp and twenty slots
  const {restoreSnapshot}=await import('../src/save.js');
  const old=(await readFile(new URL('./fixtures/dw53-wardrobe.hex',import.meta.url),'utf8')).trim();assert.equal(old.slice(0,8),'44573533');assert.equal(old.length,5562);assert.ok(restoreSnapshot(w,old));assert.equal(w.wardrobe(),1);assert.equal(w.island_stamps(),1);assert.equal(w.pocket_slots(),20);assert.equal(w.pocket_upgrade_owned(),0);assert.equal(w.redeem_pocket_upgrade(),4);
 });
+
+test('photo download name and nonempty game canvas PNG contract',async()=>{
+ const {photoFilename,photoData}=await import('../src/photo.js');
+ assert.equal(photoFilename(new Date(2027,0,2,5,3,9)),'driftwillow-20270102-050309.png');
+ const canvas={width:32,height:32,toDataURL:type=>{assert.equal(type,'image/png');return 'data:image/png;base64,AAAA';}};assert.equal(photoData(canvas),'data:image/png;base64,AAAA');assert.throws(()=>photoData({...canvas,width:0}));assert.throws(()=>photoData({...canvas,toDataURL:()=> 'data:,'}));
+});

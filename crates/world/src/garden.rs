@@ -32,6 +32,25 @@ impl World {
         }
         self.custom_garden[(z * SIZE + x) as usize]
     }
+    pub fn custom_bed_count(&self) -> u32 {
+        self.flowers_planted.saturating_sub(self.beds_removed)
+    }
+    pub(super) fn facing_custom_bed(&self) -> Option<usize> {
+        let x = (self.x + self.facing.0 * 750).div_euclid(TILE);
+        let z = (self.z + self.facing.1 * 750).div_euclid(TILE);
+        (self.custom_garden_stage(x, z) != 0).then_some((z * SIZE + x) as usize)
+    }
+    pub(super) fn remove_custom_bed(&mut self) -> u32 {
+        let Some(i) = self.facing_custom_bed() else {
+            return 3;
+        };
+        if self.custom_garden[i] != Plot::Empty as u8 {
+            return 9;
+        }
+        self.custom_garden[i] = 0;
+        self.beds_removed += 1;
+        8
+    }
     pub fn flowers_planted(&self) -> u32 {
         self.flowers_planted
     }
@@ -58,7 +77,7 @@ impl World {
         if self.pockets.flowers() == 0 {
             return 3;
         }
-        if self.flowers_planted >= MAX_CUSTOM_BEDS as u32 {
+        if self.custom_bed_count() >= MAX_CUSTOM_BEDS as u32 || self.flowers_planted == u32::MAX {
             return 4;
         }
         if !self.custom_bed_tile(i as i32 % SIZE, i as i32 / SIZE)
@@ -219,6 +238,52 @@ impl World {
 mod tests {
     use super::*;
     use crate::{Action, Feature, calendar::CivilTime};
+    #[test]
+    fn shovel_removes_empty_custom_bed_but_not_living_flowers() {
+        let mut w = World::new(42);
+        assert_eq!(w.remove_custom_bed(), 3);
+        for (x, z) in [(14, 16), (18, 16), (16, 14), (16, 18)] {
+            w.x = x * TILE + 500;
+            w.z = z * TILE + 500;
+            w.pickup();
+        }
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        w.craft_shovel();
+        w.refresh_day(CivilTime::new(2027, 1, 1, 5, 0).unwrap());
+        w.x = 16500;
+        w.z = 16500;
+        w.facing = (0, -1);
+        w.toggle_shovel();
+        w.dig_action();
+        w.toggle_shovel();
+        w.flowers_gathered = 1;
+        w.pockets.insert(crate::pockets::Item::DawnBell, 1);
+        assert_eq!(w.plant_flower(), 1);
+        assert_eq!(w.custom_bed_count(), 1);
+        w.toggle_shovel();
+        assert_eq!(w.dig_preview(), 9);
+        assert_eq!(w.dig_action(), 9);
+        assert_eq!(w.context_hint(), 37);
+        assert_eq!(w.remove_custom_bed(), 9);
+        w.toggle_shovel();
+        w.tend_garden();
+        w.refresh_day(CivilTime::new(2027, 1, 2, 5, 0).unwrap());
+        w.pickup();
+        w.toggle_shovel();
+        assert_eq!(w.dig_preview(), 8);
+        assert_eq!(w.context_hint(), 36);
+        assert_eq!(w.dig_action(), 8);
+        assert!(!w.hole_at(16, 15));
+        assert_eq!(w.custom_bed_count(), 0);
+        assert_eq!(w.flowers_planted(), 1);
+        assert_eq!(World::load(&w.save()).unwrap().custom_bed_count(), 0);
+        assert_eq!(w.dig_action(), 1);
+        w.flowers_planted = u32::MAX;
+        w.beds_removed = u32::MAX;
+        assert_eq!(w.flower_plant_preview(), 4);
+    }
     #[test]
     fn custom_bed_uses_one_flower_and_becomes_reusable() {
         let mut w = World::new(42);

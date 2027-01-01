@@ -35,7 +35,7 @@ test('local save survives reload, and a corrupt save is preserved',async({page})
  await expect(page.locator('#message')).toHaveText('Island saved on this device.');
  const key='driftwillow:island:v1';
  const saved=await page.evaluate(k=>localStorage.getItem(k),key);
- expect(saved).toMatch(/^[0-9a-f]{3346}$/);
+ expect(saved).toMatch(/^[0-9a-f]{3354}$/);
  await page.reload();await expect(page.locator('#message')).toHaveText('Welcome back to your island.');
  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe(saved);
  await page.evaluate(k=>localStorage.setItem(k,'damaged'),key);
@@ -43,7 +43,7 @@ test('local save survives reload, and a corrupt save is preserved',async({page})
  await page.keyboard.down('d');await page.waitForTimeout(1100);await page.keyboard.up('d');
  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe('damaged');
  await page.getByRole('button',{name:'Replace damaged save'}).click();
- expect(await page.evaluate(k=>localStorage.getItem(k),key)).toMatch(/^[0-9a-f]{3346}$/);
+ expect(await page.evaluate(k=>localStorage.getItem(k),key)).toMatch(/^[0-9a-f]{3354}$/);
 });
 test('service worker caches the exact app and reloads offline with saved state',async({page,context})=>{
  await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
@@ -294,7 +294,7 @@ test('portable backup downloads, validates malformed input, and requires explici
  const dialog=page.getByRole('dialog',{name:'Island backup'});await expect(dialog).toBeVisible();
  const downloaded=page.waitForEvent('download');await page.getByRole('button',{name:'Download island'}).click();const file=await downloaded;
  const raw=await readFile(await file.path());
- expect(file.suggestedFilename()).toBe('driftwillow-island.driftwillow');expect(raw.toString().trim()).toMatch(/^[0-9a-f]{3346}$/);
+ expect(file.suggestedFilename()).toBe('driftwillow-island.driftwillow');expect(raw.toString().trim()).toMatch(/^[0-9a-f]{3354}$/);
  await page.locator('#backup-input').setInputFiles({name:'bad.driftwillow',mimeType:'text/plain',buffer:Buffer.from('damaged')});
  await expect(page.locator('#backup-status')).toContainText('Invalid backup');await expect(page.getByRole('button',{name:'Replace current island'})).toBeDisabled();
  await page.getByRole('button',{name:'Close backup'}).click();
@@ -1014,4 +1014,15 @@ test('plant a custom dawnbell bed anywhere valid and harvest after watering',asy
  await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await page.clock.setSystemTime(new Date(2027,0,3,5,0));await page.clock.runFor(1200);
  await expect(page.locator('#context-hint')).toContainText('Harvest dawnbell');await page.keyboard.press('f');await expect(page.locator('#message')).toHaveText('You picked a dawnbell!');
  await expect(page.locator('#context-hint')).toContainText('Plant seed');
+});
+
+test('shovel cannot remove a living custom bed but clears it after harvest',async({page})=>{
+ const save=await atCustomFlowerHole();
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.install({time:new Date(2027,0,2,12,0)});await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('i');await page.getByRole('button',{name:'Plant dawnbell bed'}).click();await page.keyboard.press('Escape');
+ await page.keyboard.press('g');await expect(page.locator('#context-hint')).toContainText('Harvest flower before removing bed');await page.keyboard.press('e');await expect(page.locator('#message')).toContainText('Harvest the living flower');
+ await page.keyboard.press('g');await page.keyboard.press('e');await page.clock.setSystemTime(new Date(2027,0,3,5,0));await page.clock.runFor(1200);
+ await page.keyboard.press('f');await page.keyboard.press('g');await expect(page.locator('#context-hint')).toContainText('Remove empty bed');await page.keyboard.press('e');await expect(page.locator('#message')).toHaveText('Removed the empty flower bed.');
+ await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('g');await expect(page.locator('#context-hint')).toContainText('Dig a hole');
 });

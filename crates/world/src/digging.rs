@@ -81,6 +81,9 @@ impl World {
         if !self.shovel_equipped || self.daily_key == 0 {
             return 0;
         }
+        if let Some(i) = self.facing_custom_bed() {
+            return if self.custom_garden[i] == 1 { 8 } else { 9 };
+        }
         if self.sapling_target().is_some() {
             return 6;
         }
@@ -96,6 +99,9 @@ impl World {
     }
     pub fn dig_action(&mut self) -> u32 {
         let result = self.dig_preview();
+        if result == 8 {
+            return self.remove_custom_bed();
+        }
         if result == 6 {
             return self.lift_sapling();
         }

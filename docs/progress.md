@@ -384,3 +384,8 @@ WASM size: 20130 bytes
 
 - Plant a harvested dawnbell into a real facing hole to establish a reusable custom bed (up to 16). Water by hand or watering can; observed rain also waters new beds. The next forward island day blooms a watered custom bed, and harvesting yields a dawnbell while retaining the empty bed for future tending.
 - DW31 stores sorted sparse custom bed entries and a flower planting ledger, validates ground and tile overlap, and preserves real DW30 carried-sapling snapshots. 142 Rust, 35 Node, and 83 browser checks per path passed; world 5,848/5,848 lines and 1,278/1,278 branches; WASM 1,251/1,251 and 72/72.
+
+## v0.69.0 — clear empty custom flower beds
+
+- The shovel can restore an empty custom garden bed to grass. Growing and blooming flowers are protected until harvested; clearing frees a custom-bed slot without refunding the original flower or altering lifetime discovery totals. Ordinary starter beds remain unchanged.
+- DW32 records removed beds separately from lifetime plantings and validates active bed counts. Genuine DW31 garden snapshots migrate. 144 Rust, 36 Node, and 84 browser checks on each path passed; world 5,939/5,939 lines and 1,298/1,298 branches; WASM 1,258/1,258 and 74/74.

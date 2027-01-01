@@ -1019,3 +1019,8 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 
 - Bounded north-up atlas with paths, planted trees, residents, furniture, lantern state, and outdoor anchor while indoors; preserves all legacy tile bits.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 69 Node tests, and 129 browser tests per route passed.
+
+## v0.188.0 — bounded native atlas C Swift and Kotlin bridge
+
+- 1030-word bridge, exact legacy equivalence, short-buffer nonmutation, and real boardwalk snapshot host checks.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 69 Node tests, and 129 browser tests per route passed.

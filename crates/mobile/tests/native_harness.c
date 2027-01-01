@@ -53,6 +53,10 @@ int main(void) {
     DwMobileStyleV1 style=dw_mobile_style_review(a);
     assert(style.valid==1&&style.indoors==0&&dw_mobile_style_review(0).valid==0);
     assert(dw_mobile_change_style(a,0,0)==0);
+    uint32_t atlas[1031];for(size_t i=0;i<1031;i++)atlas[i]=99;
+    assert(dw_mobile_atlas_review(a,atlas,1029)==1030&&atlas[0]==99);
+    assert(dw_mobile_atlas_review(a,atlas,1031)==1030&&atlas[1030]==99);
+    assert(atlas[0]==(uint32_t)dw_mobile_frame(a).x);
     uint32_t pockets[30]={0};
     assert(dw_mobile_pockets(a,pockets,30)==30);
     assert(dw_mobile_activate_pocket(a,0,pockets[0])==0);

@@ -178,6 +178,15 @@ struct SwiftHost {
         precondition(b.changeStyle(kind:palette.id,expected:palette.expected)==1)
         precondition(IslandMenus.style(b)!.first{$0.id==1}!.detail=="Evening ochre")
         precondition(b.restore(homeOriginal))
+        var atlas=[UInt32](repeating:99,count:1031)
+        precondition(a.fillAtlasReview(&atlas)&&atlas[1030]==99)
+        var shortAtlas=[UInt32](repeating:99,count:1029)
+        precondition(!a.fillAtlasReview(&shortAtlas)&&shortAtlas.allSatisfy{$0==99})
+        let atlasOriginal=b.snapshot()!
+        let pathData=try! String(contentsOfFile:"web/tests/fixtures/dw34-boardwalk.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
+        precondition(b.restore(Data(pathData.utf8))&&b.fillAtlasReview(&atlas))
+        precondition(atlas[6..<1030].contains{($0>>7)&3==3})
+        precondition(b.restore(atlasOriginal))
         precondition(a.camera(view:0,width:720,height:1280)?.valid==1)
         precondition(a.camera(view:3,width:720,height:1280)==nil)
         guard let g=a.prepareGeometry() else { fatalError("geometry") }

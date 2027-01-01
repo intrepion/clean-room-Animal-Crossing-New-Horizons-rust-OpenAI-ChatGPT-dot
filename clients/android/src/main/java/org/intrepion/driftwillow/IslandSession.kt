@@ -50,6 +50,7 @@ internal object NativeIsland {
     @JvmStatic external fun storageTransferReviewed(handle:Long,kind:Int,count:Int,deposit:Boolean,expected:Long):Int
     @JvmStatic external fun fillStyleReview(handle:Long,output:IntArray):Boolean
     @JvmStatic external fun changeStyle(handle:Long,kind:Int,expected:Int):Int
+    @JvmStatic external fun fillAtlasReview(handle:Long,output:IntArray):Boolean
     @JvmStatic external fun fillCamera(handle:Long,view:Int,width:Int,height:Int,output:FloatArray):Boolean
     @JvmStatic external fun prepareGeometry(handle:Long,output:LongArray):Boolean
     @JvmStatic external fun fillGeometry(handle:Long,token:Long,kind:Int,output:ByteBuffer):Boolean
@@ -107,6 +108,16 @@ object IslandBackup {
     const val INDOOR=5
     const val POCKETS=6
     const val CAPACITY=7
+}
+object IslandAtlas{
+    const val SIZE=1030
+    const val X=0
+    const val Z=1
+    const val INDOORS=2
+    const val DAY=3
+    const val BENCH=4
+    const val LANTERN=5
+    const val TILES=6
 }
 object IslandStyle {
     const val SIZE=7
@@ -211,6 +222,7 @@ class IslandSession private constructor(private var handle: Long) : AutoCloseabl
     fun storageTransferReviewed(kind:Int,count:Int,deposit:Boolean,expected:Long):Int?=NativeIsland.storageTransferReviewed(handle,kind,count,deposit,expected).takeIf{it>=0}
     fun fillStyleReview(output:IntArray):Boolean=output.size>=IslandStyle.SIZE&&NativeIsland.fillStyleReview(handle,output)
     fun changeStyle(kind:Int,expected:Int):Int?=NativeIsland.changeStyle(handle,kind,expected).takeIf{it>=0}
+    fun fillAtlasReview(output:IntArray):Boolean=output.size>=IslandAtlas.SIZE&&NativeIsland.fillAtlasReview(handle,output)
     fun craftRecipe(recipe:Int):Int?=NativeIsland.craftRecipe(handle,recipe).takeIf{it>=0}
     fun fillCamera(view:Int,width:Int,height:Int,output:FloatArray):Boolean=NativeIsland.fillCamera(handle,view,width,height,output)
     fun prepareGeometry(output:LongArray):Boolean=NativeIsland.prepareGeometry(handle,output)

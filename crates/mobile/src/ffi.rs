@@ -479,6 +479,37 @@ pub extern "C" fn dw_mobile_change_style(id: u64, kind: u32, expected: u32) -> u
         s.change_style(id, kind, expected).unwrap_or(u32::MAX)
     })
 }
+/// 1030 words: outdoor x,z, indoors, day, bench and lantern location,
+/// followed by 1024 north-up atlas tiles. Null or insufficient output queries count.
+///
+/// # Safety
+/// Non-null sufficient output must point to writable aligned storage for 1030 u32 words.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dw_mobile_atlas_review(id: u64, out: *mut u32, capacity: usize) -> usize {
+    access(0, |s| {
+        let Some(r) = s.atlas_review(id) else {
+            return 0;
+        };
+        const N: usize = 1030;
+        if out.is_null() || capacity < N {
+            return N;
+        }
+        let header = [
+            r.outdoor_x as u32,
+            r.outdoor_z as u32,
+            u32::from(r.indoors),
+            r.day,
+            r.bench_location,
+            r.lantern_location,
+        ];
+        // SAFETY: caller guarantees the full output allocation; copies use disjoint ranges.
+        unsafe {
+            std::ptr::copy_nonoverlapping(header.as_ptr(), out, 6);
+            std::ptr::copy_nonoverlapping(r.tiles.as_ptr(), out.add(6), 1024);
+        }
+        N
+    })
+}
 /// 35 native floats: sky RGB, terrain uniform 16 floats, actor uniform 16 floats.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -951,6 +982,24 @@ mod tests {
         assert_eq!(dw_mobile_style_review(0), MobileStyleV1::default());
         assert_eq!(dw_mobile_change_style(a, 0, 0), 0);
         assert_eq!(dw_mobile_change_style(0, 0, 0), u32::MAX);
+        let mut atlas = [99u32; 1031];
+        // SAFETY: bounded real caller output or null count query.
+        unsafe {
+            assert_eq!(dw_mobile_atlas_review(a, std::ptr::null_mut(), 0), 1030);
+            assert_eq!(dw_mobile_atlas_review(a, atlas.as_mut_ptr(), 1029), 1030);
+            assert_eq!(atlas, [99; 1031]);
+            assert_eq!(dw_mobile_atlas_review(a, atlas.as_mut_ptr(), 1031), 1030);
+            assert_eq!(atlas[1030], 99);
+            assert_eq!(atlas[0], dw_mobile_frame(a).x as u32);
+            assert_eq!(atlas[2], 0);
+            for i in 0..1024 {
+                assert_eq!(
+                    atlas[6 + i] & 127,
+                    dw_mobile_tile(a, (i % 32) as i32, (i / 32) as i32)
+                );
+            }
+            assert_eq!(dw_mobile_atlas_review(0, atlas.as_mut_ptr(), 1031), 0);
+        }
 
         assert_eq!(
             dw_mobile_interact(a),

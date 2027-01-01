@@ -208,6 +208,15 @@ fun main() {
             check(b.changeStyle(palette.kind,palette.expected)==1)
             check(checkNotNull(IslandMenus.style(b)).single{it.kind==1}.label.contains("Evening ochre"))
             check(b.restore(homeOriginal))
+            val atlas=IntArray(1031){99}
+            check(a.fillAtlasReview(atlas)&&atlas[1030]==99)
+            val shortAtlas=IntArray(1029){99}
+            check(!a.fillAtlasReview(shortAtlas)&&shortAtlas.all{it==99})
+            val atlasOriginal=b.snapshot()!!
+            val pathFixture=java.io.File("web/tests/fixtures/dw34-boardwalk.hex").readText().trim().toByteArray()
+            check(b.restore(pathFixture)&&b.fillAtlasReview(atlas))
+            check(atlas.drop(6).take(1024).any{(it ushr 7)and 3==3})
+            check(b.restore(atlasOriginal))
             val camera=FloatArray(35)
             check(a.fillCamera(0,720,1280,camera))
             check(camera[9]>0f)

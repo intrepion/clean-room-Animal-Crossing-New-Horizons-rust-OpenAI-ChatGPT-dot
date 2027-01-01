@@ -314,6 +314,18 @@ impl Pockets {
             }
         }
     }
+    pub(super) fn remove_material(&mut self, item: Item, amount: u16) -> bool {
+        let held = match item {
+            Item::Shell => &mut self.shells,
+            Item::Twig => &mut self.twigs,
+            _ => return false,
+        };
+        let Some(next) = held.checked_sub(amount) else {
+            return false;
+        };
+        *held = next;
+        true
+    }
     pub(super) fn remove_shell(&mut self) -> bool {
         if self.shells == 0 {
             return false;

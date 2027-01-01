@@ -20,6 +20,7 @@ pub mod pockets;
 pub mod resident;
 pub mod room;
 pub mod save;
+pub mod storage;
 pub mod tree;
 pub mod weather;
 use pockets::Item;
@@ -103,6 +104,7 @@ pub struct World {
     room: Option<room::Room>,
     cottage_layout: u8,
     cottage_expanded: bool,
+    home_storage: [u16; 2],
     fishing: fishing::Fishing,
     fish_caught: u32,
     fish_donations: u8,
@@ -173,6 +175,7 @@ impl World {
             room: None,
             cottage_layout: 0,
             cottage_expanded: false,
+            home_storage: [0; 2],
             fishing: fishing::Fishing::Idle,
             fish_caught: 0,
             fish_donations: 0,

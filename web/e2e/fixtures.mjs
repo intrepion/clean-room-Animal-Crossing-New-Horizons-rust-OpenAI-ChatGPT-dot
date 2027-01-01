@@ -270,3 +270,15 @@ export async function atExpansionCounter(){
  if(w.sell_fish()!==1||w.sell_fish()!==1||Number(w.balance())!==580)throw Error('expansion funds total');
  return encodeSnapshot(w);
 }
+
+export async function atStorageChest(){
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ if(!restoreSnapshot(w,await atExpansionCounter())||w.buy_cottage_expansion()!==1)throw Error('chest upgrade');
+ const cells=[];for(let z=0;z<32;z++)for(let x=0;x<32;x++)if(Math.floor(w.cell(x,z)/8)===3)cells.push([x,z]);
+ cells.sort((a,b)=>Math.hypot(a[0]-13,a[1]-14)-Math.hypot(b[0]-13,b[1]-14));
+ walkTo(w,...cells[0],false);if(w.pickup()!==1)throw Error('chest shell');
+ walkTo(w,13,14,false);w.step(0,-100,0);if(!w.enter_cottage())throw Error('chest entry');
+ for(let i=0;i<80;i++)w.step(0,-100,0);
+ if(w.context_hint()!==44)throw Error('chest access '+w.room_x()+','+w.room_z());
+ return encodeSnapshot(w);
+}

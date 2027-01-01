@@ -434,3 +434,8 @@ WASM size: 20130 bytes
 
 - Pay 500 earned island coins once at the cottage counter to expand the actual walkable room from 6 × 5 to 8 × 7 tiles. The doorway, floor, wallpaper, furniture positions, collision boundaries, and two arrangements use the new dimensions. The upgraded room and exact interior position survive reload without a second debit.
 - DW37 records expansion ownership and validates combined purchases against earned currency; genuine DW36 indoor snapshots retain their original dimensions and position. A 3D test also verifies seated actor updates without rebuilding static terrain. All 158 Rust, 42 Node, and 96 browser checks per path passed; world coverage 6,709/6,709 lines, 1,494/1,494 branches; WASM 1,402/1,402 and 84/84.
+
+## v0.79.0 — expanded cottage material chest
+
+- The upgraded cottage includes a real chest with a shared 100-material capacity. Face it to store or withdraw exact quantities of shells and twigs. Deposits and withdrawals are atomic, respect pocket capacity, and preserve harvested material provenance. The chest has original artwork and collision, and stored items cannot be spent from pockets.
+- DW38 records two stored counts; load rejects invalid capacity, unsupported ownership, and forged materials. Genuine DW37 expanded cottages migrate. All 160 Rust, 43 Node, and 97 browser checks per path passed; world coverage 6,873/6,873 lines and 1,534/1,534 branches; WASM 1,418/1,418 and 88/88.

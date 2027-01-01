@@ -45,6 +45,9 @@ impl Room {
     pub fn furniture(x: i32, z: i32, layout: u8) -> u32 {
         let (width, _) = Self::size(layout);
         let offset = i32::from(layout & 1);
+        if layout >= 2 && x == width / 2 && z == 0 {
+            return 3;
+        }
         if (0..2).contains(&z) {
             if x == offset {
                 return 1;
@@ -158,6 +161,7 @@ impl World {
                     3
                 }
             }
+            3 => 6,
             _ => 4,
         }
     }

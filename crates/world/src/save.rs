@@ -1,7 +1,8 @@
 //! Fixed-size, versioned local snapshots, independent of platform storage.
 use super::{Feature, SIZE, TILE, World};
 
-const HEADER: [u8; 4] = *b"DW37";
+const HEADER: [u8; 4] = *b"DW38";
+const V37: [u8; 4] = *b"DW37";
 const V36: [u8; 4] = *b"DW36";
 const V35: [u8; 4] = *b"DW35";
 const V34: [u8; 4] = *b"DW34";
@@ -74,7 +75,8 @@ pub const V33_LEN: usize = V32_LEN + 1 + BIT_BYTES;
 pub const V34_LEN: usize = V33_LEN + BIT_BYTES;
 pub const V35_LEN: usize = V34_LEN + 2;
 pub const V36_LEN: usize = V35_LEN + 1;
-pub const SAVE_LEN: usize = V36_LEN + 1;
+pub const V37_LEN: usize = V36_LEN + 1;
+pub const SAVE_LEN: usize = V37_LEN + 4;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {
     Length,
@@ -100,6 +102,7 @@ pub enum SaveError {
     Orchard,
     Path,
     Furniture,
+    Storage,
 }
 fn checksum(bytes: &[u8]) -> u32 {
     bytes.iter().fold(2166136261u32, |h, &b| {
@@ -230,6 +233,10 @@ impl World {
         out[V34_LEN - 4..V34_LEN - 2].copy_from_slice(&self.bench_location.to_le_bytes());
         out[V35_LEN - 4] = self.bench_orientation;
         out[V36_LEN - 4] = u8::from(self.cottage_expanded);
+        for (i, stored) in self.home_storage.iter().enumerate() {
+            let pos = V37_LEN - 4 + i * 2;
+            out[pos..pos + 2].copy_from_slice(&stored.to_le_bytes());
+        }
         let hash = checksum(&out[..SAVE_LEN - 4]);
         out[SAVE_LEN - 4..].copy_from_slice(&hash.to_le_bytes());
         out
@@ -237,6 +244,7 @@ impl World {
     pub fn load(bytes: &[u8]) -> Result<Self, SaveError> {
         let len = bytes.len();
         if len != SAVE_LEN
+            && len != V37_LEN
             && len != V36_LEN
             && len != V35_LEN
             && len != V34_LEN
@@ -311,6 +319,7 @@ impl World {
             || (len == V34_LEN && bytes[..4] != V34)
             || (len == V35_LEN && bytes[..4] != V35)
             || (len == V36_LEN && bytes[..4] != V36)
+            || (len == V37_LEN && bytes[..4] != V37)
             || (len == SAVE_LEN && bytes[..4] != HEADER)
         {
             return Err(SaveError::Version);
@@ -773,6 +782,23 @@ impl World {
                 .ok_or(SaveError::Insect)?,
         )
         .map_err(|_| SaveError::Insect)?;
+        if len == SAVE_LEN {
+            for (i, stored) in w.home_storage.iter_mut().enumerate() {
+                let pos = V37_LEN - 4 + i * 2;
+                *stored = u16::from_le_bytes([bytes[pos], bytes[pos + 1]]);
+            }
+            if u32::from(w.home_storage[0]) + u32::from(w.home_storage[1])
+                > u32::from(super::storage::STORAGE_LIMIT)
+            {
+                return Err(SaveError::Storage);
+            }
+            shells = shells
+                .checked_sub(w.home_storage[0])
+                .ok_or(SaveError::Storage)?;
+            twigs = twigs
+                .checked_sub(w.home_storage[1])
+                .ok_or(SaveError::Storage)?;
+        }
         w.pockets = super::pockets::Pockets::from_validated_harvest(
             shells,
             twigs,
@@ -783,12 +809,15 @@ impl World {
             (fruit, fossils, insects, moths, potted),
         )
         .ok_or(SaveError::Fish)?;
-        if len == SAVE_LEN {
+        if len >= V37_LEN {
             w.cottage_expanded = match bytes[V36_LEN - 4] {
                 0 => false,
                 1 => true,
                 _ => return Err(SaveError::Room),
             };
+        }
+        if !w.cottage_expanded && w.home_storage != [0, 0] {
+            return Err(SaveError::Storage);
         }
         if len >= V12_LEN {
             w.cottage_layout = bytes[V11_LEN - 4];
@@ -912,7 +941,7 @@ mod tests {
     #[test]
     fn invalid_snapshots_are_rejected() {
         let valid = World::new(42).save();
-        assert_eq!(World::load(&valid[..SAVE_LEN - 5]), Err(SaveError::Length));
+        assert_eq!(World::load(&valid[..SAVE_LEN - 1]), Err(SaveError::Length));
         let mut b = valid;
         b[0] = 0;
         assert_eq!(World::load(&b), Err(SaveError::Version));
@@ -2134,5 +2163,40 @@ mod tests {
         bad[V36_LEN - 4] = 1;
         resign(&mut bad);
         assert_eq!(World::load(&bad), Err(SaveError::Room));
+    }
+    #[test]
+    fn chest_snapshot_validates_capacity_provenance_and_migration() {
+        let mut w = World::new(42);
+        let mut old = w.save()[..V37_LEN].to_vec();
+        old[..4].copy_from_slice(&V37);
+        resign(&mut old);
+        assert_eq!(World::load(&old), Ok(w.clone()));
+        old[0] = 0;
+        resign(&mut old);
+        assert_eq!(World::load(&old), Err(SaveError::Version));
+        let mut bad = w.save();
+        bad[V37_LEN - 4..V37_LEN - 2].copy_from_slice(&101u16.to_le_bytes());
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Storage));
+        bad[V37_LEN - 4..V37_LEN - 2].copy_from_slice(&1u16.to_le_bytes());
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Storage));
+        bad = w.save();
+        bad[V37_LEN - 2..V37_LEN].copy_from_slice(&1u16.to_le_bytes());
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Storage));
+        w.x = 14500;
+        w.z = 16500;
+        assert_eq!(w.pickup(), super::super::Pickup::CollectedTwig);
+        w.home_storage[1] = 1;
+        assert!(
+            w.pockets
+                .remove_material(super::super::pockets::Item::Twig, 1)
+        );
+        assert_eq!(World::load(&w.save()), Err(SaveError::Storage));
+        w.sold_shells = 13;
+        w.shells_gathered = 13;
+        w.cottage_expanded = true;
+        assert_eq!(World::load(&w.save()), Ok(w));
     }
 }

@@ -2,7 +2,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${ANDROID_HOME:?Set ANDROID_HOME to an installed, accepted Android SDK}"
-ndk="${ANDROID_NDK_HOME:-$ANDROID_HOME/ndk/30.0.16248370}"
+revision="${ANDROID_NDK_REVISION:-30.0.16248370}"
+api="${ANDROID_COMPILE_SDK:-37}"
+ndk="${ANDROID_NDK_HOME:-$ANDROID_HOME/ndk/$revision}"
 case "$(uname -s):$(uname -m)" in
  Linux:x86_64) host=linux-x86_64;;
  Darwin:*) host=darwin-x86_64;;
@@ -10,7 +12,7 @@ case "$(uname -s):$(uname -m)" in
 esac
 toolchain="$ndk/toolchains/llvm/prebuilt/$host/bin"
 test -f "$ndk/source.properties"
-grep -Eq '^Pkg.Revision = 30\.0\.16248370$' "$ndk/source.properties"
+grep -Fx "Pkg.Revision = $revision" "$ndk/source.properties"
 target_dir=$(cargo metadata --locked --offline --no-deps --format-version 1 | python3 -c 'import json,sys;print(json.load(sys.stdin)["target_directory"])')
 for entry in 'aarch64-linux-android:arm64-v8a' 'x86_64-linux-android:x86_64'; do
     target="${entry%%:*}"; abi="${entry##*:}"
@@ -26,4 +28,4 @@ for entry in 'aarch64-linux-android:arm64-v8a' 'x86_64-linux-android:x86_64'; do
         -L "$out" -ldriftwillow_mobile -o "$out/libdriftwillow_jni.so"
 done
 cd clients/android
-"${GRADLE:-gradle}" --no-daemon assembleDebug
+"${GRADLE:-gradle}" --no-daemon assembleDebug "-PdriftwillowCompileSdk=$api" "-PdriftwillowNdk=$revision"

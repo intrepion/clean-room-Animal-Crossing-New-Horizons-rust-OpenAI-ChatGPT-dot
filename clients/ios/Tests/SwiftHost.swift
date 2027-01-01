@@ -79,6 +79,13 @@ struct SwiftHost {
         precondition(b.errandReviewed(day:neighbor.day,status:1,kind:neighbor.errand_kind)==2)
         precondition(b.giftReviewed(who:1,day:neighbor.day,item:1)==4)
         precondition(b.restore(previousNeighbor))
+        precondition(IslandMenus.neighbor(a)==nil)
+        let socialOriginal=b.snapshot()!
+        let socialData=try! String(contentsOfFile:"web/tests/fixtures/dw44-accepted-shell.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
+        precondition(b.restore(Data(socialData.utf8)))
+        let social=IslandMenus.neighbor(b)!
+        precondition(social.who==2 && social.errand==2 && social.name=="Mira Sedge" && social.choices.last!.title.contains("Deliver"))
+        precondition(b.restore(socialOriginal))
         precondition(a.camera(view:0,width:720,height:1280)?.valid==1)
         precondition(a.camera(view:3,width:720,height:1280)==nil)
         guard let g=a.prepareGeometry() else { fatalError("geometry") }

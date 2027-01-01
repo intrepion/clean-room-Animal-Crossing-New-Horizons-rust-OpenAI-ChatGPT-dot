@@ -928,3 +928,9 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 - Interacting with an actual nearby resident opens the original contextual greeting, friendship indicator, three reviewed gift options, and Mira's accepted/offered daily errand. Gift or delivery needs explicit confirmation; stale day, resident, kind, or phase cannot consume an item or pay coins.
 - Pure Kotlin menu host reviews a real accepted-errand save, verifies the delivery option and dialogue, and restores the prior exact snapshot. All local Rust, native hosts, coverage, GLES, and browser paths passed.
 - Exact hosted Android SDK assembly verifies the actual candidate before counting; no physical phone testing claimed.
+
+## v0.171.0 candidate — iOS original neighbor dialogue and reviewed gifts
+
+- Native iOS opens a contextual resident conversation only after interacting with an actual nearby neighbor. Original dialogue, friendship, gifts, and daily errand acceptance/delivery are exposed through SwiftUI with explicit review and confirmation.
+- The Swift menu host reviews the same genuine accepted-errand fixture, verifies Mira's delivery status, rejects absent nearby residents, and preserves exact saved state. Backgrounding clears the menu and requires fresh input. Rust, C/Swift/Kotlin, GLES, all seven coverage gates, and both browser paths passed.
+- Prior Android neighbor candidate passed exact hosted SDK assembly; actual hosted iPhoneOS ARM64 compilation is required before counting this candidate. No physical phone or signed/distributed build claim.

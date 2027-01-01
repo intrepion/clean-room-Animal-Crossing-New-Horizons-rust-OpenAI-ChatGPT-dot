@@ -102,16 +102,24 @@ struct IslandContent:View {
                 }.navigationTitle("Pockets")
             }
         }
-        .sheet(item:$model.utility,onDismiss:{pendingChoice=nil;model.acceptNeutral()}){menu in
+        .sheet(item:$model.utility,onDismiss:{pendingChoice=nil;model.neighborMenu=nil;model.acceptNeutral()}){menu in
             NavigationStack{
-                List(model.choices){choice in
-                    Button{if menu == .improvements || menu == .trade {pendingChoice=choice}else{model.commitUtility(choice.id)}} label:{
-                        VStack(alignment:.leading){
-                            Text(choice.title)
-                            Text(choice.detail).font(.caption).foregroundStyle(.secondary)
+                List{
+                    if menu == .neighbor,let neighbor=model.neighborMenu{
+                        VStack(alignment:.leading,spacing:8){
+                            Text(neighbor.line).font(.body)
+                            Text("Friendship "+String(neighbor.friendship)+"/100").font(.caption).foregroundStyle(.secondary)
                         }
-                    }.disabled(!choice.ready)
-                }.navigationTitle(menu.rawValue)
+                    }
+                    ForEach(model.choices){choice in
+                        Button{if menu == .improvements || menu == .trade || menu == .neighbor {pendingChoice=choice}else{model.commitUtility(choice.id)}} label:{
+                            VStack(alignment:.leading){
+                                Text(choice.title)
+                                Text(choice.detail).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }.disabled(!choice.ready)
+                    }
+                }.navigationTitle(menu == .neighbor ? model.neighborMenu?.name ?? menu.rawValue : menu.rawValue)
                     .toolbar{ToolbarItem(placement:.cancellationAction){Button("Close"){model.utility=nil}}}
                     .confirmationDialog(pendingChoice?.title ?? "Confirm",isPresented:Binding(get:{pendingChoice != nil},set:{if !$0{pendingChoice=nil}}),presenting:pendingChoice){choice in
                         Button("Confirm"){model.commitUtility(choice.id);pendingChoice=nil}

@@ -1,7 +1,7 @@
 import Foundation
 
 enum IslandUtility:String,Identifiable {
-    case workbench="Workbench", improvements="Improvements", landscape="Landscape", trade="Cottage counter", milestones="Island journal"
+    case workbench="Workbench", improvements="Improvements", landscape="Landscape", trade="Cottage counter", milestones="Island journal", neighbor="Neighbor"
     var id:String{rawValue}
 }
 struct NativeMenuChoice:Identifiable {
@@ -10,6 +10,17 @@ struct NativeMenuChoice:Identifiable {
     let detail:String
     let ready:Bool
     var quote:UInt32=0
+}
+struct NativeNeighborMenu {
+    let who:UInt32
+    let day:UInt32
+    let name:String
+    let line:String
+    let friendship:UInt32
+    let errand:UInt32
+    let kind:UInt32
+    let reward:UInt32
+    let choices:[NativeMenuChoice]
 }
 /// Presentation-only quotes and journal rows built from the same live native session.
 enum IslandMenus {
@@ -38,9 +49,30 @@ enum IslandMenus {
     static func saleStatus(_ code:UInt32)->String {
         switch code{case 2:return "Face the cottage counter.";case 3:return "No retained finds of this kind.";case 4:return "Island ledger unavailable.";case 6:return "Your quote changed. Review again.";default:return "Sale unavailable."}
     }
+    static func giftStatus(_ code:UInt32)->String{
+        switch code{case 1:return "Ready to offer";case 2:return "Already gifted today";case 3:return "No retained item";case 4:return "Greet your neighbor first";case 5:return "Friendship is full";default:return "Unavailable"}
+    }
+    static func neighbor(_ island:IslandSession)->NativeNeighborMenu?{
+        guard let r=island.residentReview(),r.resident==1 || r.resident==2 else{return nil}
+        let name=r.resident==2 ? "Mira Sedge" : "Alder Finch"
+        let alder=["","Rain makes everything smell like cedar.","The beach is so quiet in the snow.","The early light on the water was worth it.","Hello, neighbor. I'm planning a garden.","The sky is turning peach.","The waves seem louder at night."]
+        let mira=["","Raindrops make funny marks in my notebook.","Every familiar path looks new in snow.","Good morning! I'm learning bird names.","I found a quiet place to sketch the dunes.","The light on the grass is beautiful.","I'm listening to the tide before heading home."]
+        let lines=r.resident==2 ? mira : alder
+        let line=lines.indices.contains(Int(r.line)) ? lines[Int(r.line)] : ""
+        let gifts:[(UInt32,String,UInt32)]=[(1,"Shell",r.shell),(6,"Dawnbell",r.flower),(8,"Sunpear",r.fruit)]
+        var choices=gifts.map{id,name,code in NativeMenuChoice(id:id,title:"Offer "+name,detail:giftStatus(code),ready:code==1)}
+        if r.resident==2{
+            let item=r.errand_kind==1 ? "shell" : r.errand_kind==2 ? "twig" : "item"
+            let title=r.errand==1 ? "Accept a "+item+" errand" : r.errand==2 ? "Deliver one "+item : r.errand==3 ? "Today's errand is complete" : "No errand offered"
+            let detail=r.errand==1 || r.errand==2 ? String(r.reward)+" coins on delivery" : ""
+            choices.append(NativeMenuChoice(id:100,title:title,detail:detail,ready:r.errand==1 || r.errand==2))
+        }
+        return NativeNeighborMenu(who:r.resident,day:r.day,name:name,line:line,friendship:r.friendship,errand:r.errand,kind:r.errand_kind,reward:r.reward,choices:choices)
+    }
     static func choices(_ selected:IslandUtility,_ island:IslandSession)->[NativeMenuChoice]?{
         var rows:[NativeMenuChoice]=[]
         switch selected{
+        case .neighbor:return neighbor(island)?.choices
         case .workbench:
             let recipes:[(UInt32,String)]=[(3,"Fishing rod"),(7,"Watering can"),(9,"Shovel"),(11,"Net"),(17,"Axe"),(19,"Coastal lantern")]
             rows=recipes.map{id,name in

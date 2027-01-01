@@ -13,6 +13,7 @@ final class IslandModel:ObservableObject {
     @Published var paused=false
     @Published var utility:IslandUtility?
     @Published var choices:[NativeMenuChoice]=[]
+    @Published var neighborMenu:NativeNeighborMenu?
     @Published var hud="Coins 0 • Pockets 0/20"
     private var modal:Bool{showPockets || utility != nil}
 
@@ -60,7 +61,7 @@ final class IslandModel:ObservableObject {
         touchMask=0;padMask=0;x=0;z=0;padX=0;padZ=0;running=false;lastTime=0;lastCivilCheck=0;padNeedsNeutral=true;_=island?.resetDriver()
     }
     func acceptNeutral(){resetInput();_=island?.controls(mask:0)}
-    func focusLost(){resetInput();showPockets=false;utility=nil;paused=true;status="Paused. Press Pause to resume.";save()}
+    func focusLost(){resetInput();showPockets=false;utility=nil;neighborMenu=nil;paused=true;status="Paused. Press Pause to resume.";save()}
     func motion(_ dx:Int32,_ dz:Int32){x=dx;z=dz}
     func press(_ bit:UInt32,_ pressed:Bool){
         touchMask=pressed ? touchMask|bit : touchMask & ~bit
@@ -78,7 +79,13 @@ final class IslandModel:ObservableObject {
                 if island?.fillPockets(&slots)==true{pocketItems=slots;showPockets=true;resetInput()}
             }
             if feedback.camera != 0 {view=(view+1)%3}
-            if feedback.action_valid != 0 {status="Interacted with the island."}
+            if feedback.action_valid != 0 {
+                status="Interacted with the island."
+                if feedback.action_tool==0 && (feedback.action_kind==7 || feedback.action_kind==8) && feedback.action_code != 0,
+                   let island,let menu=IslandMenus.neighbor(island){
+                    neighborMenu=menu;choices=menu.choices;utility = .neighbor;resetInput()
+                }
+            }
             if feedback.pickup_valid != 0 {
                 status=feedback.pickup==0 ? "Nothing within reach." : feedback.pickup==2 ? "Your pockets are full." : "Collected an item."
             }
@@ -106,6 +113,15 @@ final class IslandModel:ObservableObject {
     func commitUtility(_ id:UInt32){
         guard !paused,let selected=utility,let island,let choice=choices.first(where:{$0.id==id && $0.ready}) else{return}
         switch selected{
+        case .neighbor:
+            guard let menu=neighborMenu else{return}
+            if id==100{
+                let result=island.errandReviewed(day:menu.day,status:menu.errand,kind:menu.kind) ?? 0
+                status=result==1 ? (menu.errand==1 ? "Errand accepted. Return with the requested item." : "Delivered! Earned "+String(menu.reward)+" coins.") : result==3 ? "You don't have the requested item." : "The errand changed. Speak to Mira again."
+            }else{
+                let result=island.giftReviewed(who:menu.who,day:menu.day,item:id) ?? 0
+                status=result==1 ? menu.name+" accepted your gift." : IslandMenus.giftStatus(result)
+            }
         case .workbench:
             let result=island.craftRecipe(id) ?? 0
             status=result==1 ? "Crafted a new tool." : "Unable to craft: conditions changed."
@@ -131,7 +147,7 @@ final class IslandModel:ObservableObject {
                 status=island.selectLandscapeMaterial(id)==1 ? "Path material selected." : "Enable landscaping first."
             }
         }
-        utility=nil;acceptNeutral();renderer?.requestVisual()
+        utility=nil;neighborMenu=nil;acceptNeutral();renderer?.requestVisual()
     }
     /// Standard physical gamepad positions use the same Rust edge/neutral policy as desktop.
     private func pollController(){

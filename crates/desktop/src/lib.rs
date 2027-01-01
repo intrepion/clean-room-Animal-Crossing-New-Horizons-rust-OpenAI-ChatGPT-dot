@@ -285,6 +285,22 @@ pub fn actor_for(outfit: u8) -> Mesh {
     mesh.block(0., 0.2, 0., [0.43, 0.53, 0.33], coat);
     mesh.block(0., 0.73, 0., [0.54, 0.49, 0.53], [0.9, 0.72, 0.59]);
     mesh.block(0., 1.18, -0.035, [0.58, 0.16, 0.57], [0.4, 0.28, 0.25]);
+    // Small, original facial landmarks on local +Z; camera uniform rotates them
+    // with the authoritative facing without rebuilding vertex buffers.
+    for x in [-0.115, 0.115] {
+        mesh.block(x, 0.97, 0.269, [0.065, 0.075, 0.025], [0.13, 0.18, 0.19]);
+        mesh.block(
+            x * 1.55,
+            0.88,
+            0.268,
+            [0.075, 0.045, 0.02],
+            [0.82, 0.49, 0.39],
+        );
+    }
+    mesh.block(0., 0.9, 0.29, [0.075, 0.055, 0.06], [0.84, 0.58, 0.44]);
+    mesh.block(0., 0.82, 0.268, [0.075, 0.025, 0.025], [0.47, 0.27, 0.24]);
+    mesh.block(0., 1.17, 0.3, [0.6, 0.07, 0.18], [0.44, 0.32, 0.28]);
+
     mesh
 }
 /// Original held-net geometry with distinct carry and brace silhouettes.
@@ -312,6 +328,22 @@ pub fn actor_net(outfit: u8, equipped: bool, aiming: bool) -> Mesh {
         );
     }
     mesh
+}
+/// Extend the existing projection with a local model orientation. The world
+/// terrain uses identity; the avatar uses the authoritative eight-way facing.
+pub fn oriented_uniform(base: [u8; 48], facing: (i32, i32)) -> [u8; 64] {
+    let (dx, dz) = (facing.0.clamp(-1, 1) as f32, facing.1.clamp(-1, 1) as f32);
+    let length = (dx * dx + dz * dz).sqrt();
+    let (cos, sin) = if length == 0. {
+        (1., 0.)
+    } else {
+        (dz / length, dx / length)
+    };
+    let mut bytes = [0; 64];
+    bytes[..48].copy_from_slice(&base);
+    bytes[48..52].copy_from_slice(&cos.to_ne_bytes());
+    bytes[52..56].copy_from_slice(&sin.to_ne_bytes());
+    bytes
 }
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum View {
@@ -394,6 +426,27 @@ impl Motion {
 mod tests {
     use super::*;
     #[test]
+    fn model_rotation_uses_only_two_bounded_uniform_values() {
+        let base = View::Island.uniform(256, 192, [0., 0.], [0., 0., 0.]);
+        for x in -1..=1 {
+            for z in -1..=1 {
+                let bytes = oriented_uniform(base, (x, z));
+                assert_eq!(&bytes[..48], &base);
+                let c = f32::from_ne_bytes(bytes[48..52].try_into().unwrap());
+                let s = f32::from_ne_bytes(bytes[52..56].try_into().unwrap());
+                assert!((c * c + s * s - 1.).abs() < 0.0001);
+            }
+        }
+        assert_eq!(
+            oriented_uniform(base, (0, 0)),
+            oriented_uniform(base, (0, 1))
+        );
+        assert_ne!(
+            oriented_uniform(base, (1, 0)),
+            oriented_uniform(base, (-1, 0))
+        );
+    }
+    #[test]
     fn original_held_net_differs_without_touching_terrain() {
         assert_eq!(actor_net(0, false, false).bytes, actor_for(0).bytes);
         let carried = actor_net(0, true, false);
@@ -409,7 +462,7 @@ mod tests {
         assert_eq!(a.bytes, b.bytes);
         assert!(a.count() > 9600);
         assert!(a.bytes.len() < 2_000_000);
-        assert_eq!(actor().count(), 180);
+        assert_eq!(actor().count(), 432);
         for season in [
             driftwillow_world::calendar::Season::Winter,
             driftwillow_world::calendar::Season::Spring,

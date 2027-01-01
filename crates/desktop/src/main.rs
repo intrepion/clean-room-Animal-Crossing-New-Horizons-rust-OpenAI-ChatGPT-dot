@@ -15,7 +15,7 @@ use driftwillow_desktop::shop::ShopPanel;
 use driftwillow_desktop::storage::StoragePanel;
 use driftwillow_desktop::terrain_season;
 use driftwillow_desktop::trade::TradePanel;
-use driftwillow_desktop::{Mesh, Motion, View, actor_net};
+use driftwillow_desktop::{Mesh, Motion, View, actor_net, oriented_uniform};
 use driftwillow_world::{Action, Pickup, World, calendar::CivilTime};
 use std::{
     sync::Arc,
@@ -156,7 +156,7 @@ impl GpuScene {
         let uniforms = std::array::from_fn(|_| {
             device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("Camera"),
-                size: 48,
+                size: 64,
                 usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
                 mapped_at_creation: false,
             })
@@ -252,41 +252,53 @@ impl GpuScene {
             queue.write_buffer(
                 &self.uniforms[0],
                 0,
-                &room_camera(world, self.size.width, self.size.height, [0., 0., 0.]),
+                &oriented_uniform(
+                    room_camera(world, self.size.width, self.size.height, [0., 0., 0.]),
+                    (0, 1),
+                ),
             );
             queue.write_buffer(
                 &self.uniforms[1],
                 0,
-                &room_camera(
-                    world,
-                    self.size.width,
-                    self.size.height,
-                    [room.x as f32 / 1000., 0., room.z as f32 / 1000.],
+                &oriented_uniform(
+                    room_camera(
+                        world,
+                        self.size.width,
+                        self.size.height,
+                        [room.x as f32 / 1000., 0., room.z as f32 / 1000.],
+                    ),
+                    room.facing,
                 ),
             );
             [0.14, 0.19, 0.17]
         } else {
-            let camera = [world.x as f32 / 1000., world.z as f32 / 1000.];
+            let center = [world.x as f32 / 1000., world.z as f32 / 1000.];
             queue.write_buffer(
                 &self.uniforms[0],
                 0,
-                &view.lit_uniform(
-                    self.size.width,
-                    self.size.height,
-                    camera,
-                    [0., 0., 0.],
-                    self.visual.ambient,
+                &oriented_uniform(
+                    view.lit_uniform(
+                        self.size.width,
+                        self.size.height,
+                        center,
+                        [0., 0., 0.],
+                        self.visual.ambient,
+                    ),
+                    (0, 1),
                 ),
             );
             queue.write_buffer(
                 &self.uniforms[1],
                 0,
-                &view.lit_uniform(
-                    self.size.width,
-                    self.size.height,
-                    camera,
-                    [camera[0], 0., camera[1]],
-                    self.visual.ambient,
+                &oriented_uniform(
+                    view.lit_uniform(
+                        self.size.width,
+                        self.size.height,
+                        center,
+                        [center[0], 0., center[1]],
+                        self.visual.ambient,
+                    ),
+                    world.facing,
                 ),
             );
             self.visual.sky
@@ -770,6 +782,17 @@ async fn render_test() -> Result<()> {
     if carrying != cancelled {
         return Err("Cancelled net pose differs".into());
     }
+    let avatar_buffer = net_scene.actor.clone();
+    net.facing = (1, 0);
+    net_scene.update_actor(&device, &net);
+    net_scene.render(&device, &queue, &target_view, &net, View::Island);
+    let east = readback(&device, &queue, &target, size)?;
+    net.facing = (-1, 0);
+    net_scene.render(&device, &queue, &target_view, &net, View::Island);
+    let west = readback(&device, &queue, &target, size)?;
+    if east == west || avatar_buffer != net_scene.actor || terrain != net_scene.mesh {
+        return Err("Avatar facing did not update without geometry".into());
+    }
     let distinct = first
         .as_chunks::<4>()
         .0
@@ -786,7 +809,7 @@ async fn render_test() -> Result<()> {
         return Err("Offscreen island frames failed image invariants".into());
     }
     println!(
-        "Offscreen island verified: backend={:?}, device_type={:?}, {} opaque colors, repeat/camera/movement/night/HUD/pockets/workbench/cottage/trade/shop/journal/donation/chest/resident/net pose checks passed",
+        "Offscreen island verified: backend={:?}, device_type={:?}, {} opaque colors, repeat/camera/movement/night/HUD/pockets/workbench/cottage/trade/shop/journal/donation/chest/resident/net pose/facing checks passed",
         adapter.get_info().backend,
         adapter.get_info().device_type,
         distinct

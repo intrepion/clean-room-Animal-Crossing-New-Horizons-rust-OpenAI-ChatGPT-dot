@@ -1,9 +1,11 @@
 // Original rolling-ground perspective shared conceptually with the browser.
-struct Camera{view:vec4<f32>, lens:vec4<f32>, offset:vec4<f32>}
+struct Camera{view:vec4<f32>, lens:vec4<f32>, offset:vec4<f32>, basis:vec4<f32>}
 @group(0) @binding(0) var<uniform> camera:Camera;
 struct Out{@builtin(position) p:vec4<f32>, @location(0) color:vec3<f32>}
 @vertex fn vs(@location(0) position:vec3<f32>,@location(1) color:vec3<f32>)->Out{
- let p=position+camera.offset.xyz;
+ let c=camera.basis.x;let s=camera.basis.y;
+ let local=vec3<f32>(c*position.x+s*position.z,position.y,-s*position.x+c*position.z);
+ let p=local+camera.offset.xyz;
  let theta=clamp((p.z-camera.view.y)/19.,-1.1,1.1);
  let depth=mix(19.*sin(theta),p.z-camera.view.y,camera.offset.w);let h=p.y+19.*(cos(theta)-1.)*(1.0-camera.offset.w);
  let d=camera.lens.z;let w=d-depth*camera.lens.y-h*camera.lens.x;

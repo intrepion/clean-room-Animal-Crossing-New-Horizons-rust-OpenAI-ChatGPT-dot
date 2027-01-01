@@ -1,0 +1,53 @@
+import Foundation
+import DriftwillowMobile
+
+/// Owns exactly one Rust island handle. Native UI code keeps this on its own
+/// serial actor; no raw pointer or Swift-side game simulation is retained.
+public final class IslandSession {
+    private var handle: UInt64
+
+    public init?(seed: UInt32) {
+        handle = dw_mobile_create(seed)
+        guard handle != 0 else { return nil }
+    }
+
+    deinit { _ = close() }
+
+    @discardableResult
+    public func close() -> Bool {
+        guard handle != 0 else { return false }
+        let old = handle
+        handle = 0
+        return dw_mobile_destroy(old) == 1
+    }
+
+    public var frame: DwMobileFrameV1 { dw_mobile_frame(handle) }
+
+    @discardableResult
+    public func step(dx: Int32, dz: Int32, running: Bool = false) -> Bool {
+        dw_mobile_step(handle, dx, dz, running ? 1 : 0) == 1
+    }
+
+    public func tile(x: Int32, z: Int32) -> UInt32? {
+        let value = dw_mobile_tile(handle, x, z)
+        return value == UInt32.max ? nil : value
+    }
+
+    public func snapshot() -> Data? {
+        let length = dw_mobile_snapshot(handle, nil, 0)
+        guard length > 0, length <= 8192 else { return nil }
+        var data = Data(count: length)
+        let copied = data.withUnsafeMutableBytes { raw in
+            dw_mobile_snapshot(handle, raw.bindMemory(to: UInt8.self).baseAddress, length)
+        }
+        return copied == length ? data : nil
+    }
+
+    @discardableResult
+    public func restore(_ data: Data) -> Bool {
+        guard !data.isEmpty, data.count <= 8192 else { return false }
+        return data.withUnsafeBytes { raw in
+            dw_mobile_restore(handle, raw.bindMemory(to: UInt8.self).baseAddress, data.count) == 1
+        }
+    }
+}

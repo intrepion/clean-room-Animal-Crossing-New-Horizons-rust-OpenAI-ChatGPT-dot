@@ -27,6 +27,9 @@ jobs:
       - name: Linux host native mobile C ABI
         if: runner.os == 'Linux'
         run: bash scripts/test-mobile-abi.sh
+      - name: macOS Intel Swift native bridge host
+        if: runner.os == 'macOS'
+        run: bash scripts/test-mobile-swift.sh
   coverage:
     runs-on: ubuntu-latest
     steps:

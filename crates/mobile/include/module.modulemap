@@ -1,0 +1,5 @@
+module DriftwillowMobile {
+    header "driftwillow_mobile.h"
+    link "driftwillow_mobile"
+    export *
+}

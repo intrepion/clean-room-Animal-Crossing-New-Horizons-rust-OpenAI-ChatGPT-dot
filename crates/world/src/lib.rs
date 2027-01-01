@@ -45,6 +45,7 @@ pub enum Pickup {
     Nothing,
     Collected,
     CollectedTwig,
+    CollectedFlower,
     Full,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -82,6 +83,8 @@ pub struct World {
     sold_fish: u32,
     seed: u32,
     garden: [garden::Plot; 4],
+    flowers_gathered: u32,
+    sold_flowers: u32,
     harvested: [bool; (SIZE * SIZE) as usize],
 }
 impl World {
@@ -109,6 +112,8 @@ impl World {
             sold_fish: 0,
             seed,
             garden: [garden::Plot::Empty; 4],
+            flowers_gathered: 0,
+            sold_flowers: 0,
             harvested: [false; (SIZE * SIZE) as usize],
         }
     }
@@ -245,6 +250,9 @@ impl World {
     pub fn pickup(&mut self) -> Pickup {
         if self.room.is_some() {
             return Pickup::Nothing;
+        }
+        if let Some(result) = self.harvest_bloom() {
+            return result;
         }
         let (tx, tz) = (self.x.div_euclid(TILE), self.z.div_euclid(TILE));
         let mut best = None;

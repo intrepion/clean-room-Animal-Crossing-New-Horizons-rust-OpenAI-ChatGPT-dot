@@ -3,6 +3,7 @@ use super::{Action, World};
 pub const SHELL_VALUE: u64 = 40;
 pub const FISH_VALUE: u64 = 120;
 pub const MOONSTRIPE_VALUE: u64 = 180;
+pub const FLOWER_VALUE: u64 = 60;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u32)]
 pub enum Sale {
@@ -16,6 +17,7 @@ impl World {
         u64::from(self.sold_shells) * SHELL_VALUE
             + u64::from(self.sold_fish) * FISH_VALUE
             + u64::from(self.sold_moonstripe) * MOONSTRIPE_VALUE
+            + u64::from(self.sold_flowers) * FLOWER_VALUE
     }
     pub fn sell_shell(&mut self) -> Sale {
         if self.interact() != Action::House {
@@ -45,6 +47,20 @@ impl World {
         }
         self.pockets.remove_moonstripe();
         self.sold_moonstripe += 1;
+        Sale::Sold
+    }
+    pub fn sell_flower(&mut self) -> Sale {
+        if self.interact() != Action::House {
+            return Sale::NotAtCounter;
+        }
+        if self.pockets.flowers() == 0 {
+            return Sale::Empty;
+        }
+        if self.sold_flowers >= self.flowers_gathered {
+            return Sale::LedgerFull;
+        }
+        self.pockets.remove_flower();
+        self.sold_flowers += 1;
         Sale::Sold
     }
     pub fn sell_fish(&mut self) -> Sale {
@@ -119,5 +135,21 @@ mod tests {
         assert_eq!(w.balance(), 180);
         assert_eq!(w.sell_moonstripe(), Sale::Empty);
         assert_eq!(w.moonstripe_caught(), 1);
+    }
+
+    #[test]
+    fn flowers_sell_only_from_real_harvest_ledger() {
+        let mut w = World::new(42);
+        assert_eq!(w.sell_flower(), Sale::NotAtCounter);
+        counter(&mut w);
+        assert_eq!(w.sell_flower(), Sale::Empty);
+        w.pockets.insert(Item::DawnBell, 1);
+        assert_eq!(w.sell_flower(), Sale::LedgerFull);
+        w.refresh_day(crate::calendar::CivilTime::new(2027, 1, 1, 5, 0).unwrap());
+        w.flowers_gathered = 1;
+        assert_eq!(w.sell_flower(), Sale::Sold);
+        assert_eq!(w.balance(), 60);
+        assert_eq!(w.sell_flower(), Sale::Empty);
+        assert_eq!(World::load(&w.save()), Ok(w));
     }
 }

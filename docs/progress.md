@@ -200,3 +200,9 @@ WASM size: 20130 bytes
 - Four original garden beds in the clearing support planting starter seeds, watering, and blooming. Unwatered seedlings remain unchanged; watered plants bloom after the next forward 05:00 island-day boundary. Backward clocks cannot duplicate growth. The original pink dawnbell, soil, wet soil, seedlings, and map markers are rendered from shared Rust state.
 - DW13 persists each plot independently and rejects malformed states and uninitialized-day plant histories. Older snapshots migrate with empty beds.
 - 64 Rust, 17 Node, and 33 browser checks per root/Pages; both Rust components 100% line and branch coverage (world 2,061/2,061 and 462/462; WASM 649/649 and 34/34). Browser plants, waters, rejects repeated watering, advances through 05:00, and reloads a blooming plot.
+
+## v0.34.0 — harvest and sell dawnbells (34/1024)
+
+- Pick a blooming dawnbell using the normal pickup action, then replant its empty bed. Dawn­bells stack in pockets; full pockets or a saturated ledger leave the flower untouched. Sell at the cottage counter for 60 coins. A separate lifetime harvest/sale ledger prevents duplicate sale or inventory creation.
+- DW14 persists the new accounting and preserves all previous plot states, fish, shell, gift, and cottage data. The inventory insertion path now uses a single bounded atomic proposal for all item types.
+- 68 Rust, 17 Node, and 35 browser checks per root/Pages passed. Both Rust components retain 100% line and branch coverage (world 2,203/2,203 and 484/484; WASM 671/671 and 36/36). Browser tests prove pickup, duplicate rejection, reload, sale, and retained coins.

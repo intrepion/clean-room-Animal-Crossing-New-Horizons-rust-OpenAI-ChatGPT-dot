@@ -123,7 +123,7 @@ export async function start(root) {
     const result=world.greet_alder();root.querySelector('#gift-feedback').textContent='';
     root.querySelector('#resident-friendship').textContent='Friendship: '+world.alder_friendship()+' / 100';
     root.querySelector('#resident-greeting').textContent=result===1?'First hello today: +1 friendship.':result===2?'You have already greeted Alder today.':result===3?'Your friendship is at its current maximum.':'Say hello as the island day begins.';
-    if(result===1||result===3)persist();conversation.showModal();
+    if(result===1||result===3||result===4){persist();viewportRevision++;}conversation.showModal();
   }
 
   function showJournal(){
@@ -150,14 +150,14 @@ export async function start(root) {
     let used=0;
     for(let i=0;i<world.pocket_slots();i++){
       const count=world.pocket_stack(i),kind=world.pocket_kind(i),slot=document.createElement('li');
-      const label=kind===5?'moonstripe':kind===4?'silverfin':kind===3?'twig rod':kind===2?'twig':'shell';
+      const label=kind===6?'dawnbell':kind===5?'moonstripe':kind===4?'silverfin':kind===3?'twig rod':kind===2?'twig':'shell';
       slot.className='pocket-slot';
-      slot.textContent=count?(kind===5?'☾ ':kind===4?'≋ ':kind===3?'⌇ ':kind===2?'⌁ ':'◒ ')+count:'·';
+      slot.textContent=count?(kind===6?'✿ ':kind===5?'☾ ':kind===4?'≋ ':kind===3?'⌇ ':kind===2?'⌁ ':'◒ ')+count:'·';
       slot.setAttribute('aria-label',count?('Slot '+(i+1)+': '+count+(' '+label+(count===1?'':'s'))):'Slot '+(i+1)+': empty');
       if(count){slot.classList.add('occupied');used++;}
       pocketsGrid.append(slot);
     }
-    root.querySelector('#pocket-total').textContent=used+' / '+world.pocket_slots()+' slots · '+world.shells()+(world.shells()===1?' shell':' shells')+(world.twigs()?' · '+world.twigs()+(world.twigs()===1?' twig':' twigs'):'')+(world.has_rod()?' · Twig rod':'')+(world.fish_count()?' · '+world.fish_count()+' silverfin':'')+(world.moonstripe_count()?' · '+world.moonstripe_count()+' moonstripe':'');
+    root.querySelector('#pocket-total').textContent=used+' / '+world.pocket_slots()+' slots · '+world.shells()+(world.shells()===1?' shell':' shells')+(world.twigs()?' · '+world.twigs()+(world.twigs()===1?' twig':' twigs'):'')+(world.has_rod()?' · Twig rod':'')+(world.fish_count()?' · '+world.fish_count()+' silverfin':'')+(world.moonstripe_count()?' · '+world.moonstripe_count()+' moonstripe':'')+(world.flower_count()?' · '+world.flower_count()+' dawnbell':'');
   }
   function togglePockets(){
     if(paused||journal.open||backup.open||conversation.open)return;
@@ -200,8 +200,8 @@ export async function start(root) {
   rodButton.addEventListener('click',toggleRod);refreshRod();if(world.inside()){syncScene();message.textContent='Welcome back to your cottage.';}
   function fish(){const result=world.fish_action();message.textContent=['Equip a rod first.','Stand on the beach and face open water.','Cast out. Watch for a bite.','Too early! Try another cast.','You caught a coastal silverfin!','Your pockets are full. The fish was released.','You caught a moonstripe!'][result];fishCount.textContent=String(world.fish_count()+world.moonstripe_count());if(result>=4)persist();lastFishing=world.fishing_status();viewportRevision++;}
 
-  function interact(){if(paused||anyModal())return;if(world.inside()){if(world.leave_cottage()){syncScene();persist();message.textContent='Back outside your cottage.';}else {const result=world.use_furniture();message.textContent=['','You settle into a quiet rest. Move or interact to stand.','You get back up.','You read a few pages about coastal plants.','Walk to the marked door to leave.'][result]||'Walk to the marked door to leave.';viewportRevision++;}return;}if(world.equipped()){fish();return;}const result=world.interact();if(result===4&&!enterButton.hidden){enterCottage();return;}if(result===6){talk();return;}if(result===7){const action=world.tend_garden();message.textContent=['Face a garden bed.','A little dawnbell seed is planted. Interact again to water.','Watered! Come back after the next 05:00 island day begins.','Already watered today.','Your dawnbell is in bloom!','Stow your rod and wait for the island clock.'][action];if(action===1||action===2){persist();viewportRevision++;}return;}craftButton.hidden=result!==4;sellOptions.hidden=result!==4;enterButton.hidden=result!==4;if(result===4)collapseNotes(false);message.textContent=['Nothing close enough yet.','A shell! Use Pick up to collect it.','A sturdy coastal tree.','A smooth weathered stone.','Your cottage. Craft, sell a find, or interact again to enter.','A fallen twig. Pick it up for later.'][result];}
-  function pickup(){if(paused||anyModal()||world.inside())return;const result=world.pickup();message.textContent=result===1?'A pretty shell! You tucked it safely away.':result===2?'Your pockets are full.':result===3?'A fallen twig! You tucked it away.':'There is nothing loose within reach.';shells.textContent=String(world.shells());twigs.textContent=String(world.twigs());fishCount.textContent=String(world.fish_count()+world.moonstripe_count());if(result===1||result===3)persist();}
+  function interact(){if(paused||anyModal())return;if(world.inside()){if(world.leave_cottage()){syncScene();persist();message.textContent='Back outside your cottage.';}else {const result=world.use_furniture();message.textContent=['','You settle into a quiet rest. Move or interact to stand.','You get back up.','You read a few pages about coastal plants.','Walk to the marked door to leave.'][result]||'Walk to the marked door to leave.';viewportRevision++;}return;}if(world.equipped()){fish();return;}const result=world.interact();if(result===4&&!enterButton.hidden){enterCottage();return;}if(result===6){talk();return;}if(result===7){const action=world.tend_garden();message.textContent=['Face a garden bed.','A little dawnbell seed is planted. Interact again to water.','Watered! Come back after the next 05:00 island day begins.','Already watered today.','Your dawnbell is in bloom! Use Pick up to harvest.','Stow your rod and wait for the island clock.'][action];if(action===1||action===2){persist();viewportRevision++;}return;}craftButton.hidden=result!==4;sellOptions.hidden=result!==4;enterButton.hidden=result!==4;if(result===4)collapseNotes(false);message.textContent=['Nothing close enough yet.','A shell! Use Pick up to collect it.','A sturdy coastal tree.','A smooth weathered stone.','Your cottage. Craft, sell a find, or interact again to enter.','A fallen twig. Pick it up for later.'][result];}
+  function pickup(){if(paused||anyModal()||world.inside())return;const result=world.pickup();message.textContent=result===1?'A pretty shell! You tucked it safely away.':result===2?'Your pockets are full.':result===3?'A fallen twig! You tucked it away.':result===4?'You picked a dawnbell!':'There is nothing loose within reach.';shells.textContent=String(world.shells());twigs.textContent=String(world.twigs());fishCount.textContent=String(world.fish_count()+world.moonstripe_count());if(result===1||result===3||result===4){persist();viewportRevision++;}}
   addEventListener('keydown',e=>{
     const key=e.key.toLowerCase();
     if(key==='escape'&&!e.repeat){e.preventDefault();if(pockets.open)pockets.close();else if(journal.open)journal.close();else if(backup.open)closeBackup();else if(conversation.open)closeConversation();else setPaused(!paused);return;}
@@ -224,7 +224,7 @@ export async function start(root) {
   root.querySelector('#action').addEventListener('click',interact);
   root.querySelector('#pickup').addEventListener('click',pickup);
   function sell(kind){if(paused||anyModal())return;
-    const result=kind==='shell'?world.sell_shell():kind==='moon'?world.sell_moonstripe():world.sell_fish(),price=kind==='shell'?40:kind==='moon'?180:120;
+    const result=kind==='shell'?world.sell_shell():kind==='moon'?world.sell_moonstripe():kind==='flower'?world.sell_flower():world.sell_fish(),price=kind==='shell'?40:kind==='moon'?180:kind==='flower'?60:120;
     message.textContent=['','Sold! '+price+' island coins added.','Face the cottage drop-off counter.','You have none of that item to sell.','The sales ledger is full.'][result];
     if(result===1){shells.textContent=String(world.shells());fishCount.textContent=String(world.fish_count()+world.moonstripe_count());balance.textContent=String(world.balance());persist();}
     else if(result===2)sellOptions.hidden=true;
@@ -232,6 +232,7 @@ export async function start(root) {
   root.querySelector('#sell-shell').addEventListener('click',()=>sell('shell'));
   root.querySelector('#sell-fish').addEventListener('click',()=>sell('fish'));
   root.querySelector('#sell-moonstripe').addEventListener('click',()=>sell('moon'));
+  root.querySelector('#sell-flower').addEventListener('click',()=>sell('flower'));
   craftButton.addEventListener('click',()=>{
     if(paused||anyModal())return;
     const result=world.craft_rod();

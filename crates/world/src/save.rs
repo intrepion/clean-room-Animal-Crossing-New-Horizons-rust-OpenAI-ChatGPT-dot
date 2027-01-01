@@ -1,7 +1,8 @@
 //! Fixed-size, versioned local snapshots, independent of platform storage.
 use super::{Feature, SIZE, TILE, World};
 
-const HEADER: [u8; 4] = *b"DW13";
+const HEADER: [u8; 4] = *b"DW14";
+const V13: [u8; 4] = *b"DW13";
 const V12: [u8; 4] = *b"DW12";
 const V11: [u8; 4] = *b"DW11";
 const V10: [u8; 4] = *b"DW10";
@@ -26,7 +27,8 @@ pub const V9_LEN: usize = V8_LEN + 8;
 pub const V10_LEN: usize = V9_LEN + 10;
 pub const V11_LEN: usize = V10_LEN + 11;
 pub const V12_LEN: usize = V11_LEN + 1;
-pub const SAVE_LEN: usize = V12_LEN + 4;
+pub const V13_LEN: usize = V12_LEN + 4;
+pub const SAVE_LEN: usize = V13_LEN + 8;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {
     Length,
@@ -92,6 +94,8 @@ impl World {
         for (i, plot) in self.garden.iter().enumerate() {
             out[V12_LEN - 4 + i] = *plot as u8;
         }
+        out[V13_LEN - 4..V13_LEN].copy_from_slice(&self.flowers_gathered.to_le_bytes());
+        out[V13_LEN..V13_LEN + 4].copy_from_slice(&self.sold_flowers.to_le_bytes());
         let hash = checksum(&out[..SAVE_LEN - 4]);
         out[SAVE_LEN - 4..].copy_from_slice(&hash.to_le_bytes());
         out
@@ -99,6 +103,7 @@ impl World {
     pub fn load(bytes: &[u8]) -> Result<Self, SaveError> {
         let len = bytes.len();
         if len != SAVE_LEN
+            && len != V13_LEN
             && len != V12_LEN
             && len != V11_LEN
             && len != V10_LEN
@@ -125,6 +130,7 @@ impl World {
             || (len == V10_LEN && bytes[..4] != V10)
             || (len == V11_LEN && bytes[..4] != V11)
             || (len == V12_LEN && bytes[..4] != V12)
+            || (len == V13_LEN && bytes[..4] != V13)
             || (len == SAVE_LEN && bytes[..4] != HEADER)
         {
             return Err(SaveError::Version);
@@ -267,9 +273,23 @@ impl World {
                 .ok_or(SaveError::Trade)?,
         )
         .map_err(|_| SaveError::Trade)?;
-        w.pockets =
-            super::pockets::Pockets::from_validated_harvest(shells, twigs, rod, fish, moonstripe)
-                .ok_or(SaveError::Fish)?;
+        if len == SAVE_LEN {
+            w.flowers_gathered = at(V13_LEN - 4);
+            w.sold_flowers = at(V13_LEN);
+            if w.flowers_gathered > 0 && w.daily_key == 0 {
+                return Err(SaveError::Garden);
+            }
+        }
+        let flowers = u16::try_from(
+            w.flowers_gathered
+                .checked_sub(w.sold_flowers)
+                .ok_or(SaveError::Trade)?,
+        )
+        .map_err(|_| SaveError::Trade)?;
+        w.pockets = super::pockets::Pockets::from_validated_harvest(
+            shells, twigs, rod, fish, moonstripe, flowers,
+        )
+        .ok_or(SaveError::Fish)?;
         if len >= V12_LEN {
             w.cottage_layout = bytes[V11_LEN - 4];
             if w.cottage_layout > 1 {
@@ -296,7 +316,7 @@ impl World {
                 _ => return Err(SaveError::Room),
             }
         }
-        if len == SAVE_LEN {
+        if len >= V13_LEN {
             for (i, plot) in w.garden.iter_mut().enumerate() {
                 *plot =
                     super::garden::Plot::decode(bytes[V12_LEN - 4 + i]).ok_or(SaveError::Garden)?;
@@ -713,6 +733,35 @@ mod tests {
             crate::garden::Plot::Watered,
             crate::garden::Plot::Bloom,
         ];
+        assert_eq!(World::load(&w.save()), Ok(w));
+    }
+
+    #[test]
+    fn flower_ledger_migrates_and_rejects_impossible_sales() {
+        let mut w = World::new(42);
+        let mut old = w.save()[..V13_LEN].to_vec();
+        old[..4].copy_from_slice(&V13);
+        resign(&mut old);
+        assert_eq!(World::load(&old), Ok(w.clone()));
+        old[0] = 0;
+        resign(&mut old);
+        assert_eq!(World::load(&old), Err(SaveError::Version));
+        let mut bad = w.save();
+        bad[V13_LEN - 4] = 1;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Garden));
+        bad = w.save();
+        bad[V13_LEN] = 1;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Trade));
+        w.refresh_day(crate::calendar::CivilTime::new(2027, 1, 1, 5, 0).unwrap());
+        let mut bad = w.save();
+        bad[V13_LEN - 4..V13_LEN].copy_from_slice(&u32::MAX.to_le_bytes());
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Trade));
+        w.flowers_gathered = 2;
+        w.sold_flowers = 1;
+        w.pockets.insert(crate::pockets::Item::DawnBell, 1);
         assert_eq!(World::load(&w.save()), Ok(w));
     }
 }

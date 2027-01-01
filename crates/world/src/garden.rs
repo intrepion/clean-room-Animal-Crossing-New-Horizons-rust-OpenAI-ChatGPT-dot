@@ -51,6 +51,22 @@ impl World {
             Plot::Bloom => 4,
         }
     }
+    pub(super) fn harvest_bloom(&mut self) -> Option<crate::Pickup> {
+        let x = (self.x + self.facing.0 * 750).div_euclid(TILE);
+        let z = (self.z + self.facing.1 * 750).div_euclid(TILE);
+        let i = plot_index(x, z)?;
+        if self.garden[i] != Plot::Bloom {
+            return None;
+        }
+        if self.flowers_gathered == u32::MAX
+            || !self.pockets.insert(crate::pockets::Item::DawnBell, 1)
+        {
+            return Some(crate::Pickup::Full);
+        }
+        self.garden[i] = Plot::Empty;
+        self.flowers_gathered += 1;
+        Some(crate::Pickup::CollectedFlower)
+    }
     pub(super) fn advance_garden(&mut self) {
         for plot in &mut self.garden {
             if *plot == Plot::Watered {
@@ -98,5 +114,30 @@ mod tests {
         w.facing = (0, -1);
         w.enter_cottage();
         assert_eq!(w.tend_garden(), 5);
+    }
+
+    #[test]
+    fn harvesting_is_atomic_and_requires_bloom() {
+        let mut w = World::new(42);
+        w.refresh_day(crate::calendar::CivilTime::new(2027, 1, 1, 5, 0).unwrap());
+        w.x = 15500;
+        w.z = 16250;
+        w.facing = (0, 1);
+        assert_eq!(w.harvest_bloom(), None);
+        w.tend_garden();
+        w.tend_garden();
+        w.refresh_day(crate::calendar::CivilTime::new(2027, 1, 2, 5, 0).unwrap());
+        assert!(w.pockets.insert_shells(200));
+        assert_eq!(w.pickup(), crate::Pickup::Full);
+        assert_eq!(w.garden_at(15, 17), 4);
+        w.pockets = crate::pockets::Pockets::default();
+        w.flowers_gathered = u32::MAX;
+        assert_eq!(w.pickup(), crate::Pickup::Full);
+        w.flowers_gathered = 0;
+        assert_eq!(w.pickup(), crate::Pickup::CollectedFlower);
+        assert_eq!(w.garden_at(15, 17), 1);
+        assert_eq!(w.pockets.flowers(), 1);
+        assert_eq!(w.harvest_bloom(), None);
+        assert_eq!(World::load(&w.save()), Ok(w.clone()));
     }
 }

@@ -89,3 +89,12 @@ export async function atGarden(){
  w.reset(42);walkTo(w,15,16);w.step(0,100,0);if(w.interact()!==7)throw Error('garden unreachable');
  return encodeSnapshot(w);
 }
+
+export async function atBloom(counter=false){
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ if(!restoreSnapshot(w,await atGarden()))throw Error('garden fixture');
+ w.clock_set(2027,1,1,5,0);w.refresh_day();w.tend_garden();w.tend_garden();
+ w.clock_set(2027,1,2,5,0);w.refresh_day();if(w.garden_at(15,17)!==4)throw Error('bloom fixture');
+ if(counter){if(w.pickup()!==4)throw Error('flower harvest');walkTo(w,13,14);w.step(0,-100,0);if(w.interact()!==4)throw Error('counter fixture');}
+ return encodeSnapshot(w);
+}

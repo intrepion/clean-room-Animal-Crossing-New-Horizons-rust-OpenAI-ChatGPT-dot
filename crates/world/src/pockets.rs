@@ -9,6 +9,7 @@ pub enum Item {
     Rod = 3,
     Fish = 4,
     Moonstripe = 5,
+    DawnBell = 6,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Pockets {
@@ -17,6 +18,7 @@ pub struct Pockets {
     rod: bool,
     fish: u16,
     moonstripe: u16,
+    flowers: u16,
 }
 impl Pockets {
     /// The loader validates all collected tiles. The 180-cell sand annulus
@@ -27,6 +29,7 @@ impl Pockets {
         rod: bool,
         fish: u16,
         moonstripe: u16,
+        flowers: u16,
     ) -> Option<Self> {
         let p = Self {
             shells,
@@ -34,6 +37,7 @@ impl Pockets {
             rod,
             fish,
             moonstripe,
+            flowers,
         };
         (p.used() <= SLOTS).then_some(p)
     }
@@ -44,7 +48,7 @@ impl Pockets {
         self.twigs
     }
     pub fn total(&self) -> u16 {
-        self.shells + self.twigs + u16::from(self.rod) + self.fish + self.moonstripe
+        self.shells + self.twigs + u16::from(self.rod) + self.fish + self.moonstripe + self.flowers
     }
     pub fn fish(&self) -> u16 {
         self.fish
@@ -52,12 +56,16 @@ impl Pockets {
     pub fn moonstripe(&self) -> u16 {
         self.moonstripe
     }
+    pub fn flowers(&self) -> u16 {
+        self.flowers
+    }
     fn used(&self) -> usize {
         usize::from(self.shells.div_ceil(STACK_LIMIT))
             + usize::from(self.twigs.div_ceil(STACK_LIMIT))
             + usize::from(self.rod)
             + usize::from(self.fish)
             + usize::from(self.moonstripe)
+            + usize::from(self.flowers.div_ceil(STACK_LIMIT))
     }
     pub fn has_rod(&self) -> bool {
         self.rod
@@ -101,7 +109,20 @@ impl Pockets {
             {
                 Some((Item::Moonstripe, 1))
             } else {
-                None
+                let index = after_twigs
+                    - usize::from(self.rod)
+                    - usize::from(self.fish)
+                    - usize::from(self.moonstripe);
+                if index < usize::from(self.flowers.div_ceil(STACK_LIMIT)) {
+                    Some((
+                        Item::DawnBell,
+                        self.flowers
+                            .saturating_sub(index as u16 * STACK_LIMIT)
+                            .min(STACK_LIMIT),
+                    ))
+                } else {
+                    None
+                }
             }
         }
     }
@@ -118,43 +139,30 @@ impl Pockets {
     pub(super) fn remove_moonstripe(&mut self) {
         self.moonstripe -= 1;
     }
+    pub(super) fn remove_flower(&mut self) {
+        self.flowers -= 1;
+    }
     pub fn insert_shells(&mut self, count: u16) -> bool {
         self.insert(Item::Shell, count)
     }
     pub fn insert(&mut self, item: Item, count: u16) -> bool {
-        let (base, other) = match item {
-            Item::Shell => (self.shells, self.twigs),
-            Item::Twig => (self.twigs, self.shells),
+        let mut proposed = *self;
+        let field = match item {
+            Item::Shell => &mut proposed.shells,
+            Item::Twig => &mut proposed.twigs,
+            Item::Fish => &mut proposed.fish,
+            Item::Moonstripe => &mut proposed.moonstripe,
+            Item::DawnBell => &mut proposed.flowers,
             Item::Rod => return false,
-            Item::Fish | Item::Moonstripe => {
-                if usize::from(count) + self.used() > SLOTS {
-                    return false;
-                }
-                if item == Item::Fish {
-                    self.fish += count;
-                } else {
-                    self.moonstripe += count;
-                }
-                return true;
-            }
         };
-        let Some(next) = base.checked_add(count) else {
+        let Some(next) = field.checked_add(count) else {
             return false;
         };
-        if usize::from(next.div_ceil(STACK_LIMIT))
-            + usize::from(other.div_ceil(STACK_LIMIT))
-            + usize::from(self.rod)
-            + usize::from(self.fish)
-            + usize::from(self.moonstripe)
-            > SLOTS
-        {
+        *field = next;
+        if proposed.used() > SLOTS {
             return false;
         }
-        if item == Item::Shell {
-            self.shells = next;
-        } else {
-            self.twigs = next;
-        }
+        *self = proposed;
         true
     }
 }
@@ -216,5 +224,22 @@ mod tests {
         assert!(!p.insert(Item::Fish, 1));
         assert!(!p.insert(Item::Twig, 1));
         assert_eq!(p.total(), 182);
+    }
+
+    #[test]
+    fn flowers_stack_after_fish_and_capacity_is_atomic() {
+        let mut p = Pockets::default();
+        assert!(p.insert(Item::Fish, 1));
+        assert!(p.insert(Item::Moonstripe, 1));
+        assert!(p.insert(Item::DawnBell, 11));
+        assert_eq!(p.slot(2), Some((Item::DawnBell, 10)));
+        assert_eq!(p.slot(3), Some((Item::DawnBell, 1)));
+        assert_eq!(p.flowers(), 11);
+        assert_eq!(p.total(), 13);
+        assert!(p.insert(Item::Shell, 160));
+        assert!(!p.insert(Item::DawnBell, 10));
+        assert_eq!(p.flowers(), 11);
+        p.remove_flower();
+        assert_eq!(p.flowers(), 10);
     }
 }

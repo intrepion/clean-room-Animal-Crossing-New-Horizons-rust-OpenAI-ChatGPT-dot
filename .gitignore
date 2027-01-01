@@ -8,3 +8,5 @@
 .DS_Store
 *.local
 .env
+
+/web/src/generated-wasm.mjs

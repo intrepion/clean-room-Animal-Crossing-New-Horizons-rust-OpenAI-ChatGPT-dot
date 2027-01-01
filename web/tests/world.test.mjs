@@ -17,7 +17,7 @@ test('keyboard, touch, controller and release',()=>{
  assert.deepEqual(inputVector(new Set(),[0,0]),[0,0,false]);
 });
 test('compiled shared Rust engine deterministic reset and movement',async()=>{
- const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../public/generated/world.wasm',import.meta.url)));
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
  const replay=()=>{w.reset(42);for(let i=0;i<500;i++)w.step(i<250?100:-100,i%2?100:0,0);return [w.x(),w.z(),w.shells()];};
  assert.deepEqual(replay(),replay());
  w.reset(42);assert.equal(w.x(),16500);w.step(100,0,0);assert.equal(w.x(),16560);
@@ -25,7 +25,7 @@ test('compiled shared Rust engine deterministic reset and movement',async()=>{
 });
 test('local save is exact and damaged snapshots cannot replace state',async()=>{
  const {encodeSnapshot,restoreSnapshot}=await import('../src/save.js');
- const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../public/generated/world.wasm',import.meta.url)));
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
  w.reset(42);w.step(100,0,1);const saved=encodeSnapshot(w),old=w.x();
  w.reset(7);
  assert.equal(restoreSnapshot(w,saved),true);assert.equal(w.x(),old);

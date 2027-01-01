@@ -17,3 +17,10 @@ WASM size: 20130 bytes
 - Browser autosaves after movement and collection, offers manual Save island, and resumes on reload. Corrupt stored data is preserved until explicit replacement.
 - 12 Rust, 4 Node, and 3 browser tests each root/Pages passed. Both Rust components meet 100% line and instrumented branch coverage.
 - Next: offline reload/cache and camera calibration.
+
+## v0.3.0 — offline installable web shell (3/1024)
+
+- Content-addressed WASM, deterministic release asset digest, original SVG icon, PWA manifest, version-scoped service worker, and pre-cache of exact static app assets.
+- Real Chromium offline reload resumes the same locally saved island; no external dependency calls. Both root and Pages-relative URLs verified.
+- 12 Rust, 4 Node, and 4 browser tests per root/Pages passed; both Rust components maintain 100% line and branch coverage.
+- Next: camera pitch/zoom and controls calibration, richer inventory, and input lifecycle.

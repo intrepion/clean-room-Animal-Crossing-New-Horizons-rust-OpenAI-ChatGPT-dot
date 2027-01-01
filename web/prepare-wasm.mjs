@@ -1,3 +1,10 @@
-import { mkdir, copyFile } from 'node:fs/promises';
-await mkdir(new URL('./public/generated/', import.meta.url), {recursive:true});
-await copyFile(new URL('../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url),new URL('./public/generated/world.wasm',import.meta.url));
+import { mkdir, readFile, writeFile, readdir, unlink } from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+const data=await readFile(new URL('../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url));
+const hash=createHash('sha256').update(data).digest('hex');
+const dir=new URL('./public/generated/',import.meta.url);
+await mkdir(dir,{recursive:true});
+for(const name of await readdir(dir))if(/^world(?:-[0-9a-f]{64})?\.wasm$/.test(name))await unlink(new URL(name,dir));
+const name='world-'+hash+'.wasm';
+await writeFile(new URL(name,dir),data);
+await writeFile(new URL('./src/generated-wasm.mjs',import.meta.url),`export default ${JSON.stringify('generated/'+name)};\n`);

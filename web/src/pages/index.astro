@@ -1,5 +1,6 @@
 ---
 const base=import.meta.env.BASE_URL;
+import wasmPath from "../generated-wasm.mjs";
 ---
 <!doctype html>
 <html lang="en">
@@ -8,9 +9,10 @@ const base=import.meta.env.BASE_URL;
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#f5e9c9" />
   <title>Driftwillow · Island Life</title>
+  <link rel="manifest" href={base+"manifest.webmanifest"} />
 </head>
 <body>
-  <main class="game" data-base={base}>
+  <main class="game" data-base={base} data-wasm={wasmPath}>
     <canvas id="world" aria-label="Your island, seen from behind your explorer"></canvas>
     <header><div class="wordmark">✿ Driftwillow <small>ISLAND LIFE</small></div><div class="badge">DAY 1 <span>·</span> 🌤 A gentle arrival</div></header>
     <section class="panel" aria-label="Island notes">
@@ -27,7 +29,7 @@ const base=import.meta.env.BASE_URL;
       <div class="hint">WASD / arrows · Shift to run · E to interact <span>· Controller supported</span></div>
       <button id="action" class="action">✦ Interact <kbd>E / A</kbd></button>
     </div>
-    <footer>Original prototype · v0.2.0 <span id="ready" role="status">Loading island…</span></footer>
+    <footer>Original prototype · v0.3.0 <span id="ready" role="status">Loading island…</span></footer>
   </main>
 </body>
 </html>

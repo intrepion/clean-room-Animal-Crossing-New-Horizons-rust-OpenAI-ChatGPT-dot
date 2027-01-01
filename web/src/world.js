@@ -14,7 +14,7 @@ export function inputVector(keys, touch, gamepad) {
 }
 export async function start(root) {
   const canvas=root.querySelector('canvas'),ctx=canvas.getContext('2d',{alpha:false});
-  const response=await fetch(root.dataset.base+'generated/world.wasm');
+  const response=await fetch(root.dataset.base+root.dataset.wasm);
   if(!response.ok) throw Error('WASM request failed');
   const {instance}=await WebAssembly.instantiate(await response.arrayBuffer());
   const world=instance.exports;
@@ -129,4 +129,7 @@ export async function start(root) {
     cx+=(world.x()/1000-cx)*.13;cz+=(world.z()/1000-cz)*.13;draw(!!(dx||dz));requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
+  if('serviceWorker' in navigator){
+    navigator.serviceWorker.register(root.dataset.base+'sw.js').catch(()=>{});
+  }
 }

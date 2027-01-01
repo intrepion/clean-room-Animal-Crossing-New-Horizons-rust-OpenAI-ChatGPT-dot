@@ -43,3 +43,16 @@ test('local save survives reload, and a corrupt save is preserved',async({page})
  await page.getByRole('button',{name:'Replace damaged save'}).click();
  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toMatch(/^[0-9a-f]{316}$/);
 });
+test('service worker caches the exact app and reloads offline with saved state',async({page,context})=>{
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.getByRole('button',{name:'Save island'}).click();
+ await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);
+ const cacheNames=await page.evaluate(()=>caches.keys());expect(cacheNames.filter(x=>x.startsWith('driftwillow:'))).toHaveLength(1);
+ await context.setOffline(true);await page.reload();
+ await expect(page.locator('#ready')).toHaveText('Island ready');
+ await expect(page.locator('#message')).toHaveText('Welcome back to your island.');
+ await page.keyboard.down('d');await page.waitForTimeout(250);await page.keyboard.up('d');
+ await page.getByRole('button',{name:'Save island'}).click();
+ await expect(page.locator('#message')).toHaveText('Island saved on this device.');
+ await context.setOffline(false);
+});

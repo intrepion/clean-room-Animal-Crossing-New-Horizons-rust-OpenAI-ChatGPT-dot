@@ -17,6 +17,7 @@ pub enum Item {
     Net = 11,
     Cedarwing = 12,
     Ambermoth = 13,
+    PottedSapling = 14,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Pockets {
@@ -33,6 +34,7 @@ pub struct Pockets {
     fossils: u16,
     insects: u16,
     moths: u16,
+    potted_stage: u8,
 }
 impl Pockets {
     /// The loader validates all collected tiles. The 180-cell sand annulus
@@ -44,7 +46,7 @@ impl Pockets {
         fish: u16,
         moonstripe: u16,
         flowers: u16,
-        fruit_fossils_insects: (u16, u16, u16, u16),
+        fruit_fossils_insects: (u16, u16, u16, u16, u8),
     ) -> Option<Self> {
         let p = Self {
             shells,
@@ -60,6 +62,7 @@ impl Pockets {
             fossils: fruit_fossils_insects.1,
             insects: fruit_fossils_insects.2,
             moths: fruit_fossils_insects.3,
+            potted_stage: fruit_fossils_insects.4,
         };
         (p.used() <= SLOTS).then_some(p)
     }
@@ -83,6 +86,7 @@ impl Pockets {
             + self.fossils
             + self.insects
             + self.moths
+            + u16::from(self.potted_stage != 0)
     }
     pub fn fish(&self) -> u16 {
         self.fish
@@ -116,6 +120,7 @@ impl Pockets {
             + usize::from(self.fossils)
             + usize::from(self.insects)
             + usize::from(self.moths)
+            + usize::from(self.potted_stage != 0)
     }
     pub fn has_rod(&self) -> bool {
         self.rod
@@ -125,6 +130,19 @@ impl Pockets {
     }
     pub fn has_net(&self) -> bool {
         self.net
+    }
+    pub fn potted_stage(&self) -> u8 {
+        self.potted_stage
+    }
+    pub(super) fn store_sapling(&mut self, stage: u8) -> bool {
+        if self.potted_stage != 0 || self.used() >= SLOTS {
+            return false;
+        }
+        self.potted_stage = stage;
+        true
+    }
+    pub(super) fn take_sapling(&mut self) -> u8 {
+        std::mem::take(&mut self.potted_stage)
     }
     pub fn moths(&self) -> u16 {
         self.moths
@@ -262,6 +280,15 @@ impl Pockets {
                         < usize::from(self.moths)
                     {
                         Some((Item::Ambermoth, 1))
+                    } else if self.potted_stage != 0
+                        && index
+                            - usize::from(self.fruit.div_ceil(STACK_LIMIT))
+                            - usize::from(self.fossils)
+                            - usize::from(self.insects)
+                            - usize::from(self.moths)
+                            == 0
+                    {
+                        Some((Item::PottedSapling, 1))
                     } else {
                         None
                     }
@@ -307,7 +334,9 @@ impl Pockets {
             Item::Fossil => &mut proposed.fossils,
             Item::Cedarwing => &mut proposed.insects,
             Item::Ambermoth => &mut proposed.moths,
-            Item::Rod | Item::WateringCan | Item::Shovel | Item::Net => return false,
+            Item::Rod | Item::WateringCan | Item::Shovel | Item::Net | Item::PottedSapling => {
+                return false;
+            }
         };
         let Some(next) = field.checked_add(count) else {
             return false;
@@ -440,6 +469,20 @@ mod tests {
         assert_eq!(p.slot(2), Some((Item::Fish, 1)));
     }
 
+    #[test]
+    fn potted_sapling_occupies_exactly_one_slot() {
+        let mut p = Pockets::default();
+        assert!(!p.insert(Item::PottedSapling, 1));
+        assert!(p.store_sapling(2));
+        assert!(!p.store_sapling(1));
+        assert_eq!(p.potted_stage(), 2);
+        assert_eq!(p.slot(0), Some((Item::PottedSapling, 1)));
+        assert_eq!(p.slot(1), None);
+        assert_eq!(p.total(), 1);
+        assert_eq!(p.take_sapling(), 2);
+        p.insert_shells(200);
+        assert!(!p.store_sapling(3));
+    }
     #[test]
     fn ambermoths_take_separate_slots_after_cedarwings() {
         let mut p = Pockets::default();

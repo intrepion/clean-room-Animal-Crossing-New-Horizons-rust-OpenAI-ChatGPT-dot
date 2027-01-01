@@ -1,7 +1,8 @@
 //! Fixed-size, versioned local snapshots, independent of platform storage.
 use super::{Feature, SIZE, TILE, World};
 
-const HEADER: [u8; 4] = *b"DW29";
+const HEADER: [u8; 4] = *b"DW30";
+const V29: [u8; 4] = *b"DW29";
 const V28: [u8; 4] = *b"DW28";
 const V27: [u8; 4] = *b"DW27";
 const V26: [u8; 4] = *b"DW26";
@@ -58,7 +59,8 @@ pub const V25_LEN: usize = V24_LEN + BIT_BYTES;
 pub const V26_LEN: usize = V25_LEN + 8;
 pub const V27_LEN: usize = V26_LEN + 5;
 pub const V28_LEN: usize = V27_LEN + 1;
-pub const SAVE_LEN: usize = V28_LEN + 4 + super::orchard::MAX_ORCHARD_TREES * 2;
+pub const V29_LEN: usize = V28_LEN + 4 + super::orchard::MAX_ORCHARD_TREES * 2;
+pub const SAVE_LEN: usize = V29_LEN + 1;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {
     Length,
@@ -188,6 +190,7 @@ impl World {
                 entry += 1;
             }
         }
+        out[V29_LEN - 4] = self.potted_stage();
         let hash = checksum(&out[..SAVE_LEN - 4]);
         out[SAVE_LEN - 4..].copy_from_slice(&hash.to_le_bytes());
         out
@@ -195,6 +198,7 @@ impl World {
     pub fn load(bytes: &[u8]) -> Result<Self, SaveError> {
         let len = bytes.len();
         if len != SAVE_LEN
+            && len != V29_LEN
             && len != V28_LEN
             && len != V27_LEN
             && len != V26_LEN
@@ -242,6 +246,7 @@ impl World {
             || (len == V15_LEN && bytes[..4] != V15)
             || (len == V16_LEN && bytes[..4] != V16)
             || (len == V17_LEN && bytes[..4] != V17)
+            || (len == V29_LEN && bytes[..4] != V29)
             || (len == V28_LEN && bytes[..4] != V28)
             || (len == V27_LEN && bytes[..4] != V27)
             || (len == V26_LEN && bytes[..4] != V26)
@@ -390,7 +395,16 @@ impl World {
                 w.harvested[i] = true;
             }
         }
-        if len == SAVE_LEN {
+        let potted = if len == SAVE_LEN {
+            let stage = bytes[V29_LEN - 4];
+            if stage > 3 {
+                return Err(SaveError::Orchard);
+            }
+            stage
+        } else {
+            0
+        };
+        if len >= V29_LEN {
             w.fruit_planted = at(V28_LEN - 4);
             let mut count = 0u32;
             let mut last = None;
@@ -414,7 +428,7 @@ impl World {
                 count += 1;
                 last = Some(i);
             }
-            if count != w.fruit_planted || !w.passable(w.x, w.z) {
+            if count + u32::from(potted != 0) != w.fruit_planted || !w.passable(w.x, w.z) {
                 return Err(SaveError::Orchard);
             }
         }
@@ -474,6 +488,9 @@ impl World {
         } else {
             false
         };
+        if w.fruit_planted > 0 && !shovel {
+            return Err(SaveError::Orchard);
+        }
         if shovel {
             twigs = twigs
                 .checked_sub(super::crafting::SHOVEL_COST)
@@ -675,7 +692,7 @@ impl World {
             fish,
             moonstripe,
             flowers,
-            (fruit, fossils, insects, moths),
+            (fruit, fossils, insects, moths, potted),
         )
         .ok_or(SaveError::Fish)?;
         if len >= V12_LEN {
@@ -1762,5 +1779,26 @@ mod tests {
         bad[V28_LEN - 4] = 1;
         entry(&mut bad, 0, 16, 16, 1);
         assert_eq!(World::load(&bad), Err(SaveError::Orchard));
+    }
+    #[test]
+    fn potted_sapling_snapshot_migrates_and_requires_legitimate_tool() {
+        let w = World::new(42);
+        let mut old = w.save()[..V29_LEN].to_vec();
+        old[..4].copy_from_slice(&V29);
+        resign(&mut old);
+        assert_eq!(World::load(&old), Ok(w.clone()));
+        old[0] = 0;
+        resign(&mut old);
+        assert_eq!(World::load(&old), Err(SaveError::Version));
+        let mut bad = w.save();
+        bad[V29_LEN - 4] = 4;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Orchard));
+        let mut w = World::new(42);
+        w.refresh_day(crate::calendar::CivilTime::new(2027, 1, 1, 5, 0).unwrap());
+        w.fruit_gathered = 1;
+        w.fruit_planted = 1;
+        w.pockets.store_sapling(1);
+        assert_eq!(World::load(&w.save()), Err(SaveError::Orchard));
     }
 }

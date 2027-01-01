@@ -374,3 +374,8 @@ WASM size: 20130 bytes
 
 - Plant a retained sunpear into the facing grass hole through pockets. The seedling occupies an actual collision tile, respects original tree and reserved-feature spacing, and progresses through three growth stages over three forward island days. A mature tree produces renewable fruit using the existing drop and regrowth rules. Up to 32 player-planted trees fit the compact orchard.
 - DW29 stores sorted two-byte tile/stage entries and a planting ledger; rejects forged stages, gaps, duplicates, spacing violations, overlap with the explorer, and impossible inventory. Genuine DW28 fish donations migrate. 136 Rust, 33 Node, and 81 browser checks per path passed; world 5,430/5,430 lines, 1,166/1,166 branches; WASM 1,222/1,222 and 68/68.
+
+## v0.67.0 — relocate young fruit trees
+
+- A facing shovel can lift a young tree into one potted-sapling pocket slot, preserving its exact growth stage; the old site becomes a hole. Replant in a valid facing hole without consuming another sunpear. The portable tree pauses growth and survives reload; full pockets, occupied pot slot, and invalid spacing leave state unchanged. Mature trees are not movable in this slice.
+- DW30 adds one bounded portable stage byte and checks total planted fruit against live plus carried trees, requiring a legitimate shovel. Genuine DW29 saplings migrate. 139 Rust, 34 Node, and 82 browser checks per path passed; world 5,600/5,600 lines and 1,210/1,210 branches; WASM 1,234/1,234 and 70/70.

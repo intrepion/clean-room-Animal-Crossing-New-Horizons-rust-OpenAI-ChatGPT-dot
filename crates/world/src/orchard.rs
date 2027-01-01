@@ -9,6 +9,48 @@ impl World {
         }
         self.orchard[(z * SIZE + x) as usize]
     }
+    pub fn potted_stage(&self) -> u8 {
+        self.pockets.potted_stage()
+    }
+    pub(super) fn sapling_target(&self) -> Option<usize> {
+        if self.interact() != super::Action::Sapling {
+            return None;
+        }
+        let x = (self.x + self.facing.0 * 750).div_euclid(super::TILE);
+        let z = (self.z + self.facing.1 * 750).div_euclid(super::TILE);
+        Some((z * SIZE + x) as usize)
+    }
+    pub(super) fn lift_sapling(&mut self) -> u32 {
+        let Some(i) = self.sapling_target() else {
+            return 3;
+        };
+        if !self.pockets.store_sapling(self.orchard[i]) {
+            return 7;
+        }
+        self.orchard[i] = 0;
+        self.holes[i] = true;
+        6
+    }
+    pub fn replant_sapling(&mut self) -> u32 {
+        if self.room().is_some() || self.daily_key == 0 {
+            return 2;
+        }
+        let Some(i) = self.dig_index() else {
+            return 2;
+        };
+        if !self.holes[i] {
+            return 2;
+        }
+        if self.potted_stage() == 0 {
+            return 3;
+        }
+        if !self.plantable_tile(i as i32 % SIZE, i as i32 / SIZE) {
+            return 5;
+        }
+        self.orchard[i] = self.pockets.take_sapling();
+        self.holes[i] = false;
+        1
+    }
     pub fn fruit_planted(&self) -> u32 {
         self.fruit_planted
     }
@@ -103,6 +145,61 @@ mod tests {
         assert_eq!(w.dig_action(), 1);
         w.toggle_shovel();
         w
+    }
+    #[test]
+    fn shovel_moves_a_sapling_without_consuming_another_fruit() {
+        let mut blank = World::new(42);
+        assert_eq!(blank.replant_sapling(), 2);
+        assert_eq!(blank.lift_sapling(), 3);
+        let mut w = prepared();
+        assert_eq!(w.replant_sapling(), 3);
+        w.x = 13500;
+        w.z = 14250;
+        assert_eq!(w.replant_sapling(), 2);
+        assert!(w.enter_cottage());
+        assert_eq!(w.replant_sapling(), 2);
+        w.room = None;
+        w.x = 16500;
+        w.z = 16500;
+        w.pockets.insert(Item::Sunpear, 1);
+        w.fruit_gathered = 1;
+        w.plant_fruit();
+        w.refresh_day(day(2));
+        assert_eq!(w.orchard_stage(16, 15), 2);
+        w.toggle_shovel();
+        assert_eq!(w.context_hint(), 35);
+        w.pockets.insert_shells(190);
+        let before = w.clone();
+        assert_eq!(w.dig_action(), 7);
+        assert_eq!(w, before);
+        for _ in 0..190 {
+            w.pockets.remove_shell();
+        }
+        assert_eq!(w.dig_action(), 6);
+        assert_eq!(w.potted_stage(), 2);
+        assert!(w.hole_at(16, 15));
+        assert_eq!(w.fruit_planted(), 1);
+        let restored = World::load(&w.save()).unwrap();
+        assert_eq!(restored.potted_stage(), 2);
+        assert_eq!(restored.fruit_planted(), 1);
+        w.refresh_day(day(3));
+        assert_eq!(w.potted_stage(), 2);
+        assert_eq!(w.replant_sapling(), 2);
+        w.x = 16500;
+        w.z = 15250;
+        w.facing = (0, -1);
+        assert_eq!(w.dig_action(), 1);
+        assert_eq!(w.replant_sapling(), 5);
+        w.x = 16500;
+        w.z = 16500;
+        w.facing = (1, 0);
+        assert_eq!(w.dig_action(), 1);
+        assert_eq!(w.replant_sapling(), 1);
+        assert_eq!(w.orchard_stage(17, 16), 2);
+        assert_eq!(w.potted_stage(), 0);
+        assert_eq!(w.fruit_planted(), 1);
+        w.refresh_day(day(5));
+        assert_eq!(w.orchard_stage(17, 16), 4);
     }
     #[test]
     fn plant_grow_harvest_and_restore() {

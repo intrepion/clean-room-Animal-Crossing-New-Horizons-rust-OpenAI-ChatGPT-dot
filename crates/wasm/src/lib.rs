@@ -119,6 +119,14 @@ pub extern "C" fn sell_flower() -> u32 {
     WORLD.with(|w| w.borrow_mut().sell_flower() as u32)
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn potted_stage() -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().potted_stage()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn replant_sapling() -> u32 {
+    WORLD.with(|w| w.borrow_mut().replant_sapling())
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn orchard_stage(x: i32, z: i32) -> u32 {
     WORLD.with(|w| u32::from(w.borrow().orchard_stage(x, z)))
 }
@@ -562,7 +570,7 @@ pub extern "C" fn gift_alder_flower() -> u32 {
 use driftwillow_world::save::{
     OLD_LEN, SAVE_LEN, V3_LEN, V4_LEN, V5_LEN, V6_LEN, V7_LEN, V8_LEN, V9_LEN, V10_LEN, V11_LEN,
     V12_LEN, V13_LEN, V14_LEN, V15_LEN, V16_LEN, V17_LEN, V18_LEN, V19_LEN, V20_LEN, V21_LEN,
-    V22_LEN, V23_LEN, V24_LEN, V25_LEN, V26_LEN, V27_LEN, V28_LEN,
+    V22_LEN, V23_LEN, V24_LEN, V25_LEN, V26_LEN, V27_LEN, V28_LEN, V29_LEN,
 };
 thread_local! { static SNAPSHOT: RefCell<[u8; SAVE_LEN]> = const { RefCell::new([0; SAVE_LEN]) }; static SNAPSHOT_LEN: std::cell::Cell<usize> = const { std::cell::Cell::new(SAVE_LEN) }; }
 #[unsafe(no_mangle)]
@@ -587,6 +595,7 @@ pub extern "C" fn save_byte(index: u32) -> i32 {
 pub extern "C" fn restore_prepare(len: u32) -> u32 {
     let n = len as usize;
     if n != SAVE_LEN
+        && n != V29_LEN
         && n != V28_LEN
         && n != V27_LEN
         && n != V26_LEN
@@ -812,6 +821,7 @@ mod tests {
         assert_eq!(restore_prepare(V26_LEN as u32), 1);
         assert_eq!(restore_prepare(V27_LEN as u32), 1);
         assert_eq!(restore_prepare(V28_LEN as u32), 1);
+        assert_eq!(restore_prepare(V29_LEN as u32), 1);
         assert_eq!(moonstripe_count(), 0);
         assert_eq!(moonstripe_caught(), 0);
         assert_eq!(sell_moonstripe(), 3);
@@ -1138,6 +1148,8 @@ mod tests {
         assert_eq!(pickup(), 5);
         assert_eq!(fruit_count(), 1);
         assert_eq!(orchard_stage(0, 0), 0);
+        assert_eq!(potted_stage(), 0);
+        assert_eq!(replant_sapling(), 2);
         assert_eq!(fruit_planted(), 0);
         assert_eq!(plant_preview(), 2);
         assert_eq!(plant_fruit(), 2);

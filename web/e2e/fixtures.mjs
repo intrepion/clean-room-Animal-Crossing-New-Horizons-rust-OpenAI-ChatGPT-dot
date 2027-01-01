@@ -337,3 +337,9 @@ export async function atRockSite(){
  for(const [x,z,dx,dz]of candidates){restoreSnapshot(w,start);try{walkTo(w,x,z,false);w.step(dx*100,dz*100,0);w.toggle_shovel();if(w.context_hint()!==46)continue;w.toggle_shovel();return encodeSnapshot(w);}catch{}}
  throw Error('no reachable rock');
 }
+
+export async function atStoneCounter(){
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ if(!restoreSnapshot(w,await atRockSite()))throw Error('stone counter');w.clock_set(2027,1,1,5,0);w.refresh_day();w.toggle_shovel();
+ for(let i=0;i<2;i++){if(w.dig_action()!==10||w.pickup()!==7)throw Error('stone harvest');}w.toggle_shovel();walkTo(w,13,14,false);w.step(0,-100,0);if(w.interact()!==4)throw Error('stone counter approach');return encodeSnapshot(w);
+}

@@ -13,6 +13,7 @@ impl World {
             10 => self.home_storage[6],
             12 => self.home_storage[7],
             13 => self.home_storage[8],
+            16 => self.home_storage[9],
             _ => 0,
         }
     }
@@ -43,6 +44,7 @@ impl World {
             10 => (6, Item::Fossil),
             12 => (7, Item::Cedarwing),
             13 => (8, Item::Ambermoth),
+            16 => (9, Item::Stone),
             _ => return 3,
         };
         if !(1..=u32::from(STORAGE_LIMIT)).contains(&count) {
@@ -211,6 +213,39 @@ mod tests {
             assert_eq!(w.stored_material(kind), 0);
         }
         assert_eq!(w.pockets.total(), 8);
+        assert_eq!(World::load(&w.save()), Ok(w));
+    }
+    #[test]
+    fn stone_storage_prevents_sale_and_preserves_provenance() {
+        let (mut w, _, _) = crate::rocks::tests::beside_rock();
+        assert_eq!(w.dig_action(), 10);
+        assert_eq!(w.pickup(), crate::Pickup::CollectedStone);
+        w.toggle_shovel();
+        w.sold_shells = 13;
+        w.shells_gathered = 13;
+        w.cottage_expanded = true;
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        assert!(w.enter_cottage());
+        let r = w.room.as_mut().unwrap();
+        r.x = 4500;
+        r.z = 1500;
+        r.facing = (0, -1);
+        assert_eq!(w.storage_transfer(16, 1, true), 1);
+        assert_eq!(w.stored_material(16), 1);
+        assert_eq!(w.pockets.stones(), 0);
+        assert_eq!(World::load(&w.save()), Ok(w.clone()));
+        assert_eq!(w.storage_transfer(16, 1, false), 1);
+        assert_eq!(w.pockets.stones(), 1);
+        assert_eq!(w.stored_material(16), 0);
+        let r = w.room.as_mut().unwrap();
+        r.x = 4000;
+        r.z = 6250;
+        assert!(w.leave_cottage());
+        assert_eq!(w.sale_quote(256), 25);
+        assert_eq!(w.sell_bundle(256), 1);
+        assert_eq!(w.balance(), 45);
         assert_eq!(World::load(&w.save()), Ok(w));
     }
 }

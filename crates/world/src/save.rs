@@ -1,7 +1,8 @@
 //! Fixed-size, versioned local snapshots, independent of platform storage.
 use super::{Feature, SIZE, TILE, World};
 
-const HEADER: [u8; 4] = *b"DW46";
+const HEADER: [u8; 4] = *b"DW47";
+const V46: [u8; 4] = *b"DW46";
 const V45: [u8; 4] = *b"DW45";
 const V44: [u8; 4] = *b"DW44";
 const V43: [u8; 4] = *b"DW43";
@@ -92,7 +93,8 @@ pub const V42_LEN: usize = V41_LEN + 8;
 pub const V43_LEN: usize = V42_LEN + 4;
 pub const V44_LEN: usize = V43_LEN + 12;
 pub const V45_LEN: usize = V44_LEN + 5;
-pub const SAVE_LEN: usize = V45_LEN + 4 + BIT_BYTES * 3;
+pub const V46_LEN: usize = V45_LEN + 4 + BIT_BYTES * 3;
+pub const SAVE_LEN: usize = V46_LEN + 6;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {
     Length,
@@ -253,7 +255,7 @@ impl World {
         out[V34_LEN - 4..V34_LEN - 2].copy_from_slice(&self.bench_location.to_le_bytes());
         out[V35_LEN - 4] = self.bench_orientation;
         out[V36_LEN - 4] = u8::from(self.cottage_expanded);
-        for (i, stored) in self.home_storage.iter().enumerate() {
+        for (i, stored) in self.home_storage.iter().take(9).enumerate() {
             let pos = V37_LEN - 4 + i * 2;
             out[pos..pos + 2].copy_from_slice(&stored.to_le_bytes());
         }
@@ -275,6 +277,8 @@ impl World {
                 }
             }
         }
+        out[V46_LEN - 4..V46_LEN].copy_from_slice(&self.stones_sold.to_le_bytes());
+        out[V46_LEN..V46_LEN + 2].copy_from_slice(&self.home_storage[9].to_le_bytes());
         let hash = checksum(&out[..SAVE_LEN - 4]);
         out[SAVE_LEN - 4..].copy_from_slice(&hash.to_le_bytes());
         out
@@ -282,6 +286,7 @@ impl World {
     pub fn load(bytes: &[u8]) -> Result<Self, SaveError> {
         let len = bytes.len();
         if len != SAVE_LEN
+            && len != V46_LEN
             && len != V45_LEN
             && len != V44_LEN
             && len != V43_LEN
@@ -374,6 +379,7 @@ impl World {
             || (len == V43_LEN && bytes[..4] != V43)
             || (len == V44_LEN && bytes[..4] != V44)
             || (len == V45_LEN && bytes[..4] != V45)
+            || (len == V46_LEN && bytes[..4] != V46)
             || (len == SAVE_LEN && bytes[..4] != HEADER)
         {
             return Err(SaveError::Version);
@@ -858,6 +864,10 @@ impl World {
                 .ok_or(SaveError::Insect)?,
         )
         .map_err(|_| SaveError::Insect)?;
+        if len == SAVE_LEN {
+            w.stones_sold = at(V46_LEN - 4);
+            w.home_storage[9] = u16::from_le_bytes([bytes[V46_LEN], bytes[V46_LEN + 1]]);
+        }
         if len >= V38_LEN {
             let count = if len >= V40_LEN {
                 9
@@ -903,7 +913,7 @@ impl World {
                 .checked_sub(w.home_storage[8])
                 .ok_or(SaveError::Storage)?;
         }
-        if len == SAVE_LEN {
+        if len >= V46_LEN {
             w.stones_gathered = at(V45_LEN - 4);
             let mut today = 0u32;
             for i in 0..w.rock_states.len() {
@@ -927,7 +937,12 @@ impl World {
                 return Err(SaveError::Rock);
             }
         }
-        let stones = u16::try_from(w.stones_gathered).map_err(|_| SaveError::Rock)?;
+        let stones = u16::try_from(
+            u64::from(w.stones_gathered)
+                .checked_sub(u64::from(w.stones_sold) + u64::from(w.home_storage[9]))
+                .ok_or(SaveError::Rock)?,
+        )
+        .map_err(|_| SaveError::Rock)?;
         w.pockets = super::pockets::Pockets::from_validated_harvest(
             shells,
             twigs,
@@ -945,7 +960,7 @@ impl World {
                 _ => return Err(SaveError::Room),
             };
         }
-        if !w.cottage_expanded && w.home_storage != [0; 9] {
+        if !w.cottage_expanded && w.home_storage != [0; 10] {
             return Err(SaveError::Storage);
         }
         if len >= V12_LEN {
@@ -2631,5 +2646,24 @@ mod tests {
         no_tool.refresh_day(crate::calendar::CivilTime::new(2027, 1, 1, 5, 0).unwrap());
         no_tool.rock_states[i] = 5;
         assert_eq!(World::load(&no_tool.save()), Err(SaveError::Rock));
+    }
+    #[test]
+    fn stone_sale_storage_migrate_and_cannot_exceed_harvest() {
+        let w = World::new(42);
+        let mut old = w.save()[..V46_LEN].to_vec();
+        old[..4].copy_from_slice(&V46);
+        resign(&mut old);
+        assert_eq!(World::load(&old), Ok(w.clone()));
+        old[0] = 0;
+        resign(&mut old);
+        assert_eq!(World::load(&old), Err(SaveError::Version));
+        let mut bad = w.save();
+        bad[V46_LEN - 4..V46_LEN].copy_from_slice(&1u32.to_le_bytes());
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Rock));
+        bad = w.save();
+        bad[V46_LEN..V46_LEN + 2].copy_from_slice(&1u16.to_le_bytes());
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Rock));
     }
 }

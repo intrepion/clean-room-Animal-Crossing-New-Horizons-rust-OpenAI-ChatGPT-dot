@@ -479,3 +479,8 @@ WASM size: 20130 bytes
 
 - Strike a facing rock using the twig shovel to loosen a stone, then pick up the actual loose object. Up to three strikes per rock per forward island day; a pending stone blocks another strike, and full pockets leave the drop intact. Both original renderers show the loose material; pockets stack stones in tens.
 - DW46 packs rock hit and drop state into three bitplanes and validates lifetime stones against the shovel and actual terrain. Genuine DW45 completed twig errands migrate unchanged. The bounded backup limit grows to 8,192 hex characters (new snapshots are 4,748 characters). All 178 Rust, 51 Node, and 106 browser checks per path passed; world coverage 7,976/7,976 lines and 1,784/1,784 branches; WASM 1,565/1,565 and 106/106.
+
+## v0.88.0 — earned stone economy and home storage
+
+- Collected stones now sell for 25 island coins, either separately or in a reviewed mixed sale. The expanded cottage can store stacks of stone within the shared 100-item budget. Stored or already sold stones cannot be sold twice.
+- DW47 records sold and stored stones; load checks the exact harvest balance and migrates a genuine DW46 stone snapshot. All 181 Rust, 52 Node, and 107 browser checks per path passed; world coverage 8,074/8,074 lines and 1,798/1,798 branches; WASM 1,572/1,572 and 108/108.

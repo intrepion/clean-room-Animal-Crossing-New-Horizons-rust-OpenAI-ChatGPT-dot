@@ -1,0 +1,51 @@
+// Original JNI adapter; Java arrays are copied only at the explicit boundary.
+#include <jni.h>
+#include <stdint.h>
+#include "driftwillow_mobile.h"
+
+JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_abiVersion(JNIEnv *env,jclass cls){
+    (void)env;(void)cls;return (jint)dw_mobile_abi_version();
+}
+JNIEXPORT jlong JNICALL Java_org_intrepion_driftwillow_NativeIsland_create(JNIEnv *env,jclass cls,jint seed){
+    (void)env;(void)cls;return (jlong)dw_mobile_create((uint32_t)seed);
+}
+JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_destroy(JNIEnv *env,jclass cls,jlong handle){
+    (void)env;(void)cls;return dw_mobile_destroy((uint64_t)handle)?JNI_TRUE:JNI_FALSE;
+}
+JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_step(JNIEnv *env,jclass cls,jlong handle,jint dx,jint dz,jboolean run){
+    (void)env;(void)cls;return dw_mobile_step((uint64_t)handle,dx,dz,run==JNI_TRUE)?JNI_TRUE:JNI_FALSE;
+}
+JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_tile(JNIEnv *env,jclass cls,jlong handle,jint x,jint z){
+    (void)env;(void)cls;uint32_t value=dw_mobile_tile((uint64_t)handle,x,z);return value==UINT32_MAX?-1:(jint)value;
+}
+JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_fillFrame(JNIEnv *env,jclass cls,jlong handle,jlongArray output){
+    (void)cls;
+    if(output==NULL||(*env)->GetArrayLength(env,output)<14)return JNI_FALSE;
+    DwMobileFrameV1 f=dw_mobile_frame((uint64_t)handle);
+    if(!f.valid)return JNI_FALSE;
+    // Fixed caller-owned array; no Java object or JNI array is allocated each frame.
+    jlong fields[14]={f.valid,f.indoor,f.x,f.z,f.facing_x,f.facing_z,f.width,f.depth,(jlong)f.tick,(jlong)f.coins,f.pockets,f.capacity,f.active_tool,f.resting};
+    (*env)->SetLongArrayRegion(env,output,0,14,fields);
+    return (*env)->ExceptionCheck(env)?JNI_FALSE:JNI_TRUE;
+}
+JNIEXPORT jbyteArray JNICALL Java_org_intrepion_driftwillow_NativeIsland_snapshot(JNIEnv *env,jclass cls,jlong handle){
+    (void)cls;
+    size_t length=dw_mobile_snapshot((uint64_t)handle,NULL,0);
+    if(length==0||length>8192)return NULL;
+    uint8_t bytes[8192];
+    if(dw_mobile_snapshot((uint64_t)handle,bytes,length)!=length)return NULL;
+    jbyteArray result=(*env)->NewByteArray(env,(jsize)length);
+    if(result==NULL)return NULL;
+    (*env)->SetByteArrayRegion(env,result,0,(jsize)length,(const jbyte *)bytes);
+    return (*env)->ExceptionCheck(env)?NULL:result;
+}
+JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_restore(JNIEnv *env,jclass cls,jlong handle,jbyteArray input){
+    (void)cls;
+    if(input==NULL)return JNI_FALSE;
+    jsize length=(*env)->GetArrayLength(env,input);
+    if(length<=0||length>8192)return JNI_FALSE;
+    uint8_t bytes[8192];
+    (*env)->GetByteArrayRegion(env,input,0,length,(jbyte *)bytes);
+    if((*env)->ExceptionCheck(env))return JNI_FALSE;
+    return dw_mobile_restore((uint64_t)handle,bytes,(size_t)length)?JNI_TRUE:JNI_FALSE;
+}

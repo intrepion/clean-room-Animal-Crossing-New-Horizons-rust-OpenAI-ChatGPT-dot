@@ -27,6 +27,16 @@ jobs:
       - name: Linux host native mobile C ABI
         if: runner.os == 'Linux'
         run: bash scripts/test-mobile-abi.sh
+      - name: Linux Kotlin/JNI host
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          curl -fL --retry 3 https://github.com/JetBrains/kotlin/releases/download/v2.5.0/kotlin-compiler-2.5.0.zip -o "$tmp/compiler.zip"
+          echo "eed3e0c994d7588d27f74e80c5623a97118006d78ed2c5bb756af97903815a27  $tmp/compiler.zip" | sha256sum -c -
+          unzip -q "$tmp/compiler.zip" -d "$tmp"
+          KOTLINC="$tmp/kotlinc/bin/kotlinc" bash scripts/test-mobile-kotlin.sh
       - name: macOS Intel Swift native bridge host
         if: runner.os == 'macOS'
         run: bash scripts/test-mobile-swift.sh

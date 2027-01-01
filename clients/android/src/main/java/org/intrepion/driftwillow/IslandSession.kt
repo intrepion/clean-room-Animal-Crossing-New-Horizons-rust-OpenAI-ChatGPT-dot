@@ -1,0 +1,66 @@
+package org.intrepion.driftwillow
+
+/** The native methods use the versioned, shared Rust session ABI. */
+internal object NativeIsland {
+    init { System.loadLibrary("driftwillow_jni") }
+    @JvmStatic external fun abiVersion(): Int
+    @JvmStatic external fun create(seed: Int): Long
+    @JvmStatic external fun destroy(handle: Long): Boolean
+    @JvmStatic external fun step(handle: Long, dx: Int, dz: Int, run: Boolean): Boolean
+    @JvmStatic external fun tile(handle: Long, x: Int, z: Int): Int
+    @JvmStatic external fun fillFrame(handle: Long, output: LongArray): Boolean
+    @JvmStatic external fun snapshot(handle: Long): ByteArray?
+    @JvmStatic external fun restore(handle: Long, snapshot: ByteArray): Boolean
+}
+
+/** Indices in the reusable frame array. Unsigned tick/coin values preserve their bits. */
+object IslandFrame {
+    const val SIZE = 14
+    const val VALID = 0
+    const val INDOOR = 1
+    const val X = 2
+    const val Z = 3
+    const val FACING_X = 4
+    const val FACING_Z = 5
+    const val WIDTH = 6
+    const val DEPTH = 7
+    const val TICK = 8
+    const val COINS = 9
+    const val POCKETS = 10
+    const val CAPACITY = 11
+    const val ACTIVE_TOOL = 12
+    const val RESTING = 13
+}
+
+/** Owns one independent Rust island; keep the owner on the UI's serial thread. */
+class IslandSession private constructor(private var handle: Long) : AutoCloseable {
+    companion object {
+        fun open(seed: Int): IslandSession? {
+            check(NativeIsland.abiVersion() == 1)
+            val handle = NativeIsland.create(seed)
+            return if (handle == 0L) null else IslandSession(handle)
+        }
+    }
+
+    val isClosed: Boolean get() = handle == 0L
+
+    fun step(dx: Int, dz: Int, running: Boolean = false): Boolean =
+        NativeIsland.step(handle, dx, dz, running)
+
+    /** Caller retains and reuses a frame array; invalid requests never change it. */
+    fun fillFrame(output: LongArray): Boolean = NativeIsland.fillFrame(handle, output)
+
+    fun tile(x: Int, z: Int): Int? = NativeIsland.tile(handle, x, z).takeIf { it >= 0 }
+
+    fun snapshot(): ByteArray? = NativeIsland.snapshot(handle)
+
+    fun restore(snapshot: ByteArray): Boolean = NativeIsland.restore(handle, snapshot)
+
+    override fun close() {
+        if (handle != 0L) {
+            val old = handle
+            handle = 0
+            NativeIsland.destroy(old)
+        }
+    }
+}

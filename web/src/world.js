@@ -151,8 +151,9 @@ export async function start(root) {
       ['fruit',world.fruit_gathered(),world.fruit_count(),'Sunpear','Shake a tree with ripe golden fruit and collect the drop.','A golden fruit that regrows three island days after shaking.'],
       ['fossil',world.fossils_gathered(),world.fossil_count(),'Spiral imprint fossil','Look for a dark ground mark and excavate with a shovel.','A curled imprint in coastal stone. Donate one to the island collection.'],
       ['insect',world.insects_caught(),world.insect_count(),'Cedarwing beetle','Walk slowly near a teal beetle on a coastal tree, then use a net.','A year-round tree beetle with a golden wing-case seam.'],
+      ['moth',world.moths_caught(),world.moth_count(),'Amber lantern moth','Look for amber wings on tree trunks from April through October.','A warm-season moth with golden wings and ringed markings.'],
     ];
-    root.querySelector('#field-total').textContent=finds.filter(f=>f[1]>0).length+' / 5 kinds discovered';
+    root.querySelector('#field-total').textContent=finds.filter(f=>f[1]>0).length+' / 6 kinds discovered';
     for(const [id,count,held,name,hint,description]of finds){
       const prefix='#field-'+id;
       root.querySelector(prefix+'-name').textContent=count?name:'Unknown island find';
@@ -174,14 +175,14 @@ export async function start(root) {
     let used=0;
     for(let i=0;i<world.pocket_slots();i++){
       const count=world.pocket_stack(i),kind=world.pocket_kind(i),slot=document.createElement('li');
-      const label=kind===12?'cedarwing':kind===11?'twig net':kind===10?'fossil':kind===9?'twig shovel':kind===8?'sunpear':kind===7?'watering can':kind===6?'dawnbell':kind===5?'moonstripe':kind===4?'silverfin':kind===3?'twig rod':kind===2?'twig':'shell';
+      const label=kind===13?'amber moth':kind===12?'cedarwing':kind===11?'twig net':kind===10?'fossil':kind===9?'twig shovel':kind===8?'sunpear':kind===7?'watering can':kind===6?'dawnbell':kind===5?'moonstripe':kind===4?'silverfin':kind===3?'twig rod':kind===2?'twig':'shell';
       slot.className='pocket-slot';
-      slot.textContent=count?(kind===12?'✣ ':kind===11?'○ ':kind===10?'◎ ':kind===9?'♠ ':kind===8?'◉ ':kind===7?'♧ ':kind===6?'✿ ':kind===5?'☾ ':kind===4?'≋ ':kind===3?'⌇ ':kind===2?'⌁ ':'◒ ')+count:'·';
+      slot.textContent=count?(kind===13?'✦ ':kind===12?'✣ ':kind===11?'○ ':kind===10?'◎ ':kind===9?'♠ ':kind===8?'◉ ':kind===7?'♧ ':kind===6?'✿ ':kind===5?'☾ ':kind===4?'≋ ':kind===3?'⌇ ':kind===2?'⌁ ':'◒ ')+count:'·';
       slot.setAttribute('aria-label',count?('Slot '+(i+1)+': '+count+(' '+label+(count===1?'':'s'))):'Slot '+(i+1)+': empty');
       if(count){slot.classList.add('occupied');used++;}
       pocketsGrid.append(slot);
     }
-    root.querySelector('#pocket-total').textContent=used+' / '+world.pocket_slots()+' slots · '+world.shells()+(world.shells()===1?' shell':' shells')+(world.twigs()?' · '+world.twigs()+(world.twigs()===1?' twig':' twigs'):'')+(world.has_rod()?' · Twig rod':'')+(world.has_can()?' · Watering can':'')+(world.has_shovel()?' · Twig shovel':'')+(world.has_net()?' · Twig net':'')+(world.fish_count()?' · '+world.fish_count()+' silverfin':'')+(world.moonstripe_count()?' · '+world.moonstripe_count()+' moonstripe':'')+(world.flower_count()?' · '+world.flower_count()+' dawnbell':'')+(world.fruit_count()?' · '+world.fruit_count()+' sunpear':'')+(world.fossil_count()?' · '+world.fossil_count()+' fossil':'')+(world.insect_count()?' · '+world.insect_count()+' cedarwing':'');
+    root.querySelector('#pocket-total').textContent=used+' / '+world.pocket_slots()+' slots · '+world.shells()+(world.shells()===1?' shell':' shells')+(world.twigs()?' · '+world.twigs()+(world.twigs()===1?' twig':' twigs'):'')+(world.has_rod()?' · Twig rod':'')+(world.has_can()?' · Watering can':'')+(world.has_shovel()?' · Twig shovel':'')+(world.has_net()?' · Twig net':'')+(world.fish_count()?' · '+world.fish_count()+' silverfin':'')+(world.moonstripe_count()?' · '+world.moonstripe_count()+' moonstripe':'')+(world.flower_count()?' · '+world.flower_count()+' dawnbell':'')+(world.fruit_count()?' · '+world.fruit_count()+' sunpear':'')+(world.fossil_count()?' · '+world.fossil_count()+' fossil':'')+(world.insect_count()?' · '+world.insect_count()+' cedarwing':'')+(world.moth_count()?' · '+world.moth_count()+' amber moth':'');
   }
   function togglePockets(){
     if(paused||journal.open||backup.open||conversation.open)return;
@@ -248,7 +249,7 @@ export async function start(root) {
   rodButton.addEventListener('click',toggleRod);refreshRod();if(world.inside()){syncScene();message.textContent='Welcome back to your cottage.';}
   function fish(){const result=world.fish_action();message.textContent=['Equip a rod first.','Stand on the beach and face open water.','Cast out. Watch for a bite.','Too early! Try another cast.','You caught a coastal silverfin!','Your pockets are full. The fish was released.','You caught a moonstripe!'][result];fishCount.textContent=String(world.fish_count()+world.moonstripe_count());if(result>=4)persist();lastFishing=world.fishing_status();viewportRevision++;}
 
-  function netFeedback(result){if(!matchMedia('(prefers-reduced-motion: reduce)').matches)netStrikeUntil=performance.now()+170;message.textContent=['Equip a net first.','Caught a cedarwing beetle!','No beetle in reach.','Pockets are full; the beetle is safe.'][result];if(result===1){persist();sceneRevision++;}viewportRevision++;}
+  function netFeedback(result){if(!matchMedia('(prefers-reduced-motion: reduce)').matches)netStrikeUntil=performance.now()+170;message.textContent=['Equip a net first.','Caught a cedarwing beetle!','No beetle in reach.','Pockets are full; the insect is safe.','Caught an amber lantern moth!'][result];if(result===1||result===4){persist();sceneRevision++;}viewportRevision++;}
   function beginNetAim(source){if(paused||anyModal()||netAimSource!==null)return;if(world.begin_net_aim()){netAimSource=source;refreshRod();message.textContent='Net raised. Move slowly, then release to swing.';viewportRevision++;}}
   function releaseNetAim(source){if(netAimSource!==source)return;netAimSource=null;const result=world.release_net_aim();refreshRod();if(result)netFeedback(result);}
   function cancelNetAim(){if(netAimSource!==null){netAimSource=null;netPointerId=null;world.cancel_net_aim();viewportRevision++;if(actionButton)actionButton.dataset.netAiming='false';}}
@@ -283,7 +284,7 @@ export async function start(root) {
   actionButton.addEventListener('click',e=>{if(!world.net_equipped()||e.detail===0)interact();});
   root.querySelector('#pickup').addEventListener('click',pickup);
   function sell(kind){if(paused||anyModal())return;
-    const result=kind==='shell'?world.sell_shell():kind==='moon'?world.sell_moonstripe():kind==='flower'?world.sell_flower():kind==='fruit'?world.sell_fruit():kind==='fossil'?world.sell_fossil():kind==='insect'?world.sell_insect():world.sell_fish(),price=kind==='shell'?40:kind==='moon'?180:kind==='flower'?60:kind==='fruit'?100:kind==='fossil'?250:kind==='insect'?140:120;
+    const result=kind==='shell'?world.sell_shell():kind==='moon'?world.sell_moonstripe():kind==='flower'?world.sell_flower():kind==='fruit'?world.sell_fruit():kind==='fossil'?world.sell_fossil():kind==='insect'?world.sell_insect():kind==='moth'?world.sell_moth():world.sell_fish(),price=kind==='shell'?40:kind==='moon'?180:kind==='flower'?60:kind==='fruit'?100:kind==='fossil'?250:kind==='insect'?140:kind==='moth'?210:120;
     message.textContent=['','Sold! '+price+' island coins added.','Face the cottage drop-off counter.','You have none of that item to sell.','The sales ledger is full.'][result];
     if(result===1){shells.textContent=String(world.shells());fishCount.textContent=String(world.fish_count()+world.moonstripe_count());balance.textContent=String(world.balance());persist();refreshRecipe();}
     else if(result===2)sellOptions.hidden=true;
@@ -294,6 +295,7 @@ export async function start(root) {
   root.querySelector('#sell-flower').addEventListener('click',()=>sell('flower'));
   root.querySelector('#donate-insect').addEventListener('click',()=>{if(paused||anyModal())return;const result=world.donate_insect();message.textContent=['','Donated! Your cedarwing is now in the island collection.','Face the cottage drop-off counter.','You have no cedarwing to donate.','This beetle is already in the collection.','The donation ledger is full.'][result];if(result===1)persist();});
   root.querySelector('#donate-fossil').addEventListener('click',()=>{if(paused||anyModal())return;const result=world.donate_fossil();message.textContent=['','Donated! Your fossil is now in the island collection.','Face the cottage drop-off counter.','You have no fossil to donate.','This fossil is already in the collection.','The donation ledger is full.'][result];if(result===1)persist();});
+  root.querySelector('#sell-moth').addEventListener('click',()=>sell('moth'));
   root.querySelector('#sell-insect').addEventListener('click',()=>sell('insect'));
   root.querySelector('#sell-fossil').addEventListener('click',()=>sell('fossil'));
   root.querySelector('#sell-fruit').addEventListener('click',()=>sell('fruit'));
@@ -322,7 +324,7 @@ export async function start(root) {
       ellipse(px+u*.23,py-u*1.66,u*.43,u*.5,foliage.right);
       ellipse(px-u*.12,py-u*1.85,u*.42,u*.36,foliage.top);
       ellipse(px+u*.24,py-u*1.43,u*.08,u*.08,foliage.accent);
-      if(world.insect_at(x,z)){ellipse(px+u*.10,py-u*.53,u*.095,u*.135,'#263d39');ellipse(px+u*.10,py-u*.52,u*.065,u*.092,'#4e897d');ellipse(px+u*.10,py-u*.62,u*.045,u*.048,'#203e36');ctx.strokeStyle='#d9b86c';ctx.lineWidth=Math.max(1,u*.022);ctx.beginPath();ctx.moveTo(px+u*.10,py-u*.59);ctx.lineTo(px+u*.10,py-u*.45);ctx.stroke();}
+      const insect=world.insect_kind(x,z);if(insect===2){poly([[px+u*.10,py-u*.48],[px-u*.13,py-u*.77],[px-u*.16,py-u*.47],[px+u*.10,py-u*.40]],'#cf9f54');poly([[px+u*.10,py-u*.48],[px+u*.33,py-u*.77],[px+u*.36,py-u*.47],[px+u*.10,py-u*.40]],'#cf9f54');ellipse(px+u*.10,py-u*.53,u*.035,u*.12,'#685344');}else if(insect===1){ellipse(px+u*.10,py-u*.53,u*.095,u*.135,'#263d39');ellipse(px+u*.10,py-u*.52,u*.065,u*.092,'#4e897d');ellipse(px+u*.10,py-u*.62,u*.045,u*.048,'#203e36');ctx.strokeStyle='#d9b86c';ctx.lineWidth=Math.max(1,u*.022);ctx.beginPath();ctx.moveTo(px+u*.10,py-u*.59);ctx.lineTo(px+u*.10,py-u*.45);ctx.stroke();}
       const fruit=world.fruit_status(x,z);if(fruit===1){for(const [ox,oy] of [[-.28,-1.7],[.31,-1.56],[.02,-1.33]]){ellipse(px+u*ox,py+u*oy,u*.095,u*.12,'#e9a648');ellipse(px+u*ox+u*.025,py+u*oy-u*.08,u*.032,u*.05,'#8ca55b');}}else if(fruit===3){ellipse(px+u*.17,py+u*.12,u*.09,u*.115,'#e9a648');ellipse(px+u*.20,py+u*.04,u*.03,u*.04,'#8ca55b');}
       if(world.tree_drop(x,z)===1){poly([[px-u*.35,py+u*.1],[px-u*.31,py+u*.05],[px+u*.35,py-u*.1],[px+u*.39,py-u*.04]],'#805b40');ellipse(px-u*.25,py+u*.06,u*.05,u*.035,'#dfbf94');}
     } else if(n===2){
@@ -464,7 +466,7 @@ export async function start(root) {
     drawWeather(ctx,world.clock_weather(),width,height);
   }
   const contextLabel=root.querySelector('#context-hint');
-  const contextLines=['','F / Y · Pick up','E / A · Shake tree','F / Y · Pick up branch','Tree already gathered today','E / A · Inspect stone','E / A · Cottage workbench','E / A · Talk to Alder','E / A · Plant seed','E / A · Water seedling','Watered · Wait until 05:00','F / Y · Harvest dawnbell','E / A · Leave cottage','E / A · Rest in bed','E / A · Stand up','E / A · Read a book','Walk to door or furniture','E / A · Cast rod','Watch for a bite','E / A · Reel in now','E / A · Water nearby beds','Face a garden bed','E / A · Shake for sunpear','F / Y · Pick up sunpear','Face open water from the beach','E / A · Dig a hole','E / A · Fill hole','Face empty grass','E / A · Excavate buried find','E / A · Kick soil into hole','E / A · Catch cedarwing beetle','Face a tree with a beetle'];
+  const contextLines=['','F / Y · Pick up','E / A · Shake tree','F / Y · Pick up branch','Tree already gathered today','E / A · Inspect stone','E / A · Cottage workbench','E / A · Talk to Alder','E / A · Plant seed','E / A · Water seedling','Watered · Wait until 05:00','F / Y · Harvest dawnbell','E / A · Leave cottage','E / A · Rest in bed','E / A · Stand up','E / A · Read a book','Walk to door or furniture','E / A · Cast rod','Watch for a bite','E / A · Reel in now','E / A · Water nearby beds','Face a garden bed','E / A · Shake for sunpear','F / Y · Pick up sunpear','Face open water from the beach','E / A · Dig a hole','E / A · Fill hole','Face empty grass','E / A · Excavate buried find','E / A · Kick soil into hole','E / A · Catch cedarwing beetle','Face a tree with an insect','E / A · Catch amber lantern moth'];
   let lastContext=-1,lastFled=world.insect_fled_count(),lastFledDay=world.gameplay_day();
   function refreshContext(){
     const hint=world.context_hint();

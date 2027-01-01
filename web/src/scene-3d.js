@@ -67,7 +67,7 @@ export function buildIslandMesh(world,season){
       m.ellipsoid(px-.30,1.60,pz-.08,.90,1.08,.9,foliage.left,3,7);
       m.ellipsoid(px+.3,1.57,pz+.10,.90,1.06,.86,foliage.right,3,7);
       if(world.tree_drop(x,z)===1)m.box(px-.26,.03,pz+.24,.65,.07,.08,'#875d40');
-      if(world.insect_at(x,z)){m.ellipsoid(px,.55,pz+.16,.18,.28,.12,'#39766b',3,7);m.ellipsoid(px,.70,pz+.17,.13,.12,.12,'#263d39',3,7);m.box(px,.44,pz+.23,.025,.22,.02,'#d9b86c');}
+      const insect=world.insect_kind(x,z);if(insect===2){const c=[px,.58,pz+.22];m.triangle(c,[px-.24,.81,pz+.25],[px-.23,.40,pz+.25],'#d0a051');m.triangle(c,[px+.24,.81,pz+.25],[px+.23,.40,pz+.25],'#d0a051');m.ellipsoid(px,.59,pz+.24,.06,.24,.06,'#685344',3,6);}else if(insect===1){m.ellipsoid(px,.55,pz+.16,.18,.28,.12,'#39766b',3,7);m.ellipsoid(px,.70,pz+.17,.13,.12,.12,'#263d39',3,7);m.box(px,.44,pz+.23,.025,.22,.02,'#d9b86c');}
       const fruit=world.fruit_status(x,z);
       if(fruit===1)for(const [dx,dz,dy] of [[-.35,.27,1.35],[.32,.3,1.42],[0,-.35,1.55]])m.crown(px+dx,dy,pz+dz,.22,.28,.24,'#efae4e');
       if(fruit===3)m.crown(px+.22,.025,pz+.30,.22,.25,.23,'#efae4e');

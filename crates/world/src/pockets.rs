@@ -16,6 +16,7 @@ pub enum Item {
     Fossil = 10,
     Net = 11,
     Cedarwing = 12,
+    Ambermoth = 13,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Pockets {
@@ -31,6 +32,7 @@ pub struct Pockets {
     fruit: u16,
     fossils: u16,
     insects: u16,
+    moths: u16,
 }
 impl Pockets {
     /// The loader validates all collected tiles. The 180-cell sand annulus
@@ -42,7 +44,7 @@ impl Pockets {
         fish: u16,
         moonstripe: u16,
         flowers: u16,
-        fruit_fossils_insects: (u16, u16, u16),
+        fruit_fossils_insects: (u16, u16, u16, u16),
     ) -> Option<Self> {
         let p = Self {
             shells,
@@ -57,6 +59,7 @@ impl Pockets {
             fruit: fruit_fossils_insects.0,
             fossils: fruit_fossils_insects.1,
             insects: fruit_fossils_insects.2,
+            moths: fruit_fossils_insects.3,
         };
         (p.used() <= SLOTS).then_some(p)
     }
@@ -79,6 +82,7 @@ impl Pockets {
             + self.fruit
             + self.fossils
             + self.insects
+            + self.moths
     }
     pub fn fish(&self) -> u16 {
         self.fish
@@ -111,6 +115,7 @@ impl Pockets {
             + usize::from(self.fruit.div_ceil(STACK_LIMIT))
             + usize::from(self.fossils)
             + usize::from(self.insects)
+            + usize::from(self.moths)
     }
     pub fn has_rod(&self) -> bool {
         self.rod
@@ -120,6 +125,12 @@ impl Pockets {
     }
     pub fn has_net(&self) -> bool {
         self.net
+    }
+    pub fn moths(&self) -> u16 {
+        self.moths
+    }
+    pub(super) fn remove_moth(&mut self) {
+        self.moths -= 1;
     }
     pub fn insects(&self) -> u16 {
         self.insects
@@ -244,6 +255,13 @@ impl Pockets {
                         < usize::from(self.insects)
                     {
                         Some((Item::Cedarwing, 1))
+                    } else if index
+                        - usize::from(self.fruit.div_ceil(STACK_LIMIT))
+                        - usize::from(self.fossils)
+                        - usize::from(self.insects)
+                        < usize::from(self.moths)
+                    {
+                        Some((Item::Ambermoth, 1))
                     } else {
                         None
                     }
@@ -288,6 +306,7 @@ impl Pockets {
             Item::Sunpear => &mut proposed.fruit,
             Item::Fossil => &mut proposed.fossils,
             Item::Cedarwing => &mut proposed.insects,
+            Item::Ambermoth => &mut proposed.moths,
             Item::Rod | Item::WateringCan | Item::Shovel | Item::Net => return false,
         };
         let Some(next) = field.checked_add(count) else {
@@ -421,6 +440,18 @@ mod tests {
         assert_eq!(p.slot(2), Some((Item::Fish, 1)));
     }
 
+    #[test]
+    fn ambermoths_take_separate_slots_after_cedarwings() {
+        let mut p = Pockets::default();
+        p.insert(Item::Cedarwing, 1);
+        p.insert(Item::Ambermoth, 2);
+        assert_eq!(p.slot(0), Some((Item::Cedarwing, 1)));
+        assert_eq!(p.slot(1), Some((Item::Ambermoth, 1)));
+        assert_eq!(p.total(), 3);
+        assert_eq!(p.slot(3), None);
+        p.remove_moth();
+        assert_eq!(p.moths(), 1);
+    }
     #[test]
     fn net_and_insects_share_bounded_pockets() {
         let mut p = Pockets::default();

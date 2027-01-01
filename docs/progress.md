@@ -344,3 +344,8 @@ WASM size: 20130 bytes
 
 - Original 2D and 3D net poses distinguish carrying, bracing, and a brief 170 ms strike. The three-state actor mesh is updated only when the pose changes; reduced-motion users skip the strike animation. Pointer release is scoped to the matching pointer, and a disconnected controller cancels aim without catching; a fresh neutral state and press/release are necessary to swing again.
 - 123 Rust, 29 Node, and 71 browser checks per path passed, including controller disconnect/reconnect and the three distinct 3D actor-state uploads, with no further uploads once idle. Both Rust components retain 100% line and branch coverage.
+
+## v0.61.0 — distinct seasonal amber lantern moths
+
+- A second original insect inhabits separate trees April–October. Amber lantern moths have their own catch, one-slot inventory type, hand-drawn journal illustration, distinct 2D/3D wings, and 210-coin sales price. Cedarwing perches and the original daily capture/flee rules remain stable.
+- DW26 adds separate lifetime and sales ledgers and validates captures against their actual species. Genuine DW25 cedarwing saves migrate without inventing moth captures. 127 Rust, 30 Node, and 73 browser checks per root/Pages passed; world coverage 4,818/4,818 lines and 1,044/1,044 branches; WASM 1,134/1,134 and 62/62.

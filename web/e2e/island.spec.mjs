@@ -1,5 +1,5 @@
 import {readFile} from 'node:fs/promises';
-import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod,atCounterWithGoods,atAlder,atAlderWithShell,besideBed,atGarden,atBloom,atTree,atFullWorkbench,atCanGarden,atShoreCaught,atFruitRecipient,atFlowerRecipient,atDigSite,atFossilSite,atCedarwing} from './fixtures.mjs';
+import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod,atCounterWithGoods,atAlder,atAlderWithShell,besideBed,atGarden,atBloom,atTree,atFullWorkbench,atCanGarden,atShoreCaught,atFruitRecipient,atFlowerRecipient,atDigSite,atFossilSite,atCedarwing,atAmbermoth,} from './fixtures.mjs';
 import {test,expect} from '@playwright/test';
 const path=process.env.PAGES==='1'?'/clean-room-Animal-Crossing-New-Horizons-rust-OpenAI-ChatGPT-dot/':'/';
 test('world loads and renders; keyboard movement and interaction work',async({page})=>{
@@ -35,7 +35,7 @@ test('local save survives reload, and a corrupt save is preserved',async({page})
  await expect(page.locator('#message')).toHaveText('Island saved on this device.');
  const key='driftwillow:island:v1';
  const saved=await page.evaluate(k=>localStorage.getItem(k),key);
- expect(saved).toMatch(/^[0-9a-f]{3108}$/);
+ expect(saved).toMatch(/^[0-9a-f]{3124}$/);
  await page.reload();await expect(page.locator('#message')).toHaveText('Welcome back to your island.');
  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe(saved);
  await page.evaluate(k=>localStorage.setItem(k,'damaged'),key);
@@ -43,7 +43,7 @@ test('local save survives reload, and a corrupt save is preserved',async({page})
  await page.keyboard.down('d');await page.waitForTimeout(1100);await page.keyboard.up('d');
  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe('damaged');
  await page.getByRole('button',{name:'Replace damaged save'}).click();
- expect(await page.evaluate(k=>localStorage.getItem(k),key)).toMatch(/^[0-9a-f]{3108}$/);
+ expect(await page.evaluate(k=>localStorage.getItem(k),key)).toMatch(/^[0-9a-f]{3124}$/);
 });
 test('service worker caches the exact app and reloads offline with saved state',async({page,context})=>{
  await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
@@ -294,7 +294,7 @@ test('portable backup downloads, validates malformed input, and requires explici
  const dialog=page.getByRole('dialog',{name:'Island backup'});await expect(dialog).toBeVisible();
  const downloaded=page.waitForEvent('download');await page.getByRole('button',{name:'Download island'}).click();const file=await downloaded;
  const raw=await readFile(await file.path());
- expect(file.suggestedFilename()).toBe('driftwillow-island.driftwillow');expect(raw.toString().trim()).toMatch(/^[0-9a-f]{3108}$/);
+ expect(file.suggestedFilename()).toBe('driftwillow-island.driftwillow');expect(raw.toString().trim()).toMatch(/^[0-9a-f]{3124}$/);
  await page.locator('#backup-input').setInputFiles({name:'bad.driftwillow',mimeType:'text/plain',buffer:Buffer.from('damaged')});
  await expect(page.locator('#backup-status')).toContainText('Invalid backup');await expect(page.getByRole('button',{name:'Replace current island'})).toBeDisabled();
  await page.getByRole('button',{name:'Close backup'}).click();
@@ -695,12 +695,12 @@ test('field guide reveals original finds and remembers gifted dawnbells',async({
  await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
  await page.clock.setFixedTime(new Date(2027,0,2,12,0));
  await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
- await page.keyboard.press('j');await expect(page.locator('#field-total')).toHaveText('1 / 5 kinds discovered');
+ await page.keyboard.press('j');await expect(page.locator('#field-total')).toHaveText('1 / 6 kinds discovered');
  await expect(page.locator('#field-flower-art')).toBeVisible();await expect(page.locator('#field-flower-count')).toHaveText('Collected: 1 · In pockets: 1');
  await expect(page.locator('#field-fruit-art')).toBeHidden();await expect(page.locator('#field-shell-art')).toBeHidden();
  await page.keyboard.press('Escape');await page.keyboard.press('e');await page.getByRole('button',{name:'Give a dawnbell'}).click();
  await page.keyboard.press('Escape');await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('j');
- await expect(page.locator('#field-total')).toHaveText('1 / 5 kinds discovered');await expect(page.locator('#field-flower-count')).toHaveText('Collected: 1 · In pockets: 0');
+ await expect(page.locator('#field-total')).toHaveText('1 / 6 kinds discovered');await expect(page.locator('#field-flower-count')).toHaveText('Collected: 1 · In pockets: 0');
 });
 
 test('real WebGL context loss preserves island and permits an explicit restored 3D retry',async({page})=>{
@@ -813,7 +813,7 @@ test('catch the facing cedarwing only once, retain it across reload, and sell it
  await page.keyboard.press('e');await expect(page.locator('#message')).toHaveText('Caught a cedarwing beetle!');
  await page.keyboard.press('e');await expect(page.locator('#message')).toHaveText('No beetle in reach.');
  await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('n');
- await expect(page.locator('#context-hint')).toContainText('Face a tree with a beetle');await page.keyboard.press('i');await expect(page.getByLabel('Slot 2: 1 cedarwing')).toBeVisible();
+ await expect(page.locator('#context-hint')).toContainText('Face a tree with an insect');await page.keyboard.press('i');await expect(page.getByLabel('Slot 2: 1 cedarwing')).toBeVisible();
 });
 test('sell a captured cedarwing once for 140 island coins',async({page})=>{
  const save=await atCedarwing(true);
@@ -899,4 +899,23 @@ test('3D net brace and strike have separate bounded actor updates',async({page})
  await page.keyboard.up('e');await page.clock.runFor(60);await expect(c).toHaveAttribute('data-actor-uploads',String(uploads+2));await expect(page.locator('#message')).toHaveText('Caught a cedarwing beetle!');
  await page.clock.runFor(250);await expect(c).toHaveAttribute('data-actor-uploads',String(uploads+3));await page.clock.runFor(250);
  await expect(c).toHaveAttribute('data-actor-uploads',String(uploads+3));
+});
+
+test('warm-season amber lantern moth has its own capture, journal and trade identity',async({page})=>{
+ const save=await atAmbermoth();
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.setFixedTime(new Date(2027,6,1,12,0));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('n');await expect(page.locator('#context-hint')).toContainText('Catch amber lantern moth');
+ await page.keyboard.press('e');await expect(page.locator('#message')).toHaveText('Caught an amber lantern moth!');
+ await page.keyboard.press('j');await expect(page.locator('#field-moth-count')).toHaveText('Collected: 1 · In pockets: 1');await expect(page.locator('#field-insect-count')).toHaveText('Not yet discovered');
+ await page.keyboard.press('Escape');await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('i');
+ await expect(page.getByLabel('Slot 2: 1 amber moth')).toBeVisible();
+});
+test('amber lantern moth sells for 210 coins independently of cedarwings',async({page})=>{
+ const save=await atAmbermoth(true);
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.setFixedTime(new Date(2027,6,1,12,0));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('e');await page.getByRole('button',{name:'Sell cedarwing · 140'}).click();await expect(page.locator('#balance')).toHaveText('0');
+ await page.getByRole('button',{name:'Sell amber moth · 210'}).click();await expect(page.locator('#balance')).toHaveText('210');
+ await page.reload();await expect(page.locator('#balance')).toHaveText('210');
 });

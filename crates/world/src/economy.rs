@@ -7,6 +7,7 @@ pub const FLOWER_VALUE: u64 = 60;
 pub const FRUIT_VALUE: u64 = 100;
 pub const FOSSIL_VALUE: u64 = 250;
 pub const INSECT_VALUE: u64 = 140;
+pub const MOTH_VALUE: u64 = 210;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u32)]
 pub enum Sale {
@@ -24,6 +25,7 @@ impl World {
             + u64::from(self.sold_fruit) * FRUIT_VALUE
             + u64::from(self.fossils_sold) * FOSSIL_VALUE
             + u64::from(self.insects_sold) * INSECT_VALUE
+            + u64::from(self.moths_sold) * MOTH_VALUE
     }
     pub fn sell_shell(&mut self) -> Sale {
         if self.interact() != Action::House {
@@ -96,6 +98,20 @@ impl World {
         self.pockets.remove_insect();
         self.insect_donated = true;
         1
+    }
+    pub fn sell_moth(&mut self) -> Sale {
+        if self.interact() != Action::House {
+            return Sale::NotAtCounter;
+        }
+        if self.pockets.moths() == 0 {
+            return Sale::Empty;
+        }
+        if self.moths_sold >= self.moths_caught {
+            return Sale::LedgerFull;
+        }
+        self.pockets.remove_moth();
+        self.moths_sold += 1;
+        Sale::Sold
     }
     pub fn sell_insect(&mut self) -> Sale {
         if self.interact() != Action::House {
@@ -188,6 +204,15 @@ mod tests {
         w.x = 13500;
         w.z = 14250;
         w.facing = (0, -1);
+    }
+    #[test]
+    fn moth_sale_requires_provenance() {
+        let mut w = World::new(42);
+        assert_eq!(w.sell_moth(), Sale::NotAtCounter);
+        counter(&mut w);
+        assert_eq!(w.sell_moth(), Sale::Empty);
+        w.pockets.insert(Item::Ambermoth, 1);
+        assert_eq!(w.sell_moth(), Sale::LedgerFull);
     }
     #[test]
     fn insect_donation_consumes_only_one_and_preserves_coins() {

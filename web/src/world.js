@@ -3,7 +3,7 @@ import {createSaveLease,saveIssue} from './save-lease.js';
 import {VIEWS,nextView,viewUnit,project,follow} from './camera.js';
 export {project} from './camera.js';
 // Original procedural art; all world rules are in Rust.
-import {InputGate,ToolCycleGate,inputVector} from './input.js';
+import {InputGate,ToolCycleGate,inputVector,controllerProfile,rolePressed,standardPad} from './input.js';
 import {photoFilename,photoData} from './photo.js';
 import {outfitPalette,OUTFIT_NAMES} from './outfit-art.js';
 import {lanternParts,lanternLight} from './lantern-art.js';
@@ -76,6 +76,21 @@ export async function start(root) {
   let netAimSource=null,netPointerId=null,netStrikeUntil=0;
   let width=1,height=1,viewportRevision=0,viewIndex=0,lastCamera=false,lastPickup=false,lastPocket=false,paused=false,lastFishing=0;
   const gate=new InputGate(),toolGate=new ToolCycleGate(),frameGate=new FrameGate();
+  // The controller preference is separate from portable island progress.
+  let padProfile='switch';
+  try{const storedProfile=localStorage.getItem('driftwillow:controller-profile');if(storedProfile!==null)padProfile=controllerProfile(storedProfile);}catch{}
+  const padProfileSelect=root.querySelector('#controller-profile'),padProfileHint=root.querySelector('#controller-profile-hint');
+  function syncPadProfile(){
+    padProfileSelect.value=padProfile;
+    padProfileHint.textContent=padProfile==='switch'?'Right interact · Bottom run · Top pockets · Left pickup':'Bottom interact · Right run · Left pockets · Top pickup';
+  }
+  syncPadProfile();
+  padProfileSelect.addEventListener('keydown',event=>{if(event.key!=='Escape')event.stopPropagation();});
+  padProfileSelect.addEventListener('change',()=>{
+    clearInput();padProfile=controllerProfile(padProfileSelect.value);
+    try{localStorage.setItem('driftwillow:controller-profile',padProfile);}catch{}
+    syncPadProfile();
+  });
   const pauseButton=root.querySelector('#pause'),pauseScreen=root.querySelector('#pause-screen');
   const notesPanel=root.querySelector('#notes-panel'),notesToggle=root.querySelector('#notes-toggle');
   function collapseNotes(collapsed){
@@ -675,22 +690,22 @@ export async function start(root) {
     const elapsed=Math.max(0,Math.min(100,now-previous));previous=now;
     if(netStrikeUntil&&now>=netStrikeUntil){netStrikeUntil=0;viewportRevision++;}
     if(paused){render(false);requestAnimationFrame(frame);return;}
-    const gamepad=gate.read(Array.from(navigator.getGamepads?.()||[]).find(Boolean));
-    if(gamepad?.buttons[2]?.pressed&&!lastPocket){togglePockets();lastPocket=true;render(false);requestAnimationFrame(frame);return;}
-    lastPocket=!!gamepad?.buttons[2]?.pressed;
+    const gamepad=gate.read(standardPad(navigator.getGamepads?.()));
+    if(rolePressed(gamepad,'pockets',padProfile)&&!lastPocket){togglePockets();lastPocket=true;render(false);requestAnimationFrame(frame);return;}
+    lastPocket=!!rolePressed(gamepad,'pockets',padProfile);
     if(anyModal()){acc=0;render(false);requestAnimationFrame(frame);return;}
     const toolDirection=toolGate.read(gamepad);if(toolDirection)cycleTool(toolDirection);
     acc+=elapsed;
     const touch=[...pointers.values()].reduce((a,b)=>[a[0]+b[0],a[1]+b[1]],[0,0]);
-    const [dx,dz,run]=inputVector(keys,touch,gamepad);
-    const actionPressed=!!gamepad?.buttons[0]?.pressed;
+    const [dx,dz,run]=inputVector(keys,touch,gamepad,padProfile);
+    const actionPressed=!!rolePressed(gamepad,'interact',padProfile);
     if(!gamepad&&netAimSource==='gamepad')cancelNetAim();
     if(actionPressed&&!lastAction){if(world.net_equipped())beginNetAim('gamepad');else interact();}
     else if(gamepad&&!actionPressed&&lastAction)releaseNetAim('gamepad');
     lastAction=actionPressed;
     if(anyModal()){acc=0;render(false);requestAnimationFrame(frame);return;}
-    if(gamepad?.buttons[3]?.pressed&&!lastPickup)pickup();
-    lastPickup=!!gamepad?.buttons[3]?.pressed;
+    if(rolePressed(gamepad,'pickup',padProfile)&&!lastPickup)pickup();
+    lastPickup=!!rolePressed(gamepad,'pickup',padProfile);
     const cameraTilt=Math.abs(gamepad?.axes?.[3]??0)>.65;
     if(cameraTilt&&!lastCamera)cycleCamera();
     lastCamera=cameraTilt;

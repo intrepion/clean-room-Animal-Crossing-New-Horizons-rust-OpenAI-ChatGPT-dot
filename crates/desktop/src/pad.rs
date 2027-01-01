@@ -14,6 +14,51 @@ pub const LB: u32 = 1 << 11;
 pub const RB: u32 = 1 << 12;
 pub const OTHER: u32 = 1 << 13;
 pub const LEFT_THUMB: u32 = 1 << 14;
+/// Standard APIs report positions, not a controller's printed face letters.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Profile {
+    #[default]
+    Standard,
+    Switch,
+}
+impl Profile {
+    pub fn next(self) -> Self {
+        match self {
+            Self::Standard => Self::Switch,
+            Self::Switch => Self::Standard,
+        }
+    }
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Standard => "XBOX",
+            Self::Switch => "SWITCH",
+        }
+    }
+    pub fn interact(self) -> u32 {
+        match self {
+            Self::Standard => SOUTH,
+            Self::Switch => EAST,
+        }
+    }
+    pub fn run(self) -> u32 {
+        match self {
+            Self::Standard => EAST,
+            Self::Switch => SOUTH,
+        }
+    }
+    pub fn pockets(self) -> u32 {
+        match self {
+            Self::Standard => WEST,
+            Self::Switch => NORTH,
+        }
+    }
+    pub fn pickup(self) -> u32 {
+        match self {
+            Self::Standard => NORTH,
+            Self::Switch => WEST,
+        }
+    }
+}
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Snapshot {
     pub id: usize,
@@ -69,20 +114,24 @@ pub struct Frame {
     fresh: u32,
     held: u32,
     released: u32,
+    profile: Profile,
 }
 impl Frame {
     pub fn released(self, button: u32) -> bool {
         self.released & button != 0
+    }
+    pub fn interact_released(self) -> bool {
+        self.released(self.profile.interact())
     }
     pub fn action(self, menu: bool) -> Option<Action> {
         use Action::*;
         let map: &[(u32, Action)] = if menu {
             &[
                 (START, Close),
-                (EAST, Close),
-                (WEST, Close),
-                (SOUTH, Confirm),
-                (NORTH, Mark),
+                (self.profile.run(), Close),
+                (self.profile.pockets(), Close),
+                (self.profile.interact(), Confirm),
+                (self.profile.pickup(), Mark),
                 (SELECT, Tab),
                 (UP, Up),
                 (DOWN, Down),
@@ -94,9 +143,9 @@ impl Frame {
         } else {
             &[
                 (START, Pause),
-                (SOUTH, Interact),
-                (WEST, Pockets),
-                (NORTH, Pickup),
+                (self.profile.interact(), Interact),
+                (self.profile.pockets(), Pockets),
+                (self.profile.pickup(), Pickup),
                 (SELECT, Journal),
                 (RIGHT_THUMB, Camera),
                 (LEFT_THUMB, Shop),
@@ -120,8 +169,25 @@ pub struct Gate {
     id: Option<usize>,
     armed: bool,
     prior: u32,
+    profile: Profile,
 }
 impl Gate {
+    pub fn with_profile(profile: Profile) -> Self {
+        Self {
+            profile,
+            ..Self::default()
+        }
+    }
+    pub fn profile(&self) -> Profile {
+        self.profile
+    }
+    pub fn set_profile(&mut self, profile: Profile) {
+        if self.profile != profile {
+            self.profile = profile;
+            self.reset();
+        }
+    }
+
     pub fn reset(&mut self) {
         self.armed = false;
         self.prior = 0;
@@ -146,10 +212,11 @@ impl Gate {
         let released = self.prior & !p.buttons;
         self.prior = p.buttons;
         Some(Frame {
-            vector: (p.axes[0], p.axes[1], p.buttons & EAST != 0),
+            vector: (p.axes[0], p.axes[1], p.buttons & self.profile.run() != 0),
             fresh,
             held: p.buttons,
             released,
+            profile: self.profile,
         })
     }
 }
@@ -226,6 +293,7 @@ mod tests {
                     fresh: b,
                     held: b,
                     released: 0,
+                    profile: Profile::Standard,
                 }
                 .action(false),
                 Some(a)
@@ -251,6 +319,7 @@ mod tests {
                     fresh: b,
                     held: b,
                     released: 0,
+                    profile: Profile::Standard,
                 }
                 .action(true),
                 Some(a)
@@ -262,6 +331,7 @@ mod tests {
                 fresh: LEFT,
                 held: LEFT | RIGHT,
                 released: 0,
+                profile: Profile::Standard,
             }
             .action(false),
             None
@@ -272,6 +342,7 @@ mod tests {
                 fresh: OTHER,
                 held: OTHER,
                 released: 0,
+                profile: Profile::Standard,
             }
             .action(true),
             None
@@ -285,5 +356,38 @@ mod tests {
             combined((100, 0, true), true, (70, 20, false)),
             (100, 0, true)
         );
+    }
+    #[test]
+    fn switch_positions_and_remapping_require_fresh_neutral() {
+        let mut gate = Gate::with_profile(Profile::Switch);
+        let neutral = Snapshot::new(1, [0.; 4], 0);
+        assert_eq!(gate.profile().label(), "SWITCH");
+        assert_eq!(gate.read(Some(neutral)), None);
+        for (button, action, menu) in [
+            (EAST, Action::Interact, false),
+            (NORTH, Action::Pockets, false),
+            (WEST, Action::Pickup, false),
+            (EAST, Action::Confirm, true),
+            (SOUTH, Action::Close, true),
+            (NORTH, Action::Close, true),
+            (WEST, Action::Mark, true),
+        ] {
+            let snap = Snapshot::new(1, [0.; 4], button);
+            assert_eq!(gate.read(Some(snap)).unwrap().action(menu), Some(action));
+            let released = gate.read(Some(neutral)).unwrap();
+            assert_eq!(released.interact_released(), button == EAST);
+        }
+        let run = Snapshot::new(1, [0.8, 0., 0., 0.], SOUTH);
+        assert_eq!(gate.read(Some(run)).unwrap().vector, (80, 0, true));
+        gate.set_profile(gate.profile().next());
+        assert_eq!(gate.profile().label(), "XBOX");
+        assert_eq!(gate.read(Some(run)), None);
+        assert_eq!(gate.read(Some(neutral)), None);
+        let f = gate.read(Some(run)).unwrap();
+        assert_eq!(f.action(false), Some(Action::Interact));
+        assert_eq!(f.vector, (80, 0, false));
+        gate.set_profile(Profile::Standard);
+        assert!(gate.read(Some(neutral)).unwrap().interact_released());
+        assert_eq!(Profile::Standard.next(), Profile::Switch);
     }
 }

@@ -512,3 +512,18 @@ test('save lease checks exact baseline at acquisition and permits retry on quota
  const lease=createSaveLease({get:()=>current,set:value=>{if(fail)throw Error('quota');current=value;},locks,key:'save',initial:current});assert.equal(await lease.acquire(),true);assert.equal(lease.write('next'),'failed');assert.equal(current,'new');fail=false;assert.equal(lease.write('next'),'saved');assert.equal(current,'next');lease.release();
  const failing=createSaveLease({get:()=>{throw Error('denied');},set:()=>{},locks,key:'save',initial:null});assert.equal(await failing.acquire(),false);assert.equal(failing.status(),'unavailable');
 });
+
+test('controller profile roles follow physical positions and nonstandard pads are ignored',async()=>{
+ const {rolePressed,standardPad,inputVector,controllerProfile}=await import('../src/input.js');
+ const press=i=>({mapping:'standard',axes:[.5,0],buttons:Array.from({length:16},(_,j)=>({pressed:i===j}))});
+ for(const [profile,indices] of [['standard',[0,1,2,3]],['switch',[1,0,3,2]]]){
+  for(const [i,role] of ['interact','run','pockets','pickup'].entries()){
+   assert.equal(rolePressed(press(indices[i]),role,profile),true);
+   assert.equal(rolePressed(press(indices[(i+1)%4]),role,profile),false);
+  }
+  assert.deepEqual(inputVector(new Set(),[0,0],press(indices[1]),profile),[50,0,true]);
+ }
+ assert.equal(controllerProfile('invalid'),'standard');
+ assert.equal(standardPad([{mapping:'custom'},null]),undefined);
+ const p=press(0);assert.equal(standardPad([null,{mapping:''},p]),p);
+});

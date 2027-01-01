@@ -340,7 +340,7 @@ checksum = "d8b14ccef22fc6f5a8f4d7d768562a182c04ce9a3b3157b91390b52ddfdf1a76"
 
 [[package]]
 name = "driftwillow-desktop"
-version = "0.119.0"
+version = "0.120.0"
 dependencies = [
  "driftwillow-world",
  "gilrs",
@@ -352,21 +352,21 @@ dependencies = [
 
 [[package]]
 name = "driftwillow-replay"
-version = "0.119.0"
+version = "0.120.0"
 dependencies = [
  "driftwillow-world",
 ]
 
 [[package]]
 name = "driftwillow-wasm"
-version = "0.119.0"
+version = "0.120.0"
 dependencies = [
  "driftwillow-world",
 ]
 
 [[package]]
 name = "driftwillow-world"
-version = "0.119.0"
+version = "0.120.0"
 
 [[package]]
 name = "equivalent"

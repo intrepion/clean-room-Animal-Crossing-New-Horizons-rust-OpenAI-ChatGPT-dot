@@ -17,6 +17,7 @@ pub struct Hud {
     pub view: View,
     pub inside: bool,
     pub aiming: bool,
+    pub controller: Option<super::pad::Profile>,
     pub path: u8,
     pub paused: bool,
     pub dirty: bool,
@@ -39,6 +40,7 @@ impl Hud {
             view,
             inside: world.room().is_some(),
             aiming: world.net_aiming(),
+            controller: None,
             path: if world.path_mode() {
                 world.path_material()
             } else {
@@ -115,7 +117,13 @@ impl Hud {
                     _ => "",
                 }
             ),
-            format!("{action}  {save}  I POCKETS  J JOURNAL"),
+            format!(
+                "{action}  {save}  I POCKETS  J JOURNAL{}",
+                self.controller.map_or_else(String::new, |profile| format!(
+                    "  PAD {} F8",
+                    profile.label()
+                ))
+            ),
         ]
     }
     /// Fit the three lines inside the viewport, including narrow resized windows.
@@ -298,6 +306,9 @@ mod tests {
         assert_eq!(land.path_action(), 4);
         assert_eq!(land.path_style(16, 15), 3);
         h.path = 0;
+        h.controller = Some(crate::pad::Profile::Switch);
+        assert!(h.lines()[2].ends_with("PAD SWITCH F8"));
+        h.controller = None;
         h.aiming = true;
         assert!(h.lines()[2].starts_with("RELEASE ACTION"));
         h.aiming = false;

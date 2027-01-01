@@ -58,25 +58,4 @@ The native preview uses the same authoritative world, local civil time, seasonal
 | Escape | Close a menu, pause, or resume |
 | F5 / F12 | Save / export a separate draft |
 
-Hold E or the controller south button to brace an equipped net, then release to swing. Changing menus, losing focus, or controller disconnection cancels that press rather than catching an insect automatically. Standard controller mapping matches the web input positions: left stick moves, south interacts/accepts, east runs or closes a menu, west opens pockets, north picks up, Start pauses, Select opens the journal, and the directional pad cycles tools or navigates menus. Right stick click switches camera, left stick click opens cottage improvements, and shoulder buttons open the workbench/trade at the counter or change chest quantity by ten. The native controller worker is event-driven, with a fresh neutral requirement after focus, menu transitions, disconnect, or controller changes. Physical controller interaction has not yet been verified.
-
-Native progress is saved in the local application-data folder; choose another portable file with `-- --island /path/to/island.driftwillow`. A damaged, externally changed, or locked save is never overwritten. Native offscreen GPU verification has been exercised on Linux ARM64; physical desktop controls, mobile clients, and every gameplay feature are not yet verified. Use the web client for the most complete current experience.
-
-## Verification
-
-```sh
-cargo fmt --all --check
-cargo clippy --locked --workspace --all-targets -- -D warnings
-cargo test --locked --workspace
-cargo clippy --locked -p driftwillow-desktop --features native --all-targets -- -D warnings
-cargo test --locked -p driftwillow-desktop --features native
-cd web
-npm run build
-npm test
-npx playwright install chromium
-npm run test:browser
-```
-
-For coverage, install compiler-matched LLVM tools for nightly-2026-12-16 and run `python3 scripts/coverage.py` from the repository root. See [architecture](docs/architecture.md), [roadmap](docs/roadmap.md), [progress](docs/progress.md), and [benchmark notes](docs/benchmarks.md).
-
-First consolidated pull request at v0.1024. No public deployment or download until verified on the merged revision. Source is MIT-licensed.
+. Browser pads must report Standard Gamepad mapping. These are positional fixtures, not physical-controller validation.

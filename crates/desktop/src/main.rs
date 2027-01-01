@@ -846,6 +846,16 @@ impl App {
         self.dispatch_from(code, pressed, repeat, Source::Keyboard);
     }
     fn dispatch_from(&mut self, code: KeyCode, pressed: bool, repeat: bool, source: Source) {
+        if code == KeyCode::F8 && pressed && !repeat {
+            self.cancel_gesture(None);
+            self.motion = Motion::default();
+            self.pad_gate.set_profile(self.pad_gate.profile().next());
+            self.clear_pad();
+            if let Some(g) = self.graphics.as_ref() {
+                g.window.request_redraw();
+            }
+            return;
+        }
         let previous = (self.menu.is_open(), self.paused);
         let tool = self.world.active_tool();
         self.handle_key(code, pressed, repeat, source);
@@ -868,7 +878,7 @@ impl App {
             self.cancel_gesture(Some(Source::Controller));
             return;
         };
-        if frame.released(pad::SOUTH) {
+        if frame.interact_released() {
             self.dispatch_from(KeyCode::KeyE, false, false, Source::Controller);
         }
         self.pad_vector = if self.paused || self.menu.is_open() {
@@ -1237,7 +1247,10 @@ impl ApplicationHandler<PadEvent> for App {
                     &self.world,
                     self.view,
                     self.menu.overlay(
-                        Hud::new(&self.world, self.civil, self.view, self.paused, self.dirty),
+                        Hud {
+                            controller: Some(self.pad_gate.profile()),
+                            ..Hud::new(&self.world, self.civil, self.view, self.paused, self.dirty)
+                        },
                         &self.world,
                         self.civil,
                     ),
@@ -1404,7 +1417,7 @@ fn main() -> Result<()> {
         graphics: None,
         motion: Motion::default(),
         gesture: NetGesture::default(),
-        pad_gate: Gate::default(),
+        pad_gate: Gate::with_profile(pad::Profile::Switch),
         pad_last: None,
         pad_vector: (0, 0, false),
         focused: false,

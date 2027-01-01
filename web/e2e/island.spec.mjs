@@ -549,7 +549,7 @@ test('keyboard and standard controller d-pad cycle owned tools once per fresh pr
  await page.addInitScript(value=>{
   if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);
   window.__dwPad=new Array(16).fill(false);
-  Object.defineProperty(navigator,'getGamepads',{value:()=>[{id:'test standard gamepad',index:0,axes:[0,0,0,0],buttons:window.__dwPad.map(pressed=>({pressed}))}]});
+  Object.defineProperty(navigator,'getGamepads',{value:()=>[{id:'test standard gamepad',mapping:'standard',index:0,axes:[0,0,0,0],buttons:window.__dwPad.map(pressed=>({pressed}))}]});
  },save);
  await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
  await page.keyboard.press('q');await expect(page.locator('#cycle-tool')).toContainText('Watering can');
@@ -877,7 +877,8 @@ test('gamepad net brace requires a fresh release, disconnect cancels without a c
  await page.addInitScript(value=>{
   if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);
   window.__dwConnected=true;window.__dwPad=new Array(16).fill(false);
-  Object.defineProperty(navigator,'getGamepads',{value:()=>window.__dwConnected?[{id:'test standard pad',index:0,axes:[0,0,0,0],buttons:window.__dwPad.map(pressed=>({pressed}))}]:[]});
+  localStorage.setItem('driftwillow:controller-profile','standard');
+  Object.defineProperty(navigator,'getGamepads',{value:()=>window.__dwConnected?[{id:'test standard pad',mapping:'standard',index:0,axes:[0,0,0,0],buttons:window.__dwPad.map(pressed=>({pressed}))}]:[]});
  },save);
  await page.clock.setFixedTime(new Date(2027,0,1,12,0));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
  await page.keyboard.press('n');await page.waitForTimeout(100);await page.evaluate(()=>window.__dwPad[0]=true);
@@ -1359,4 +1360,46 @@ test('same-profile reviewed backup cannot replace a newer valid save from the ot
  await frontAndResume(page);await page.keyboard.press('e');await page.getByRole('button',{name:'Expand cottage · 500'}).click();await page.getByRole('button',{name:'Save island',exact:true}).click();const written=await page.evaluate(k=>localStorage.getItem(k),key);
  await frontAndResume(stale);await stale.getByRole('button',{name:'Replace current island'}).click();await expect(stale.locator('#backup-status')).toContainText('newer island save');expect(await stale.evaluate(k=>localStorage.getItem(k),key)).toBe(written);await expect(stale.locator('#balance')).toHaveText('580');await stale.close();
  await page.reload();await expect(page.locator('#balance')).toHaveText('80');expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe(written);
+});
+
+test('Switch-style profile uses physical top pockets and left pickup and persists Xbox choice',async({page})=>{
+ const save=await islandAtShell();await page.addInitScript(value=>{
+  if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);
+  window.__profileButtons=Array(16).fill(false);
+  Object.defineProperty(navigator,'getGamepads',{value:()=>[{id:'profile positional pad',mapping:'standard',index:0,axes:[0,0,0,0],buttons:window.__profileButtons.map(pressed=>({pressed}))}]});
+ },save);
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ const profile=page.getByLabel('Controller layout');await expect(profile).toHaveValue('switch');
+ await page.waitForTimeout(100);
+ await page.evaluate(()=>window.__profileButtons[3]=true);
+ const pockets=page.getByRole('dialog',{name:'Pockets'});await expect(pockets).toBeVisible();
+ await page.evaluate(()=>window.__profileButtons[3]=false);await page.waitForTimeout(100);
+ await page.evaluate(()=>window.__profileButtons[3]=true);await expect(pockets).not.toBeVisible();
+ await page.evaluate(()=>window.__profileButtons[3]=false);await page.waitForTimeout(100);
+ await page.evaluate(()=>window.__profileButtons[2]=true);await expect(page.locator('#shells')).toHaveText('1');
+ await page.evaluate(()=>window.__profileButtons[2]=false);
+ await profile.selectOption('standard');await expect(page.locator('#controller-profile-hint')).toContainText('Bottom interact');
+ await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await expect(profile).toHaveValue('standard');
+});
+
+test('switching controller layout cancels a held net and requires neutral and a fresh press',async({page})=>{
+ const save=await atCedarwing();
+ await page.addInitScript(value=>{
+  if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);
+  window.__profileNet=Array(16).fill(false);
+  Object.defineProperty(navigator,'getGamepads',{value:()=>[{id:'profile positional pad',mapping:'standard',index:0,axes:[0,0,0,0],buttons:window.__profileNet.map(pressed=>({pressed}))}]});
+ },save);
+ await page.clock.setFixedTime(new Date(2027,0,1,12,0));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('n');await page.waitForTimeout(100);
+ await page.evaluate(()=>window.__profileNet[1]=true);
+ await expect(page.locator('#action')).toHaveAttribute('data-net-aiming','true');
+ await page.getByLabel('Controller layout').selectOption('standard');
+ await expect(page.locator('#action')).toHaveAttribute('data-net-aiming','false');
+ await page.evaluate(()=>window.__profileNet[0]=true);await page.waitForTimeout(120);
+ await expect(page.locator('#action')).toHaveAttribute('data-net-aiming','false');
+ await page.evaluate(()=>window.__profileNet.fill(false));await page.waitForTimeout(100);
+ await page.evaluate(()=>window.__profileNet[0]=true);
+ await expect(page.locator('#action')).toHaveAttribute('data-net-aiming','true');
+ await page.evaluate(()=>window.__profileNet[0]=false);
+ await expect(page.locator('#message')).toContainText('Caught a cedarwing');
 });

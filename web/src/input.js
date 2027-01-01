@@ -11,7 +11,7 @@ export function inputVector(keys,touch,gamepad){
  return [...source.map(n=>Math.max(-100,Math.min(100,n))),keys.has('shift')||!!gamepad?.buttons?.[1]?.pressed];
 }
 export function neutral(gamepad){
- return !gamepad || (!axis(gamepad.axes?.[0])&&!axis(gamepad.axes?.[1])&&!(gamepad.buttons||[]).some(b=>b.pressed));
+ return !gamepad || (!(gamepad.axes||[]).some(n=>axis(n)!==0)&&!(gamepad.buttons||[]).some(b=>b.pressed));
 }
 export class InputGate {
  #id=null; #armed=false;

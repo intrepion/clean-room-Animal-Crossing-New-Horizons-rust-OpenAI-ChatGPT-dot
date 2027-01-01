@@ -30,7 +30,7 @@ pub struct Cell {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
     Nothing,
-    Gathered,
+    LooseShell,
     Tree,
     Stone,
     House,
@@ -122,15 +122,38 @@ impl World {
         let x = (self.x + self.facing.0 * 750).div_euclid(TILE);
         let z = (self.z + self.facing.1 * 750).div_euclid(TILE);
         match self.cell(x, z).feature {
-            Feature::Shell => {
-                self.harvested[(z * SIZE + x) as usize] = true;
-                self.shells = self.shells.saturating_add(1);
-                Action::Gathered
-            }
+            Feature::Shell => Action::LooseShell,
             Feature::Tree => Action::Tree,
             Feature::Stone => Action::Stone,
             Feature::House => Action::House,
             Feature::Empty => Action::Nothing,
+        }
+    }
+    /// Collect a loose shell in reach. Prefer the nearest item, then tile order.
+    pub fn pickup(&mut self) -> bool {
+        let (tx, tz) = (self.x.div_euclid(TILE), self.z.div_euclid(TILE));
+        let mut best = None;
+        for z in tz - 1..=tz + 1 {
+            for x in tx - 1..=tx + 1 {
+                if self.cell(x, z).feature != Feature::Shell {
+                    continue;
+                }
+                let (dx, dz) = (x * TILE + TILE / 2 - self.x, z * TILE + TILE / 2 - self.z);
+                let distance = dx * dx + dz * dz;
+                if distance > 950 * 950 {
+                    continue;
+                }
+                if best.is_none_or(|(prior, _, _)| distance < prior) {
+                    best = Some((distance, x, z));
+                }
+            }
+        }
+        if let Some((_, x, z)) = best {
+            self.harvested[(z * SIZE + x) as usize] = true;
+            self.shells = self.shells.saturating_add(1);
+            true
+        } else {
+            false
         }
     }
 }
@@ -252,9 +275,40 @@ mod tests {
         w.x = x * TILE + 500;
         w.z = z * TILE - 100;
         w.facing = (0, 1);
-        assert_eq!(w.interact(), Action::Gathered);
+        assert_eq!(w.interact(), Action::LooseShell);
+        assert_eq!(w.shells, 0);
+        assert!(w.pickup());
         assert_eq!(w.shells, 1);
         assert_eq!(w.interact(), Action::Nothing);
+        assert!(!w.pickup());
         assert_eq!(w.cell(x, z).feature, Feature::Empty);
+    }
+    #[test]
+    fn pickup_nearest_and_reach() {
+        let mut w = World::new(42);
+        assert!(!w.pickup());
+        // Find a reproducible adjacent pair, preserving the original generation rules.
+        let pair = (0..200)
+            .find_map(|seed| {
+                let w = World::new(seed);
+                (0..SIZE - 1)
+                    .flat_map(|x| (0..SIZE).map(move |z| (x, z)))
+                    .find(|&(x, z)| {
+                        w.cell(x, z).feature == Feature::Shell
+                            && w.cell(x + 1, z).feature == Feature::Shell
+                    })
+                    .map(|(x, z)| (seed, x, z))
+            })
+            .unwrap();
+        w = World::new(pair.0);
+        let (x, z) = (pair.1, pair.2);
+        w.x = x * TILE + 900;
+        w.z = z * TILE + 500;
+        // Both are in reach; nearer is the western shell.
+        assert!(w.pickup());
+        assert_eq!(w.cell(x, z).feature, Feature::Empty);
+        assert_eq!(w.cell(x + 1, z).feature, Feature::Shell);
+        assert!(w.pickup());
+        assert_eq!(w.shells, 2);
     }
 }

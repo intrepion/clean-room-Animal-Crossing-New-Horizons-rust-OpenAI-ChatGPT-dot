@@ -32,11 +32,15 @@ pub extern "C" fn cell(x: i32, z: i32) -> i32 {
 pub extern "C" fn interact() -> u32 {
     WORLD.with(|w| match w.borrow_mut().interact() {
         Action::Nothing => 0,
-        Action::Gathered => 1,
+        Action::LooseShell => 1,
         Action::Tree => 2,
         Action::Stone => 3,
         Action::House => 4,
     })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn pickup() -> u32 {
+    WORLD.with(|w| u32::from(w.borrow_mut().pickup()))
 }
 // Copy through indexed bytes, avoiding unchecked host pointers or variable lengths.
 use driftwillow_world::save::SAVE_LEN;
@@ -119,8 +123,13 @@ mod tests {
                 w.facing = (0, 1);
             });
             assert_eq!(interact(), code);
+            if feature == Feature::Shell {
+                assert_eq!(pickup(), 1);
+            }
         }
         assert_eq!(shells(), 1);
+        reset(42);
+        assert_eq!(pickup(), 0);
     }
     #[test]
     fn snapshot_roundtrip_and_atomic_rejection() {

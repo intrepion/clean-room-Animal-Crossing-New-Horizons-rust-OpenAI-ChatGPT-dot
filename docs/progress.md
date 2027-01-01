@@ -36,3 +36,9 @@ WASM size: 20130 bytes
 - Escape and on-screen pause, focus/visibility-loss auto-pause, explicit resume, held-key release and no repeat resurrection, neutral-controller gating after connection/focus loss, and single-source directional precedence.
 - Autosave flush only when dirty; paused simulation cannot advance or collect items.
 - Actual browser focus-loss event and synthetic held-key regression; 12 Rust, 6 Node, and 6 browser tests each root/Pages. Rust components maintain 100% line and branch coverage.
+
+## v0.6.0 — dedicated object pickup (6/1024)
+
+- Separate world interaction and loose-object pickup, nearest eligible shell within 0.95 metres, deterministic tie order, no duplicate collection, and exact save update on pickup.
+- F/button/Y collects; E/A interacts; camera on right-stick tilt or C. Touch provides distinct pickup and interaction. Controller input is synthetically tested, not hardware-verified.
+- Real WASM-driven reachable shell fixture exercised in Chromium; 13 Rust, 6 Node, and 7 browser tests per root/Pages. Both Rust components 100% line and branch coverage.

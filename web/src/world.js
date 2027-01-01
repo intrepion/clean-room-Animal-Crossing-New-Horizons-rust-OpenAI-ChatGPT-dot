@@ -39,10 +39,10 @@ export async function start(root) {
   addEventListener('pagehide',flush);
   ready.textContent='Island ready';
   const keys=new Set(); const pointers=new Map(); let cx=world.x()/1000,cz=world.z()/1000,previous=performance.now(),acc=0,lastAction=false,face=1,phase=0;
-  let width=1,height=1,viewIndex=0,lastCamera=false,paused=false;
+  let width=1,height=1,viewIndex=0,lastCamera=false,lastPickup=false,paused=false;
   const gate=new InputGate();
   const pauseButton=root.querySelector('#pause'),pauseScreen=root.querySelector('#pause-screen');
-  const clearInput=()=>{keys.clear();pointers.clear();gate.reset();lastAction=false;lastCamera=false;acc=0;};
+  const clearInput=()=>{keys.clear();pointers.clear();gate.reset();lastAction=false;lastCamera=false;lastPickup=false;acc=0;};
   function setPaused(value){
     if(paused===value)return;
     paused=value;clearInput();previous=performance.now();
@@ -58,13 +58,14 @@ export async function start(root) {
   cameraButton.addEventListener('click',cycleCamera);
   function resize(){const box=canvas.getBoundingClientRect(),ratio=Math.min(devicePixelRatio||1,2);width=box.width;height=box.height;canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);}
   new ResizeObserver(resize).observe(canvas);resize();
-  function interact(){if(paused)return;const result=world.interact();message.textContent=['Nothing close enough yet.','A pretty shell! You tucked it safely away.','A sturdy coastal tree.','A smooth weathered stone.','Your little cottage awaits.'][result];shells.textContent=String(world.shells());if(result===1)persist();}
+  function interact(){if(paused)return;const result=world.interact();message.textContent=['Nothing close enough yet.','A shell! Use Pick up to collect it.','A sturdy coastal tree.','A smooth weathered stone.','Your little cottage awaits.'][result];}
+  function pickup(){if(paused)return;const collected=world.pickup()===1;message.textContent=collected?'A pretty shell! You tucked it safely away.':'There is nothing loose within reach.';shells.textContent=String(world.shells());if(collected)persist();}
   addEventListener('keydown',e=>{
     const key=e.key.toLowerCase();
     if(key==='escape'&&!e.repeat){e.preventDefault();setPaused(!paused);return;}
-    if(!['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright','shift','e','c'].includes(key))return;
+    if(!['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright','shift','e','c','f'].includes(key))return;
     e.preventDefault();if(paused||e.repeat&&!keys.has(key))return;
-    keys.add(key);if(key==='e'&&!e.repeat)interact();if(key==='c'&&!e.repeat)cycleCamera();
+    keys.add(key);if(key==='e'&&!e.repeat)interact();if(key==='c'&&!e.repeat)cycleCamera();if(key==='f'&&!e.repeat)pickup();
   });
   addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
   addEventListener('blur',()=>setPaused(true));
@@ -74,6 +75,7 @@ export async function start(root) {
     for(const name of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(name,e=>pointers.delete(e.pointerId));
   });
   root.querySelector('#action').addEventListener('click',interact);
+  root.querySelector('#pickup').addEventListener('click',pickup);
   const p=(x,z,y=0)=>project(x,z,y,cx,cz,width,height,VIEWS[viewIndex]);
   const ellipse=(x,y,rx,ry,color)=>{ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,Math.max(.1,rx),Math.max(.1,ry),0,0,Math.PI*2);ctx.fill();};
   const poly=(points,color)=>{ctx.fillStyle=color;ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();};
@@ -143,8 +145,11 @@ export async function start(root) {
     if(dx)face=Math.sign(dx);
     if(gamepad?.buttons[0]?.pressed&&!lastAction)interact();
     lastAction=!!gamepad?.buttons[0]?.pressed;
-    if(gamepad?.buttons[3]?.pressed&&!lastCamera)cycleCamera();
-    lastCamera=!!gamepad?.buttons[3]?.pressed;
+    if(gamepad?.buttons[3]?.pressed&&!lastPickup)pickup();
+    lastPickup=!!gamepad?.buttons[3]?.pressed;
+    const cameraTilt=Math.abs(gamepad?.axes?.[3]??0)>.65;
+    if(cameraTilt&&!lastCamera)cycleCamera();
+    lastCamera=cameraTilt;
     while(acc>=1000/60){world.step(dx,dz,run?1:0);acc-=1000/60;if(dx||dz)phase+=run?.26:.18;}
     cx=follow(cx,world.x()/1000,elapsed);cz=follow(cz,world.z()/1000,elapsed);draw(!!(dx||dz));requestAnimationFrame(frame);
   }

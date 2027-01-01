@@ -1,3 +1,4 @@
+import {islandAtShell} from './fixtures.mjs';
 import {test,expect} from '@playwright/test';
 const path=process.env.PAGES==='1'?'/clean-room-Animal-Crossing-New-Horizons-rust-OpenAI-ChatGPT-dot/':'/';
 test('world loads and renders; keyboard movement and interaction work',async({page})=>{
@@ -90,4 +91,17 @@ test('focus loss pauses, clears held keys, and needs fresh input after resume',a
  expect((await save()).slice(16,32)).not.toBe(paused.slice(16,32));
  await page.keyboard.press('Escape');await expect(resume).toBeVisible();
  await page.keyboard.press('Escape');await expect(resume).not.toBeVisible();
+});
+
+test('pickup collects a nearby real shell and persists it; interact does not collect',async({page})=>{
+ const saved=await islandAtShell();
+ await page.addInitScript(value=>localStorage.setItem('driftwillow:island:v1',value),saved);
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('e');
+ await expect(page.locator('#shells')).toHaveText('0');
+ await page.keyboard.press('f');await expect(page.locator('#shells')).toHaveText('1');
+ const changed=await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'));
+ expect(changed).not.toBe(saved);
+ await page.getByRole('button',{name:/Pick up/}).click();
+ await expect(page.locator('#shells')).toHaveText('1');
 });

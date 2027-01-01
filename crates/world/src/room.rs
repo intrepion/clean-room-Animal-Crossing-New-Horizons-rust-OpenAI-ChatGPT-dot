@@ -9,10 +9,10 @@ pub struct Room {
     pub facing: (i32, i32),
 }
 impl Room {
-    pub(super) fn from_saved(x: i32, z: i32, facing: (i32, i32)) -> Option<Self> {
+    pub(super) fn from_saved(x: i32, z: i32, facing: (i32, i32), layout: u8) -> Option<Self> {
         if !(180..=WIDTH * TILE - 180).contains(&x)
             || !(180..=DEPTH * TILE - 180).contains(&z)
-            || !Self::passable(x, z)
+            || !Self::passable(x, z, layout)
             || !(-1..=1).contains(&facing.0)
             || !(-1..=1).contains(&facing.1)
             || facing == (0, 0)
@@ -29,28 +29,37 @@ impl Room {
         }
     }
     /// Furniture IDs are shared by collision and platform rendering.
-    pub fn furniture(x: i32, z: i32) -> u32 {
+    pub fn furniture(x: i32, z: i32, layout: u8) -> u32 {
+        if layout == 1 {
+            return match (x, z) {
+                (1, 0) | (1, 1) => 1,
+                (4, 0) | (4, 1) => 2,
+                _ => 0,
+            };
+        }
         match (x, z) {
             (0, 0) | (0, 1) => 1, // bed
             (5, 0) | (5, 1) => 2, // shelves
             _ => 0,
         }
     }
-    fn passable(x: i32, z: i32) -> bool {
+    fn passable(x: i32, z: i32, layout: u8) -> bool {
         [-180, 180].into_iter().all(|dx| {
             [-180, 180].into_iter().all(|dz| {
                 let tx = (x + dx).div_euclid(TILE);
                 let tz = (z + dz).div_euclid(TILE);
-                (0..WIDTH).contains(&tx) && (0..DEPTH).contains(&tz) && Self::furniture(tx, tz) == 0
+                (0..WIDTH).contains(&tx)
+                    && (0..DEPTH).contains(&tz)
+                    && Self::furniture(tx, tz, layout) == 0
             })
         })
     }
-    pub(super) fn walk(&mut self, dx: i32, dz: i32, facing: (i32, i32)) {
+    pub(super) fn walk(&mut self, dx: i32, dz: i32, facing: (i32, i32), layout: u8) {
         self.facing = facing;
-        if Self::passable(self.x + dx, self.z) {
+        if Self::passable(self.x + dx, self.z, layout) {
             self.x += dx;
         }
-        if Self::passable(self.x, self.z + dz) {
+        if Self::passable(self.x, self.z + dz, layout) {
             self.z += dz;
         }
     }
@@ -59,6 +68,26 @@ impl Room {
     }
 }
 impl World {
+    pub fn cottage_layout(&self) -> u8 {
+        self.cottage_layout
+    }
+    pub fn cottage_furniture(&self, x: i32, z: i32) -> u32 {
+        Room::furniture(x, z, self.cottage_layout)
+    }
+    /// Swap to another curated furniture arrangement only if indoors and the player fits.
+    pub fn arrange_cottage(&mut self, layout: u32) -> u32 {
+        let Some(room) = self.room else {
+            return 0;
+        };
+        if layout > 1 {
+            return 2;
+        }
+        if !Room::passable(room.x, room.z, layout as u8) {
+            return 3;
+        }
+        self.cottage_layout = layout as u8;
+        1
+    }
     pub fn room(&self) -> Option<Room> {
         self.room
     }
@@ -86,8 +115,8 @@ mod tests {
         let mut w = World::new(42);
         assert!(!w.enter_cottage());
         assert!(!w.leave_cottage());
-        assert!(!Room::passable(-1, 3000));
-        assert!(!Room::passable(6000, 3000));
+        assert!(!Room::passable(-1, 3000, 0));
+        assert!(!Room::passable(6000, 3000, 0));
         w.x = 13500;
         w.z = 14250;
         w.facing = (0, -1);
@@ -128,5 +157,33 @@ mod tests {
         let mut loaded = World::load(&w.save()).unwrap();
         assert!(loaded.enter_cottage());
         assert_eq!(World::load(&loaded.save()).unwrap(), loaded);
+    }
+
+    #[test]
+    fn arranging_furniture_changes_collision_and_persists_outdoors() {
+        let mut w = World::new(42);
+        assert_eq!(w.arrange_cottage(1), 0);
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        w.enter_cottage();
+        assert_eq!(w.arrange_cottage(2), 2);
+        w.room = Some(Room {
+            x: 1500,
+            z: 500,
+            facing: (0, 1),
+        });
+        assert_eq!(w.arrange_cottage(1), 3);
+        assert_eq!(w.cottage_layout(), 0);
+        w.room = Some(Room::new());
+        assert_eq!(w.arrange_cottage(1), 1);
+        assert_eq!(w.cottage_furniture(0, 0), 0);
+        assert_eq!(w.cottage_furniture(1, 1), 1);
+        assert_eq!(w.cottage_furniture(4, 1), 2);
+        assert_eq!(w.cottage_furniture(3, 3), 0);
+        assert!(!Room::passable(1500, 500, 1));
+        assert!(Room::passable(500, 500, 1));
+        assert!(w.leave_cottage());
+        assert_eq!(World::load(&w.save()), Ok(w));
     }
 }

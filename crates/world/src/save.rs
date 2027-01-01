@@ -1,7 +1,8 @@
 //! Fixed-size, versioned local snapshots, independent of platform storage.
 use super::{Feature, SIZE, TILE, World};
 
-const HEADER: [u8; 4] = *b"DW11";
+const HEADER: [u8; 4] = *b"DW12";
+const V11: [u8; 4] = *b"DW11";
 const V10: [u8; 4] = *b"DW10";
 const V9: [u8; 4] = *b"DW09";
 const V8: [u8; 4] = *b"DW08";
@@ -22,7 +23,8 @@ pub const V7_LEN: usize = V6_LEN + 10;
 pub const V8_LEN: usize = V7_LEN + 6;
 pub const V9_LEN: usize = V8_LEN + 8;
 pub const V10_LEN: usize = V9_LEN + 10;
-pub const SAVE_LEN: usize = V10_LEN + 11;
+pub const V11_LEN: usize = V10_LEN + 11;
+pub const SAVE_LEN: usize = V11_LEN + 1;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {
     Length,
@@ -83,6 +85,7 @@ impl World {
             out[V10_LEN + 5] = room.facing.0 as i8 as u8;
             out[V10_LEN + 6] = room.facing.1 as i8 as u8;
         }
+        out[V11_LEN - 4] = self.cottage_layout;
         let hash = checksum(&out[..SAVE_LEN - 4]);
         out[SAVE_LEN - 4..].copy_from_slice(&hash.to_le_bytes());
         out
@@ -90,6 +93,7 @@ impl World {
     pub fn load(bytes: &[u8]) -> Result<Self, SaveError> {
         let len = bytes.len();
         if len != SAVE_LEN
+            && len != V11_LEN
             && len != V10_LEN
             && len != V9_LEN
             && len != V8_LEN
@@ -112,6 +116,7 @@ impl World {
             || (len == V8_LEN && bytes[..4] != V8)
             || (len == V9_LEN && bytes[..4] != V9)
             || (len == V10_LEN && bytes[..4] != V10)
+            || (len == V11_LEN && bytes[..4] != V11)
             || (len == SAVE_LEN && bytes[..4] != HEADER)
         {
             return Err(SaveError::Version);
@@ -258,6 +263,12 @@ impl World {
             super::pockets::Pockets::from_validated_harvest(shells, twigs, rod, fish, moonstripe)
                 .ok_or(SaveError::Fish)?;
         if len == SAVE_LEN {
+            w.cottage_layout = bytes[V11_LEN - 4];
+            if w.cottage_layout > 1 {
+                return Err(SaveError::Room);
+            }
+        }
+        if len >= V11_LEN {
             match bytes[V10_LEN - 4] {
                 0 if bytes[V10_LEN - 3..V10_LEN + 7].iter().all(|&b| b == 0) => (),
                 1 if w.interact() == super::Action::House => {
@@ -269,6 +280,7 @@ impl World {
                                 i32::from(bytes[V10_LEN + 5] as i8),
                                 i32::from(bytes[V10_LEN + 6] as i8),
                             ),
+                            w.cottage_layout,
                         )
                         .ok_or(SaveError::Room)?,
                     );
@@ -306,7 +318,7 @@ mod tests {
     #[test]
     fn invalid_snapshots_are_rejected() {
         let valid = World::new(42).save();
-        assert_eq!(World::load(&valid[..SAVE_LEN - 1]), Err(SaveError::Length));
+        assert_eq!(World::load(&valid[..SAVE_LEN - 2]), Err(SaveError::Length));
         let mut b = valid;
         b[0] = 0;
         assert_eq!(World::load(&b), Err(SaveError::Version));
@@ -639,6 +651,22 @@ mod tests {
         }
         let mut bad = w.save();
         bad[V10_LEN - 4] = 2;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Room));
+    }
+
+    #[test]
+    fn decor_migration_and_bad_layout_rejection() {
+        let w = World::new(42);
+        let mut old = w.save()[..V11_LEN].to_vec();
+        old[..4].copy_from_slice(&V11);
+        resign(&mut old);
+        assert_eq!(World::load(&old), Ok(w.clone()));
+        old[0] = 0;
+        resign(&mut old);
+        assert_eq!(World::load(&old), Err(SaveError::Version));
+        let mut bad = w.save();
+        bad[V11_LEN - 4] = 2;
         resign(&mut bad);
         assert_eq!(World::load(&bad), Err(SaveError::Room));
     }

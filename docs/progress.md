@@ -182,3 +182,10 @@ WASM size: 20130 bytes
 - DW11 persists the indoor scene, precise local coordinates, and facing while independently preserving exterior coordinates and facing. Older DW01–DW10 snapshots restore outside. Invalid room flags, occupied furniture, out-of-bounds positions, invalid facing, and remote exterior anchors are rejected before changing the current island.
 - Entering and leaving persist immediately; indoor movement and facing participate in the automatic save gate. A reload restores the room, player, and scene controls without exposing outdoor interactions.
 - 57 Rust, 17 Node, and 30 browser checks per root/Pages; 100% Rust line and branch coverage (world 1,810/1,810 and 412/412; WASM 572/572 and 30/30). Offline reload verifies exact room position and facing bytes and rejects leaving from away from the doorway.
+
+## v0.31.0 — rearrange the cottage (31/1024)
+
+- Two curated arrangements move the bed and shelves between wall-side and window-framing positions. Original room rendering reads the shared furniture coordinates, and the same Rust collision grid updates atomically. Moving furniture onto the explorer is rejected without changing the arrangement.
+- DW12 saves the selected arrangement even when outside; previous DW11 indoor saves retain their location and migrate to the original layout. Invalid layout IDs and impossible indoor positions are rejected.
+- This begins home customization with two complete arrangements; arbitrary item placement and purchaseable furniture are future work.
+- 59 Rust, 17 Node, and 31 browser checks per root/Pages; both Rust components 100% line and branch coverage (world 1,887/1,887 and 430/430; WASM 587/587 and 32/32). Browser verifies a changed room image, reload, exit, and re-entry. A pre-existing greeting test now waits for the island-ready signal after reload rather than sending a key before startup.

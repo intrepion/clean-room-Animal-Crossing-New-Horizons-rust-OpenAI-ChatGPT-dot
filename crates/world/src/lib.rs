@@ -64,6 +64,7 @@ pub struct World {
     pub pockets: pockets::Pockets,
     rod_equipped: bool,
     room: Option<room::Room>,
+    cottage_layout: u8,
     fishing: fishing::Fishing,
     fish_caught: u32,
     moonstripe_caught: u32,
@@ -89,6 +90,7 @@ impl World {
             pockets: pockets::Pockets::default(),
             rod_equipped: false,
             room: None,
+            cottage_layout: 0,
             fishing: fishing::Fishing::Idle,
             fish_caught: 0,
             moonstripe_caught: 0,
@@ -203,7 +205,7 @@ impl World {
         let norm = (floor + u32::from(floor * floor < square)).max(100) as i32;
         let (dx, dz) = (dx * speed / norm, dz * speed / norm);
         if let Some(room) = self.room.as_mut() {
-            room.walk(dx, dz, facing);
+            room.walk(dx, dz, facing, self.cottage_layout);
             return;
         }
         self.facing = facing;

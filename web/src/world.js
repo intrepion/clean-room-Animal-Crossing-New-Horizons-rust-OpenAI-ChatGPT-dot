@@ -183,13 +183,15 @@ export async function start(root) {
   cameraButton.addEventListener('click',cycleCamera);
   function resize(){const box=canvas.getBoundingClientRect(),ratio=Math.min(devicePixelRatio||1,2);width=box.width;height=box.height;canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);viewportRevision++;}
   new ResizeObserver(resize).observe(canvas);resize();
-  const craftButton=root.querySelector('#craft'),rodButton=root.querySelector('#rod'),sellOptions=root.querySelector('#sell-options'),enterButton=root.querySelector('#enter-cottage'),actionButton=root.querySelector('#action'),sceneLabel=root.querySelector('#scene-label');
+  const craftButton=root.querySelector('#craft'),rodButton=root.querySelector('#rod'),sellOptions=root.querySelector('#sell-options'),enterButton=root.querySelector('#enter-cottage'),actionButton=root.querySelector('#action'),sceneLabel=root.querySelector('#scene-label'),arrangeButton=root.querySelector('#arrange-cottage');
+  function refreshArrangement(){arrangeButton.hidden=!world.inside();arrangeButton.textContent=world.cottage_layout()?'Furniture: Framed window':'Furniture: By the walls';}
+  arrangeButton.addEventListener('click',()=>{if(paused||anyModal())return;const result=world.arrange_cottage(1-world.cottage_layout());if(result===1){refreshArrangement();viewportRevision++;persist();message.textContent='Furniture rearranged.';}else message.textContent='Step clear of the new furniture first.';});
   function syncScene(){
     const inside=!!world.inside();sceneLabel.hidden=!inside;canvas.setAttribute('aria-label',inside?'Your cottage interior':'Driftwillow island');
     minimap.hidden=inside||mapButton.getAttribute('aria-pressed')==='false';mapButton.disabled=inside;cameraButton.disabled=inside;
     craftButton.hidden=true;sellOptions.hidden=true;enterButton.hidden=true;
     actionButton.innerHTML=inside?'Leave cottage <kbd>E / A</kbd>':'Interact <kbd>E / A</kbd>';
-    refreshRod();viewportRevision++;clearInput();
+    refreshRod();refreshArrangement();viewportRevision++;clearInput();
   }
   function enterCottage(){if(paused||anyModal())return;if(world.enter_cottage()){syncScene();persist();message.textContent='Welcome home! Walk around, or return to the marked door to leave.';}else{enterButton.hidden=true;message.textContent='Face the cottage with your rod stowed to enter.';}}
   enterButton.addEventListener('click',enterCottage);

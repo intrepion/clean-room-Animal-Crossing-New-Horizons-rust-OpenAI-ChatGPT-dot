@@ -38,8 +38,16 @@ pub extern "C" fn room_fz() -> i32 {
     WORLD.with(|w| w.borrow().room().map_or(0, |r| r.facing.1))
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn cottage_layout() -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().cottage_layout()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn arrange_cottage(layout: u32) -> u32 {
+    WORLD.with(|w| w.borrow_mut().arrange_cottage(layout))
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn room_furniture(x: i32, z: i32) -> u32 {
-    driftwillow_world::room::Room::furniture(x, z)
+    WORLD.with(|w| w.borrow().cottage_furniture(x, z))
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn x() -> i32 {
@@ -244,7 +252,7 @@ pub extern "C" fn gift_alder_shell() -> u32 {
 }
 // Copy through indexed bytes, avoiding unchecked host pointers or variable lengths.
 use driftwillow_world::save::{
-    OLD_LEN, SAVE_LEN, V3_LEN, V4_LEN, V5_LEN, V6_LEN, V7_LEN, V8_LEN, V9_LEN, V10_LEN,
+    OLD_LEN, SAVE_LEN, V3_LEN, V4_LEN, V5_LEN, V6_LEN, V7_LEN, V8_LEN, V9_LEN, V10_LEN, V11_LEN,
 };
 thread_local! { static SNAPSHOT: RefCell<[u8; SAVE_LEN]> = const { RefCell::new([0; SAVE_LEN]) }; static SNAPSHOT_LEN: std::cell::Cell<usize> = const { std::cell::Cell::new(SAVE_LEN) }; }
 #[unsafe(no_mangle)]
@@ -269,6 +277,7 @@ pub extern "C" fn save_byte(index: u32) -> i32 {
 pub extern "C" fn restore_prepare(len: u32) -> u32 {
     let n = len as usize;
     if n != SAVE_LEN
+        && n != V11_LEN
         && n != V10_LEN
         && n != V9_LEN
         && n != V8_LEN
@@ -452,6 +461,7 @@ mod tests {
         assert_eq!(restore_prepare(V8_LEN as u32), 1);
         assert_eq!(restore_prepare(V9_LEN as u32), 1);
         assert_eq!(restore_prepare(V10_LEN as u32), 1);
+        assert_eq!(restore_prepare(V11_LEN as u32), 1);
         assert_eq!(moonstripe_count(), 0);
         assert_eq!(moonstripe_caught(), 0);
         assert_eq!(sell_moonstripe(), 3);
@@ -584,6 +594,10 @@ mod tests {
         assert_eq!(room_furniture(0, 0), 1);
         assert_eq!(room_furniture(5, 0), 2);
         assert_eq!(room_furniture(3, 3), 0);
+        assert_eq!(cottage_layout(), 0);
+        assert_eq!(arrange_cottage(1), 1);
+        assert_eq!(cottage_layout(), 1);
+        assert_eq!(room_furniture(1, 0), 1);
         assert_eq!(leave_cottage(), 1);
         assert_eq!(inside(), 0);
     }

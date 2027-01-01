@@ -452,3 +452,8 @@ test('landmark directory uses actual resident and furniture inventory without te
  assert.equal(w.place_lantern(),1);assert.equal(w.toggle_lantern(),1);items=islandLandmarks(w);const lamp=items.find(i=>i.id==='lantern');assert.equal(lamp.state,'Lit');assert.equal(Math.floor(w.cell(lamp.x,lamp.z)/8),10);
  assert.ok(restoreSnapshot(w,await atMiraCounter()));assert.equal(w.invite_mira(),1);const mira=islandLandmarks(w).find(i=>i.id==='mira');assert.equal(w.resident_at(mira.x,mira.z),2);
 });
+
+test('shared lifetime milestone progress survives genuine sold timber save',async()=>{
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ const {restoreSnapshot}=await import('../src/save.js');const old=(await readFile(new URL('./fixtures/dw49-wood-sale.hex',import.meta.url),'utf8')).trim();assert.ok(restoreSnapshot(w,old));assert.equal(w.wood_count(),1);assert.equal(w.milestone_progress(8),2);assert.equal(w.milestone_target(8),5);assert.equal(w.milestone_target(10),0);assert.equal(w.milestone_mask()&(1<<8),0);
+});

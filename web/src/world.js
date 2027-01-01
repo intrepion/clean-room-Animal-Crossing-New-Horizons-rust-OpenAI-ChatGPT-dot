@@ -246,6 +246,11 @@ export async function start(root) {
     root.querySelector('#moth-exhibit').textContent=world.moth_donated()?'Island collection: on display':'Island collection: not donated';
     root.querySelector('#silverfin-exhibit').textContent=world.fish_donated(4)?'Island collection: on display':'Island collection: not donated';
     root.querySelector('#moonstripe-exhibit').textContent=world.fish_donated(5)?'Island collection: on display':'Island collection: not donated';
+    const milestones=['Shorecomber · Gather shells','Patient angler · Catch fish','Garden keeper · Harvest flowers','Orchard steward · Plant trees','Community collector · Donate specimens','Room to grow · Expand cottage','Good neighbor · Meet both residents','Stone seeker · Gather stones','Timber tender · Gather wood','Helping hand · Finish Mira’s errands'],milestoneList=root.querySelector('#milestone-list'),mask=world.milestone_mask();
+    milestoneList.replaceChildren();let achieved=0;
+    milestones.forEach((title,id)=>{const goal=world.milestone_target(id),count=world.milestone_progress(id),earned=!!(mask&(1<<id));if(earned)achieved++;
+      const row=document.createElement('li'),label=document.createElement('span'),status=document.createElement('strong'),bar=document.createElement('progress');label.textContent=title;status.textContent=earned?'Complete':Math.min(count,goal)+' / '+goal;bar.max=goal;bar.value=Math.min(count,goal);bar.setAttribute('aria-label',title+' progress');row.append(label,status,bar);milestoneList.append(row);});
+    root.querySelector('#milestone-total').textContent=achieved+' / '+milestones.length+' milestones achieved';
     journal.showModal();flush();
   }
   journalButton.addEventListener('click',showJournal);

@@ -750,6 +750,18 @@ pub extern "C" fn gameplay_day() -> u32 {
     WORLD.with(|w| w.borrow().daily_key())
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn milestone_target(id: u32) -> u32 {
+    driftwillow_world::achievements::milestone_target(id)
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn milestone_progress(id: u32) -> u32 {
+    WORLD.with(|w| w.borrow().milestone_progress(id))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn milestone_mask() -> u32 {
+    WORLD.with(|w| w.borrow().milestone_mask())
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn shells_gathered() -> u32 {
     WORLD.with(|w| w.borrow().shells_gathered())
 }
@@ -1721,6 +1733,9 @@ mod tests {
         assert_eq!(craft_lantern(), 4);
         assert_eq!(place_lantern(), 2);
         assert_eq!(lantern_location(), 0);
+        assert_eq!(milestone_target(0), 5);
+        assert_eq!(milestone_progress(0), 0);
+        assert_eq!(milestone_mask(), 0);
         assert_eq!(craft_axe(), 4);
         assert_eq!(has_axe(), 0);
         assert_eq!(axe_equipped(), 0);

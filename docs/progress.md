@@ -509,3 +509,8 @@ WASM size: 20130 bytes
 
 - The atlas now lists actual cottage, residents, and owned outdoor furniture, with case-insensitive search and direct tile inspection without moving the player. Held furniture is marked in pockets, installed lanterns report lit/unlit, and uninvited neighbors are not fabricated.
 - All 191 Rust, 57 Node, and 114 browser checks on each path passed, including real keyboard search, selection, and invitation state. Rust world and WASM line and branch coverage remain at 100%.
+
+## v0.94.0 — lifetime island milestones
+
+- The nature journal now includes ten original achievements, progress bars, and an actual completion tally based on the shared simulation's verified lifetime ledger. Selling a resource never erases progress. There is no reward or claim yet; that is a separate transaction.
+- All 192 Rust, 58 Node, and 115 browser checks on each hosting path passed; world coverage 8,866/8,866 lines, 1,982/1,982 branches; WASM 1,749/1,749 lines, 120/120 branches.

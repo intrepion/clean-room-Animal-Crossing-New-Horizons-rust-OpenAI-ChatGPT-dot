@@ -201,6 +201,14 @@ public final class IslandSession {
         let code=dw_mobile_storage_transfer_reviewed(handle,kind,count,deposit ? 1:0,expected)
         return code==UInt32.max ? nil : code
     }
+    public func styleReview()->DwMobileStyleV1?{
+        let review=dw_mobile_style_review(handle)
+        return review.valid==1 ? review : nil
+    }
+    public func changeStyle(kind:UInt32,expected:UInt32)->UInt32?{
+        let code=dw_mobile_change_style(handle,kind,expected)
+        return code==UInt32.max ? nil : code
+    }
     public func camera(view:UInt32,width:UInt32,height:UInt32)->DwMobileCameraV1? {
         let f=dw_mobile_camera(handle,view,width,height)
         return f.valid==1 ? f : nil

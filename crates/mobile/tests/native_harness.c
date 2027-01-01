@@ -50,6 +50,9 @@ int main(void) {
     assert(dw_mobile_storage_review(a,chest,23)==24&&chest[0]==99);
     assert(dw_mobile_storage_review(a,chest,25)==24&&chest[24]==99);
     assert(dw_mobile_storage_preview(a,1,1,0)==2);
+    DwMobileStyleV1 style=dw_mobile_style_review(a);
+    assert(style.valid==1&&style.indoors==0&&dw_mobile_style_review(0).valid==0);
+    assert(dw_mobile_change_style(a,0,0)==0);
     uint32_t pockets[30]={0};
     assert(dw_mobile_pockets(a,pockets,30)==30);
     assert(dw_mobile_activate_pocket(a,0,pockets[0])==0);

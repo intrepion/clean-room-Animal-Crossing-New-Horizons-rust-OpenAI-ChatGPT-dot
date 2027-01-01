@@ -193,6 +193,17 @@ JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_storagePrevie
 JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_storageTransferReviewed(JNIEnv *env,jclass cls,jlong handle,jint kind,jint count,jboolean deposit,jlong expected){
     (void)env;(void)cls;uint32_t code=dw_mobile_storage_transfer_reviewed((uint64_t)handle,(uint32_t)kind,(uint32_t)count,deposit==JNI_TRUE,(uint64_t)expected);return code==UINT32_MAX?-1:(jint)code;
 }
+JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_fillStyleReview(JNIEnv *env,jclass cls,jlong handle,jintArray output){
+    (void)cls;if(output==NULL||(*env)->GetArrayLength(env,output)<7)return JNI_FALSE;
+    DwMobileStyleV1 r=dw_mobile_style_review((uint64_t)handle);
+    if(!r.valid)return JNI_FALSE;
+    jint fields[7]={(jint)r.valid,(jint)r.indoors,(jint)r.expanded,(jint)r.layout,(jint)r.decor,(jint)r.outfit,(jint)r.next_layout_status};
+    (*env)->SetIntArrayRegion(env,output,0,7,fields);
+    return (*env)->ExceptionCheck(env)?JNI_FALSE:JNI_TRUE;
+}
+JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_changeStyle(JNIEnv *env,jclass cls,jlong handle,jint kind,jint expected){
+    (void)env;(void)cls;uint32_t code=dw_mobile_change_style((uint64_t)handle,(uint32_t)kind,(uint32_t)expected);return code==UINT32_MAX?-1:(jint)code;
+}
 JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_fillCamera(JNIEnv *env,jclass cls,jlong handle,jint view,jint width,jint height,jfloatArray output){
     (void)cls;if(output==NULL||(*env)->GetArrayLength(env,output)<35||width<0||height<0)return JNI_FALSE;
     DwMobileCameraV1 f=dw_mobile_camera((uint64_t)handle,(uint32_t)view,(uint32_t)width,(uint32_t)height);

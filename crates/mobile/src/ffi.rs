@@ -447,6 +447,38 @@ pub extern "C" fn dw_mobile_storage_transfer_reviewed(
             .unwrap_or(u32::MAX)
     })
 }
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct MobileStyleV1 {
+    pub valid: u32,
+    pub indoors: u32,
+    pub expanded: u32,
+    pub layout: u32,
+    pub decor: u32,
+    pub outfit: u32,
+    pub next_layout_status: u32,
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_style_review(id: u64) -> MobileStyleV1 {
+    access(MobileStyleV1::default(), |s| {
+        s.style_review(id)
+            .map_or_else(MobileStyleV1::default, |r| MobileStyleV1 {
+                valid: 1,
+                indoors: u32::from(r.indoors),
+                expanded: u32::from(r.expanded),
+                layout: r.layout,
+                decor: r.decor,
+                outfit: r.outfit,
+                next_layout_status: r.next_layout_status,
+            })
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_change_style(id: u64, kind: u32, expected: u32) -> u32 {
+    access(u32::MAX, |s| {
+        s.change_style(id, kind, expected).unwrap_or(u32::MAX)
+    })
+}
 /// 35 native floats: sky RGB, terrain uniform 16 floats, actor uniform 16 floats.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -909,6 +941,16 @@ mod tests {
         assert_eq!(dw_mobile_storage_transfer_reviewed(a, 1, 1, 0, 0), 2);
         assert_eq!(dw_mobile_storage_transfer_reviewed(a, 1, 1, 2, 0), u32::MAX);
         assert_eq!(dw_mobile_storage_transfer_reviewed(0, 1, 1, 0, 0), u32::MAX);
+        assert_eq!(
+            dw_mobile_style_review(a),
+            MobileStyleV1 {
+                valid: 1,
+                ..Default::default()
+            }
+        );
+        assert_eq!(dw_mobile_style_review(0), MobileStyleV1::default());
+        assert_eq!(dw_mobile_change_style(a, 0, 0), 0);
+        assert_eq!(dw_mobile_change_style(0, 0, 0), u32::MAX);
 
         assert_eq!(
             dw_mobile_interact(a),

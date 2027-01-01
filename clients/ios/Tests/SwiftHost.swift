@@ -155,6 +155,19 @@ struct SwiftHost {
             try! exported.write(to:folder.appendingPathComponent("ios.driftwillow"),options:.atomic)
             precondition(b.restore(original))
         }
+        precondition(a.styleReview()?.indoors==0)
+        let styleOriginal=b.snapshot()!
+        let wallpaper=try! String(contentsOfFile:"web/tests/fixtures/dw41-decor.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
+        precondition(b.restore(Data(wallpaper.utf8)))
+        if b.styleReview()?.indoors==0{precondition(b.interact()?.code==1)}
+        precondition(b.styleReview()?.decor==2)
+        precondition(b.changeStyle(kind:1,expected:2)==1 && b.changeStyle(kind:1,expected:2)==4)
+        precondition(b.styleReview()?.decor==3)
+        let wardrobe=try! String(contentsOfFile:"web/tests/fixtures/dw53-wardrobe.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
+        precondition(b.restore(Data(wardrobe.utf8)))
+        if b.styleReview()?.indoors==0{precondition(b.interact()?.code==1)}
+        precondition(b.changeStyle(kind:2,expected:1)==1 && b.styleReview()?.outfit==2)
+        precondition(b.restore(styleOriginal))
         precondition(a.camera(view:0,width:720,height:1280)?.valid==1)
         precondition(a.camera(view:3,width:720,height:1280)==nil)
         guard let g=a.prepareGeometry() else { fatalError("geometry") }

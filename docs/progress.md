@@ -989,3 +989,8 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 
 - Native Rust cottage style inspection and stale confirmation guard. Real cottage and unlocked wallpaper/wardrobe fixtures validate changes; successful layout or wallpaper updates terrain, outfit updates actor only.
 - All seven coverage gates, C/Swift/Kotlin/GLES host checks, 69 Node tests, and 129 browser tests at each route passed.
+
+## v0.182.0 — bounded shared native cottage style adapters
+
+- C ABI, JNI, Swift, and Kotlin expose reviewed cottage style and guarded change; actual fixture host tests check stale review, palette cycling, and bounded outputs.
+- All seven coverage gates, C/Swift/Kotlin/GLES host checks, 69 Node tests, and 129 browser tests at each route passed.

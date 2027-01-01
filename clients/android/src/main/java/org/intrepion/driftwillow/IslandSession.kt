@@ -48,6 +48,8 @@ internal object NativeIsland {
     @JvmStatic external fun fillStorageReview(handle:Long,output:IntArray):Boolean
     @JvmStatic external fun storagePreview(handle:Long,kind:Int,count:Int,deposit:Boolean):Int
     @JvmStatic external fun storageTransferReviewed(handle:Long,kind:Int,count:Int,deposit:Boolean,expected:Long):Int
+    @JvmStatic external fun fillStyleReview(handle:Long,output:IntArray):Boolean
+    @JvmStatic external fun changeStyle(handle:Long,kind:Int,expected:Int):Int
     @JvmStatic external fun fillCamera(handle:Long,view:Int,width:Int,height:Int,output:FloatArray):Boolean
     @JvmStatic external fun prepareGeometry(handle:Long,output:LongArray):Boolean
     @JvmStatic external fun fillGeometry(handle:Long,token:Long,kind:Int,output:ByteBuffer):Boolean
@@ -105,6 +107,16 @@ object IslandBackup {
     const val INDOOR=5
     const val POCKETS=6
     const val CAPACITY=7
+}
+object IslandStyle {
+    const val SIZE=7
+    const val VALID=0
+    const val INDOORS=1
+    const val EXPANDED=2
+    const val LAYOUT=3
+    const val DECOR=4
+    const val OUTFIT=5
+    const val NEXT_LAYOUT=6
 }
 object IslandStorage {
     const val SIZE=24
@@ -197,6 +209,8 @@ class IslandSession private constructor(private var handle: Long) : AutoCloseabl
     fun fillStorageReview(output:IntArray):Boolean=output.size>=IslandStorage.SIZE&&NativeIsland.fillStorageReview(handle,output)
     fun storagePreview(kind:Int,count:Int,deposit:Boolean):Int?=NativeIsland.storagePreview(handle,kind,count,deposit).takeIf{it>=0}
     fun storageTransferReviewed(kind:Int,count:Int,deposit:Boolean,expected:Long):Int?=NativeIsland.storageTransferReviewed(handle,kind,count,deposit,expected).takeIf{it>=0}
+    fun fillStyleReview(output:IntArray):Boolean=output.size>=IslandStyle.SIZE&&NativeIsland.fillStyleReview(handle,output)
+    fun changeStyle(kind:Int,expected:Int):Int?=NativeIsland.changeStyle(handle,kind,expected).takeIf{it>=0}
     fun craftRecipe(recipe:Int):Int?=NativeIsland.craftRecipe(handle,recipe).takeIf{it>=0}
     fun fillCamera(view:Int,width:Int,height:Int,output:FloatArray):Boolean=NativeIsland.fillCamera(handle,view,width,height,output)
     fun prepareGeometry(output:LongArray):Boolean=NativeIsland.prepareGeometry(handle,output)

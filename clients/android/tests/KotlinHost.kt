@@ -181,6 +181,22 @@ fun main() {
                 java.io.File(folder,"android.driftwillow").writeBytes(exported)
                 check(b.restore(original))
             }
+            val style=IntArray(8){99}
+            check(a.fillStyleReview(style)&&style[IslandStyle.INDOORS]==0&&style[7]==99)
+            val shortStyle=IntArray(6){99}
+            check(!a.fillStyleReview(shortStyle)&&shortStyle.all{it==99})
+            val styleOriginal=b.snapshot()!!
+            val decorFixture=java.io.File("web/tests/fixtures/dw41-decor.hex").readText().trim().toByteArray()
+            check(b.restore(decorFixture)&&b.fillStyleReview(style))
+            if(style[IslandStyle.INDOORS]==0){val enter=IntArray(3);check(b.interact(enter)&&enter[1]==2&&enter[2]==1)}
+            check(b.fillStyleReview(style)&&style[IslandStyle.DECOR]==2)
+            check(b.changeStyle(1,2)==1&&b.changeStyle(1,2)==4)
+            check(b.fillStyleReview(style)&&style[IslandStyle.DECOR]==3)
+            val wardrobeFixture=java.io.File("web/tests/fixtures/dw53-wardrobe.hex").readText().trim().toByteArray()
+            check(b.restore(wardrobeFixture)&&b.fillStyleReview(style))
+            if(style[IslandStyle.INDOORS]==0){val enter=IntArray(3);check(b.interact(enter)&&enter[1]==2&&enter[2]==1)}
+            check(b.changeStyle(2,1)==1&&b.fillStyleReview(style)&&style[IslandStyle.OUTFIT]==2)
+            check(b.restore(styleOriginal))
             val camera=FloatArray(35)
             check(a.fillCamera(0,720,1280,camera))
             check(camera[9]>0f)

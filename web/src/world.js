@@ -6,6 +6,7 @@ import {InputGate,inputVector} from './input.js';
 import {makeMap} from './map.js';
 import {FrameGate} from './frame-gate.js';
 import {updateClock} from './calendar.js';
+import {lightPalette} from './light.js';
 import {groundColor,tileHash,shoreEdges,groundCache} from './terrain-art.js';
 export {inputVector} from './input.js';
 export async function start(root) {
@@ -153,7 +154,7 @@ export async function start(root) {
       poly([[px-u*.68,py],[px+u*.68,py],[px+u*.68,py-u*.94],[px-u*.68,py-u*.94]],'#f7dfb0');
       poly([[px-u*.86,py-u*.85],[px,py-u*1.55],[px+u*.86,py-u*.85]],'#c77755');
       poly([[px-u*.16,py],[px+u*.19,py],[px+u*.19,py-u*.58],[px-u*.16,py-u*.58]],'#678c7c');
-      ellipse(px+u*.37,py-u*.56,u*.14,u*.15,'#8dc5c7');
+      ellipse(px+u*.37,py-u*.56,u*.14,u*.15,lightPalette(world.clock_phase()).window);
     }
   }
   function player(moving) {
@@ -206,7 +207,8 @@ export async function start(root) {
     if(state===2){ctx.fillStyle='#ffe9a6';ctx.font='bold '+Math.max(12,u*.25)+'px system-ui';ctx.fillText('!',bx-r*.35,by-r*2.6);}
   }
   function draw(moving) {
-    const grad=ctx.createLinearGradient(0,0,0,height);grad.addColorStop(0,'#b8dedb');grad.addColorStop(.26,'#7bc5c0');grad.addColorStop(1,'#70b5c3');ctx.fillStyle=grad;ctx.fillRect(0,0,width,height);
+    const light=lightPalette(world.clock_phase());
+    const grad=ctx.createLinearGradient(0,0,0,height);grad.addColorStop(0,light.sky[0]);grad.addColorStop(.26,light.sky[1]);grad.addColorStop(1,light.sky[2]);ctx.fillStyle=grad;ctx.fillRect(0,0,width,height);
     const x0=Math.floor(cx)-12,x1=Math.floor(cx)+13,z0=Math.ceil(cz-VIEWS[viewIndex].far),z1=Math.floor(cz)+14;
     for(let z=z0;z<z1;z++)for(let x=x0;x<x1;x++){
       const n=ground(x,z);
@@ -237,9 +239,16 @@ export async function start(root) {
       if(Math.floor(wz)===z){player(moving);drawFishing();}
       for(let x=x0;x<x1;x++){const n=Math.floor(world.cell(x,z)/8);if(n!==0&&z+.5>wz)feature(n,x,z);}
     }
+    if(light.tint){ctx.fillStyle=light.tint;ctx.fillRect(0,0,width,height);}
+    if(light.lamp&&13>=x0&&13<x1&&13>=z0&&13<z1){
+      const [hx,hy,s]=p(13.5,13.5),u=viewUnit(width,height)*s,r=u*.62;
+      const glow=ctx.createRadialGradient(hx+u*.37,hy-u*.56,0,hx+u*.37,hy-u*.56,r);
+      glow.addColorStop(0,'#ffe8a76b');glow.addColorStop(1,'#ffe8a700');
+      ellipse(hx+u*.37,hy-u*.56,r,r,glow);
+    }
   }
   function render(moving){
-    if(frameGate.dirty(world.x(),world.z(),cx,cz,world.facing_x(),world.facing_z(),viewIndex,moving?phase:0,world.collected_count(),viewportRevision))draw(moving);
+    if(frameGate.dirty(world.x(),world.z(),cx,cz,world.facing_x(),world.facing_z(),viewIndex,moving?phase:0,world.collected_count(),viewportRevision,world.clock_phase()))draw(moving);
   }
   function frame(now){
     const elapsed=Math.max(0,Math.min(100,now-previous));previous=now;

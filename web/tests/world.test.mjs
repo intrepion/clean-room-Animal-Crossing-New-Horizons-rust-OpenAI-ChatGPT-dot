@@ -82,7 +82,7 @@ test('WASM exposes the actual facing direction after input release and snapshot 
 });
 test('render gate skips unchanged frames and reacts to each visual state field',async()=>{
  const {FrameGate}=await import('../src/frame-gate.js');
- const gate=new FrameGate(),state=[1,2,3,4,5,6,7,8,9,10];
+ const gate=new FrameGate(),state=[1,2,3,4,5,6,7,8,9,10,11];
  assert.equal(gate.dirty(...state),true);
  assert.equal(gate.dirty(...state),false);
  for(let i=0;i<state.length;i++){state[i]++;assert.equal(gate.dirty(...state),true);assert.equal(gate.dirty(...state),false);}
@@ -110,4 +110,11 @@ test('device-local civil time is validated and supplied to Rust without UTC conv
  assert.deepEqual(civilParts(d),[2027,6,3,19,7]);assert.equal(updateClock(w,el,d),true);
  assert.equal(el.textContent,'Jun 3, 2027 · 19:07 · Summer · Dusk');
  assert.equal(updateClock(w,el,new Date(NaN)),false);assert.equal(clockLabel(20270101,0),'Jan 1, 2027 · 00:00');
+});
+
+test('lighting variants have distinct palettes, readable day, and evening cottage warmth',async()=>{
+ const {lightPalette}=await import('../src/light.js');
+ assert.equal(lightPalette(2).tint,null);assert.equal(lightPalette(0).lamp,true);assert.equal(lightPalette(3).lamp,true);assert.equal(lightPalette(1).lamp,false);
+ assert.equal(new Set([0,1,2,3].map(n=>lightPalette(n).sky[0])).size,4);
+ assert.equal(lightPalette(99),lightPalette(2));
 });

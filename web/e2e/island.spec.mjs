@@ -203,3 +203,14 @@ test('island clock uses browser local time across midnight',async({page})=>{
  await page.clock.fastForward(3000);
  await expect(page.locator('#island-clock')).toHaveText('Jul 1, 2027 · 00:00 · Summer · Night');
 });
+test('real clock transition changes sky and cottage lighting without moving the avatar',async({page})=>{
+ await page.clock.install({time:new Date(2027,5,3,17,59,58)});
+ await page.goto(path);await expect(page.locator('#island-clock')).toContainText('Day');
+ const canvas=page.locator('#world');await page.clock.runFor(200);
+ const before=await canvas.evaluate(c=>c.toDataURL());
+ await page.clock.fastForward(3000);await expect(page.locator('#island-clock')).toContainText('Dusk');
+ await page.clock.runFor(200);
+ expect(await canvas.evaluate(c=>c.toDataURL())).not.toBe(before);
+ await page.getByRole('button',{name:'Save island'}).click();
+ expect((await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'))).slice(16,32)).toBe('7440000074400000');
+});

@@ -102,3 +102,8 @@ WASM size: 20130 bytes
 
 - Rust validates platform-fed civil year/month/day/hour/minute, leap days, seasons, and four day phases. Wall-time is separate from the deterministic simulation tick and no network/time-zone permission is needed. Browser displays local date/time and updates on minute changes, including midnight.
 - 34 Rust, 12 Node, and 15 browser tests each root/Pages; both Rust components maintain 100% line/branch coverage. Browser clock advances across midnight in a real rendered app.
+
+## v0.17.0 — four real-time lighting moods (17/1024)
+
+- Original sky/sea gradients and ambient colors for dawn, day, dusk, and night; cottage window glows after dark. Changes affect world art without darkening HUD. Render gate includes lighting phase, so minutes within the same phase do not trigger redundant paints.
+- Browser clock moves from day to dusk while stationary; canvas changes but saved position is unchanged. 34 Rust, 13 Node, and 16 browser checks per root/Pages; Rust coverage 100% line and branch.

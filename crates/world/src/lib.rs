@@ -61,7 +61,9 @@ pub struct World {
     rod_equipped: bool,
     fishing: fishing::Fishing,
     fish_caught: u32,
-    sold_shells: u16,
+    sold_shells: u32,
+    shells_gathered: u32,
+    daily_key: u32,
     sold_fish: u32,
     seed: u32,
     harvested: [bool; (SIZE * SIZE) as usize],
@@ -78,10 +80,37 @@ impl World {
             fishing: fishing::Fishing::Idle,
             fish_caught: 0,
             sold_shells: 0,
+            shells_gathered: 0,
+            daily_key: 0,
             sold_fish: 0,
             seed,
             harvested: [false; (SIZE * SIZE) as usize],
         }
+    }
+    pub fn daily_key(&self) -> u32 {
+        self.daily_key
+    }
+    pub fn shells_gathered(&self) -> u32 {
+        self.shells_gathered
+    }
+    /// Adopt an initial day without re-spawning existing legacy collections.
+    /// Future forward days clear only the daily shore bitmap, never lifetime inventory or sales.
+    pub fn refresh_day(&mut self, time: calendar::CivilTime) -> bool {
+        let day = time.gameplay_day();
+        if day <= self.daily_key {
+            return false;
+        }
+        if self.daily_key != 0 {
+            for i in 0..self.harvested.len() {
+                if self.harvested[i]
+                    && self.cell(i as i32 % SIZE, i as i32 / SIZE).ground == Ground::Sand
+                {
+                    self.harvested[i] = false;
+                }
+            }
+        }
+        self.daily_key = day;
+        true
     }
     pub fn fish_caught(&self) -> u32 {
         self.fish_caught
@@ -192,8 +221,14 @@ impl World {
             }
         }
         if let Some((_, x, z, item)) = best {
+            if item == Item::Shell && self.shells_gathered == u32::MAX {
+                return Pickup::Full;
+            }
             if !self.pockets.insert(item, 1) {
                 return Pickup::Full;
+            }
+            if item == Item::Shell {
+                self.shells_gathered += 1;
             }
             self.harvested[(z * SIZE + x) as usize] = true;
             if item == Item::Shell {
@@ -396,5 +431,53 @@ mod tests {
         assert_eq!(w.pockets.twigs(), 1);
         assert_eq!(w.pickup(), Pickup::Nothing);
         assert_eq!(World::load(&w.save()), Ok(w));
+    }
+    #[test]
+    fn daily_refresh_keeps_shell_ledger_and_permanent_twigs() {
+        let mut w = World::new(42);
+        let day = |d, h| calendar::CivilTime::new(2027, 1, d, h, 0).unwrap();
+        let (x, z) = (0..SIZE)
+            .flat_map(|x| (0..SIZE).map(move |z| (x, z)))
+            .find(|&(x, z)| w.cell(x, z).feature == Feature::Shell)
+            .unwrap();
+        w.x = x * TILE + 500;
+        w.z = z * TILE + 500;
+        assert_eq!(w.pickup(), Pickup::Collected);
+        assert!(w.refresh_day(day(1, 5)));
+        assert_eq!(w.cell(x, z).feature, Feature::Empty);
+        assert!(!w.refresh_day(day(2, 4)));
+        w.x = 14500;
+        w.z = 16500;
+        assert_eq!(w.pickup(), Pickup::CollectedTwig);
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        assert_eq!(w.sell_shell(), economy::Sale::Sold);
+        assert!(w.refresh_day(day(2, 5)));
+        assert_eq!(w.cell(x, z).feature, Feature::Shell);
+        assert_eq!(w.cell(14, 16).feature, Feature::Empty);
+        assert_eq!(w.balance(), 40);
+        w.x = x * TILE + 500;
+        w.z = z * TILE + 500;
+        assert_eq!(w.pickup(), Pickup::Collected);
+        assert_eq!(w.shells(), 1);
+        assert_eq!(w.shells_gathered(), 2);
+        assert!(!w.refresh_day(day(2, 6)));
+        assert!(!w.refresh_day(day(1, 7)));
+        assert_eq!(w.cell(x, z).feature, Feature::Empty);
+        assert_eq!(World::load(&w.save()), Ok(w));
+    }
+    #[test]
+    fn lifetime_overflow_cannot_remove_shell() {
+        let mut w = World::new(42);
+        let (x, z) = (0..SIZE)
+            .flat_map(|x| (0..SIZE).map(move |z| (x, z)))
+            .find(|&(x, z)| w.cell(x, z).feature == Feature::Shell)
+            .unwrap();
+        w.x = x * TILE + 500;
+        w.z = z * TILE + 500;
+        w.shells_gathered = u32::MAX;
+        assert_eq!(w.pickup(), Pickup::Full);
+        assert_eq!(w.cell(x, z).feature, Feature::Shell);
     }
 }

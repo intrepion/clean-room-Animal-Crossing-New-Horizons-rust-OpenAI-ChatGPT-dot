@@ -135,3 +135,9 @@ WASM size: 20130 bytes
 - Original collapsible notes and action panel; mobile starts compact with interaction feedback still visible. H/Show notes reveals saves, inventory, journal, map, and pause; cottage interaction expands the relevant commands. Focus is restored safely if actions become hidden.
 - 40 Rust, 15 Node, and 21 browser checks per root/Pages. Tests include touch interaction, compact/expanded states, and saved feedback. Both Rust components maintain 100% line and branch coverage.
 - Next: broaden fish/species and daily systems, portable backup import/export, cottage improvements, and richer original town/community.
+
+## v0.23.0 — daily shore refresh at 05:00 (23/1024)
+
+- Validated local gameplay-day key with 05:00 boundary (including leap dates/year rollover), monotonic day watermark, and shell availability reset once when a later day arrives. Starter twigs remain permanent. Shell lifetime count and sales are separate from the daily harvested bitmap; daily refresh cannot erase inventory, income, or journal. Clock reversal does not refresh.
+- DW07 adds persisted day and lifetime counter plus expanded shell sale count, retaining DW01–DW06 compatibility. A migrated save adopts its initial observed day without respawning or changing prior evidence. Real DW06 fixture is generated from exact v0.22 code and retains one sold shell, one unsold shell, 40 coins, and original fish discovery.
+- 45 Rust, 16 Node, and 22 browser checks per root/Pages; both Rust components 100% line and branch coverage. Offline browser test crosses 05:00, reloads, picks up the refreshed shell, reloads again, and verifies no duplicate refresh.

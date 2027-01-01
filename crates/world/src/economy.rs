@@ -18,7 +18,7 @@ impl World {
         if self.interact() != Action::House {
             return Sale::NotAtCounter;
         }
-        if self.sold_shells >= 180 {
+        if self.sold_shells >= self.shells_gathered && self.pockets.count() > 0 {
             return Sale::LedgerFull;
         }
         if !self.pockets.remove_shell() {
@@ -67,7 +67,8 @@ mod tests {
         assert_eq!(w.sell_shell(), Sale::Empty);
         assert_eq!(w.balance(), 40);
         assert_eq!(World::load(&w.save()), Ok(w.clone()));
-        w.sold_shells = 180;
+        w.sold_shells = w.shells_gathered;
+        assert!(w.pockets.insert_shells(1));
         assert_eq!(w.sell_shell(), Sale::LedgerFull);
     }
     #[test]

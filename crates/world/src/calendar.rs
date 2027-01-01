@@ -62,6 +62,36 @@ impl CivilTime {
     pub fn minute_of_day(self) -> u32 {
         self.hour * 60 + self.minute
     }
+    /// The gameplay day turns over at 05:00 local civil time, not midnight.
+    /// Date key zero denotes the epoch's unrepresentable previous date.
+    pub fn gameplay_day(self) -> u32 {
+        if self.hour >= 5 {
+            return self.date_key();
+        }
+        if self.day > 1 {
+            return self.date_key() - 1;
+        }
+        let (year, month) = if self.month > 1 {
+            (self.year, self.month - 1)
+        } else {
+            (self.year - 1, 12)
+        };
+        if year == 0 {
+            return 0;
+        }
+        let leap =
+            year.is_multiple_of(4) && (!year.is_multiple_of(100) || year.is_multiple_of(400));
+        let d = match month {
+            2 if leap => 29,
+            2 => 28,
+            4 | 6 | 9 | 11 => 30,
+            _ => 31,
+        };
+        year * 10000 + month * 100 + d
+    }
+    pub fn valid_day_key(key: u32) -> bool {
+        key == 0 || Self::new(key / 10000, (key / 100) % 100, key % 100, 5, 0).is_some()
+    }
     pub fn phase(self) -> Phase {
         match self.hour {
             5..=7 => Phase::Dawn,
@@ -116,5 +146,24 @@ mod tests {
             assert_eq!(t.season(), season);
             assert_eq!(t.minute_of_day(), hour * 60 + 17);
         }
+    }
+    #[test]
+    fn gameplay_day_boundary_and_rollbacks() {
+        for (y, m, d, h, want) in [
+            (2027, 1, 1, 4, 20261231),
+            (2027, 1, 1, 5, 20270101),
+            (2027, 1, 2, 4, 20270101),
+            (2024, 3, 1, 4, 20240229),
+            (2027, 3, 1, 4, 20270228),
+            (2027, 5, 1, 4, 20270430),
+            (1, 1, 1, 4, 0),
+            (2000, 3, 1, 4, 20000229),
+            (1900, 3, 1, 4, 19000228),
+        ] {
+            assert_eq!(CivilTime::new(y, m, d, h, 59).unwrap().gameplay_day(), want);
+        }
+        assert!(CivilTime::valid_day_key(0));
+        assert!(CivilTime::valid_day_key(20270101));
+        assert!(!CivilTime::valid_day_key(20270230));
     }
 }

@@ -92,7 +92,7 @@ test('real v0.10 snapshot loads into mixed-item inventory and migrates without c
  const {restoreSnapshot,encodeSnapshot}=await import('../src/save.js');
  const old=(await readFile(new URL('./fixtures/v0.10-save.hex',import.meta.url),'utf8')).trim();
  assert.equal(old.slice(0,8),'44573031');assert.equal(restoreSnapshot(w,old),true);
- const upgraded=encodeSnapshot(w);assert.equal(upgraded.slice(0,8),'44573036');assert.equal(upgraded.slice(8,52),old.slice(8,52));
+ const upgraded=encodeSnapshot(w);assert.equal(upgraded.slice(0,8),'44573037');assert.equal(upgraded.slice(8,52),old.slice(8,52));
  assert.equal(w.collected_count(),0);
 });
 test('original terrain coloring is deterministic, and foam only follows sea edges',async()=>{
@@ -136,4 +136,16 @@ test('seeded weather is stable within its interval, and winter alone can snow',a
   assert.notEqual(WEATHER[kind],m===1?'Rain':'Snow');
  }
  assert.equal(found.size,4);assert.equal(weatherTint(0),null);assert.ok(weatherTint(2));
+});
+
+test('authentic DW06 sold and retained shell fixture survives daily refresh and legacy migration',async()=>{
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ const {restoreSnapshot,encodeSnapshot}=await import('../src/save.js');
+ const old=(await readFile(new URL('./fixtures/v0.22-sold-retained.hex',import.meta.url),'utf8')).trim();
+ assert.equal(old.slice(0,8),'44573036');assert.equal(restoreSnapshot(w,old),true);assert.equal(w.shells(),1);assert.equal(w.balance(),40n);assert.equal(w.fish_caught(),1);
+ w.clock_set(2027,1,1,4,59);assert.equal(w.refresh_day(),1);assert.equal(w.gameplay_day(),20261231);assert.equal(w.pickup(),0);
+ w.clock_set(2027,1,1,5,0);assert.equal(w.refresh_day(),1);assert.equal(w.shells(),1);assert.equal(w.balance(),40n);
+ assert.equal(w.pickup(),1);assert.equal(w.shells(),2);const saved=encodeSnapshot(w);assert.equal(restoreSnapshot(w,saved),true);
+ assert.equal(w.refresh_day(),0);assert.equal(w.pickup(),0);assert.equal(w.shells(),2);assert.equal(w.balance(),40n);
+ w.clock_set(2027,1,1,4,0);assert.equal(w.refresh_day(),0);assert.equal(w.gameplay_day(),20270101);
 });

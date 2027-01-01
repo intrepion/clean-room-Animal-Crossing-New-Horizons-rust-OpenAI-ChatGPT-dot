@@ -169,8 +169,20 @@ pub extern "C" fn sell_shell() -> u32 {
 pub extern "C" fn sell_fish() -> u32 {
     WORLD.with(|w| w.borrow_mut().sell_fish() as u32)
 }
+#[unsafe(no_mangle)]
+pub extern "C" fn refresh_day() -> u32 {
+    CLOCK.with(|c| WORLD.with(|w| u32::from(w.borrow_mut().refresh_day(*c.borrow()))))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn gameplay_day() -> u32 {
+    WORLD.with(|w| w.borrow().daily_key())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn shells_gathered() -> u32 {
+    WORLD.with(|w| w.borrow().shells_gathered())
+}
 // Copy through indexed bytes, avoiding unchecked host pointers or variable lengths.
-use driftwillow_world::save::{OLD_LEN, SAVE_LEN, V3_LEN, V4_LEN, V5_LEN};
+use driftwillow_world::save::{OLD_LEN, SAVE_LEN, V3_LEN, V4_LEN, V5_LEN, V6_LEN};
 thread_local! { static SNAPSHOT: RefCell<[u8; SAVE_LEN]> = const { RefCell::new([0; SAVE_LEN]) }; static SNAPSHOT_LEN: std::cell::Cell<usize> = const { std::cell::Cell::new(SAVE_LEN) }; }
 #[unsafe(no_mangle)]
 pub extern "C" fn save_len() -> u32 {
@@ -193,7 +205,7 @@ pub extern "C" fn save_byte(index: u32) -> i32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn restore_prepare(len: u32) -> u32 {
     let n = len as usize;
-    if n != SAVE_LEN && n != V5_LEN && n != V4_LEN && n != V3_LEN && n != OLD_LEN {
+    if n != SAVE_LEN && n != V6_LEN && n != V5_LEN && n != V4_LEN && n != V3_LEN && n != OLD_LEN {
         return 0;
     }
     SNAPSHOT_LEN.with(|l| l.set(n));
@@ -354,6 +366,7 @@ mod tests {
         assert_eq!(restore_prepare(V3_LEN as u32), 1);
         assert_eq!(restore_prepare(V4_LEN as u32), 1);
         assert_eq!(restore_prepare(V5_LEN as u32), 1);
+        assert_eq!(restore_prepare(V6_LEN as u32), 1);
         assert_eq!(fish_caught(), 0);
         assert_eq!(fish_count(), 0);
     }
@@ -408,14 +421,33 @@ mod tests {
         assert_eq!(sell_fish(), 2);
         WORLD.with(|w| {
             let mut w = w.borrow_mut();
+            use driftwillow_world::{Feature, SIZE, TILE};
+            let (x, z) = (0..SIZE)
+                .flat_map(|x| (0..SIZE).map(move |z| (x, z)))
+                .find(|&(x, z)| w.cell(x, z).feature == Feature::Shell)
+                .unwrap();
+            w.x = x * TILE + 500;
+            w.z = z * TILE + 500;
+            assert_eq!(w.pickup(), Pickup::Collected);
             w.x = 13500;
             w.z = 14250;
             w.facing = (0, -1);
-            assert!(w.pockets.insert_shells(1));
         });
         assert_eq!(sell_shell(), 1);
         assert_eq!(sell_shell(), 3);
         assert_eq!(balance(), 40);
         assert_eq!(sell_fish(), 3);
+    }
+    #[test]
+    fn day_bridge() {
+        reset(42);
+        assert_eq!(gameplay_day(), 0);
+        assert_eq!(shells_gathered(), 0);
+        clock_set(2027, 1, 1, 4, 59);
+        assert_eq!(refresh_day(), 1);
+        assert_eq!(gameplay_day(), 20261231);
+        clock_set(2027, 1, 1, 5, 0);
+        assert_eq!(refresh_day(), 1);
+        assert_eq!(refresh_day(), 0);
     }
 }

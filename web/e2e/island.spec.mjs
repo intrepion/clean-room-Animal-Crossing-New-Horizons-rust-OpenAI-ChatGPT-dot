@@ -1,3 +1,4 @@
+import {readFile} from 'node:fs/promises';
 import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod,atCounterWithGoods} from './fixtures.mjs';
 import {test,expect} from '@playwright/test';
 const path=process.env.PAGES==='1'?'/clean-room-Animal-Crossing-New-Horizons-rust-OpenAI-ChatGPT-dot/':'/';
@@ -34,7 +35,7 @@ test('local save survives reload, and a corrupt save is preserved',async({page})
  await expect(page.locator('#message')).toHaveText('Island saved on this device.');
  const key='driftwillow:island:v1';
  const saved=await page.evaluate(k=>localStorage.getItem(k),key);
- expect(saved).toMatch(/^[0-9a-f]{342}$/);
+ expect(saved).toMatch(/^[0-9a-f]{362}$/);
  await page.reload();await expect(page.locator('#message')).toHaveText('Welcome back to your island.');
  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe(saved);
  await page.evaluate(k=>localStorage.setItem(k,'damaged'),key);
@@ -42,7 +43,7 @@ test('local save survives reload, and a corrupt save is preserved',async({page})
  await page.keyboard.down('d');await page.waitForTimeout(1100);await page.keyboard.up('d');
  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe('damaged');
  await page.getByRole('button',{name:'Replace damaged save'}).click();
- expect(await page.evaluate(k=>localStorage.getItem(k),key)).toMatch(/^[0-9a-f]{342}$/);
+ expect(await page.evaluate(k=>localStorage.getItem(k),key)).toMatch(/^[0-9a-f]{362}$/);
 });
 test('service worker caches the exact app and reloads offline with saved state',async({page,context})=>{
  await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
@@ -267,4 +268,22 @@ test('compact touch notes retain feedback and expose all actions on demand',asyn
  await toggle.tap();await expect(page.getByRole('button',{name:'Save island'})).toBeVisible();await expect(page.getByRole('button',{name:'Hide notes'})).toHaveAttribute('aria-expanded','true');
  await page.getByRole('button',{name:'Save island'}).tap();await expect(page.locator('#message')).toHaveText('Island saved on this device.');
  await page.getByRole('button',{name:'Hide notes'}).tap();await expect(page.locator('#message')).toBeVisible();await context.close();
+});
+
+test('real DW06 sold and retained shells survive offline 05:00 refresh, pickup and same-day reload',async({page,context})=>{
+ const old=(await readFile(new URL('../tests/fixtures/v0.22-sold-retained.hex',import.meta.url),'utf8')).trim();
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},old);
+ await page.clock.install({time:new Date(2027,0,1,4,59,58)});
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await expect(page.locator('#shells')).toHaveText('1');await expect(page.locator('#balance')).toHaveText('40');
+ await page.keyboard.press('f');await expect(page.locator('#shells')).toHaveText('1');
+ await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);
+ await context.setOffline(true);
+ await page.clock.fastForward(3000);await expect(page.locator('#message')).toContainText('new island day');
+ await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await expect(page.locator('#shells')).toHaveText('1');
+ await page.keyboard.press('f');await expect(page.locator('#shells')).toHaveText('2');
+ await page.reload();await expect(page.locator('#shells')).toHaveText('2');await expect(page.locator('#balance')).toHaveText('40');
+ await page.keyboard.press('f');await expect(page.locator('#shells')).toHaveText('2');
+ await page.keyboard.press('j');await expect(page.locator('#journal-count')).toHaveText('Caught: 1 · In pockets: 1');
+ await context.setOffline(false);
 });

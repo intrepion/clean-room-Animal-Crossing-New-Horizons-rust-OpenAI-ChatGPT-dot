@@ -1,7 +1,8 @@
 //! Fixed-size, versioned local snapshots, independent of platform storage.
 use super::{Feature, SIZE, TILE, World};
 
-const HEADER: [u8; 4] = *b"DW06";
+const HEADER: [u8; 4] = *b"DW07";
+const V6: [u8; 4] = *b"DW06";
 const V5: [u8; 4] = *b"DW05";
 const V4: [u8; 4] = *b"DW04";
 const V3: [u8; 4] = *b"DW03";
@@ -12,7 +13,8 @@ pub const OLD_LEN: usize = 26 + BIT_BYTES + 4;
 pub const V3_LEN: usize = OLD_LEN + 1;
 pub const V4_LEN: usize = V3_LEN + 2;
 pub const V5_LEN: usize = V4_LEN + 4;
-pub const SAVE_LEN: usize = V5_LEN + 6;
+pub const V6_LEN: usize = V5_LEN + 6;
+pub const SAVE_LEN: usize = V6_LEN + 10;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {
     Length,
@@ -25,6 +27,7 @@ pub enum SaveError {
     Fish,
     Journal,
     Trade,
+    Daily,
 }
 fn checksum(bytes: &[u8]) -> u32 {
     bytes.iter().fold(2166136261u32, |h, &b| {
@@ -49,15 +52,25 @@ impl World {
         out[OLD_LEN - 4] = u8::from(self.has_rod());
         out[OLD_LEN - 3..OLD_LEN - 1].copy_from_slice(&self.pockets.fish().to_le_bytes());
         out[V4_LEN - 4..V4_LEN].copy_from_slice(&self.fish_caught.to_le_bytes());
-        out[V5_LEN - 4..V5_LEN - 2].copy_from_slice(&self.sold_shells.to_le_bytes());
+        out[V5_LEN - 4..V5_LEN - 2].copy_from_slice(&(self.sold_shells as u16).to_le_bytes());
         out[V5_LEN - 2..V5_LEN + 2].copy_from_slice(&self.sold_fish.to_le_bytes());
+        out[V6_LEN - 4..V6_LEN].copy_from_slice(&self.daily_key.to_le_bytes());
+        out[V6_LEN..V6_LEN + 4].copy_from_slice(&self.shells_gathered.to_le_bytes());
+        out[V6_LEN + 4..V6_LEN + 6]
+            .copy_from_slice(&((self.sold_shells >> 16) as u16).to_le_bytes());
         let hash = checksum(&out[..SAVE_LEN - 4]);
         out[SAVE_LEN - 4..].copy_from_slice(&hash.to_le_bytes());
         out
     }
     pub fn load(bytes: &[u8]) -> Result<Self, SaveError> {
         let len = bytes.len();
-        if len != SAVE_LEN && len != V5_LEN && len != V4_LEN && len != V3_LEN && len != OLD_LEN {
+        if len != SAVE_LEN
+            && len != V6_LEN
+            && len != V5_LEN
+            && len != V4_LEN
+            && len != V3_LEN
+            && len != OLD_LEN
+        {
             return Err(SaveError::Length);
         }
         let legacy = bytes[..4] == LEGACY;
@@ -65,6 +78,7 @@ impl World {
             || (len == V3_LEN && bytes[..4] != V3)
             || (len == V4_LEN && bytes[..4] != V4)
             || (len == V5_LEN && bytes[..4] != V5)
+            || (len == V6_LEN && bytes[..4] != V6)
             || (len == SAVE_LEN && bytes[..4] != HEADER)
         {
             return Err(SaveError::Version);
@@ -100,9 +114,21 @@ impl World {
         }
         let mut w = Self::new(at(4));
         w.fish_caught = catches;
-        if len == SAVE_LEN {
-            w.sold_shells = u16::from_le_bytes(bytes[V5_LEN - 4..V5_LEN - 2].try_into().unwrap());
+        if len >= V6_LEN {
+            w.sold_shells = u32::from(u16::from_le_bytes(
+                bytes[V5_LEN - 4..V5_LEN - 2].try_into().unwrap(),
+            ));
             w.sold_fish = at(V5_LEN - 2);
+        }
+        if len == SAVE_LEN {
+            w.daily_key = at(V6_LEN - 4);
+            if !super::calendar::CivilTime::valid_day_key(w.daily_key) {
+                return Err(SaveError::Daily);
+            }
+            w.shells_gathered = at(V6_LEN);
+            w.sold_shells |= u32::from(u16::from_le_bytes(
+                bytes[V6_LEN + 4..V6_LEN + 6].try_into().unwrap(),
+            )) << 16;
         }
         if u64::from(w.sold_fish) + u64::from(fish) > u64::from(catches) {
             return Err(SaveError::Trade);
@@ -143,7 +169,18 @@ impl World {
                 .checked_sub(super::crafting::ROD_COST)
                 .ok_or(SaveError::Tool)?;
         }
-        shells = shells.checked_sub(w.sold_shells).ok_or(SaveError::Trade)?;
+        if len != SAVE_LEN {
+            w.shells_gathered = u32::from(shells);
+        }
+        if w.shells_gathered < u32::from(shells) {
+            return Err(SaveError::Daily);
+        }
+        shells = u16::try_from(
+            w.shells_gathered
+                .checked_sub(w.sold_shells)
+                .ok_or(SaveError::Trade)?,
+        )
+        .map_err(|_| SaveError::Trade)?;
         w.pockets = super::pockets::Pockets::from_validated_harvest(shells, twigs, rod, fish)
             .ok_or(SaveError::Fish)?;
         Ok(w)
@@ -170,6 +207,7 @@ mod tests {
             .unwrap();
         w.harvested[(z * SIZE + x) as usize] = true;
         assert!(w.pockets.insert_shells(1));
+        w.shells_gathered = 1;
         assert_eq!(World::load(&w.save()), Ok(w));
     }
     #[test]
@@ -334,5 +372,36 @@ mod tests {
         b[V5_LEN - 2] = 1;
         resign(&mut b);
         assert_eq!(World::load(&b), Err(SaveError::Trade));
+    }
+    #[test]
+    fn daily_save_bounds_and_v6_migration() {
+        let w = World::new(42);
+        let mut old = w.save()[..V6_LEN].to_vec();
+        old[..4].copy_from_slice(&V6);
+        resign(&mut old);
+        assert_eq!(World::load(&old), Ok(w.clone()));
+        old[0] = 0;
+        resign(&mut old);
+        assert_eq!(World::load(&old), Err(SaveError::Version));
+        let mut b = w.save();
+        b[V6_LEN - 4..V6_LEN].copy_from_slice(&20270230u32.to_le_bytes());
+        resign(&mut b);
+        assert_eq!(World::load(&b), Err(SaveError::Daily));
+        let mut b = w.save();
+        b[V6_LEN..V6_LEN + 4].copy_from_slice(&100000u32.to_le_bytes());
+        resign(&mut b);
+        assert_eq!(World::load(&b), Err(SaveError::Trade));
+        let mut w = World::new(42);
+        let (x, z) = (0..SIZE)
+            .flat_map(|x| (0..SIZE).map(move |z| (x, z)))
+            .find(|&(x, z)| w.cell(x, z).feature == Feature::Shell)
+            .unwrap();
+        w.x = x * TILE + 500;
+        w.z = z * TILE + 500;
+        w.pickup();
+        let mut b = w.save();
+        b[V6_LEN..V6_LEN + 4].fill(0);
+        resign(&mut b);
+        assert_eq!(World::load(&b), Err(SaveError::Daily));
     }
 }

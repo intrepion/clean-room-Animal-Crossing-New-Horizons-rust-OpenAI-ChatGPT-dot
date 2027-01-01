@@ -46,6 +46,14 @@ pub extern "C" fn arrange_cottage(layout: u32) -> u32 {
     WORLD.with(|w| w.borrow_mut().arrange_cottage(layout))
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn use_furniture() -> u32 {
+    WORLD.with(|w| w.borrow_mut().use_furniture())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn room_resting() -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().room().is_some_and(|r| r.resting)))
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn room_furniture(x: i32, z: i32) -> u32 {
     WORLD.with(|w| w.borrow().cottage_furniture(x, z))
 }
@@ -600,5 +608,29 @@ mod tests {
         assert_eq!(room_furniture(1, 0), 1);
         assert_eq!(leave_cottage(), 1);
         assert_eq!(inside(), 0);
+    }
+
+    #[test]
+    fn furniture_bridge() {
+        reset(42);
+        assert_eq!(room_resting(), 0);
+        assert_eq!(use_furniture(), 0);
+        WORLD.with(|w| {
+            let mut w = w.borrow_mut();
+            w.x = 13500;
+            w.z = 14250;
+            w.facing = (0, -1);
+        });
+        assert_eq!(enter_cottage(), 1);
+        for _ in 0..25 {
+            step(-100, 0, 1);
+        }
+        for _ in 0..20 {
+            step(0, -100, 1);
+        }
+        assert_eq!(use_furniture(), 1);
+        assert_eq!(room_resting(), 1);
+        step(0, 100, 0);
+        assert_eq!(room_resting(), 0);
     }
 }

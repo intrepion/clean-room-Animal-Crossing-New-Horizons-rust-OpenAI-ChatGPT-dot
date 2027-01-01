@@ -190,7 +190,7 @@ export async function start(root) {
     const inside=!!world.inside();sceneLabel.hidden=!inside;canvas.setAttribute('aria-label',inside?'Your cottage interior':'Driftwillow island');
     minimap.hidden=inside||mapButton.getAttribute('aria-pressed')==='false';mapButton.disabled=inside;cameraButton.disabled=inside;
     craftButton.hidden=true;sellOptions.hidden=true;enterButton.hidden=true;
-    actionButton.innerHTML=inside?'Leave cottage <kbd>E / A</kbd>':'Interact <kbd>E / A</kbd>';
+    actionButton.innerHTML=inside?'Use / leave <kbd>E / A</kbd>':'Interact <kbd>E / A</kbd>';
     refreshRod();refreshArrangement();viewportRevision++;clearInput();
   }
   function enterCottage(){if(paused||anyModal())return;if(world.enter_cottage()){syncScene();persist();message.textContent='Welcome home! Walk around, or return to the marked door to leave.';}else{enterButton.hidden=true;message.textContent='Face the cottage with your rod stowed to enter.';}}
@@ -200,7 +200,7 @@ export async function start(root) {
   rodButton.addEventListener('click',toggleRod);refreshRod();if(world.inside()){syncScene();message.textContent='Welcome back to your cottage.';}
   function fish(){const result=world.fish_action();message.textContent=['Equip a rod first.','Stand on the beach and face open water.','Cast out. Watch for a bite.','Too early! Try another cast.','You caught a coastal silverfin!','Your pockets are full. The fish was released.','You caught a moonstripe!'][result];fishCount.textContent=String(world.fish_count()+world.moonstripe_count());if(result>=4)persist();lastFishing=world.fishing_status();viewportRevision++;}
 
-  function interact(){if(paused||anyModal())return;if(world.inside()){if(world.leave_cottage()){syncScene();persist();message.textContent='Back outside your cottage.';}else message.textContent='Walk to the marked door to leave.';return;}if(world.equipped()){fish();return;}const result=world.interact();if(result===4&&!enterButton.hidden){enterCottage();return;}if(result===6){talk();return;}craftButton.hidden=result!==4;sellOptions.hidden=result!==4;enterButton.hidden=result!==4;if(result===4)collapseNotes(false);message.textContent=['Nothing close enough yet.','A shell! Use Pick up to collect it.','A sturdy coastal tree.','A smooth weathered stone.','Your cottage. Craft, sell a find, or interact again to enter.','A fallen twig. Pick it up for later.'][result];}
+  function interact(){if(paused||anyModal())return;if(world.inside()){if(world.leave_cottage()){syncScene();persist();message.textContent='Back outside your cottage.';}else {const result=world.use_furniture();message.textContent=['','You settle into a quiet rest. Move or interact to stand.','You get back up.','You read a few pages about coastal plants.','Walk to the marked door to leave.'][result]||'Walk to the marked door to leave.';viewportRevision++;}return;}if(world.equipped()){fish();return;}const result=world.interact();if(result===4&&!enterButton.hidden){enterCottage();return;}if(result===6){talk();return;}craftButton.hidden=result!==4;sellOptions.hidden=result!==4;enterButton.hidden=result!==4;if(result===4)collapseNotes(false);message.textContent=['Nothing close enough yet.','A shell! Use Pick up to collect it.','A sturdy coastal tree.','A smooth weathered stone.','Your cottage. Craft, sell a find, or interact again to enter.','A fallen twig. Pick it up for later.'][result];}
   function pickup(){if(paused||anyModal()||world.inside())return;const result=world.pickup();message.textContent=result===1?'A pretty shell! You tucked it safely away.':result===2?'Your pockets are full.':result===3?'A fallen twig! You tucked it away.':'There is nothing loose within reach.';shells.textContent=String(world.shells());twigs.textContent=String(world.twigs());fishCount.textContent=String(world.fish_count()+world.moonstripe_count());if(result===1||result===3)persist();}
   addEventListener('keydown',e=>{
     const key=e.key.toLowerCase();
@@ -399,7 +399,7 @@ export async function start(root) {
     const cameraTilt=Math.abs(gamepad?.axes?.[3]??0)>.65;
     if(cameraTilt&&!lastCamera)cycleCamera();
     lastCamera=cameraTilt;
-    while(acc>=1000/60){const inside=world.inside(),oldX=inside?world.room_x():world.x(),oldZ=inside?world.room_z():world.z();world.step(dx,dz,run?1:0);acc-=1000/60;
+    while(acc>=1000/60){const inside=world.inside(),oldRest=world.room_resting(),oldX=inside?world.room_x():world.x(),oldZ=inside?world.room_z():world.z();world.step(dx,dz,run?1:0);acc-=1000/60;if(oldRest&&!world.room_resting()){viewportRevision++;message.textContent='You get back up.';}
       moving=oldX!==(inside?world.room_x():world.x())||oldZ!==(inside?world.room_z():world.z());if(moving)phase+=run?.26:.18;}
     const fishStatus=world.fishing_status();
     if(fishStatus!==lastFishing){

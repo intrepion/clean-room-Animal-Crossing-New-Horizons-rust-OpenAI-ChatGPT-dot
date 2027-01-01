@@ -73,3 +73,13 @@ export async function atAlderWithShell(){
  walkTo(w,18,15);w.step(0,-100,0);if(w.interact()!==6)throw Error('resident gift fixture unreachable');
  return encodeSnapshot(w);
 }
+
+export async function besideBed(){
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ if(!restoreSnapshot(w,await atWorkbenchWithTwigs())||!w.enter_cottage())throw Error('room fixture');
+ for(let i=0;i<25;i++)w.step(-100,0,1);
+ for(let i=0;i<20;i++)w.step(0,-100,1);
+ if(w.use_furniture()!==1)throw Error('not beside bed');
+ w.use_furniture();
+ return encodeSnapshot(w);
+}

@@ -1,5 +1,5 @@
 import {readFile} from 'node:fs/promises';
-import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod,atCounterWithGoods,atAlder,atAlderWithShell} from './fixtures.mjs';
+import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod,atCounterWithGoods,atAlder,atAlderWithShell,besideBed} from './fixtures.mjs';
 import {test,expect} from '@playwright/test';
 const path=process.env.PAGES==='1'?'/clean-room-Animal-Crossing-New-Horizons-rust-OpenAI-ChatGPT-dot/':'/';
 test('world loads and renders; keyboard movement and interaction work',async({page})=>{
@@ -418,4 +418,15 @@ test('cottage furniture arrangement redraws and survives an offline-style reload
  await expect(page.getByRole('button',{name:'Furniture: Framed window'})).toBeVisible();
  await page.keyboard.press('e');await expect(page.locator('#scene-label')).not.toBeVisible();
  await page.keyboard.press('e');await page.keyboard.press('e');await expect(page.getByRole('button',{name:'Furniture: Framed window'})).toBeVisible();
+});
+
+test('resting on a bed renders a resting avatar and movement stands up',async({page})=>{
+ const save=await besideBed();
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ const canvas=page.locator('#world'),before=await canvas.evaluate(c=>c.toDataURL());
+ await page.keyboard.press('e');await expect(page.locator('#message')).toContainText('quiet rest');
+ await expect.poll(()=>canvas.evaluate(c=>c.toDataURL())).not.toBe(before);
+ await page.keyboard.down('s');await page.waitForTimeout(180);await page.keyboard.up('s');await expect(page.locator('#message')).toHaveText('You get back up.');
+ await page.reload();await expect(page.locator('#scene-label')).toBeVisible();
 });

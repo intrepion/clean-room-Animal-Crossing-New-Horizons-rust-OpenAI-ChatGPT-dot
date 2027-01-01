@@ -7,6 +7,7 @@ pub struct Room {
     pub x: i32,
     pub z: i32,
     pub facing: (i32, i32),
+    pub resting: bool,
 }
 impl Room {
     pub(super) fn from_saved(x: i32, z: i32, facing: (i32, i32), layout: u8) -> Option<Self> {
@@ -19,13 +20,19 @@ impl Room {
         {
             return None;
         }
-        Some(Self { x, z, facing })
+        Some(Self {
+            x,
+            z,
+            facing,
+            resting: false,
+        })
     }
     fn new() -> Self {
         Self {
             x: 3000,
             z: 4250,
             facing: (0, -1),
+            resting: false,
         }
     }
     /// Furniture IDs are shared by collision and platform rendering.
@@ -56,6 +63,7 @@ impl Room {
     }
     pub(super) fn walk(&mut self, dx: i32, dz: i32, facing: (i32, i32), layout: u8) {
         self.facing = facing;
+        self.resting = false;
         if Self::passable(self.x + dx, self.z, layout) {
             self.x += dx;
         }
@@ -82,11 +90,32 @@ impl World {
         if layout > 1 {
             return 2;
         }
-        if !Room::passable(room.x, room.z, layout as u8) {
+        if room.resting || !Room::passable(room.x, room.z, layout as u8) {
             return 3;
         }
         self.cottage_layout = layout as u8;
         1
+    }
+    /// A=rest, stand, read, or report no furniture in reach. The room location
+    /// stays on a safe floor tile, so standing and saving never trap the player.
+    pub fn use_furniture(&mut self) -> u32 {
+        let Some(room) = self.room.as_mut() else {
+            return 0;
+        };
+        if room.resting {
+            room.resting = false;
+            return 2;
+        }
+        let x = (room.x + room.facing.0 * 750).div_euclid(TILE);
+        let z = (room.z + room.facing.1 * 750).div_euclid(TILE);
+        match Room::furniture(x, z, self.cottage_layout) {
+            1 => {
+                room.resting = true;
+                1
+            }
+            2 => 3,
+            _ => 4,
+        }
     }
     pub fn room(&self) -> Option<Room> {
         self.room
@@ -172,6 +201,7 @@ mod tests {
             x: 1500,
             z: 500,
             facing: (0, 1),
+            resting: false,
         });
         assert_eq!(w.arrange_cottage(1), 3);
         assert_eq!(w.cottage_layout(), 0);
@@ -185,5 +215,43 @@ mod tests {
         assert!(Room::passable(500, 500, 1));
         assert!(w.leave_cottage());
         assert_eq!(World::load(&w.save()), Ok(w));
+    }
+
+    #[test]
+    fn bed_rest_and_books_are_reachable_and_safe() {
+        let mut w = World::new(42);
+        assert_eq!(w.use_furniture(), 0);
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        w.enter_cottage();
+        assert_eq!(w.use_furniture(), 4);
+        w.room = Some(Room {
+            x: 500,
+            z: 2250,
+            facing: (0, -1),
+            resting: false,
+        });
+        assert_eq!(w.use_furniture(), 1);
+        assert!(w.room().unwrap().resting);
+        assert_eq!(w.arrange_cottage(1), 3);
+        w.step(0, 0, false);
+        assert!(w.room().unwrap().resting);
+        assert_eq!(w.use_furniture(), 2);
+        assert!(!w.room().unwrap().resting);
+        w.use_furniture();
+        w.step(0, -100, false);
+        assert!(!w.room().unwrap().resting);
+        w.use_furniture();
+        let saved = World::load(&w.save()).unwrap();
+        assert!(!saved.room().unwrap().resting);
+        assert_eq!(saved.room().unwrap().x, w.room().unwrap().x);
+        w.room = Some(Room {
+            x: 5500,
+            z: 2250,
+            facing: (0, -1),
+            resting: false,
+        });
+        assert_eq!(w.use_furniture(), 3);
     }
 }

@@ -40,6 +40,15 @@ export function drawRoom(ctx,width,height,world,drawPlayer){
    }
   }
  }
+ if(world.room_resting()){
+  const x=world.cottage_layout()?1:0;
+  const head=pt(x+.5,.48,.35),body=pt(x+.5,1.15,.33);
+  ctx.fillStyle='#e6b997';ctx.beginPath();ctx.ellipse(head[0],head[1],u*.22,u*.20,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#664a41';ctx.beginPath();ctx.ellipse(head[0],head[1]-u*.1,u*.22,u*.13,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#dd9b59';ctx.beginPath();ctx.ellipse(body[0],body[1],u*.23,u*.30,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#f0e4bd';ctx.font='bold '+Math.max(12,u*.22)+'px system-ui';ctx.fillText('z z',head[0]+u*.22,head[1]-u*.24);
+  return;
+ }
  const [px,py]=pt(world.room_x()/1000,world.room_z()/1000);
  drawPlayer(px,py,u*.84,world.room_fx(),world.room_fz());
 }

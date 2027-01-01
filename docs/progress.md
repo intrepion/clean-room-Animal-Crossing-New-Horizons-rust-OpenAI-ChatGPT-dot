@@ -189,3 +189,8 @@ WASM size: 20130 bytes
 - DW12 saves the selected arrangement even when outside; previous DW11 indoor saves retain their location and migrate to the original layout. Invalid layout IDs and impossible indoor positions are rejected.
 - This begins home customization with two complete arrangements; arbitrary item placement and purchaseable furniture are future work.
 - 59 Rust, 17 Node, and 31 browser checks per root/Pages; both Rust components 100% line and branch coverage (world 1,887/1,887 and 430/430; WASM 587/587 and 32/32). Browser verifies a changed room image, reload, exit, and re-entry. A pre-existing greeting test now waits for the island-ready signal after reload rather than sending a key before startup.
+
+## v0.32.0 — interact with cottage furniture (32/1024)
+
+- Face the bed to rest; interact again or move to stand. The explorer appears in bed while resting, but its collision-safe floor location remains the return point. Furniture cannot be rearranged while resting, and loading a save returns the explorer safely to the floor. Face the shelves to read a short original island observation.
+- New Rust interaction and movement tests verify the actual furniture target, no remote actions, and safe standing. 61 Rust, 17 Node, and 32 browser checks per root/Pages passed, with 100% Rust line and branch coverage (world 1,946/1,946 and 436/436; WASM 617/617 and 32/32).

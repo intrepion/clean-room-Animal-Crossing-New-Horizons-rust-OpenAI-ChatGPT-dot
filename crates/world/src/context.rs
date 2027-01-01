@@ -27,7 +27,13 @@ impl World {
             return match self.fishing().status() {
                 1 => 18,
                 2 => 19,
-                _ => 17,
+                _ => {
+                    if self.shore_target().is_some() {
+                        17
+                    } else {
+                        24
+                    }
+                }
             };
         }
         match self.interact() {
@@ -97,7 +103,13 @@ mod tests {
         assert_eq!(w.context_hint(), 21);
         w.can_equipped = false;
         w.rod_equipped = true;
+        assert_eq!(w.context_hint(), 24);
+        w.x = 16500;
+        w.z = 29500;
+        w.facing = (0, 1);
         assert_eq!(w.context_hint(), 17);
+        w.facing = (0, -1);
+        assert_eq!(w.context_hint(), 24);
         w.fishing = Fishing::Waiting {
             x: 0,
             z: 0,

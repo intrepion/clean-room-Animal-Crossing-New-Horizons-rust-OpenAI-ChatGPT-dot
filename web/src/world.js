@@ -127,7 +127,7 @@ export async function start(root) {
     const result=world.greet_alder();root.querySelector('#gift-feedback').textContent='';
     root.querySelector('#resident-friendship').textContent='Friendship: '+world.alder_friendship()+' / 100';
     root.querySelector('#resident-greeting').textContent=result===1?'First hello today: +1 friendship.':result===2?'You have already greeted Alder today.':result===3?'Your friendship is at its current maximum.':'Say hello as the island day begins.';
-    if(result===1||result===3||result===4||result===5){persist();viewportRevision++;sceneRevision++;}conversation.showModal();
+    if(result===1||result===3){persist();viewportRevision++;}conversation.showModal();
   }
 
   function showJournal(){
@@ -414,7 +414,7 @@ export async function start(root) {
     drawWeather(ctx,world.clock_weather(),width,height);
   }
   const contextLabel=root.querySelector('#context-hint');
-  const contextLines=['','F / Y · Pick up','E / A · Shake tree','F / Y · Pick up branch','Tree already gathered today','E / A · Inspect stone','E / A · Cottage workbench','E / A · Talk to Alder','E / A · Plant seed','E / A · Water seedling','Watered · Wait until 05:00','F / Y · Harvest dawnbell','E / A · Leave cottage','E / A · Rest in bed','E / A · Stand up','E / A · Read a book','Walk to door or furniture','E / A · Cast rod','Watch for a bite','E / A · Reel in now','E / A · Water nearby beds','Face a garden bed','E / A · Shake for sunpear','F / Y · Pick up sunpear'];
+  const contextLines=['','F / Y · Pick up','E / A · Shake tree','F / Y · Pick up branch','Tree already gathered today','E / A · Inspect stone','E / A · Cottage workbench','E / A · Talk to Alder','E / A · Plant seed','E / A · Water seedling','Watered · Wait until 05:00','F / Y · Harvest dawnbell','E / A · Leave cottage','E / A · Rest in bed','E / A · Stand up','E / A · Read a book','Walk to door or furniture','E / A · Cast rod','Watch for a bite','E / A · Reel in now','E / A · Water nearby beds','Face a garden bed','E / A · Shake for sunpear','F / Y · Pick up sunpear','Face open water from the beach'];
   let lastContext=-1;
   function refreshContext(){
     const hint=world.context_hint();

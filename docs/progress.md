@@ -278,3 +278,8 @@ WASM size: 20130 bytes
 
 - Original procedural foam strips follow the real coastline. A bounded shader adds world-locked ocean ripples, distance haze, weather-dependent ambient lighting, and sparse rain/snow marks with no extra draw calls or texture assets. Idle weather remains stationary, and weather changes reuse the existing mesh.
 - 96 Rust, 22 Node, and 52 browser checks per path passed, including rendered day-to-night variation without terrain buffer uploads. Both Rust coverage gates remain 100%.
+
+## v0.48.0 — actionable fishing guidance and efficient resident prompts
+
+- The shared engine exposes the same shore target check to contextual hints as actual fishing. Inland or inward-facing players see an instruction to face open water rather than a misleading cast prompt; waiting and bite prompts retain precedence. Ordinary conversation no longer invalidates static 3D geometry.
+- 96 Rust, 22 Node, and 53 browser checks per path passed, including a real shore-facing reversal and rejected cast. The world has 3,230/3,230 lines and 708/708 instrumented branches covered; WASM remains at 100%.

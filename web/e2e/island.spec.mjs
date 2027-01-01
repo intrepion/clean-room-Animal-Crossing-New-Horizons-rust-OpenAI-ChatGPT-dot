@@ -664,3 +664,13 @@ test('3D daylight and weather change without uploading static geometry',async({p
  expect(await c.getAttribute('data-geometry-uploads')).toBe(uploads);
  expect(['Clear','Cloudy','Rain','Snow'][Number(await c.getAttribute('data-weather'))]).toBe(await page.locator('#island-weather').textContent());
 });
+
+test('rod guidance reflects the same shoreline and facing requirement as casting',async({page})=>{
+ const save=await atShoreWithRod();
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('r');await expect(page.locator('#context-hint')).toContainText('Cast rod');
+ await page.keyboard.down('w');await page.waitForTimeout(100);await page.keyboard.up('w');await expect(page.locator('#context-hint')).toHaveText('Face open water from the beach');
+ await page.keyboard.press('e');await expect(page.locator('#message')).toHaveText('Stand on the beach and face open water.');
+ await page.keyboard.down('s');await page.waitForTimeout(100);await page.keyboard.up('s');await expect(page.locator('#context-hint')).toContainText('Cast rod');
+});

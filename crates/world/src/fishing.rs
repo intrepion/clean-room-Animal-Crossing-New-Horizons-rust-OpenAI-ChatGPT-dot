@@ -111,7 +111,7 @@ impl World {
             }
         }
     }
-    fn shore_target(&self) -> Option<(i32, i32)> {
+    pub(super) fn shore_target(&self) -> Option<(i32, i32)> {
         if self.room().is_some()
             || self
                 .cell(self.x.div_euclid(TILE), self.z.div_euclid(TILE))

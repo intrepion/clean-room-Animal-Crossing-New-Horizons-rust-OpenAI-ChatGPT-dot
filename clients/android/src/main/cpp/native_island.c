@@ -151,6 +151,19 @@ JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_refreshGe
     (*env)->SetLongArrayRegion(env,output,0,5,v);
     return (*env)->ExceptionCheck(env)?JNI_FALSE:JNI_TRUE;
 }
+JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_controls(JNIEnv *env,jclass cls,jlong handle,jint mask,jintArray output){
+    (void)cls;if(output==NULL||(*env)->GetArrayLength(env,output)<15)return JNI_FALSE;
+    DwMobileControlsV1 r=dw_mobile_controls((uint64_t)handle,(uint32_t)mask);if(!r.valid)return JNI_FALSE;
+    jint values[15]={(jint)r.valid,(jint)r.running,(jint)r.pockets,(jint)r.camera,(jint)r.pause,(jint)r.pickup_valid,(jint)r.pickup,(jint)r.action_valid,(jint)r.action_tool,(jint)r.action_kind,(jint)r.action_code,(jint)r.catch_valid,(jint)r.catch_code,(jint)r.tool_valid,(jint)r.tool};
+    (*env)->SetIntArrayRegion(env,output,0,15,values);
+    return (*env)->ExceptionCheck(env)?JNI_FALSE:JNI_TRUE;
+}
+JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_setControlProfile(JNIEnv *env,jclass cls,jlong handle,jint profile){
+    (void)env;(void)cls;return dw_mobile_controls_profile((uint64_t)handle,(uint32_t)profile)==1?JNI_TRUE:JNI_FALSE;
+}
+JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_axis(JNIEnv *env,jclass cls,jfloat value){
+    (void)env;(void)cls;return dw_mobile_axis(value);
+}
 JNIEXPORT jbyteArray JNICALL Java_org_intrepion_driftwillow_NativeIsland_snapshot(JNIEnv *env,jclass cls,jlong handle){
     (void)cls;
     size_t length=dw_mobile_snapshot((uint64_t)handle,NULL,0);

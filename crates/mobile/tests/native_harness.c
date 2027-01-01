@@ -16,6 +16,10 @@ int main(void) {
     assert(dw_mobile_hint(a) != UINT32_MAX);
     assert(dw_mobile_pickup(a)==0 && dw_mobile_cycle_tool(a,1)==0);
     assert(dw_mobile_hint(0)==UINT32_MAX);
+    assert(dw_mobile_controls(a,0).valid==1);
+    assert(dw_mobile_controls_profile(a,0)==1);
+    assert(dw_mobile_axis(0.5f)==50);
+    assert(dw_mobile_controls(0,0).valid==0);
     assert(dw_mobile_drive(a,8000000,0,0,0)==0);
     assert(dw_mobile_reset_driver(a)==1);
     assert(dw_mobile_drive(a,8000000,0,0,0)==0);

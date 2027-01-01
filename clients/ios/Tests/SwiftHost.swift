@@ -52,6 +52,12 @@ struct SwiftHost {
         precondition(a.resetDriver())
         guard let same=a.refreshGeometry() else {fatalError("geometry refresh")}
         precondition(same.geometry.token==second.token && same.changed==0)
+        precondition(a.setControlProfile(0))
+        precondition(a.controls(mask:2)?.action_valid==0)
+        precondition(a.controls(mask:0)?.valid==1)
+        precondition(a.controls(mask:2)?.action_valid==1)
+        precondition(a.resetDriver())
+        precondition(IslandSession.axis(0.5)==50)
         guard let snapshot = a.snapshot() else { fatalError("Missing snapshot") }
         precondition(b.restore(snapshot))
         precondition(a.frame.x == b.frame.x && a.frame.tick == b.frame.tick)

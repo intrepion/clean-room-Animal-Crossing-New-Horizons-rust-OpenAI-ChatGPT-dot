@@ -34,6 +34,9 @@ internal object NativeIsland {
     @JvmStatic external fun drive(handle:Long,elapsed:Long,dx:Int,dz:Int,run:Boolean):Int
     @JvmStatic external fun resetDriver(handle:Long):Boolean
     @JvmStatic external fun refreshGeometry(handle:Long,output:LongArray):Boolean
+    @JvmStatic external fun controls(handle:Long,mask:Int,output:IntArray):Boolean
+    @JvmStatic external fun setControlProfile(handle:Long,profile:Int):Boolean
+    @JvmStatic external fun axis(value:Float):Int
     @JvmStatic external fun snapshot(handle: Long): ByteArray?
     @JvmStatic external fun restore(handle: Long, snapshot: ByteArray): Boolean
 }
@@ -125,6 +128,9 @@ class IslandSession private constructor(private var handle: Long) : AutoCloseabl
     fun resetDriver():Boolean=NativeIsland.resetDriver(handle)
     /** Five reusable words: token, terrain bytes, actor bytes, stride, changed mask. */
     fun refreshGeometry(output:LongArray):Boolean=NativeIsland.refreshGeometry(handle,output)
+    fun controls(mask:Int,output:IntArray):Boolean=NativeIsland.controls(handle,mask,output)
+    fun setControlProfile(profile:Int):Boolean=NativeIsland.setControlProfile(handle,profile)
+    fun axis(value:Float):Int=NativeIsland.axis(value)
     fun snapshot(): ByteArray? = NativeIsland.snapshot(handle)
 
     fun restore(snapshot: ByteArray): Boolean = NativeIsland.restore(handle, snapshot)

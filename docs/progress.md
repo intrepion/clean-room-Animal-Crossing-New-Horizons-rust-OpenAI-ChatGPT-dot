@@ -827,3 +827,10 @@ mobile branches: 150/150 (100.00%)
 
 - Swift and Kotlin/JNI expose the native refresh report: unchanged revision means no vertex upload; new reports explicitly identify terrain/cottage and actor changes. Kotlin reuses five fixed words, and Swift receives the same versioned C result. The strict host harnesses check actual unchanged scene token and zero upload mask.
 - All seven coverage gates remain at 100% (mobile2016/2016 lines150/150 branches); C static/dynamic, Swift6, Kotlin/JNI and GLES rendering, Node, and both browser paths pass. Physical mobile GPU/device testing remains pending.
+
+## v0.155.0 — native positional control feedback ABI
+
+- Swift and Kotlin/JNI can now submit the same physical-button masks, profile selection, and normalized analog axis to the real Rust controller dispatcher. A reusable report has independent validity flags for pickup, interaction, catch, and tool result, preserving legitimate zero results. Modal and pause priority, neutral startup/profile, and stale release protections remain shared across platforms.
+- Actual Rust/C/Swift/Kotlin host checks exercise initial held-input rejection, fresh interaction, modal priority, profile changes, and invalid handles. Seven coverage gates 100%; headless GLES host, Node, and both browser paths pass. Physical controller/device validation remains separate.
+mobile lines: 2087/2087 (100.00%)
+mobile branches: 150/150 (100.00%)

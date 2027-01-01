@@ -364,6 +364,60 @@ pub extern "C" fn dw_mobile_refresh_geometry(id: u64) -> MobileGeometryRefreshV1
             })
     })
 }
+/// Reusable positional controller report. Optional codes have independent validity flags.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct MobileControlsV1 {
+    pub valid: u32,
+    pub running: u32,
+    pub pockets: u32,
+    pub camera: u32,
+    pub pause: u32,
+    pub pickup_valid: u32,
+    pub pickup: u32,
+    pub action_valid: u32,
+    pub action_tool: u32,
+    pub action_kind: u32,
+    pub action_code: u32,
+    pub catch_valid: u32,
+    pub catch_code: u32,
+    pub tool_valid: u32,
+    pub tool: u32,
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_controls(id: u64, mask: u32) -> MobileControlsV1 {
+    access(MobileControlsV1::default(), |s| {
+        s.controls(id, mask)
+            .map_or_else(MobileControlsV1::default, |f| {
+                let (tool, kind, code) = f.action.unwrap_or((false, 0, 0));
+                MobileControlsV1 {
+                    valid: 1,
+                    running: u32::from(f.running),
+                    pockets: u32::from(f.pockets),
+                    camera: u32::from(f.camera),
+                    pause: u32::from(f.pause),
+                    pickup_valid: u32::from(f.pickup.is_some()),
+                    pickup: f.pickup.unwrap_or(0),
+                    action_valid: u32::from(f.action.is_some()),
+                    action_tool: u32::from(tool),
+                    action_kind: kind,
+                    action_code: code,
+                    catch_valid: u32::from(f.catch.is_some()),
+                    catch_code: f.catch.unwrap_or(0),
+                    tool_valid: u32::from(f.tool.is_some()),
+                    tool: f.tool.unwrap_or(0),
+                }
+            })
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_controls_profile(id: u64, profile: u32) -> u32 {
+    access(0, |s| u32::from(s.controls_profile(id, profile)))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_axis(value: f32) -> i32 {
+    super::controls::axis(value)
+}
 /// Return required bytes, or zero on an invalid handle. No trailing NUL.
 /// A null output or insufficient capacity returns the required size without writing.
 ///
@@ -646,6 +700,49 @@ mod tests {
             dw_mobile_refresh_geometry(id),
             MobileGeometryRefreshV1::default()
         );
+    }
+    #[test]
+    fn ffi_controller_reports_valid_zero_results_and_requires_fresh_edges() {
+        use crate::controls::*;
+        let _serial = SERIAL.lock().unwrap();
+        let id = dw_mobile_create(42);
+        assert_eq!(dw_mobile_controls(id, EAST).action_valid, 0);
+        dw_mobile_controls(id, 0);
+        let edge = dw_mobile_controls(id, EAST | WEST | SOUTH | CAMERA);
+        assert_eq!(
+            (
+                edge.valid,
+                edge.action_valid,
+                edge.action_tool,
+                edge.action_kind,
+                edge.action_code
+            ),
+            (1, 1, 0, 0, 0)
+        );
+        assert_eq!(
+            (edge.pickup_valid, edge.pickup, edge.running, edge.camera),
+            (1, 0, 1, 1)
+        );
+        assert_eq!(
+            dw_mobile_controls(id, EAST | WEST | SOUTH | CAMERA).action_valid,
+            0
+        );
+        dw_mobile_controls(id, 0);
+        let modal = dw_mobile_controls(id, NORTH | EAST | SOUTH | CAMERA);
+        assert_eq!(
+            (
+                modal.pockets,
+                modal.action_valid,
+                modal.running,
+                modal.camera
+            ),
+            (1, 0, 0, 0)
+        );
+        assert_eq!(dw_mobile_controls_profile(id, 9), 0);
+        assert_eq!(dw_mobile_controls_profile(id, 1), 1);
+        assert_eq!(dw_mobile_axis(0.4), 40);
+        assert_eq!(dw_mobile_destroy(id), 1);
+        assert_eq!(dw_mobile_controls(id, 0), MobileControlsV1::default());
     }
     #[test]
     fn ffi_bulk_tile_copy_preserves_short_and_invalid_buffers() {

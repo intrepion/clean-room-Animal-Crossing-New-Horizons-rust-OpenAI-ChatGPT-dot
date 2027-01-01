@@ -34,6 +34,12 @@ uint32_t dw_mobile_reset_driver(uint64_t id);
 /* changed: bit 0 terrain/cottage, bit 1 actor; unchanged token/zero mask needs no upload. */
 typedef struct DwMobileGeometryRefreshV1 {DwMobileGeometryV1 geometry;uint32_t changed,reserved;} DwMobileGeometryRefreshV1;
 DwMobileGeometryRefreshV1 dw_mobile_refresh_geometry(uint64_t id);
+typedef struct DwMobileControlsV1{
+ uint32_t valid,running,pockets,camera,pause,pickup_valid,pickup,action_valid,action_tool,action_kind,action_code,catch_valid,catch_code,tool_valid,tool;
+} DwMobileControlsV1;
+DwMobileControlsV1 dw_mobile_controls(uint64_t id,uint32_t mask);
+uint32_t dw_mobile_controls_profile(uint64_t id,uint32_t profile);
+int32_t dw_mobile_axis(float value);
 uint32_t dw_mobile_abi_version(void);
 DwMobileClockV1 dw_mobile_clock(uint64_t id);
 DwMobileClockV1 dw_mobile_set_clock(uint64_t id,uint32_t year,uint32_t month,uint32_t day,uint32_t hour,uint32_t minute);

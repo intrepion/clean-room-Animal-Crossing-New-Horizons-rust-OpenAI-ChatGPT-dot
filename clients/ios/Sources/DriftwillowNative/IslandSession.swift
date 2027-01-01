@@ -144,6 +144,12 @@ public final class IslandSession {
         let result=dw_mobile_refresh_geometry(handle)
         return result.geometry.token==0 ? nil : result
     }
+    public func controls(mask:UInt32)->DwMobileControlsV1?{
+        let result=dw_mobile_controls(handle,mask)
+        return result.valid==1 ? result : nil
+    }
+    public func setControlProfile(_ profile:UInt32)->Bool{dw_mobile_controls_profile(handle,profile)==1}
+    public static func axis(_ value:Float)->Int32{dw_mobile_axis(value)}
     public func snapshot() -> Data? {
         let length = dw_mobile_snapshot(handle, nil, 0)
         guard length > 0, length <= 8192 else { return nil }

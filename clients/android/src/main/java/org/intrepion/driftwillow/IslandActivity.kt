@@ -88,6 +88,8 @@ class IslandActivity:Activity() {
             runOnUiThread{if(alive)status.text=message}
         },{items->runOnUiThread{if(alive)showPockets(items)}},
             {codes->runOnUiThread{if(alive)showRecipes(codes)}},
+            {options,coins,stamps->runOnUiThread{if(alive)showImprovements(options,coins,stamps)}},
+            {state->runOnUiThread{if(alive)showLandscape(state)}},
             {text->runOnUiThread{if(alive)hud.text=text}})
         surface.setRenderer(renderer);surface.renderMode=GLSurfaceView.RENDERMODE_WHEN_DIRTY
         root.addView(surface,LinearLayout.LayoutParams(-1,0,1f))
@@ -113,8 +115,11 @@ class IslandActivity:Activity() {
             utilities.addView(holdButton(label){held->touchBit(bit,held)},LinearLayout.LayoutParams(0,-2,1f))
         }
         root.addView(utilities)
-        val workbench=Button(this).apply{text="Workbench";isAllCaps=false;setOnClickListener{surface.queueEvent{renderer.requestRecipes()}}}
-        root.addView(workbench,LinearLayout.LayoutParams(-1,-2))
+        val menus=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
+        for((title,request) in listOf<Pair<String,()->Unit>>("Workbench" to {renderer.requestRecipes()},"Improvements" to {renderer.requestImprovements()},"Landscape" to {renderer.requestLandscape()})){
+            menus.addView(Button(this).apply{text=title;isAllCaps=false;setOnClickListener{surface.queueEvent{request()}}},LinearLayout.LayoutParams(0,-2,1f))
+        }
+        root.addView(menus)
         if(Build.VERSION.SDK_INT>=30){
             window.setDecorFitsSystemWindows(false)
             root.setOnApplyWindowInsetsListener{view,insets->
@@ -200,6 +205,38 @@ class IslandActivity:Activity() {
             pushMotion();return true
         }
         return super.onGenericMotionEvent(event)
+    }
+    private fun showImprovements(options:List<ImprovementOption>,coins:Long,stamps:Int){
+        val labels=options.map{option->
+            IslandFeedback.improvementName(option.id)+" — "+IslandFeedback.improvementPrice(option.id,option.price)+" — "+IslandFeedback.improvement(option.id,option.result)
+        }.toTypedArray()
+        AlertDialog.Builder(this).setTitle("Island improvements • $coins coins • $stamps stamps")
+            .setItems(labels){_,index->
+                val option=options[index]
+                if(option.result!=1){
+                    status.text=IslandFeedback.improvement(option.id,option.result)
+                    surface.queueEvent{renderer.closeModal()}
+                }else{
+                    AlertDialog.Builder(this).setTitle(IslandFeedback.improvementName(option.id))
+                        .setMessage("Unlock for "+IslandFeedback.improvementPrice(option.id,option.price)+"?")
+                        .setPositiveButton("Confirm"){_,_->surface.queueEvent{renderer.purchaseImprovement(option.id)}}
+                        .setNegativeButton("Cancel"){_,_->surface.queueEvent{renderer.closeModal()}}
+                        .setOnCancelListener{surface.queueEvent{renderer.closeModal()}}.show()
+                }
+            }.setNegativeButton("Close"){_,_->surface.queueEvent{renderer.closeModal()}}
+            .setOnCancelListener{surface.queueEvent{renderer.closeModal()}}.show()
+    }
+    private fun showLandscape(state:Int){
+        val active=(state and 2)!=0
+        val material=(state ushr 8) and 255
+        val actions=if(active)intArrayOf(0,1,2,3) else intArrayOf(0)
+        val labels=actions.map{action->
+            if(action==0){if(active)"Finish landscaping" else "Begin landscaping"}
+            else IslandFeedback.landscapeMaterial(action)+(if(action==material)" (selected)" else "")
+        }.toTypedArray()
+        AlertDialog.Builder(this).setTitle("Landscape").setItems(labels){_,index->surface.queueEvent{renderer.chooseLandscape(actions[index])}}
+            .setNegativeButton("Close"){_,_->surface.queueEvent{renderer.closeModal()}}
+            .setOnCancelListener{surface.queueEvent{renderer.closeModal()}}.show()
     }
     private fun showRecipes(codes:IntArray){
         val ids=intArrayOf(3,7,9,11,17,19)

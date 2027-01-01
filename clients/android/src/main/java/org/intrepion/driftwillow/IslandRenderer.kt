@@ -15,12 +15,16 @@ import javax.microedition.khronos.opengles.GL10
  * Native GLES surface owner. All Rust session and GL operations execute on
  * GLSurfaceView's serial render thread; the activity queues input and clock work.
  */
+data class ImprovementOption(val id:Int,val price:Int,val result:Int)
+
 class IslandRenderer(
     private val context:Context,
     private val requestDraw:()->Unit,
     private val notify: (String)->Unit,
     private val pocketsRequested:(IntArray)->Unit,
     private val recipesRequested:(IntArray)->Unit,
+    private val improvementsRequested:(List<ImprovementOption>,Long,Int)->Unit,
+    private val landscapeRequested:(Int)->Unit,
     private val hudChanged:(String)->Unit,
 ):GLSurfaceView.Renderer {
     private var island:IslandSession?=null
@@ -205,6 +209,44 @@ class IslandRenderer(
             if(buttonResult[13]!=0)notify(IslandFeedback.tool(buttonResult[14]))
         }
         try{if(refreshVisual(s))requestDraw()}catch(failure:Exception){graphicsFailed=true;paused=true;resetInput();notify("Native rendering stopped. Reopen the island to retry.")}
+    }
+    fun requestImprovements(){
+        val s=island?:return
+        if(paused||modal||graphicsFailed||!s.fillFrame(frame))return
+        modal=true;resetInput()
+        val options=(0..6).map{ImprovementOption(it,s.improvementCost(it)?:0,s.improvementPreview(it)?:0)}
+        improvementsRequested(options,frame[IslandFrame.COINS],s.islandStamps()?:0)
+    }
+    fun purchaseImprovement(item:Int){
+        if(!modal)return
+        if(paused||graphicsFailed){closeModal();notify("Selection canceled. Reopen the menu when ready.");return}
+        val s=island?:return
+        val result=s.purchaseImprovement(item)?:0
+        notify(if(result==1)IslandFeedback.improvementName(item)+" unlocked." else IslandFeedback.improvement(item,result))
+        finishImprovementMenu(s)
+    }
+    fun requestLandscape(){
+        val s=island?:return
+        if(paused||modal||graphicsFailed)return
+        val state=s.landscapeState()?:return
+        if((state and 1)==0){notify("Purchase a landscape permit at the cottage counter first.");return}
+        modal=true;resetInput();landscapeRequested(state)
+    }
+    fun chooseLandscape(action:Int){
+        if(!modal)return
+        if(paused||graphicsFailed){closeModal();notify("Selection canceled. Reopen the menu when ready.");return}
+        val s=island?:return
+        if(action==0){
+            val result=s.toggleLandscape()
+            notify(when(result){1->"Landscape mode enabled. Interact to lay or remove paths.";2->"Landscape mode disabled.";else->"Landscape mode is unavailable indoors."})
+        }else{
+            notify(if(s.selectLandscapeMaterial(action)==1)IslandFeedback.landscapeMaterial(action)+" selected." else "Enable landscape mode before selecting a material.")
+        }
+        finishImprovementMenu(s)
+    }
+    private fun finishImprovementMenu(s:IslandSession){
+        closeModal()
+        if(!graphicsFailed)try{if(refreshVisual(s))requestDraw()}catch(failure:Exception){graphicsFailed=true;paused=true;resetInput();notify("Native rendering stopped. Reopen the island to retry.")}
     }
     fun requestRecipes(){
         val s=island?:return

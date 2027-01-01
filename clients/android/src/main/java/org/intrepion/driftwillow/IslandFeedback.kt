@@ -46,6 +46,17 @@ object IslandFeedback {
     fun recipe(code:Int):String=when(code){
         1->"Ready to craft";2->"Already owned";3->"Missing ingredients";4->"Face the cottage workbench";5->"Pockets full";else->"Recipe unavailable"
     }
+    fun improvementName(id:Int):String=pick(listOf("Cedar bench","Cottage expansion","Decor palettes","Landscape permit","Wardrobe","Pocket expansion","Invite Mira"),id)
+    fun improvementPrice(id:Int,cost:Int):String=when(id){
+        in 0..3->"$cost coins";4,5->"$cost island stamps";6->"Free";else->"Unavailable"
+    }
+    fun improvement(id:Int,code:Int):String=when(code){
+        1->"Ready";2->"Face the cottage counter";3->"Already owned"
+        4->if(id==6)"No suitable site" else if(id in 4..5)"Need more island stamps" else "Need more coins"
+        5->if(id==6)"Expand your cottage first" else "Pockets full"
+        else->"Unavailable"
+    }
+    fun landscapeMaterial(id:Int):String=when(id){1->"Packed earth";2->"Flagstone";3->"Boardwalk";else->"Unknown material"}
     fun pocket(item:Int,code:Int):String=when(item){
         3,7,9,11,17->when(code){1->"${itemName(item)} equipped.";2->"${itemName(item)} stowed.";else->"That tool is unavailable."}
         15,19->if(code==1)"Placed the ${itemName(item).lowercase()}." else "Cannot place that item here."

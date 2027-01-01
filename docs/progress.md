@@ -887,3 +887,8 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 
 - Add bounded C ABI, Swift, and Kotlin/JNI adapters for authoritative improvement prices, read-only readiness, explicit purchases, stamp balance, landscape permission/mode/material/target, and material selection. Invalid handles use the existing sentinel; older ABI functions are unchanged.
 - Actual Swift and Kotlin hosts restore the same earned boardwalk save, enter landscaping, select boardwalk, exit, and restore their original independent save byte-for-byte. Native C static and dynamic host receipts, both browser paths, and all seven coverage gates passed.
+
+## v0.164.0 candidate — Android island improvements and landscaping menus
+
+- Native Android presents seven live improvement quotes and actual balances. Purchases require explicit confirmation; current eligibility is revalidated on the Rust render owner, and unavailable or canceled choices do not spend anything. A landscape panel lets the player start/finish authorized mode and pick packed earth, flagstone, or boardwalk.
+- Modal input and canceled selections use the existing neutral gate. Presentation labels were exercised through the Kotlin host, and all Rust, bridge, shader, and browser checks passed. Exact hosted Android SDK assembly still verifies the real application candidate before counting the milestone; no physical device claim.

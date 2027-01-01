@@ -118,3 +118,11 @@ test('lighting variants have distinct palettes, readable day, and evening cottag
  assert.equal(new Set([0,1,2,3].map(n=>lightPalette(n).sky[0])).size,4);
  assert.equal(lightPalette(99),lightPalette(2));
 });
+
+test('each northern season has distinct grass and canopy colors while sand stays stable',async()=>{
+ const {groundColor,seasonalTree}=await import('../src/terrain-art.js');
+ assert.equal(new Set([0,1,2,3].map(season=>groundColor(2,8,8,season))).size,4);
+ assert.equal(new Set([0,1,2,3].map(season=>groundColor(1,8,8,season))).size,1);
+ assert.equal(new Set([0,1,2,3].map(season=>seasonalTree(season).accent)).size,4);
+ assert.equal(seasonalTree(99),seasonalTree(2));
+});

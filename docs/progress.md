@@ -107,3 +107,8 @@ WASM size: 20130 bytes
 
 - Original sky/sea gradients and ambient colors for dawn, day, dusk, and night; cottage window glows after dark. Changes affect world art without darkening HUD. Render gate includes lighting phase, so minutes within the same phase do not trigger redundant paints.
 - Browser clock moves from day to dusk while stationary; canvas changes but saved position is unchanged. 34 Rust, 13 Node, and 16 browser checks per root/Pages; Rust coverage 100% line and branch.
+
+## v0.18.0 — original seasonal landscape changes (18/1024)
+
+- Northern hemisphere winter, spring, summer, and autumn palettes for meadow, foliage, trunks, and blossom/leaf accents. Sand and authoritative terrain remain stable. One season/lighting lookup per frame rather than per tile; render gate invalidates only when phase or season changes.
+- Real browser calendar boundary switches sky-independent terrain from winter to spring without changing inventory. 34 Rust, 14 Node, and 17 browser checks per root/Pages; both Rust components 100% line/branch coverage.

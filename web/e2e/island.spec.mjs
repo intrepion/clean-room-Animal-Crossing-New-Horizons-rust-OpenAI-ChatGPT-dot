@@ -214,3 +214,13 @@ test('real clock transition changes sky and cottage lighting without moving the 
  await page.getByRole('button',{name:'Save island'}).click();
  expect((await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'))).slice(16,32)).toBe('7440000074400000');
 });
+test('seasonal terrain changes at a calendar boundary, preserving inventory and position',async({page})=>{
+ await page.clock.install({time:new Date(2027,1,28,12,0,0)});
+ await page.goto(path);await expect(page.locator('#island-clock')).toContainText('Winter');
+ const canvas=page.locator('#world');await page.clock.runFor(150);
+ const winter=await canvas.evaluate(c=>c.toDataURL());
+ await page.clock.setSystemTime(new Date(2027,2,1,12,0,0));await page.clock.runFor(1500);
+ await expect(page.locator('#island-clock')).toContainText('Spring');
+ expect(await canvas.evaluate(c=>c.toDataURL())).not.toBe(winter);
+ await expect(page.locator('#shells')).toHaveText('0');
+});

@@ -7,7 +7,7 @@ import {makeMap} from './map.js';
 import {FrameGate} from './frame-gate.js';
 import {updateClock} from './calendar.js';
 import {lightPalette} from './light.js';
-import {groundColor,tileHash,shoreEdges,groundCache} from './terrain-art.js';
+import {groundColor,tileHash,shoreEdges,groundCache,seasonalTree} from './terrain-art.js';
 export {inputVector} from './input.js';
 export async function start(root) {
   const canvas=root.querySelector('canvas'),ctx=canvas.getContext('2d',{alpha:false});
@@ -132,16 +132,16 @@ export async function start(root) {
   const p=(x,z,y=0)=>project(x,z,y,cx,cz,width,height,VIEWS[viewIndex]);
   const ellipse=(x,y,rx,ry,color)=>{ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,Math.max(.1,rx),Math.max(.1,ry),0,0,Math.PI*2);ctx.fill();};
   const poly=(points,color)=>{ctx.fillStyle=color;ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();};
-  function feature(n,x,z) {
+  function feature(n,x,z,foliage,light) {
     const [px,py,s]=p(x+.5,z+.5),u=viewUnit(width,height)*s;
     ellipse(px+u*.09,py+u*.07,u*.51,u*.18,'#315d4230');
     if(n===1){
-      poly([[px-u*.12,py],[px+u*.13,py],[px+u*.1,py-u*1.42],[px-u*.1,py-u*1.42]],'#906844');
-      ellipse(px,py-u*1.45,u*.66,u*.67,'#377b54');
-      ellipse(px-u*.27,py-u*1.62,u*.43,u*.51,'#54965a');
-      ellipse(px+u*.23,py-u*1.66,u*.43,u*.5,'#4f945e');
-      ellipse(px-u*.12,py-u*1.85,u*.42,u*.36,'#78ab61');
-      ellipse(px+u*.24,py-u*1.43,u*.08,u*.08,'#f2aa65');
+      poly([[px-u*.12,py],[px+u*.13,py],[px+u*.1,py-u*1.42],[px-u*.1,py-u*1.42]],foliage.trunk);
+      ellipse(px,py-u*1.45,u*.66,u*.67,foliage.base);
+      ellipse(px-u*.27,py-u*1.62,u*.43,u*.51,foliage.left);
+      ellipse(px+u*.23,py-u*1.66,u*.43,u*.5,foliage.right);
+      ellipse(px-u*.12,py-u*1.85,u*.42,u*.36,foliage.top);
+      ellipse(px+u*.24,py-u*1.43,u*.08,u*.08,foliage.accent);
     } else if(n===2){
       poly([[px-u*.37,py],[px-u*.44,py-u*.22],[px-u*.14,py-u*.46],[px+u*.22,py-u*.37],[px+u*.39,py-u*.16],[px+u*.27,py]],'#93a59c');
       poly([[px-u*.44,py-u*.22],[px-u*.14,py-u*.46],[px+u*.22,py-u*.37],[px,py-u*.22]],'#c0cfc2');
@@ -154,7 +154,7 @@ export async function start(root) {
       poly([[px-u*.68,py],[px+u*.68,py],[px+u*.68,py-u*.94],[px-u*.68,py-u*.94]],'#f7dfb0');
       poly([[px-u*.86,py-u*.85],[px,py-u*1.55],[px+u*.86,py-u*.85]],'#c77755');
       poly([[px-u*.16,py],[px+u*.19,py],[px+u*.19,py-u*.58],[px-u*.16,py-u*.58]],'#678c7c');
-      ellipse(px+u*.37,py-u*.56,u*.14,u*.15,lightPalette(world.clock_phase()).window);
+      ellipse(px+u*.37,py-u*.56,u*.14,u*.15,light.window);
     }
   }
   function player(moving) {
@@ -207,17 +207,17 @@ export async function start(root) {
     if(state===2){ctx.fillStyle='#ffe9a6';ctx.font='bold '+Math.max(12,u*.25)+'px system-ui';ctx.fillText('!',bx-r*.35,by-r*2.6);}
   }
   function draw(moving) {
-    const light=lightPalette(world.clock_phase());
+    const light=lightPalette(world.clock_phase()),season=world.clock_season(),foliage=seasonalTree(season);
     const grad=ctx.createLinearGradient(0,0,0,height);grad.addColorStop(0,light.sky[0]);grad.addColorStop(.26,light.sky[1]);grad.addColorStop(1,light.sky[2]);ctx.fillStyle=grad;ctx.fillRect(0,0,width,height);
     const x0=Math.floor(cx)-12,x1=Math.floor(cx)+13,z0=Math.ceil(cz-VIEWS[viewIndex].far),z1=Math.floor(cz)+14;
     for(let z=z0;z<z1;z++)for(let x=x0;x<x1;x++){
       const n=ground(x,z);
       if(n===0)continue;
-      const color=groundColor(n,x,z),hash=tileHash(x,z);
+      const color=groundColor(n,x,z,season),hash=tileHash(x,z);
       poly([p(x,z),p(x+1.015,z),p(x+1.015,z+1.015),p(x,z+1.015)],color);
       if(n===2&&hash%4===0){
         const [a,b,s]=p(x+.18+(hash%53)/100,z+.18+((hash>>>8)%53)/100),u=viewUnit(width,height)*s;
-        ctx.strokeStyle='#6fa15e';ctx.lineWidth=Math.max(.55,u*.018);ctx.lineCap='round';ctx.beginPath();
+        ctx.strokeStyle=foliage.blade;ctx.lineWidth=Math.max(.55,u*.018);ctx.lineCap='round';ctx.beginPath();
         ctx.moveTo(a,b);ctx.lineTo(a-u*.045,b-u*.075);ctx.moveTo(a,b);ctx.lineTo(a+u*.015,b-u*.11);ctx.moveTo(a,b);ctx.lineTo(a+u*.065,b-u*.065);ctx.stroke();
       }else if(n===1&&hash%7===0){
         const [a,b,s]=p(x+.3,z+.55),u=viewUnit(width,height)*s;
@@ -235,9 +235,9 @@ export async function start(root) {
     }
     const wz=world.z()/1000;
     for(let z=z0;z<z1;z++){
-      for(let x=x0;x<x1;x++){const n=Math.floor(world.cell(x,z)/8);if(n!==0&&z+.5<=wz)feature(n,x,z);}
+      for(let x=x0;x<x1;x++){const n=Math.floor(world.cell(x,z)/8);if(n!==0&&z+.5<=wz)feature(n,x,z,foliage,light);}
       if(Math.floor(wz)===z){player(moving);drawFishing();}
-      for(let x=x0;x<x1;x++){const n=Math.floor(world.cell(x,z)/8);if(n!==0&&z+.5>wz)feature(n,x,z);}
+      for(let x=x0;x<x1;x++){const n=Math.floor(world.cell(x,z)/8);if(n!==0&&z+.5>wz)feature(n,x,z,foliage,light);}
     }
     if(light.tint){ctx.fillStyle=light.tint;ctx.fillRect(0,0,width,height);}
     if(light.lamp&&13>=x0&&13<x1&&13>=z0&&13<z1){
@@ -248,7 +248,7 @@ export async function start(root) {
     }
   }
   function render(moving){
-    if(frameGate.dirty(world.x(),world.z(),cx,cz,world.facing_x(),world.facing_z(),viewIndex,moving?phase:0,world.collected_count(),viewportRevision,world.clock_phase()))draw(moving);
+    if(frameGate.dirty(world.x(),world.z(),cx,cz,world.facing_x(),world.facing_z(),viewIndex,moving?phase:0,world.collected_count(),viewportRevision,world.clock_phase()+world.clock_season()*4))draw(moving);
   }
   function frame(now){
     const elapsed=Math.max(0,Math.min(100,now-previous));previous=now;

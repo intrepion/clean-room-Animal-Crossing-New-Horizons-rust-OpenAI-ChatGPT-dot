@@ -1,8 +1,8 @@
 use driftwillow_desktop::clock::{Clock, Visual};
 use driftwillow_desktop::savefile::SaveSlot;
 use driftwillow_desktop::terrain_season;
-use driftwillow_desktop::{Mesh, Motion, View, actor};
-use driftwillow_world::{Action, World, calendar::CivilTime};
+use driftwillow_desktop::{Mesh, Motion, View, actor_for};
+use driftwillow_world::{Action, Pickup, World, calendar::CivilTime};
 use std::{
     sync::Arc,
     time::{Duration, Instant},
@@ -127,7 +127,7 @@ impl GpuScene {
         let m = terrain_season(world, visual.season);
         let count = m.count();
         let mesh = buffer(device, &m);
-        let a = actor();
+        let a = actor_for(world.wardrobe());
         let actor_count = a.count();
         let actor = buffer(device, &a);
 
@@ -549,20 +549,31 @@ impl ApplicationHandler for App {
                         g.window.request_redraw();
                     }
                     KeyCode::KeyF if pressed && !key.repeat => {
-                        self.world.pickup();
-                        self.dirty = true;
-                        self.close_armed = false;
-                        g.rebuild(&self.world);
-                        g.window.request_redraw();
+                        if !matches!(self.world.pickup(), Pickup::Nothing | Pickup::Full) {
+                            self.dirty = true;
+                            self.close_armed = false;
+                            g.rebuild(&self.world);
+                            g.window.request_redraw();
+                        }
                     }
-                    KeyCode::KeyE
-                        if pressed && !key.repeat && self.world.interact() == Action::Tree =>
-                    {
-                        self.world.shake_tree();
-                        self.dirty = true;
-                        self.close_armed = false;
-                        g.rebuild(&self.world);
-                        g.window.request_redraw();
+                    KeyCode::KeyE if pressed && !key.repeat => {
+                        let changed = match self.world.context_hint() {
+                            42 => self.world.rotate_bench(),
+                            43 => self.world.stand_bench(),
+                            53 => self.world.toggle_lantern() != 0,
+                            20 => self.world.water_zone() > 0,
+                            8..=11 => matches!(self.world.tend_garden(), 1 | 2),
+                            _ if self.world.interact() == Action::Tree => {
+                                matches!(self.world.shake_tree(), 1 | 5)
+                            }
+                            _ => false,
+                        };
+                        if changed {
+                            self.dirty = true;
+                            self.close_armed = false;
+                            g.rebuild(&self.world);
+                            g.window.request_redraw();
+                        }
                     }
                     _ => {}
                 }
@@ -613,6 +624,7 @@ impl ApplicationHandler for App {
         }
         let now = Instant::now();
         let mut steps = 0;
+        let fled = self.world.insect_fled_count();
         while self.next <= now && steps < 6 {
             let (dx, dz, run) = self.motion.vector();
             self.world.step(dx, dz, run);
@@ -625,8 +637,11 @@ impl ApplicationHandler for App {
             self.next = now + STEP;
         }
         if steps > 0
-            && let Some(g) = self.graphics.as_ref()
+            && let Some(g) = self.graphics.as_mut()
         {
+            if self.world.insect_fled_count() != fled {
+                g.rebuild(&self.world);
+            }
             g.window.request_redraw();
         }
         event.set_control_flow(ControlFlow::WaitUntil(self.next.min(self.next_clock)));

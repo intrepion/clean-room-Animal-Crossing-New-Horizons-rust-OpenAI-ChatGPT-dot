@@ -42,6 +42,25 @@ impl Mesh {
             self.quad(points, c.map(|v| v * shade));
         }
     }
+    pub fn bench(&mut self, x: f32, z: f32, orientation: u8) {
+        let [c, s] = [[1., 0.], [0., 1.], [-1., 0.], [0., -1.]][usize::from(orientation & 3)];
+        for ([dx, y, dz], [w, h, d], color) in [
+            ([-0.29, 0., 0.], [0.10, 0.34, 0.38], [0.40, 0.31, 0.26]),
+            ([0.29, 0., 0.], [0.10, 0.34, 0.38], [0.40, 0.31, 0.26]),
+            ([-0.29, 0.34, -0.16], [0.08, 0.34, 0.08], [0.47, 0.34, 0.27]),
+            ([0.29, 0.34, -0.16], [0.08, 0.34, 0.08], [0.47, 0.34, 0.27]),
+            ([0., 0.32, 0.], [0.85, 0.10, 0.44], [0.73, 0.54, 0.38]),
+            ([0., 0.54, -0.17], [0.85, 0.13, 0.08], [0.83, 0.65, 0.47]),
+        ] {
+            self.block(
+                x + dx * c - dz * s,
+                y,
+                z + dx * s + dz * c,
+                if s == 0. { [w, h, d] } else { [d, h, w] },
+                color,
+            );
+        }
+    }
     pub fn feature(&mut self, x: f32, z: f32, feature: Feature) {
         match feature {
             Feature::Empty => {}
@@ -65,23 +84,132 @@ impl Mesh {
             }
             Feature::Garden => {
                 self.block(x, 0., z, [0.8, 0.06, 0.8], [0.55, 0.37, 0.26]);
-                self.block(x, 0.06, z, [0.12, 0.42, 0.12], [0.43, 0.66, 0.33]);
             }
             Feature::Sapling => {
                 self.block(x, 0., z, [0.1, 0.52, 0.1], [0.48, 0.32, 0.21]);
                 self.block(x, 0.47, z, [0.44, 0.35, 0.44], [0.42, 0.61, 0.3]);
             }
-            Feature::Bench => {
-                self.block(x - 0.26, 0., z, [0.08, 0.34, 0.36], [0.46, 0.32, 0.24]);
-                self.block(x + 0.26, 0., z, [0.08, 0.34, 0.36], [0.46, 0.32, 0.24]);
-                self.block(x, 0.32, z, [0.86, 0.12, 0.43], [0.73, 0.54, 0.37]);
-            }
+            Feature::Bench => self.bench(x, z, 0),
             Feature::Lantern => {
                 self.block(x, 0., z, [0.45, 0.12, 0.45], [0.52, 0.59, 0.56]);
                 self.block(x, 0.12, z, [0.15, 0.9, 0.15], [0.55, 0.39, 0.28]);
                 self.block(x, 1.02, z, [0.3, 0.32, 0.3], [0.88, 0.72, 0.42]);
                 self.block(x, 1.34, z, [0.4, 0.1, 0.4], [0.34, 0.44, 0.39]);
             }
+        }
+    }
+}
+/// Visual-only facts derived from the authoritative tile, never from invented inventory.
+#[derive(Default)]
+struct Detail {
+    path: u8,
+    hole: bool,
+    buried: bool,
+    branch: bool,
+    timber: bool,
+    stone: bool,
+    fruit: u32,
+    insect: u32,
+    garden: u32,
+    resident: u32,
+    lit: bool,
+}
+impl Detail {
+    fn at(world: &World, x: i32, z: i32) -> Self {
+        Self {
+            path: world.path_style(x, z),
+            hole: world.hole_at(x, z),
+            buried: world.buried_at(x, z),
+            branch: world.tree_drop(x, z) == 1,
+            timber: world.wood_drop(x, z),
+            stone: world.rock_drop(x, z),
+            fruit: world.fruit_status(x, z),
+            insect: world.insect_kind(x, z),
+            garden: world.garden_at(x, z),
+            resident: world.resident_at(x, z),
+            lit: world.lantern_at(x, z) & world.lantern_lit(),
+        }
+    }
+    fn ground(&self, base: Color) -> Color {
+        match self.path {
+            1 => [0.74, 0.57, 0.37],
+            2 => [0.64, 0.68, 0.64],
+            3 => [0.66, 0.44, 0.28],
+            _ => base,
+        }
+    }
+    fn draw(&self, m: &mut Mesh, x: f32, z: f32) {
+        if self.hole {
+            m.block(x, 0.01, z, [0.76, 0.03, 0.72], [0.31, 0.23, 0.17]);
+        }
+        if self.buried {
+            m.block(x, 0.015, z, [0.42, 0.02, 0.055], [0.5, 0.35, 0.24]);
+            m.block(x, 0.016, z, [0.055, 0.02, 0.42], [0.5, 0.35, 0.24]);
+        }
+        if self.branch {
+            m.block(
+                x - 0.25,
+                0.03,
+                z + 0.25,
+                [0.47, 0.065, 0.10],
+                [0.53, 0.35, 0.24],
+            );
+        }
+        if self.timber {
+            m.block(
+                x + 0.3,
+                0.03,
+                z + 0.33,
+                [0.45, 0.13, 0.15],
+                [0.71, 0.53, 0.34],
+            );
+        }
+        if self.stone {
+            m.block(
+                x + 0.32,
+                0.03,
+                z + 0.4,
+                [0.22, 0.17, 0.2],
+                [0.72, 0.76, 0.71],
+            );
+        }
+        match self.fruit {
+            1 => {
+                for [dx, dy, dz] in [[-0.35, 1.25, 0.48], [0.31, 1.46, 0.49], [0.01, 1.15, 0.51]] {
+                    m.block(x + dx, dy, z + dz, [0.16, 0.18, 0.16], [0.94, 0.66, 0.24]);
+                }
+            }
+            3 => m.block(
+                x + 0.24,
+                0.03,
+                z + 0.3,
+                [0.2, 0.19, 0.2],
+                [0.94, 0.66, 0.24],
+            ),
+            _ => {}
+        }
+        match self.insect {
+            1 => m.block(x, 0.55, z + 0.15, [0.13, 0.21, 0.12], [0.2, 0.51, 0.44]),
+            2 => {
+                m.block(x, 0.55, z + 0.15, [0.24, 0.19, 0.06], [0.81, 0.58, 0.30]);
+                m.block(x, 0.52, z + 0.19, [0.04, 0.24, 0.04], [0.41, 0.29, 0.22]);
+            }
+            _ => {}
+        }
+        if self.garden >= 2 {
+            m.block(x, 0.06, z, [0.1, 0.36, 0.1], [0.32, 0.62, 0.32]);
+            if self.garden == 4 {
+                m.block(x, 0.42, z, [0.28, 0.18, 0.26], [0.93, 0.62, 0.56]);
+            }
+        }
+        if self.resident == 2 {
+            for dx in [-0.17, 0.17] {
+                m.block(x + dx, 1.02, z, [0.14, 0.44, 0.15], [0.81, 0.56, 0.39]);
+            }
+            m.block(x, 0.17, z + 0.04, [0.49, 0.36, 0.42], [0.59, 0.45, 0.68]);
+        }
+        if self.lit {
+            m.block(x, 1.055, z, [0.32, 0.27, 0.32], [1.0, 0.82, 0.40]);
         }
     }
 }
@@ -106,6 +234,8 @@ pub fn terrain_season(world: &World, season: driftwillow_world::calendar::Season
                     ][season as usize],
                 ),
             };
+            let detail = Detail::at(world, x, z);
+            let color = detail.ground(color);
             let (x, z) = (x as f32, z as f32);
             mesh.quad(
                 [
@@ -116,17 +246,31 @@ pub fn terrain_season(world: &World, season: driftwillow_world::calendar::Season
                 ],
                 color,
             );
-            mesh.feature(x + 0.5, z + 0.5, cell.feature);
+            if cell.feature == Feature::Bench {
+                mesh.bench(x + 0.5, z + 0.5, world.bench_orientation());
+            } else {
+                mesh.feature(x + 0.5, z + 0.5, cell.feature);
+            }
+            detail.draw(&mut mesh, x + 0.5, z + 0.5);
         }
     }
     mesh
 }
 pub fn actor() -> Mesh {
+    actor_for(0)
+}
+pub fn actor_for(outfit: u8) -> Mesh {
+    let (coat, boots) = match outfit {
+        2 => ([0.47, 0.61, 0.40], [0.28, 0.35, 0.33]),
+        3 => ([0.72, 0.42, 0.50], [0.39, 0.31, 0.42]),
+        4 => ([0.45, 0.54, 0.73], [0.27, 0.27, 0.33]),
+        _ => ([0.87, 0.61, 0.35], [0.33, 0.30, 0.34]),
+    };
     let mut mesh = Mesh::default();
     for x in [-0.11, 0.11] {
-        mesh.block(x, 0., 0., [0.16, 0.22, 0.22], [0.33, 0.30, 0.34]);
+        mesh.block(x, 0., 0., [0.16, 0.22, 0.22], boots);
     }
-    mesh.block(0., 0.2, 0., [0.43, 0.53, 0.33], [0.87, 0.61, 0.35]);
+    mesh.block(0., 0.2, 0., [0.43, 0.53, 0.33], coat);
     mesh.block(0., 0.73, 0., [0.54, 0.49, 0.53], [0.9, 0.72, 0.59]);
     mesh.block(0., 1.18, -0.035, [0.58, 0.16, 0.57], [0.4, 0.28, 0.25]);
     mesh
@@ -274,5 +418,60 @@ mod tests {
         w.step(x, z, run);
         assert!(w.x > 16000);
         assert!(w.z < 16500);
+    }
+    #[test]
+    fn native_details_reflect_visible_inventory_state_and_loaded_outfit() {
+        let mut empty = Mesh::default();
+        Detail::default().draw(&mut empty, 0., 0.);
+        assert_eq!(empty.count(), 0);
+        let mut all = Mesh::default();
+        let mut detail = Detail {
+            path: 1,
+            hole: true,
+            buried: true,
+            branch: true,
+            timber: true,
+            stone: true,
+            fruit: 1,
+            insect: 1,
+            garden: 4,
+            resident: 2,
+            lit: true,
+        };
+        detail.draw(&mut all, 0., 0.);
+        assert!(all.count() > 500);
+        let before = all.count();
+        detail.fruit = 3;
+        detail.insect = 2;
+        detail.garden = 2;
+        detail.draw(&mut all, 1., 1.);
+        assert!(all.count() > before);
+        for path in [1, 2, 3] {
+            detail.path = path;
+            assert_ne!(detail.ground([0., 0., 0.]), [0., 0., 0.]);
+        }
+        assert_eq!(Detail::default().ground([0.1, 0.2, 0.3]), [0.1, 0.2, 0.3]);
+        let base = actor();
+        for outfit in 2..=4 {
+            let m = actor_for(outfit);
+            assert_eq!(m.count(), base.count());
+            assert_ne!(m.bytes, base.bytes);
+        }
+        let mut w =
+            World::load_hex(include_str!("../../../web/tests/fixtures/dw50-lantern.hex").trim())
+                .unwrap();
+        let unlit = terrain(&w);
+        assert_eq!(w.toggle_lantern(), 1);
+        let lit = terrain(&w);
+        assert!(lit.count() > unlit.count());
+        let mut bench = World::load_hex(
+            include_str!("../../../web/tests/fixtures/dw35-placed-bench.hex").trim(),
+        )
+        .unwrap();
+        let first = terrain(&bench);
+        for _ in 0..3 {
+            assert!(bench.rotate_bench());
+            assert_ne!(terrain(&bench).bytes, first.bytes);
+        }
     }
 }

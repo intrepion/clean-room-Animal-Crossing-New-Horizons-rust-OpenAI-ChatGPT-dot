@@ -17,6 +17,10 @@ internal object NativeIsland {
     @JvmStatic external fun cycleTool(handle: Long, direction: Int): Int
     @JvmStatic external fun clock(handle: Long, output:IntArray):Boolean
     @JvmStatic external fun setClock(handle:Long,year:Int,month:Int,day:Int,hour:Int,minute:Int,output:IntArray):Boolean
+    @JvmStatic external fun netAiming(handle:Long):Int
+    @JvmStatic external fun netPress(handle:Long):Long
+    @JvmStatic external fun netRelease(handle:Long,token:Long):Int
+    @JvmStatic external fun netCancel(handle:Long):Int
     @JvmStatic external fun snapshot(handle: Long): ByteArray?
     @JvmStatic external fun restore(handle: Long, snapshot: ByteArray): Boolean
 }
@@ -85,6 +89,11 @@ class IslandSession private constructor(private var handle: Long) : AutoCloseabl
         NativeIsland.setClock(handle,year,month,day,hour,minute,output)
     fun observeLocalClock(output:IntArray,now:LocalDateTime = LocalDateTime.now()):Boolean =
         setClock(now.year,now.monthValue,now.dayOfMonth,now.hour,now.minute,output)
+
+    val netAiming:Boolean get()=NativeIsland.netAiming(handle)==1
+    fun pressNet():Long?=NativeIsland.netPress(handle).takeIf{it!=0L}
+    fun releaseNet(token:Long):Int?=NativeIsland.netRelease(handle,token).takeIf{it>=0}
+    fun cancelNet():Boolean=NativeIsland.netCancel(handle)==1
 
     fun snapshot(): ByteArray? = NativeIsland.snapshot(handle)
 

@@ -25,6 +25,11 @@ uint32_t dw_mobile_tile(uint64_t id, int32_t x, int32_t z);
 uint32_t dw_mobile_hint(uint64_t id);
 uint32_t dw_mobile_pickup(uint64_t id);
 uint32_t dw_mobile_cycle_tool(uint64_t id, int32_t direction);
+/* A nonzero press token is required to release exactly that gesture. */
+uint32_t dw_mobile_net_aiming(uint64_t id);
+uint64_t dw_mobile_net_press(uint64_t id);
+uint32_t dw_mobile_net_release(uint64_t id,uint64_t token);
+uint32_t dw_mobile_net_cancel(uint64_t id);
 /* 1024 packed outdoor tiles; capacity in uint32_t elements, null/short queries count. */
 size_t dw_mobile_tiles(uint64_t id, uint32_t *out, size_t capacity);
 /* Returns required bytes, no NUL. NULL or short capacity never writes.

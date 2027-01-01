@@ -95,6 +95,8 @@ struct Slot {
     id: Handle,
     world: Box<World>,
     time: CivilTime,
+    held_net: Option<u64>,
+    next_net: u64,
 }
 pub struct Sessions {
     slots: [Option<Slot>; MAX_SESSIONS],
@@ -117,6 +119,8 @@ impl Sessions {
             id,
             world: Box::new(World::new(seed)),
             time: CivilTime::default_epoch(),
+            held_net: None,
+            next_net: 1,
         });
         Some(id)
     }
@@ -192,19 +196,63 @@ impl Sessions {
         self.world_mut(id).map(|w| w.pickup().code())
     }
     pub fn cycle_tool(&mut self, id: Handle, direction: i32) -> Option<u32> {
-        self.world_mut(id).map(|w| w.cycle_tool(direction))
+        let i = self.index(id)?;
+        let slot = self.slots.get_mut(i)?.as_mut()?;
+        let tool = slot.world.cycle_tool(direction);
+        if !slot.world.net_aiming() {
+            slot.held_net = None;
+        }
+        Some(tool)
+    }
+    pub fn net_aiming(&self, id: Handle) -> Option<bool> {
+        self.world(id).map(World::net_aiming)
+    }
+    /// Each successful press returns a unique gesture token; stale releases cannot
+    /// swing a replacement hold, even after a tool switch or restored save.
+    pub fn net_press(&mut self, id: Handle) -> Option<u64> {
+        let i = self.index(id)?;
+        let slot = self.slots.get_mut(i)?.as_mut()?;
+        if slot.held_net.is_some() {
+            return None;
+        }
+        let token = slot.next_net;
+        let next = token.checked_add(1)?;
+        if !slot.world.begin_net_aim() {
+            return None;
+        }
+        slot.next_net = next;
+        slot.held_net = Some(token);
+        Some(token)
+    }
+    pub fn net_release(&mut self, id: Handle, token: u64) -> Option<u32> {
+        let i = self.index(id)?;
+        let slot = self.slots.get_mut(i)?.as_mut()?;
+        if slot.held_net != Some(token) {
+            return None;
+        }
+        slot.held_net = None;
+        Some(slot.world.release_net_aim())
+    }
+    pub fn net_cancel(&mut self, id: Handle) -> Option<bool> {
+        let i = self.index(id)?;
+        let slot = self.slots.get_mut(i)?.as_mut()?;
+        let held = slot.held_net.take().is_some();
+        slot.world.cancel_net_aim();
+        Some(held)
     }
     pub fn snapshot(&self, id: Handle) -> Option<String> {
         self.world(id).map(World::save_hex)
     }
     pub fn restore(&mut self, id: Handle, snapshot: &str) -> bool {
-        let Some(w) = self.world_mut(id) else {
+        let Some(i) = self.index(id) else {
             return false;
         };
         let Ok(loaded) = World::load_hex(snapshot) else {
             return false;
         };
-        *w = loaded;
+        let slot = self.slots[i].as_mut().expect("validated session index");
+        *slot.world = loaded;
+        slot.held_net = None;
         true
     }
 }
@@ -394,5 +442,94 @@ mod tests {
         let _ = w.rain_water(future);
         assert_eq!(s.snapshot(a), Some(w.save_hex()));
         assert_eq!(w.garden_at(15, 17), 4);
+    }
+    #[test]
+    fn mobile_net_tokens_reject_stale_and_cancelled_releases_and_catch_real_cedarwing() {
+        use driftwillow_world::{Feature, Ground, TILE, calendar::CivilTime};
+        let mut sessions = Sessions::default();
+        let id = sessions.create(42).unwrap();
+        assert_eq!(sessions.net_press(id), None);
+        let old = include_str!("../../../web/tests/fixtures/dw23-beetle-counter.hex").trim();
+        let mut w = World::load_hex(old).unwrap();
+        assert!(w.has_net());
+        w.refresh_day(CivilTime::new(2027, 2, 1, 12, 0).unwrap());
+        let (x, z) = (1..SIZE)
+            .flat_map(|z| (0..SIZE).map(move |x| (x, z)))
+            .find(|&(x, z)| {
+                let c = w.cell(x, z - 1);
+                (w.insect_kind(x, z) == 1)
+                    & (c.ground != Ground::Sea)
+                    & matches!(
+                        c.feature,
+                        Feature::Empty
+                            | Feature::Shell
+                            | Feature::Twig
+                            | Feature::Garden
+                            | Feature::Resident
+                    )
+            })
+            .unwrap();
+        w.x = x * TILE + 500;
+        w.z = z * TILE - 250;
+        w.facing = (0, 1);
+        let original = w.save_hex();
+        let count = w.insects_caught();
+        assert!(sessions.restore(id, &original));
+        for _ in 0..6 {
+            if sessions.frame(id).unwrap().tool == 4 {
+                break;
+            }
+            sessions.cycle_tool(id, 1);
+        }
+        assert_eq!(sessions.frame(id).unwrap().tool, 4);
+        let first = sessions.net_press(id).unwrap();
+        assert_eq!(sessions.net_aiming(id), Some(true));
+        assert_eq!(sessions.net_press(id), None);
+        assert_eq!(sessions.net_release(id, first + 1), None);
+        assert_eq!(sessions.net_cancel(id), Some(true));
+        assert_eq!(sessions.net_aiming(id), Some(false));
+        assert_eq!(sessions.net_release(id, first), None);
+        let second = sessions.net_press(id).unwrap();
+        assert!(second > first);
+        assert_eq!(sessions.cycle_tool(id, 0), Some(4)); // neutral is not a switch
+        assert_eq!(sessions.net_release(id, second), Some(1));
+        assert_eq!(
+            World::load_hex(&sessions.snapshot(id).unwrap())
+                .unwrap()
+                .insects_caught(),
+            count + 1
+        );
+        assert_eq!(sessions.net_release(id, second), None);
+        assert_eq!(sessions.net_cancel(id), Some(false));
+        let third = sessions.net_press(id).unwrap();
+        assert_ne!(sessions.cycle_tool(id, 1), Some(4));
+        assert_eq!(sessions.net_aiming(id), Some(false));
+        assert_eq!(sessions.net_release(id, third), None);
+        for _ in 0..6 {
+            if sessions.frame(id).unwrap().tool == 4 {
+                break;
+            }
+            sessions.cycle_tool(id, 1);
+        }
+        let fourth = sessions.net_press(id).unwrap();
+        assert!(!sessions.restore(id, "invalid"));
+        assert_eq!(sessions.net_aiming(id), Some(true));
+        assert!(sessions.restore(id, &original));
+        assert_eq!(sessions.net_aiming(id), Some(false));
+        assert_eq!(sessions.net_release(id, fourth), None);
+        for _ in 0..6 {
+            if sessions.frame(id).unwrap().tool == 4 {
+                break;
+            }
+            sessions.cycle_tool(id, 1);
+        }
+        let index = sessions.index(id).unwrap();
+        sessions.slots[index].as_mut().unwrap().next_net = u64::MAX;
+        assert_eq!(sessions.net_press(id), None);
+        assert_eq!(sessions.net_aiming(id), Some(false));
+        assert_eq!(sessions.net_aiming(0), None);
+        assert_eq!(sessions.net_release(0, 1), None);
+        assert_eq!(sessions.net_cancel(0), None);
+        assert_eq!(sessions.net_press(0), None);
     }
 }

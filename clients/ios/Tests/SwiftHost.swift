@@ -26,6 +26,7 @@ struct SwiftHost {
         precondition(a.observeLocalClock(instant.addingTimeInterval(60),timeZone:utc)?.gameplay_day==20270101)
         precondition(a.setClock(year:2027,month:13,day:1,hour:5,minute:0)==nil)
         precondition(a.clock?.gameplay_day==20270101 && b.clock?.date==20000101)
+        precondition(!a.netAiming && a.pressNet()==nil && a.releaseNet(token:1)==nil && !a.cancelNet())
         guard let snapshot = a.snapshot() else { fatalError("Missing snapshot") }
         precondition(b.restore(snapshot))
         precondition(a.frame.x == b.frame.x && a.frame.tick == b.frame.tick)

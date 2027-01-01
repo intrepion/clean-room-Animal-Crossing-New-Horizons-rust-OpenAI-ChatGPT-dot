@@ -166,6 +166,22 @@ pub extern "C" fn dw_mobile_cycle_tool(id: u64, direction: i32) -> u32 {
         s.cycle_tool(id, direction).unwrap_or(u32::MAX)
     })
 }
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_net_aiming(id: u64) -> u32 {
+    access(u32::MAX, |s| s.net_aiming(id).map_or(u32::MAX, u32::from))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_net_press(id: u64) -> u64 {
+    access(0, |s| s.net_press(id).unwrap_or(0))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_net_release(id: u64, token: u64) -> u32 {
+    access(u32::MAX, |s| s.net_release(id, token).unwrap_or(u32::MAX))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_net_cancel(id: u64) -> u32 {
+    access(u32::MAX, |s| s.net_cancel(id).map_or(u32::MAX, u32::from))
+}
 /// Return required bytes, or zero on an invalid handle. No trailing NUL.
 /// A null output or insufficient capacity returns the required size without writing.
 ///
@@ -228,6 +244,14 @@ mod tests {
         assert_eq!(dw_mobile_step(a, 0, 0, 2), 0);
         assert_ne!(dw_mobile_hint(a), u32::MAX);
         assert_eq!(dw_mobile_pickup(a), 0);
+        assert_eq!(dw_mobile_net_aiming(a), 0);
+        assert_eq!(dw_mobile_net_press(a), 0);
+        assert_eq!(dw_mobile_net_release(a, 1), u32::MAX);
+        assert_eq!(dw_mobile_net_cancel(a), 0);
+        assert_eq!(dw_mobile_net_aiming(0), u32::MAX);
+        assert_eq!(dw_mobile_net_press(0), 0);
+        assert_eq!(dw_mobile_net_release(0, 1), u32::MAX);
+        assert_eq!(dw_mobile_net_cancel(0), u32::MAX);
         assert_eq!(dw_mobile_cycle_tool(a, 1), 0);
         assert_eq!(dw_mobile_hint(0), u32::MAX);
         assert_eq!(dw_mobile_pickup(0), u32::MAX);

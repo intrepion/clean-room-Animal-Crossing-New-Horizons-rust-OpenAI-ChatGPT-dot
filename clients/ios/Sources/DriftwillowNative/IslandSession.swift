@@ -74,6 +74,21 @@ public final class IslandSession {
         return setClock(year:y,month:m,day:d,hour:h,minute:min)
     }
 
+    public var netAiming: Bool {
+        dw_mobile_net_aiming(handle)==1
+    }
+    public func pressNet()->UInt64? {
+        let token=dw_mobile_net_press(handle)
+        return token==0 ? nil : token
+    }
+    @discardableResult public func releaseNet(token:UInt64)->UInt32? {
+        let result=dw_mobile_net_release(handle,token)
+        return result==UInt32.max ? nil : result
+    }
+    @discardableResult public func cancelNet()->Bool {
+        dw_mobile_net_cancel(handle)==1
+    }
+
     public func snapshot() -> Data? {
         let length = dw_mobile_snapshot(handle, nil, 0)
         guard length > 0, length <= 8192 else { return nil }

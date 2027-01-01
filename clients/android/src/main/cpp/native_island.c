@@ -61,6 +61,18 @@ JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_setClock(
     (void)cls;if(output==NULL||(*env)->GetArrayLength(env,output)<9)return JNI_FALSE;
     return store_clock(env,output,dw_mobile_set_clock((uint64_t)handle,(uint32_t)year,(uint32_t)month,(uint32_t)day,(uint32_t)hour,(uint32_t)minute));
 }
+JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_netAiming(JNIEnv *env,jclass cls,jlong handle){
+    (void)env;(void)cls;uint32_t v=dw_mobile_net_aiming((uint64_t)handle);return v==UINT32_MAX?-1:(jint)v;
+}
+JNIEXPORT jlong JNICALL Java_org_intrepion_driftwillow_NativeIsland_netPress(JNIEnv *env,jclass cls,jlong handle){
+    (void)env;(void)cls;return (jlong)dw_mobile_net_press((uint64_t)handle);
+}
+JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_netRelease(JNIEnv *env,jclass cls,jlong handle,jlong token){
+    (void)env;(void)cls;uint32_t v=dw_mobile_net_release((uint64_t)handle,(uint64_t)token);return v==UINT32_MAX?-1:(jint)v;
+}
+JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_netCancel(JNIEnv *env,jclass cls,jlong handle){
+    (void)env;(void)cls;uint32_t v=dw_mobile_net_cancel((uint64_t)handle);return v==UINT32_MAX?-1:(jint)v;
+}
 JNIEXPORT jbyteArray JNICALL Java_org_intrepion_driftwillow_NativeIsland_snapshot(JNIEnv *env,jclass cls,jlong handle){
     (void)cls;
     size_t length=dw_mobile_snapshot((uint64_t)handle,NULL,0);

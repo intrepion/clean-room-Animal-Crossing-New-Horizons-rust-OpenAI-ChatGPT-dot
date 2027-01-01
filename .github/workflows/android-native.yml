@@ -46,7 +46,7 @@ jobs:
           ndk=30.0.16248370
           if ! available 'ndk;30[.]0[.]16248370'; then ndk=28.2.13676358; fi
           available "ndk;${ndk//./[.]}"
-          printf 'ANDROID_COMPILE_SDK=%s\nANDROID_NDK_REVISION=%s\n' "$api" "$ndk" >> "$GITHUB_ENV"
+          printf 'ANDROID_COMPILE_SDK=%s\nANDROID_NDK_REVISION=%s\nANDROID_NDK_HOME=%s\n' "$api" "$ndk" "$ANDROID_HOME/ndk/$ndk" >> "$GITHUB_ENV"
           echo "Hosted SDK selection: API $api; NDK $ndk (prefer API 37/r30)"
           "$manager" --sdk_root="$ANDROID_HOME" --install "platforms;android-$api" 'build-tools;36.0.0' "ndk;$ndk"
           rustup target add aarch64-linux-android x86_64-linux-android

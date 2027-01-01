@@ -11,7 +11,9 @@ case "$(uname -s):$(uname -m)" in
  *) printf 'NDK r30 stable does not provide this host toolchain; use an approved x64 Linux or Mac host.\n' >&2; exit 1;;
 esac
 toolchain="$ndk/toolchains/llvm/prebuilt/$host/bin"
-test -f "$ndk/source.properties"
+printf "Selected NDK: %s (expected revision %s)\n" "$ndk" "$revision"
+test -f "$ndk/source.properties" || { echo "Missing NDK source.properties" >&2; exit 1; }
+grep '^Pkg.Revision' "$ndk/source.properties"
 grep -Fx "Pkg.Revision = $revision" "$ndk/source.properties"
 target_dir=$(cargo metadata --locked --offline --no-deps --format-version 1 | python3 -c 'import json,sys;print(json.load(sys.stdin)["target_directory"])')
 for entry in 'aarch64-linux-android:arm64-v8a' 'x86_64-linux-android:x86_64'; do

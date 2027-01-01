@@ -149,6 +149,18 @@ fun main() {
             check(b.snapshot()!!.contentEquals(changedBackup))
             check(b.restoreReviewed(proposedBackup,changedBackup)==1)
             check(b.restore(retainedBackup))
+            check(PortableBackup.read(java.io.ByteArrayInputStream(byteArrayOf()))==null)
+            check(PortableBackup.read(java.io.ByteArrayInputStream(ByteArray(8195){97}))==null)
+            val limit=ByteArray(8192){65}
+            check(PortableBackup.read(java.io.ByteArrayInputStream(limit))?.all{it==97.toByte()}==true)
+            check(PortableBackup.read(java.io.ByteArrayInputStream(limit+byteArrayOf(10)))?.size==8192)
+            check(PortableBackup.read(java.io.ByteArrayInputStream(limit+byteArrayOf(13,10)))?.size==8192)
+            check(PortableBackup.normalize(limit+byteArrayOf(10,10))==null)
+            check(PortableBackup.normalize(byteArrayOf(0,0))==null)
+            val portable=java.io.File("web/tests/fixtures/v0.22-sold-retained.hex").inputStream().use{PortableBackup.read(it)}!!
+            val portableReview=LongArray(IslandBackup.SIZE)
+            check(b.inspectBackup(portable,portableReview)&&PortableBackup.description(portableReview).contains("40 coins"))
+            check(PortableBackup.description(LongArray(2))=="Invalid island backup")
             val camera=FloatArray(35)
             check(a.fillCamera(0,720,1280,camera))
             check(camera[9]>0f)

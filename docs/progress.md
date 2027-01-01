@@ -967,3 +967,9 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 
 - Versioned C backup inspection and reviewed restore accept at most 8192 readable bytes per input, reject malformed UTF-8, preserve unchanged baseline on stale review, and retain no pointer.
 - Native Swift/Kotlin/JNI host tests inspect the genuine older retained-shell snapshot, then move the current island and reject the stale baseline, confirm with the new exact baseline, and restore the previous bytes. C static/dynamic, Rust, all seven coverage gates, GLES, and both browser paths passed.
+
+## v0.178.0 candidate — Android portable island documents and recovery
+
+- Native Android adds explicit Backup export/import using the OS document picker, no broad storage permission. Reads are bounded to a 8,194-byte document envelope plus one sentinel byte; an optional final LF/CRLF is normalized to the canonical lowercase ASCII payload of at most 8,192 bytes, which remains the strict Bridge input.
+- Review displays validated island details without mutating it. Explicit replacement revalidates the exact current baseline, atomically preserves the previous island first, verifies durable persistence, and retains an unreadable primary instead of overwriting it. The picker cancel path never writes a replacement.
+- Kotlin host exercises bounded stream/hex normalization and a genuine saved-island review. All local Rust, C/Swift/Kotlin, GLES, coverage, and both browser paths passed. Actual hosted API37 Android compilation required before counting; no physical document-provider/device claim.

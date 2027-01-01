@@ -2,6 +2,7 @@ package org.intrepion.driftwillow
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Intent
 import android.graphics.Color
 import android.hardware.input.InputManager
 import android.os.Handler
@@ -28,6 +29,12 @@ class IslandActivity:Activity() {
     private lateinit var status:TextView
     private lateinit var hud:TextView
     private var active=false
+    private var pendingExport:ByteArray?=null
+    private val backupIo=java.util.concurrent.Executors.newSingleThreadExecutor()
+    private companion object{
+        const val EXPORT_BACKUP=7201
+        const val IMPORT_BACKUP=7202
+    }
     private var alive=true
     private var touchButtons=0
     private var padButtons=0
@@ -77,7 +84,10 @@ class IslandActivity:Activity() {
         heading.addView(profiles,LinearLayout.LayoutParams(-2,-2))
         root.addView(heading)
         hud=TextView(this).apply{setTextColor(Color.rgb(240,236,207));setPadding(16,0,16,4);textSize=13f}
-        root.addView(hud,LinearLayout.LayoutParams(-1,-2))
+        val hudRow=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
+        hudRow.addView(hud,LinearLayout.LayoutParams(0,-2,1f))
+        hudRow.addView(Button(this).apply{text="Backup";isAllCaps=false;setOnClickListener{surface.queueEvent{renderer.requestBackup()}}},LinearLayout.LayoutParams(-2,-2))
+        root.addView(hudRow,LinearLayout.LayoutParams(-1,-2))
         surface=GLSurfaceView(this).apply {
             setEGLContextClientVersion(3)
             setEGLConfigChooser(8,8,8,8,24,0)
@@ -94,6 +104,9 @@ class IslandActivity:Activity() {
             {options,stamps->runOnUiThread{if(alive)showMilestones(options,stamps)}},
             {menu->runOnUiThread{if(alive)showNeighbor(menu)}},
             {menu->runOnUiThread{if(alive)showChest(menu)}},
+            {runOnUiThread{if(alive)showBackupMenu()}},
+            {bytes->runOnUiThread{if(alive)launchExport(bytes)}},
+            {review->runOnUiThread{if(alive)showImportReview(review)}},
             {text->runOnUiThread{if(alive)hud.text=text}})
         surface.setRenderer(renderer);surface.renderMode=GLSurfaceView.RENDERMODE_WHEN_DIRTY
         root.addView(surface,LinearLayout.LayoutParams(-1,0,1f))
@@ -209,6 +222,66 @@ class IslandActivity:Activity() {
             pushMotion();return true
         }
         return super.onGenericMotionEvent(event)
+    }
+    private fun showBackupMenu(){
+        val labels=arrayOf("Export portable island","Import portable island","Review previous island")
+        AlertDialog.Builder(this).setTitle("Island backup").setItems(labels){_,choice->
+            when(choice){
+                0->surface.queueEvent{renderer.requestBackupExport()}
+                1->launchImport()
+                2->surface.queueEvent{renderer.requestRecovery()}
+            }
+        }.setNegativeButton("Close"){_,_->surface.queueEvent{renderer.closeModal()}}
+            .setOnCancelListener{surface.queueEvent{renderer.closeModal()}}.show()
+    }
+    private fun closeBackup(message:String){
+        status.text=message
+        surface.queueEvent{renderer.closeModal()}
+    }
+    @Suppress("DEPRECATION")
+    private fun launchExport(bytes:ByteArray){
+        pendingExport=bytes
+        val intent=Intent(Intent.ACTION_CREATE_DOCUMENT).apply{
+            addCategory(Intent.CATEGORY_OPENABLE);type="text/plain";putExtra(Intent.EXTRA_TITLE,"driftwillow-island.hex")
+        }
+        try{startActivityForResult(intent,EXPORT_BACKUP)}
+        catch(failure:Exception){pendingExport=null;closeBackup("No document picker available. Island unchanged.")}
+    }
+    @Suppress("DEPRECATION")
+    private fun launchImport(){
+        val intent=Intent(Intent.ACTION_OPEN_DOCUMENT).apply{addCategory(Intent.CATEGORY_OPENABLE);type="*/*"}
+        try{startActivityForResult(intent,IMPORT_BACKUP)}
+        catch(failure:Exception){closeBackup("No document picker available. Island unchanged.")}
+    }
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){
+        super.onActivityResult(requestCode,resultCode,data)
+        if(requestCode!=EXPORT_BACKUP&&requestCode!=IMPORT_BACKUP)return
+        val uri=data?.data
+        if(resultCode!=RESULT_OK||uri==null){pendingExport=null;closeBackup("Backup canceled.");return}
+        if(requestCode==EXPORT_BACKUP){
+            val bytes=pendingExport;pendingExport=null
+            if(bytes==null){closeBackup("Export request expired. Reopen Backup.");return}
+            backupIo.execute{
+                val saved=runCatching{contentResolver.openOutputStream(uri,"w")?.use{it.write(bytes)}!=null}.getOrDefault(false)
+                runOnUiThread{if(alive)closeBackup(if(saved)"Portable island exported." else "Could not write the selected backup.")}
+            }
+        }else{
+            backupIo.execute{
+                val bytes=runCatching{contentResolver.openInputStream(uri)?.use{PortableBackup.read(it)}}.getOrNull()
+                runOnUiThread{if(alive){
+                    if(bytes==null)closeBackup("Backup unreadable or oversized. Island unchanged.")
+                    else surface.queueEvent{renderer.reviewBackup(bytes)}
+                }}
+            }
+        }
+    }
+    private fun showImportReview(review:ImportReview){
+        AlertDialog.Builder(this).setTitle("Replace current island?")
+            .setMessage(PortableBackup.description(review.details)+"\n\nYour current island will be saved to the previous-island recovery slot, replacing that slot if it exists.")
+            .setPositiveButton("Replace island"){_,_->surface.queueEvent{renderer.commitBackup(review)}}
+            .setNegativeButton("Cancel"){_,_->surface.queueEvent{renderer.closeModal()}}
+            .setOnCancelListener{surface.queueEvent{renderer.closeModal()}}.show()
     }
     private fun showChest(menu:ChestMenu){
         val labels=menu.rows.map{row->IslandFeedback.itemName(row.kind)+" — Held "+row.held+" • Stored "+row.stored}.toTypedArray()
@@ -360,7 +433,7 @@ class IslandActivity:Activity() {
         }
     }
     override fun onDestroy(){
-        alive=false;active=false;Choreographer.getInstance().removeFrameCallback(callback)
+        alive=false;active=false;backupIo.shutdownNow();Choreographer.getInstance().removeFrameCallback(callback)
         if(::renderer.isInitialized)surface.queueEvent{renderer.release()}
         super.onDestroy()
     }

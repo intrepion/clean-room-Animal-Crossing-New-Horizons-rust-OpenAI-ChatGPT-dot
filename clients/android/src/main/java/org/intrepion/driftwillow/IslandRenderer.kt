@@ -29,11 +29,16 @@ class IslandRenderer(
     private val milestonesRequested:(List<MilestoneOption>,Int)->Unit,
     private val neighborRequested:(NeighborMenu)->Unit,
     private val chestRequested:(ChestMenu)->Unit,
+    private val backupMenuRequested:()->Unit,
+    private val exportRequested:(ByteArray)->Unit,
+    private val importReviewed:(ImportReview)->Unit,
     private val hudChanged:(String)->Unit,
 ):GLSurfaceView.Renderer {
     private var island:IslandSession?=null
     private val save=AtomicFile(File(context.filesDir,"driftwillow-island.hex"))
     private var retainDamagedSave=false
+    private var backupActive=false
+    private val recovery=AtomicFile(File(context.filesDir,"driftwillow-before-import.hex"))
     private var width=1
     private var height=1
     private var program=0
@@ -86,15 +91,7 @@ class IslandRenderer(
             val file=save.baseFile
             if(file.exists() || File(file.path+".bak").exists() || File(file.path+".new").exists()){
                 val data=runCatching{
-                    save.openRead().use{input->
-                        val bounded=ByteArray(8193);var size=0
-                        while(size<bounded.size){
-                            val read=input.read(bounded,size,bounded.size-size)
-                            if(read<=0)break
-                            size+=read
-                        }
-                        if(size<=8192)bounded.copyOf(size) else null
-                    }
+                    save.openRead().use{PortableBackup.read(it)}
                 }.getOrNull()
                 if(data==null || !s.restore(data)){retainDamagedSave=true;notify("Existing island save unreadable; retained without overwriting.")}
             }
@@ -224,6 +221,61 @@ class IslandRenderer(
         }
         try{if(refreshVisual(s))requestDraw()}catch(failure:Exception){graphicsFailed=true;paused=true;resetInput();notify("Native rendering stopped. Reopen the island to retry.")}
     }
+    fun requestBackup(){
+        if(modal||graphicsFailed||island==null)return
+        modal=true;backupActive=true;resetInput();backupMenuRequested()
+    }
+    fun requestBackupExport(){
+        if(!backupActive)return
+        val bytes=island?.snapshot()
+        if(bytes==null){closeModal();notify("No island available to export.");return}
+        exportRequested(bytes)
+    }
+    fun requestRecovery(){
+        if(!backupActive)return
+        val bytes=runCatching{recovery.openRead().use{PortableBackup.read(it)}}.getOrNull()
+        if(bytes==null){closeModal();notify("No valid previous-island backup available.");return}
+        reviewBackup(bytes)
+    }
+    fun reviewBackup(bytes:ByteArray){
+        if(!backupActive){notify("Backup request expired. Reopen Backup.");return}
+        val s=island?:run{closeModal();return}
+        if(retainDamagedSave){
+            closeModal();notify("Existing damaged save was preserved. Import is blocked until it is recovered separately.");return
+        }
+        val review=LongArray(IslandBackup.SIZE)
+        val baseline=s.snapshot()
+        if(baseline==null||!s.inspectBackup(bytes,review)){
+            closeModal();notify("Invalid or unsupported backup. Current island unchanged.");return
+        }
+        importReviewed(ImportReview(bytes,baseline,review))
+    }
+    fun commitBackup(review:ImportReview){
+        if(!backupActive)return
+        val s=island?:run{closeModal();return}
+        if(retainDamagedSave||graphicsFailed){closeModal();notify("Import unavailable; original saved island retained.");return}
+        val current=s.snapshot()
+        if(current==null||!current.contentEquals(review.baseline)){
+            closeModal();notify("Island changed while reviewing. Reopen Backup.");return
+        }
+        if(!writeAtomic(recovery,review.baseline)){
+            closeModal();notify("Could not preserve the previous island. Import canceled.");return
+        }
+        val result=s.restoreReviewed(review.proposal,review.baseline)
+        if(result!=1){
+            closeModal();notify("Backup not applied. Current island unchanged.");return
+        }
+        val imported=s.snapshot()
+        if(imported==null||!writeAtomic(save,imported)){
+            s.restore(review.baseline)
+            writeAtomic(save,review.baseline)
+            notify("Could not save imported island. Previous island restored; recovery copy retained.")
+        }else{
+            notify("Island imported. Previous island retained in Backup.")
+        }
+        civilMinute=null;lastCivilCheck=0;planner.invalidate()
+        finishMenu(s)
+    }
     fun commitChest(row:ChestRow,count:Int,deposit:Boolean){
         if(!modal)return
         if(paused||graphicsFailed){closeModal();notify("Transfer canceled. Reopen the chest when ready.");return}
@@ -345,7 +397,7 @@ class IslandRenderer(
         modal=false;resetInput();s.controls(0,buttonResult)
         try{if(refreshVisual(s))requestDraw()}catch(failure:Exception){graphicsFailed=true;paused=true;resetInput();notify("Native rendering stopped. Reopen the island to retry.")}
     }
-    fun closeModal(){modal=false;resetInput();island?.controls(0,buttonResult)}
+    fun closeModal(){modal=false;backupActive=false;resetInput();island?.controls(0,buttonResult)}
     fun resetInput(){
         dx=0;dz=0;running=false;previous=0;lastCivilCheck=0
         island?.resetDriver()
@@ -353,12 +405,17 @@ class IslandRenderer(
     fun focusLost(){resetInput();if(!modal){paused=true;notify("Paused. Press Pause to resume.")}}
     fun suspend(){paused=true;resetInput();saveIsland()}
     fun resume(){resetInput();island?.controls(0,buttonResult);requestDraw()}
+    private fun writeAtomic(target:AtomicFile,data:ByteArray):Boolean{
+        if(data.isEmpty()||data.size>PortableBackup.MAX_BYTES)return false
+        val stream=runCatching{target.startWrite()}.getOrNull()?:return false
+        try{stream.write(data);target.finishWrite(stream)}
+        catch(failure:Exception){target.failWrite(stream);return false}
+        return runCatching{target.openRead().use{PortableBackup.read(it)?.contentEquals(data)==true}}.getOrDefault(false)
+    }
     fun saveIsland(){
         if(retainDamagedSave)return
         val data=island?.snapshot()?:return
-        val file=runCatching{save.startWrite()}.getOrNull()?:return
-        try{file.write(data);save.finishWrite(file)}
-        catch(failure:Exception){save.failWrite(file);notify("Island save failed; earlier save retained.")}
+        if(!writeAtomic(save,data))notify("Island save failed; earlier save retained.")
     }
     fun release(){saveIsland();island?.close();island=null}
     override fun onDrawFrame(gl:GL10?){

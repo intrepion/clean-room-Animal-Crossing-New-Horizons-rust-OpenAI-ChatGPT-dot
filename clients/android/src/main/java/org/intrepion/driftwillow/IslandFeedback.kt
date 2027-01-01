@@ -142,3 +142,47 @@ object IslandMenus {
         }
     }
 }
+
+
+/** Bounded document bytes; no provider path, file permission, or stream is retained. */
+object PortableBackup {
+    const val MAX_BYTES=8192
+    const val MAX_DOCUMENT_BYTES=MAX_BYTES+2
+    /** Canonical ASCII hex payload; allow exactly one trailing LF or CRLF in a document. */
+    fun normalize(input:ByteArray):ByteArray?{
+        if(input.isEmpty()||input.size>MAX_DOCUMENT_BYTES)return null
+        var end=input.size
+        if(input[end-1]==10.toByte()){
+            end--
+            if(end>0&&input[end-1]==13.toByte())end--
+        }
+        if(end !in 2..MAX_BYTES||end%2!=0)return null
+        val output=ByteArray(end)
+        for(i in 0 until end){
+            val c=input[i].toInt() and 255
+            output[i]=when(c){
+                in 48..57,in 97..102->c.toByte()
+                in 65..70->(c+32).toByte()
+                else->return null
+            }
+        }
+        return output
+    }
+    fun read(input:java.io.InputStream):ByteArray?{
+        val bounded=ByteArray(MAX_DOCUMENT_BYTES+1)
+        var used=0
+        while(used<bounded.size){
+            val n=input.read(bounded,used,bounded.size-used)
+            if(n<0)break
+            if(n==0)return null
+            used+=n
+        }
+        return if(used in 1..MAX_DOCUMENT_BYTES)normalize(bounded.copyOf(used)) else null
+    }
+    fun description(review:LongArray):String{
+        if(review.size<IslandBackup.SIZE||review[IslandBackup.VALID]!=1L)return "Invalid island backup"
+        val day=review[IslandBackup.DAY].toString()
+        return "Island day "+day+" • "+review[IslandBackup.COINS]+" coins • "+review[IslandBackup.POCKETS]+"/"+review[IslandBackup.CAPACITY]+" pockets"
+    }
+}
+data class ImportReview(val proposal:ByteArray,val baseline:ByteArray,val details:LongArray)

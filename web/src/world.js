@@ -110,7 +110,11 @@ export async function start(root) {
   conversation.querySelector('button').addEventListener('click',closeConversation);
   function talk(){
     const line=world.resident_line();if(!line)return;
-    clearInput();root.querySelector('#resident-dialogue').textContent=ALDER_LINES[line];conversation.showModal();
+    clearInput();root.querySelector('#resident-dialogue').textContent=ALDER_LINES[line];
+    const result=world.greet_alder();
+    root.querySelector('#resident-friendship').textContent='Friendship: '+world.alder_friendship()+' / 100';
+    root.querySelector('#resident-greeting').textContent=result===1?'First hello today: +1 friendship.':result===2?'You have already greeted Alder today.':result===3?'Your friendship is at its current maximum.':'Say hello as the island day begins.';
+    if(result===1||result===3)persist();conversation.showModal();
   }
 
   function showJournal(){

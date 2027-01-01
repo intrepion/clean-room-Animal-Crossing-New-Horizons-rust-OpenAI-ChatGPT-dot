@@ -186,8 +186,16 @@ pub extern "C" fn shells_gathered() -> u32 {
 pub extern "C" fn resident_line() -> u32 {
     CLOCK.with(|c| WORLD.with(|w| w.borrow().resident_line(*c.borrow())))
 }
+#[unsafe(no_mangle)]
+pub extern "C" fn greet_alder() -> u32 {
+    WORLD.with(|w| w.borrow_mut().greet_alder())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn alder_friendship() -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().alder_friendship()))
+}
 // Copy through indexed bytes, avoiding unchecked host pointers or variable lengths.
-use driftwillow_world::save::{OLD_LEN, SAVE_LEN, V3_LEN, V4_LEN, V5_LEN, V6_LEN};
+use driftwillow_world::save::{OLD_LEN, SAVE_LEN, V3_LEN, V4_LEN, V5_LEN, V6_LEN, V7_LEN};
 thread_local! { static SNAPSHOT: RefCell<[u8; SAVE_LEN]> = const { RefCell::new([0; SAVE_LEN]) }; static SNAPSHOT_LEN: std::cell::Cell<usize> = const { std::cell::Cell::new(SAVE_LEN) }; }
 #[unsafe(no_mangle)]
 pub extern "C" fn save_len() -> u32 {
@@ -210,7 +218,14 @@ pub extern "C" fn save_byte(index: u32) -> i32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn restore_prepare(len: u32) -> u32 {
     let n = len as usize;
-    if n != SAVE_LEN && n != V6_LEN && n != V5_LEN && n != V4_LEN && n != V3_LEN && n != OLD_LEN {
+    if n != SAVE_LEN
+        && n != V7_LEN
+        && n != V6_LEN
+        && n != V5_LEN
+        && n != V4_LEN
+        && n != V3_LEN
+        && n != OLD_LEN
+    {
         return 0;
     }
     SNAPSHOT_LEN.with(|l| l.set(n));
@@ -380,6 +395,7 @@ mod tests {
         assert_eq!(restore_prepare(V4_LEN as u32), 1);
         assert_eq!(restore_prepare(V5_LEN as u32), 1);
         assert_eq!(restore_prepare(V6_LEN as u32), 1);
+        assert_eq!(restore_prepare(V7_LEN as u32), 1);
         assert_eq!(fish_caught(), 0);
         assert_eq!(fish_count(), 0);
     }
@@ -476,5 +492,9 @@ mod tests {
         clock_set(2027, 1, 1, 12, 0);
         assert_eq!(interact(), 6);
         assert!(resident_line() > 0);
+        assert_eq!(refresh_day(), 1);
+        assert_eq!(greet_alder(), 1);
+        assert_eq!(greet_alder(), 2);
+        assert_eq!(alder_friendship(), 1);
     }
 }

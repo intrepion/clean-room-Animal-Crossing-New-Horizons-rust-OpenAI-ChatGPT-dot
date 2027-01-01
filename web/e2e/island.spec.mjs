@@ -35,7 +35,7 @@ test('local save survives reload, and a corrupt save is preserved',async({page})
  await expect(page.locator('#message')).toHaveText('Island saved on this device.');
  const key='driftwillow:island:v1';
  const saved=await page.evaluate(k=>localStorage.getItem(k),key);
- expect(saved).toMatch(/^[0-9a-f]{362}$/);
+ expect(saved).toMatch(/^[0-9a-f]{374}$/);
  await page.reload();await expect(page.locator('#message')).toHaveText('Welcome back to your island.');
  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe(saved);
  await page.evaluate(k=>localStorage.setItem(k,'damaged'),key);
@@ -43,7 +43,7 @@ test('local save survives reload, and a corrupt save is preserved',async({page})
  await page.keyboard.down('d');await page.waitForTimeout(1100);await page.keyboard.up('d');
  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe('damaged');
  await page.getByRole('button',{name:'Replace damaged save'}).click();
- expect(await page.evaluate(k=>localStorage.getItem(k),key)).toMatch(/^[0-9a-f]{362}$/);
+ expect(await page.evaluate(k=>localStorage.getItem(k),key)).toMatch(/^[0-9a-f]{374}$/);
 });
 test('service worker caches the exact app and reloads offline with saved state',async({page,context})=>{
  await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
@@ -293,7 +293,7 @@ test('portable backup downloads, validates malformed input, and requires explici
  const dialog=page.getByRole('dialog',{name:'Island backup'});await expect(dialog).toBeVisible();
  const downloaded=page.waitForEvent('download');await page.getByRole('button',{name:'Download island'}).click();const file=await downloaded;
  const raw=await readFile(await file.path());
- expect(file.suggestedFilename()).toBe('driftwillow-island.driftwillow');expect(raw.toString().trim()).toMatch(/^[0-9a-f]{362}$/);
+ expect(file.suggestedFilename()).toBe('driftwillow-island.driftwillow');expect(raw.toString().trim()).toMatch(/^[0-9a-f]{374}$/);
  await page.locator('#backup-input').setInputFiles({name:'bad.driftwillow',mimeType:'text/plain',buffer:Buffer.from('damaged')});
  await expect(page.locator('#backup-status')).toContainText('Invalid backup');await expect(page.getByRole('button',{name:'Replace current island'})).toBeDisabled();
  await page.getByRole('button',{name:'Close backup'}).click();
@@ -319,4 +319,17 @@ test('first original resident is reachable, talks in a modal, and reacts to dail
  await page.getByRole('button',{name:'See you around!'}).click();
  await page.getByRole('button',{name:'Save island'}).click();const stored=await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'));
  expect(stored.slice(16,32)).toBe(save.slice(16,32));
+});
+
+test('daily Alder greeting is saved once, and the 05:00 return gains one new point',async({page})=>{
+ const save=await atAlder();await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.install({time:new Date(2027,5,1,4,59,58)});
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('e');await expect(page.locator('#resident-friendship')).toHaveText('Friendship: 1 / 100');
+ await page.getByRole('button',{name:'See you around!'}).click();await page.reload();
+ await page.keyboard.press('e');await expect(page.locator('#resident-greeting')).toHaveText('You have already greeted Alder today.');
+ await page.getByRole('button',{name:'See you around!'}).click();await page.clock.fastForward(3000);
+ await page.keyboard.press('e');await expect(page.locator('#resident-friendship')).toHaveText('Friendship: 2 / 100');
+ await page.getByRole('button',{name:'See you around!'}).click();await page.clock.setSystemTime(new Date(2027,5,1,4,0));await page.clock.runFor(1500);
+ await page.keyboard.press('e');await expect(page.locator('#resident-friendship')).toHaveText('Friendship: 2 / 100');
 });

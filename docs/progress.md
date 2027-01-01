@@ -151,3 +151,9 @@ WASM size: 20130 bytes
 
 - Alder Finch, an independently designed cream-and-teal bird with a saffron scarf, stands at a reachable meadow location and appears on the island map. Original conversations respond to local weather and day phase. Talking requires facing the resident; the conversation dialog stops movement and controller actions while open.
 - 47 Rust, 17 Node, and 24 browser checks per root/Pages; both Rust components preserve 100% line and branch coverage. The resident is a nonblocking standing prototype; pathfinding and relationship progression are next.
+
+## v0.26.0 — daily resident friendship progression (26/1024)
+
+- First daily greeting to Alder earns one bounded friendship point; repeated conversations earn none, and the following 05:00 gameplay day unlocks another point. The monotonic day watermark prevents duplicate points after a clock rollback. Dialog displays the relationship and greeting result.
+- DW08 persists relationship score and greeting date, validates their consistency, and migrates old saves. Browser verifies greeting, reload, next-day award, and attempted backward-clock repeat.
+- 49 Rust, 17 Node, and 25 browser checks per root/Pages; both Rust components maintain 100% line and branch coverage.

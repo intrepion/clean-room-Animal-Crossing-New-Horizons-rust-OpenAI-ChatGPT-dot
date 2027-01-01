@@ -28,6 +28,7 @@ class IslandRenderer(
     private val tradeRequested:(List<TradeOption>,Long)->Unit,
     private val milestonesRequested:(List<MilestoneOption>,Int)->Unit,
     private val neighborRequested:(NeighborMenu)->Unit,
+    private val chestRequested:(ChestMenu)->Unit,
     private val hudChanged:(String)->Unit,
 ):GLSurfaceView.Renderer {
     private var island:IslandSession?=null
@@ -212,12 +213,24 @@ class IslandRenderer(
                     val menu=IslandMenus.neighbor(s)
                     if(menu!=null){modal=true;resetInput();neighborRequested(menu)}
                 }
+                else if(buttonResult[8]==0&&buttonResult[9]==4&&buttonResult[10]==6){
+                    val menu=IslandMenus.chest(s)
+                    if(menu!=null){modal=true;resetInput();chestRequested(menu)}
+                }
             }
             if(buttonResult[5]!=0)notify(IslandFeedback.pickup(buttonResult[6]))
             if(buttonResult[11]!=0)notify(IslandFeedback.netCatch(buttonResult[12]))
             if(buttonResult[13]!=0)notify(IslandFeedback.tool(buttonResult[14]))
         }
         try{if(refreshVisual(s))requestDraw()}catch(failure:Exception){graphicsFailed=true;paused=true;resetInput();notify("Native rendering stopped. Reopen the island to retry.")}
+    }
+    fun commitChest(row:ChestRow,count:Int,deposit:Boolean){
+        if(!modal)return
+        if(paused||graphicsFailed){closeModal();notify("Transfer canceled. Reopen the chest when ready.");return}
+        val s=island?:return
+        val result=s.storageTransferReviewed(row.kind,count,deposit,row.expected)?:0
+        notify(if(result==1)(if(deposit)"Stored " else "Withdrew ")+count+" × "+IslandFeedback.itemName(row.kind)+"." else IslandFeedback.storageResult(result))
+        finishMenu(s)
     }
     fun commitNeighbor(menu:NeighborMenu,option:NeighborOption){
         if(!modal)return

@@ -78,6 +78,9 @@ object IslandFeedback {
         val name=if(kind==1)"shell" else if(kind==2)"twig" else "item"
         return when(status){1->"Accept a $name errand • $reward coins";2->"Deliver one $name • $reward coins";3->"Today's errand is complete";else->"No errand offered"}
     }
+    fun storageResult(code:Int):String=when(code){
+        1->"Transfer complete.";2->"Face the home chest.";3->"Invalid transfer.";4->"Not enough items.";5->"The chest is full.";6->"Your pockets are full.";7->"Storage contents changed. Review again.";else->"Storage unavailable."
+    }
     fun milestoneName(id:Int):String=when(id){
         0->"Shore Walker";1->"Patient Angler";2->"Garden Keeper";3->"Orchard Planter";4->"Collection Maker";5->"Room to Grow";6->"Good Neighbor";7->"Stone Gatherer";8->"Timber Tender";9->"Helping Hand";else->"Unknown milestone"
     }
@@ -100,7 +103,16 @@ data class TradeOption(val id:Int,val donation:Boolean,val quote:Int,val result:
 data class MilestoneOption(val id:Int,val goal:Int,val progress:Int,val status:String,val ready:Boolean)
 data class NeighborOption(val item:Int,val ready:Boolean,val label:String,val errand:Boolean=false)
 data class NeighborMenu(val who:Int,val day:Int,val line:Int,val friendship:Int,val errand:Int,val kind:Int,val reward:Int,val options:List<NeighborOption>)
+data class ChestRow(val kind:Int,val held:Int,val stored:Int,val expected:Long)
+data class ChestMenu(val total:Int,val rows:List<ChestRow>)
 object IslandMenus {
+    fun chest(session:IslandSession):ChestMenu?{
+        val f=IntArray(IslandStorage.SIZE)
+        if(!session.fillStorageReview(f)||f[IslandStorage.AT_CHEST]==0)return null
+        val kinds=IslandStorage.kinds
+        val rows=kinds.indices.map{i->ChestRow(kinds[i],f[IslandStorage.HELD+i],f[IslandStorage.STORED+i],IslandStorage.expectation(f,i)!!)}
+        return ChestMenu(f[IslandStorage.TOTAL],rows)
+    }
     fun neighbor(session:IslandSession):NeighborMenu?{
         val fields=IntArray(IslandResident.SIZE)
         if(!session.fillResidentReview(fields)||fields[IslandResident.RESIDENT]==0)return null

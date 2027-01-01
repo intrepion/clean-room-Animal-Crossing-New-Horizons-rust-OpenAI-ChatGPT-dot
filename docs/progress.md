@@ -945,3 +945,9 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 
 - Add an allocation-bounded 24-word C review, JNI caller-owned arrays, Swift/Kotlin exact expectation construction, preview and reviewed transfer. Null/short output never writes beyond the caller's buffer; invalid direction and handles are rejected.
 - Both native hosts restore a genuine stored-shell save, confirm read-only preview, withdraw one, reject the stale quote, deposit one with the new review, and recover the original bytes. All local Rust tests, native hosts, GLES, both browser paths, and seven 100% coverage gates passed.
+
+## v0.174.0 candidate — Android home chest quantity controls
+
+- Interacting with the expanded cottage's actual chest opens all eleven materials with held/stored counts and exact 100-item occupancy. Choose a direction, review the bounded quantity in a native number picker, and explicitly transfer; exact reviewed counts, location, and capacity are revalidated by Rust.
+- Pure Kotlin host reviews a genuine stored-shell fixture, verifies real transfer then rejection of stale contents, and restores the original save. All local coverage, Rust, native hosts, GLES, and both browser paths passed.
+- Actual hosted Android API/ABI assembly verifies the application candidate before counting; physical phone testing not claimed.

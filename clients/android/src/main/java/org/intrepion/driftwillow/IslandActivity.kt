@@ -93,6 +93,7 @@ class IslandActivity:Activity() {
             {options,coins->runOnUiThread{if(alive)showTrade(options,coins)}},
             {options,stamps->runOnUiThread{if(alive)showMilestones(options,stamps)}},
             {menu->runOnUiThread{if(alive)showNeighbor(menu)}},
+            {menu->runOnUiThread{if(alive)showChest(menu)}},
             {text->runOnUiThread{if(alive)hud.text=text}})
         surface.setRenderer(renderer);surface.renderMode=GLSurfaceView.RENDERMODE_WHEN_DIRTY
         root.addView(surface,LinearLayout.LayoutParams(-1,0,1f))
@@ -208,6 +209,33 @@ class IslandActivity:Activity() {
             pushMotion();return true
         }
         return super.onGenericMotionEvent(event)
+    }
+    private fun showChest(menu:ChestMenu){
+        val labels=menu.rows.map{row->IslandFeedback.itemName(row.kind)+" — Held "+row.held+" • Stored "+row.stored}.toTypedArray()
+        AlertDialog.Builder(this).setTitle("Home chest • "+menu.total+"/100").setItems(labels){_,index->
+            val row=menu.rows[index]
+            val depositMax=minOf(row.held,100-menu.total)
+            val withdrawMax=row.stored
+            val choices=listOfNotNull(if(depositMax>0)true else null,if(withdrawMax>0)false else null)
+            if(choices.isEmpty()){
+                status.text=if(menu.total==100&&row.held>0)"The chest is full." else "Nothing to transfer."
+                surface.queueEvent{renderer.closeModal()}
+            }else{
+                AlertDialog.Builder(this).setTitle(IslandFeedback.itemName(row.kind))
+                    .setItems(choices.map{if(it)"Deposit" else "Withdraw"}.toTypedArray()){_,selection->
+                        val deposit=choices[selection]
+                        val max=if(deposit)depositMax else withdrawMax
+                        val amount=android.widget.NumberPicker(this).apply{minValue=1;maxValue=max;value=1;wrapSelectorWheel=false}
+                        AlertDialog.Builder(this).setTitle(if(deposit)"Deposit quantity" else "Withdraw quantity")
+                            .setMessage(IslandFeedback.itemName(row.kind)).setView(amount)
+                            .setPositiveButton("Transfer"){_,_->val count=amount.value;surface.queueEvent{renderer.commitChest(row,count,deposit)}}
+                            .setNegativeButton("Cancel"){_,_->surface.queueEvent{renderer.closeModal()}}
+                            .setOnCancelListener{surface.queueEvent{renderer.closeModal()}}.show()
+                    }.setNegativeButton("Cancel"){_,_->surface.queueEvent{renderer.closeModal()}}
+                    .setOnCancelListener{surface.queueEvent{renderer.closeModal()}}.show()
+            }
+        }.setNegativeButton("Close"){_,_->surface.queueEvent{renderer.closeModal()}}
+            .setOnCancelListener{surface.queueEvent{renderer.closeModal()}}.show()
     }
     private fun showNeighbor(menu:NeighborMenu){
         val labels=menu.options.map{it.label}.toTypedArray()

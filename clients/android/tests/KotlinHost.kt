@@ -128,6 +128,17 @@ fun main() {
             check(b.storageTransferReviewed(1,1,true,IslandStorage.expectation(chest,0)!!)==1)
             check(b.snapshot()!!.contentEquals(initial))
             check(b.restore(originalChest))
+            check(IslandMenus.chest(a)==null)
+            val storageOriginal=b.snapshot()!!
+            val storageFixture=java.io.File("web/tests/fixtures/dw38-stored-shell.hex").readText().trim().toByteArray()
+            check(b.restore(storageFixture))
+            val nativeChest=checkNotNull(IslandMenus.chest(b))
+            val nativeShell=nativeChest.rows.single{it.kind==1}
+            check(nativeChest.total>0&&nativeShell.stored>0)
+            check(b.storageTransferReviewed(1,1,false,nativeShell.expected)==1)
+            check(b.storageTransferReviewed(1,1,false,nativeShell.expected)==7)
+            check(IslandFeedback.storageResult(7).contains("changed"))
+            check(b.restore(storageOriginal))
             val camera=FloatArray(35)
             check(a.fillCamera(0,720,1280,camera))
             check(camera[9]>0f)

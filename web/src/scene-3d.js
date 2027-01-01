@@ -1,5 +1,6 @@
 // Original low-poly geometry. All island coordinates and interactive objects come from
 // the same Rust world; the renderer cannot mutate gameplay.
+import {outfitPalette} from './outfit-art.js';
 import {lanternParts} from './lantern-art.js';
 import {benchParts} from './bench-art.js';
 import {PATH_COLORS} from './path-art.js';
@@ -117,13 +118,14 @@ export function buildIslandMesh(world,season){
   }
   return m.finish();
 }
-export function buildExplorerMesh(tool=0,aiming=false,striking=false,seated=false){
+export function buildExplorerMesh(tool=0,aiming=false,striking=false,seated=false,outfit=0){
+  const [coat,boots,satchel]=outfitPalette(outfit);
   const m=new Mesh();
-  for(const dx of [-.11,.11]){if(seated){m.box(dx,-.18,.24,.16,.22,.22,'#554c57');m.box(dx,.05,.13,.17,.15,.32,'#bd8054');}else m.box(dx,0,0,.16,.22,.22,'#554c57');}
-  m.box(0,.2,0,.43,.53,.33,'#dd9b59');m.box(-.29,.21,0,.12,.39,.15,'#e5b495');m.box(.29,.21,0,.12,.39,.15,'#e5b495');
+  for(const dx of [-.11,.11]){if(seated){m.box(dx,-.18,.24,.16,.22,.22,boots);m.box(dx,.05,.13,.17,.15,.32,'#bd8054');}else m.box(dx,0,0,.16,.22,.22,boots);}
+  m.box(0,.2,0,.43,.53,.33,coat);m.box(-.29,.21,0,.12,.39,.15,'#e5b495');m.box(.29,.21,0,.12,.39,.15,'#e5b495');
   m.ellipsoid(0,.97,0,.64,.67,.62,'#e6b997',6,12);m.ellipsoid(0,1.19,-.035,.69,.36,.65,'#664a41',4,10);
   m.box(-.12,.91,.277,.065,.065,.035,'#423e36');m.box(.12,.91,.277,.065,.065,.035,'#423e36');
-  m.box(0,.38,-.19,.34,.24,.13,'#548e9f');
+  m.box(0,.38,-.19,.34,.24,.13,satchel);
   if(tool===1){
     m.beam([.32,.36,.10],[.43,1.5,.68],.026,'#946a42');
     m.box(.34,.42,.17,.10,.1,.13,'#d5bf89');

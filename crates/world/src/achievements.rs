@@ -5,11 +5,37 @@ pub fn milestone_target(id: u32) -> u32 {
     TARGETS.get(id as usize).copied().unwrap_or(0)
 }
 impl World {
+    /// 0 locked, 1 original, 2 kelp green, 3 berry, 4 twilight.
+    pub fn wardrobe(&self) -> u8 {
+        self.wardrobe
+    }
+    /// 1 purchased, 2 not at the counter, 3 already owned, 4 insufficient stamps.
+    pub fn redeem_wardrobe(&mut self) -> u32 {
+        if self.interact() != super::Action::House {
+            return 2;
+        }
+        if self.wardrobe != 0 {
+            return 3;
+        }
+        if self.island_stamps() < 1 {
+            return 4;
+        }
+        self.wardrobe = 1;
+        1
+    }
+    pub fn cycle_outfit(&mut self) -> u32 {
+        if self.room.is_none() || self.wardrobe == 0 {
+            return 0;
+        }
+        self.wardrobe = self.wardrobe % 4 + 1;
+        u32::from(self.wardrobe)
+    }
+
     pub fn milestone_claims(&self) -> u32 {
         u32::from(self.milestone_claims)
     }
     pub fn island_stamps(&self) -> u32 {
-        self.milestone_claims.count_ones()
+        self.milestone_claims.count_ones() - u32::from(self.wardrobe != 0)
     }
     /// 0 unavailable, 1 claimed, 2 already claimed.
     pub fn claim_milestone(&mut self, id: u32) -> u32 {
@@ -94,5 +120,35 @@ mod tests {
         assert_eq!(w.milestone_mask(), 1023 ^ (1 << 6));
         w.wood_gathered = 4;
         assert_eq!(w.milestone_mask(), 1023 ^ (1 << 6) ^ (1 << 8));
+    }
+    #[test]
+    fn wardrobe_spends_one_earned_stamp_and_changes_outfit_only_at_home() {
+        let mut w = World::new(42);
+        assert_eq!(w.wardrobe(), 0);
+        assert_eq!(w.redeem_wardrobe(), 2);
+        assert_eq!(w.cycle_outfit(), 0);
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        assert_eq!(w.redeem_wardrobe(), 4);
+        assert!(w.enter_cottage());
+        assert_eq!(w.cycle_outfit(), 0);
+        assert!(w.leave_cottage());
+        w.shells_gathered = 5;
+        w.sold_shells = 5;
+        assert_eq!(w.claim_milestone(0), 1);
+        assert_eq!(w.island_stamps(), 1);
+        assert_eq!(w.redeem_wardrobe(), 1);
+        assert_eq!(w.island_stamps(), 0);
+        assert_eq!(w.wardrobe(), 1);
+        assert_eq!(w.redeem_wardrobe(), 3);
+        assert_eq!(w.cycle_outfit(), 0);
+        assert!(w.enter_cottage());
+        for next in [2, 3, 4, 1, 2] {
+            assert_eq!(w.cycle_outfit(), next);
+            assert_eq!(World::load(&w.save()).unwrap(), w);
+        }
+        assert_eq!(w.island_stamps(), 0);
+        assert_eq!(w.balance(), 200);
     }
 }

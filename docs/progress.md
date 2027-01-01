@@ -519,3 +519,8 @@ WASM size: 20130 bytes
 
 - Complete an island milestone and explicitly claim one original island stamp, independent of island coins. Each of the ten claims is unique; repeating the action, reloading, or importing prior saves cannot create duplicate claims.
 - DW52 records the claim mask and rejects unearned or unknown bits; the genuine DW51 earned-progress snapshot migrates without granting stamps. All 193 Rust, 59 Node, and 116 browser checks per path passed; world coverage 8,922/8,922 lines, 1,998/1,998 branches; WASM 1,766/1,766 lines, 122/122 branches.
+
+## v0.96.0 — redeem a stamp for an original wardrobe
+
+- Redeem one earned, unspent island stamp at the cottage counter for a four-palette wardrobe. Switch between Original, Kelp Green, Berry, and Twilight inside the cottage; the outfit is reflected in the 2D actor and 3D actor without new geometry, and never spends island coins.
+- DW53 records the wardrobe and validates the spent stamp. Genuine DW52 claim history retains its available stamp. All 195 Rust, 61 Node, and 117 browser checks per path passed; world coverage 8,998/8,998 lines, 2,022/2,022 branches; WASM 1,783/1,783 lines, 124/124 branches.

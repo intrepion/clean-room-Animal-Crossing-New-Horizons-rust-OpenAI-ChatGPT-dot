@@ -320,6 +320,11 @@ impl Pockets {
             Item::Twig => &mut self.twigs,
             Item::DawnBell => &mut self.flowers,
             Item::Sunpear => &mut self.fruit,
+            Item::Fish => &mut self.fish,
+            Item::Moonstripe => &mut self.moonstripe,
+            Item::Fossil => &mut self.fossils,
+            Item::Cedarwing => &mut self.insects,
+            Item::Ambermoth => &mut self.moths,
             _ => return false,
         };
         let Some(next) = held.checked_sub(amount) else {

@@ -1,7 +1,8 @@
 //! Fixed-size, versioned local snapshots, independent of platform storage.
 use super::{Feature, SIZE, TILE, World};
 
-const HEADER: [u8; 4] = *b"DW39";
+const HEADER: [u8; 4] = *b"DW40";
+const V39: [u8; 4] = *b"DW39";
 const V38: [u8; 4] = *b"DW38";
 const V37: [u8; 4] = *b"DW37";
 const V36: [u8; 4] = *b"DW36";
@@ -78,7 +79,8 @@ pub const V35_LEN: usize = V34_LEN + 2;
 pub const V36_LEN: usize = V35_LEN + 1;
 pub const V37_LEN: usize = V36_LEN + 1;
 pub const V38_LEN: usize = V37_LEN + 4;
-pub const SAVE_LEN: usize = V38_LEN + 4;
+pub const V39_LEN: usize = V38_LEN + 4;
+pub const SAVE_LEN: usize = V39_LEN + 10;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {
     Length,
@@ -127,7 +129,8 @@ impl World {
             }
         }
         out[OLD_LEN - 4] = u8::from(self.has_rod());
-        out[OLD_LEN - 3..OLD_LEN - 1].copy_from_slice(&self.pockets.fish().to_le_bytes());
+        out[OLD_LEN - 3..OLD_LEN - 1]
+            .copy_from_slice(&(self.pockets.fish() + self.home_storage[4]).to_le_bytes());
         out[V4_LEN - 4..V4_LEN].copy_from_slice(&self.fish_caught.to_le_bytes());
         out[V5_LEN - 4..V5_LEN - 2].copy_from_slice(&(self.sold_shells as u16).to_le_bytes());
         out[V5_LEN - 2..V5_LEN + 2].copy_from_slice(&self.sold_fish.to_le_bytes());
@@ -139,7 +142,8 @@ impl World {
         out[V7_LEN - 2..V7_LEN + 2].copy_from_slice(&self.alder_chat_day.to_le_bytes());
         out[V8_LEN - 4..V8_LEN].copy_from_slice(&self.alder_gift_day.to_le_bytes());
         out[V8_LEN..V8_LEN + 4].copy_from_slice(&self.gifted_shells.to_le_bytes());
-        out[V9_LEN - 4..V9_LEN - 2].copy_from_slice(&self.pockets.moonstripe().to_le_bytes());
+        out[V9_LEN - 4..V9_LEN - 2]
+            .copy_from_slice(&(self.pockets.moonstripe() + self.home_storage[5]).to_le_bytes());
         out[V9_LEN - 2..V9_LEN + 2].copy_from_slice(&self.moonstripe_caught.to_le_bytes());
         out[V9_LEN + 2..V9_LEN + 6].copy_from_slice(&self.sold_moonstripe.to_le_bytes());
         if let Some(room) = self.room {
@@ -246,6 +250,7 @@ impl World {
     pub fn load(bytes: &[u8]) -> Result<Self, SaveError> {
         let len = bytes.len();
         if len != SAVE_LEN
+            && len != V39_LEN
             && len != V38_LEN
             && len != V37_LEN
             && len != V36_LEN
@@ -324,6 +329,7 @@ impl World {
             || (len == V36_LEN && bytes[..4] != V36)
             || (len == V37_LEN && bytes[..4] != V37)
             || (len == V38_LEN && bytes[..4] != V38)
+            || (len == V39_LEN && bytes[..4] != V39)
             || (len == SAVE_LEN && bytes[..4] != HEADER)
         {
             return Err(SaveError::Version);
@@ -341,7 +347,7 @@ impl World {
         } else {
             false
         };
-        let fish = if len >= V4_LEN {
+        let mut fish = if len >= V4_LEN {
             u16::from_le_bytes(bytes[OLD_LEN - 3..OLD_LEN - 1].try_into().unwrap())
         } else {
             0
@@ -405,7 +411,7 @@ impl World {
                 return Err(SaveError::Gift);
             }
         }
-        let moonstripe = if len >= V10_LEN {
+        let mut moonstripe = if len >= V10_LEN {
             w.moonstripe_caught = at(V9_LEN - 2);
             w.sold_moonstripe = at(V9_LEN + 2);
             u16::from_le_bytes(bytes[V9_LEN - 4..V9_LEN - 2].try_into().unwrap())
@@ -701,7 +707,7 @@ impl World {
                 _ => return Err(SaveError::Fossil),
             };
         }
-        let fossils = u16::try_from(
+        let mut fossils = u16::try_from(
             u64::from(w.fossils_gathered)
                 .checked_sub(u64::from(w.fossils_sold) + u64::from(w.fossil_donated))
                 .ok_or(SaveError::Fossil)?,
@@ -766,7 +772,7 @@ impl World {
                 }
             }
         }
-        let insects = u16::try_from(
+        let mut insects = u16::try_from(
             u64::from(w.insects_caught)
                 .checked_sub(w.insect_disposed())
                 .ok_or(SaveError::Insect)?,
@@ -780,14 +786,20 @@ impl World {
             };
             w.moths_released = at(V26_LEN - 3);
         }
-        let moths = u16::try_from(
+        let mut moths = u16::try_from(
             u64::from(w.moths_caught)
                 .checked_sub(w.moth_disposed())
                 .ok_or(SaveError::Insect)?,
         )
         .map_err(|_| SaveError::Insect)?;
         if len >= V38_LEN {
-            let count = if len == SAVE_LEN { 4 } else { 2 };
+            let count = if len == SAVE_LEN {
+                9
+            } else if len >= V39_LEN {
+                4
+            } else {
+                2
+            };
             for (i, stored) in w.home_storage.iter_mut().take(count).enumerate() {
                 let pos = V37_LEN - 4 + i * 2;
                 *stored = u16::from_le_bytes([bytes[pos], bytes[pos + 1]]);
@@ -809,6 +821,21 @@ impl World {
             fruit = fruit
                 .checked_sub(w.home_storage[3])
                 .ok_or(SaveError::Storage)?;
+            fish = fish
+                .checked_sub(w.home_storage[4])
+                .ok_or(SaveError::Storage)?;
+            moonstripe = moonstripe
+                .checked_sub(w.home_storage[5])
+                .ok_or(SaveError::Storage)?;
+            fossils = fossils
+                .checked_sub(w.home_storage[6])
+                .ok_or(SaveError::Storage)?;
+            insects = insects
+                .checked_sub(w.home_storage[7])
+                .ok_or(SaveError::Storage)?;
+            moths = moths
+                .checked_sub(w.home_storage[8])
+                .ok_or(SaveError::Storage)?;
         }
         w.pockets = super::pockets::Pockets::from_validated_harvest(
             shells,
@@ -827,7 +854,7 @@ impl World {
                 _ => return Err(SaveError::Room),
             };
         }
-        if !w.cottage_expanded && w.home_storage != [0; 4] {
+        if !w.cottage_expanded && w.home_storage != [0; 9] {
             return Err(SaveError::Storage);
         }
         if len >= V12_LEN {
@@ -2228,5 +2255,23 @@ mod tests {
         bad[V38_LEN - 2..V38_LEN].copy_from_slice(&1u16.to_le_bytes());
         resign(&mut bad);
         assert_eq!(World::load(&bad), Err(SaveError::Storage));
+    }
+    #[test]
+    fn stored_catches_migrate_and_cannot_exceed_retained_species_counts() {
+        let w = World::new(42);
+        let mut old = w.save()[..V39_LEN].to_vec();
+        old[..4].copy_from_slice(&V39);
+        resign(&mut old);
+        assert_eq!(World::load(&old), Ok(w.clone()));
+        old[0] = 0;
+        resign(&mut old);
+        assert_eq!(World::load(&old), Err(SaveError::Version));
+        for i in 0..5 {
+            let mut bad = w.save();
+            let pos = V39_LEN - 4 + i * 2;
+            bad[pos..pos + 2].copy_from_slice(&1u16.to_le_bytes());
+            resign(&mut bad);
+            assert_eq!(World::load(&bad), Err(SaveError::Storage));
+        }
     }
 }

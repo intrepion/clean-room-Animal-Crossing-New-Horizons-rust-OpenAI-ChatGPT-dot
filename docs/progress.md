@@ -444,3 +444,8 @@ WASM size: 20130 bytes
 
 - The same chest now stores dawnbells and sunpears alongside shells and twigs using its shared capacity. Transfers keep harvested, sold, gifted, and planted counts distinct, and stored garden materials are unavailable for planting or gifting until withdrawn.
 - DW39 adds two stored quantities, validates garden provenance, and migrates a genuine DW38 stored-shell snapshot. All 162 Rust, 44 Node, and 98 browser checks on each path passed; world coverage 6,939/6,939 lines and 1,542/1,542 branches; WASM 1,420/1,420 and 90/90.
+
+## v0.81.0 — home storage for wildlife and fossils
+
+- The upgraded home chest now accepts both original fish, fossils, cedarwings, and amber moths, in addition to its four material types. Wildlife and fossils have a compact separate section. Stored finds retain their lifetime discoveries, cannot be sold or donated until withdrawn, and share the same 100-item storage budget.
+- DW40 adds five stored quantities, validates retained catches and fossil records individually, and migrates genuine DW39 garden storage without loss. All 164 Rust, 45 Node, and 99 browser checks per path passed; world coverage 7,049/7,049 lines and 1,550/1,550 branches; WASM 1,422/1,422 and 92/92.

@@ -174,9 +174,9 @@ export async function start(root) {
   collection.querySelector('button').addEventListener('click',closeCollection);
   collectionButton.addEventListener('click',()=>{if(world.context_hint()===6)showCollection();});
   function drawStorage(){
-    const rows=[[1,'shells',world.shells()],[2,'twigs',world.twigs()],[6,'flowers',world.flower_count()],[8,'fruit',world.fruit_count()]];
+    const rows=[[1,'shells',world.shells()],[2,'twigs',world.twigs()],[6,'flowers',world.flower_count()],[8,'fruit',world.fruit_count()],[4,'fish',world.fish_count()],[5,'moonstripe',world.moonstripe_count()],[10,'fossils',world.fossil_count()],[12,'insects',world.insect_count()],[13,'moths',world.moth_count()]];
     let total=0;for(const [kind,name,held] of rows){const stored=world.stored_material(kind);total+=stored;root.querySelector('#storage-'+name).textContent='Pockets: '+held+' · Chest: '+stored;}
-    root.querySelector('#storage-capacity').textContent=total+' / 100 materials stored';
+    root.querySelector('#storage-capacity').textContent=total+' / 100 items stored';
   }
   function showStorage(){if(paused||anyModal())return;clearInput();drawStorage();root.querySelector('#storage-feedback').textContent='';storageDialog.showModal();flush();}
   function closeStorage(){storageDialog.close();clearInput();previous=performance.now();if(!paused)actionButton.focus();}
@@ -184,7 +184,7 @@ export async function start(root) {
   storageDialog.querySelectorAll('[data-storage-kind]').forEach(button=>button.addEventListener('click',()=>{
     if(!storageDialog.open||paused)return;const result=world.storage_transfer(Number(button.dataset.storageKind),Number(button.dataset.count),Number(button.dataset.store));
     root.querySelector('#storage-feedback').textContent=['','Material moved.','Face the chest.','Choose a valid amount.','Not enough materials in the source.','Chest is full.','Pockets are full.'][result];
-    if(result===1){shells.textContent=String(world.shells());twigs.textContent=String(world.twigs());drawStorage();persist();refreshRecipe();}}));
+    if(result===1){shells.textContent=String(world.shells());twigs.textContent=String(world.twigs());fishCount.textContent=String(world.fish_count()+world.moonstripe_count());drawStorage();persist();refreshRecipe();}}));
   function showJournal(){
     if(paused||pockets.open||backup.open||conversation.open||collection.open||saleTray.open||atlas.open||storageDialog.open)return;
     if(journal.open){journal.close();return;}
@@ -555,7 +555,7 @@ export async function start(root) {
     drawWeather(ctx,world.clock_weather(),width,height);
   }
   const contextLabel=root.querySelector('#context-hint');
-  const contextLines=['','F / Y · Pick up','E / A · Shake tree','F / Y · Pick up branch','Tree already gathered today','E / A · Inspect stone','E / A · Cottage workbench','E / A · Talk to Alder','E / A · Plant seed','E / A · Water seedling','Watered · Wait until 05:00','F / Y · Harvest dawnbell','E / A · Leave cottage','E / A · Rest in bed','E / A · Stand up','E / A · Read a book','Walk to door or furniture','E / A · Cast rod','Watch for a bite','E / A · Reel in now','E / A · Water nearby beds','Face a garden bed','E / A · Shake for sunpear','F / Y · Pick up sunpear','Face open water from the beach','E / A · Dig a hole','E / A · Fill hole','Face empty grass','E / A · Excavate buried find','E / A · Kick soil into hole','E / A · Catch cedarwing beetle','Face a tree with an insect','E / A · Catch amber lantern moth','E / A · View collection cabinet','Young sunpear tree · growing','E / A · Lift young tree','E / A · Remove empty bed','Harvest flower before removing bed','E / A · Lay path','E / A · Erase path','Face clear grass','E / A · Replace path material','E / A · Turn bench · F / Y · Pick up cedar bench','E / A · Stand up or move away','E / A · Open material chest'];
+  const contextLines=['','F / Y · Pick up','E / A · Shake tree','F / Y · Pick up branch','Tree already gathered today','E / A · Inspect stone','E / A · Cottage workbench','E / A · Talk to Alder','E / A · Plant seed','E / A · Water seedling','Watered · Wait until 05:00','F / Y · Harvest dawnbell','E / A · Leave cottage','E / A · Rest in bed','E / A · Stand up','E / A · Read a book','Walk to door or furniture','E / A · Cast rod','Watch for a bite','E / A · Reel in now','E / A · Water nearby beds','Face a garden bed','E / A · Shake for sunpear','F / Y · Pick up sunpear','Face open water from the beach','E / A · Dig a hole','E / A · Fill hole','Face empty grass','E / A · Excavate buried find','E / A · Kick soil into hole','E / A · Catch cedarwing beetle','Face a tree with an insect','E / A · Catch amber lantern moth','E / A · View collection cabinet','Young sunpear tree · growing','E / A · Lift young tree','E / A · Remove empty bed','Harvest flower before removing bed','E / A · Lay path','E / A · Erase path','Face clear grass','E / A · Replace path material','E / A · Turn bench · F / Y · Pick up cedar bench','E / A · Stand up or move away','E / A · Open home storage'];
   let lastContext=-1,lastFled=world.insect_fled_count(),lastFledDay=world.gameplay_day();
   function refreshContext(){
     const hint=world.context_hint();

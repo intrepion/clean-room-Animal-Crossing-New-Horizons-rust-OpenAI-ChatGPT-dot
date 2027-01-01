@@ -8,6 +8,11 @@ impl World {
             2 => self.home_storage[1],
             6 => self.home_storage[2],
             8 => self.home_storage[3],
+            4 => self.home_storage[4],
+            5 => self.home_storage[5],
+            10 => self.home_storage[6],
+            12 => self.home_storage[7],
+            13 => self.home_storage[8],
             _ => 0,
         }
     }
@@ -33,6 +38,11 @@ impl World {
             2 => (1, Item::Twig),
             6 => (2, Item::DawnBell),
             8 => (3, Item::Sunpear),
+            4 => (4, Item::Fish),
+            5 => (5, Item::Moonstripe),
+            10 => (6, Item::Fossil),
+            12 => (7, Item::Cedarwing),
+            13 => (8, Item::Ambermoth),
             _ => return 3,
         };
         if !(1..=u32::from(STORAGE_LIMIT)).contains(&count) {
@@ -141,6 +151,66 @@ mod tests {
         assert_eq!(w.storage_transfer(8, 2, false), 1);
         assert_eq!(w.pockets.flowers(), 1);
         assert_eq!(w.pockets.fruit(), 2);
+        assert_eq!(World::load(&w.save()), Ok(w));
+    }
+    #[test]
+    fn wildlife_storage_preserves_species_and_discovery_and_cannot_sell_from_chest() {
+        let mut w = World::new(42);
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        w.sold_shells = 13;
+        w.shells_gathered = 13;
+        w.cottage_expanded = true;
+        w.refresh_day(crate::calendar::CivilTime::new(2027, 1, 1, 5, 0).unwrap());
+        w.tree_twigs_gathered = 14;
+        assert!(w.pockets.insert(Item::Twig, 14));
+        assert_eq!(w.craft_rod(), crate::crafting::Craft::Built);
+        assert_eq!(w.craft_shovel(), crate::crafting::Craft::Built);
+        assert_eq!(w.craft_net(), crate::crafting::Craft::Built);
+        w.fish_caught = 1;
+        w.moonstripe_caught = 1;
+        w.fossils_gathered = 1;
+        w.insects_caught = 1;
+        w.moths_caught = 1;
+        let kinds = [
+            (4, Item::Fish),
+            (5, Item::Moonstripe),
+            (10, Item::Fossil),
+            (12, Item::Cedarwing),
+            (13, Item::Ambermoth),
+        ];
+        for (_, item) in kinds {
+            assert!(w.pockets.insert(item, 1));
+        }
+        assert!(w.enter_cottage());
+        let room = w.room.as_mut().unwrap();
+        room.x = 4500;
+        room.z = 1500;
+        room.facing = (0, -1);
+        for (kind, _) in kinds {
+            assert_eq!(w.storage_transfer(kind, 1, true), 1);
+            assert_eq!(w.stored_material(kind), 1);
+        }
+        assert_eq!(w.pockets.total(), 3);
+        assert_eq!(World::load(&w.save()), Ok(w.clone()));
+        let room = w.room.as_mut().unwrap();
+        room.x = 4000;
+        room.z = 6250;
+        assert!(w.leave_cottage());
+        assert_eq!(w.sell_fish(), crate::economy::Sale::Empty);
+        assert_eq!(w.fish_caught(), 1);
+        assert_eq!(w.moonstripe_caught(), 1);
+        assert!(w.enter_cottage());
+        let room = w.room.as_mut().unwrap();
+        room.x = 4500;
+        room.z = 1500;
+        room.facing = (0, -1);
+        for (kind, _) in kinds {
+            assert_eq!(w.storage_transfer(kind, 1, false), 1);
+            assert_eq!(w.stored_material(kind), 0);
+        }
+        assert_eq!(w.pockets.total(), 8);
         assert_eq!(World::load(&w.save()), Ok(w));
     }
 }

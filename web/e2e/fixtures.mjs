@@ -293,3 +293,11 @@ export async function atGardenStorageChest(){
  walkTo(w,13,14,false);w.step(0,-100,0);if(!w.enter_cottage())throw Error('garden chest entry');for(let i=0;i<80;i++)w.step(0,-100,0);if(w.context_hint()!==44)throw Error('garden chest access');
  return encodeSnapshot(w);
 }
+
+export async function atWildlifeChest(){
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ if(!restoreSnapshot(w,await atExpansionCounter())||w.buy_cottage_expansion()!==1)throw Error('wildlife chest upgrade');
+ walkTo(w,16,29,false);w.step(0,100,0);w.toggle_rod();
+ for(const [hour,reel] of [[12,4],[22,6]]){w.clock_set(2027,1,1,hour,0);if(w.fish_action()!==2)throw Error('wildlife chest cast');for(let i=0;i<300&&w.fishing_status()!==2;i++)w.step(0,0,0);if(w.fish_action()!==reel)throw Error('wildlife chest catch');}
+ w.toggle_rod();walkTo(w,13,14,false);w.step(0,-100,0);if(!w.enter_cottage())throw Error('wildlife chest entry');for(let i=0;i<80;i++)w.step(0,-100,0);if(w.context_hint()!==44)throw Error('wildlife chest access');return encodeSnapshot(w);
+}

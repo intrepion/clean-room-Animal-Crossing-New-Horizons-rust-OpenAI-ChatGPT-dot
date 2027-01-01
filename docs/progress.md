@@ -540,3 +540,8 @@ WASM size: 20130 bytes
 - A dependency-free native Rust replay executable accepts bounded text inputs on stdin and returns canonical portable island bytes on stdout. Seed, saved snapshot, day, fixed-step controls, and pickup commands share the existing simulation. Invalid commands and oversized workloads fail without a snapshot.
 - `printf 'seed 42\nstep 100 0 1 10\npickup\n' | cargo run --locked -q -p driftwillow-replay` is a reproducible native smoke test. Exact native/WASM byte parity passed in the Node suite; this is a headless native foundation, not the desktop graphical client.
 - All 201 Rust, 64 Node, and 120 browser checks per path passed; original Rust gates stay at 100%, and the new replay component is gated at 212/212 lines and 14/14 branches, including the actual instrumented executable.
+
+## v0.100.0 — prevent stale browser tabs from overwriting saves
+
+- The browser holds one origin-scoped Web Lock for the island writer. Each autosave, explicit save, pagehide flush, and reviewed backup replacement compares the exact stored baseline while that lock is held. Other tabs can play separately and export their drafts, but cannot overwrite newer progress. Browsers lacking safe locking retain local export and clearly indicate that saving is unavailable. This protects cooperating current versions; old versions that ignore the lock are not guaranteed concurrent-write protection.
+- The portable Rust snapshot format is unchanged. Real same-profile two-tab tests verify earned wardrobe/stamp progress and reviewed backup protection, plus independent draft export. All 201 Rust, 66 Node, and 122 browser tests per path passed; all three Rust component gates remain at 100% line and branch coverage.

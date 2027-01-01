@@ -495,3 +495,20 @@ test('native replay executable produces exact shared WASM save bytes',async()=>{
  w.reset(42);w.clock_set(2027,1,1,5,0);w.refresh_day();for(let i=0;i<10;i++)w.step(100,0,1);for(let i=0;i<20;i++)w.step(0,-100,0);w.pickup();
  const result=spawnSync('cargo',['run','--locked','--offline','--quiet','-p','driftwillow-replay'],{cwd:new URL('../..',import.meta.url),input,encoding:'utf8',timeout:30000});assert.equal(result.status,0,result.stderr);assert.equal(result.stdout.trim(),encodeSnapshot(w));
 });
+
+test('save lease admits one writer and rejects stale or unavailable writes',async()=>{
+ const {createSaveLease,saveIssue}=await import('../src/save-lease.js');
+ let held=false,value='initial';const locks={async request(name,options,callback){assert.ok(name.endsWith(':writer'));assert.equal(options.ifAvailable,true);if(held)return callback(null);held=true;try{return await callback({name});}finally{held=false;}}};
+ const make=(initial=value,lock=locks)=>createSaveLease({get:()=>value,set:next=>{value=next;},locks:lock,key:'test',initial});
+ const a=make(),b=make();assert.equal(await a.acquire(),true);assert.equal(await b.acquire(),false);assert.equal(b.write('other'),'busy');assert.equal(a.write('new'),'saved');assert.equal(value,'new');b.observe();assert.equal(b.status(),'conflict');assert.equal(b.write('other'),'conflict');
+ a.release();await Promise.resolve();assert.equal(await b.acquire(),false);
+ const c=make();assert.equal(await c.acquire(),true);value='legacy';assert.equal(c.write('overwrite'),'conflict');assert.equal(value,'legacy');assert.equal(c.status(),'conflict');
+ const d=make(value,{});assert.equal(await d.acquire(),false);assert.equal(d.write('test'),'unavailable');assert.ok(saveIssue('unavailable'));
+});
+test('save lease checks exact baseline at acquisition and permits retry on quota failure',async()=>{
+ const {createSaveLease}=await import('../src/save-lease.js');let current='new',fail=true;
+ const locks={request:async(_name,_opts,fn)=>fn({})};
+ const stale=createSaveLease({get:()=>current,set:()=>{},locks,key:'save',initial:'old'});assert.equal(await stale.acquire(),false);assert.equal(stale.status(),'conflict');
+ const lease=createSaveLease({get:()=>current,set:value=>{if(fail)throw Error('quota');current=value;},locks,key:'save',initial:current});assert.equal(await lease.acquire(),true);assert.equal(lease.write('next'),'failed');assert.equal(current,'new');fail=false;assert.equal(lease.write('next'),'saved');assert.equal(current,'next');lease.release();
+ const failing=createSaveLease({get:()=>{throw Error('denied');},set:()=>{},locks,key:'save',initial:null});assert.equal(await failing.acquire(),false);assert.equal(failing.status(),'unavailable');
+});

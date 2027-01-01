@@ -4,18 +4,18 @@ version = 4
 
 [[package]]
 name = "driftwillow-replay"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "driftwillow-world",
 ]
 
 [[package]]
 name = "driftwillow-wasm"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "driftwillow-world",
 ]
 
 [[package]]
 name = "driftwillow-world"
-version = "0.99.0"
+version = "0.100.0"

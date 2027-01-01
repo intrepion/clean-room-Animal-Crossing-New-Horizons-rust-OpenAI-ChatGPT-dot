@@ -1333,3 +1333,30 @@ test('photo mode captures the actually drawn WebGL scene without a blank buffer'
  const colors=await dialog.locator('#photo-preview').evaluate(async img=>{await img.decode();const c=document.createElement('canvas');c.width=c.height=32;const ctx=c.getContext('2d');ctx.drawImage(img,0,0,32,32);const data=ctx.getImageData(0,0,32,32).data;return new Set(Array.from({length:1024},(_,i)=>[data[i*4],data[i*4+1],data[i*4+2]].join(','))).size;});expect(colors).toBeGreaterThan(20);
  await page.keyboard.press('Escape');await expect(page.locator('#world-3d')).toBeVisible();
 });
+
+async function frontAndResume(page){
+ await page.bringToFront();
+ const resume=page.getByRole('button',{name:'Resume island',exact:true});
+ if(await resume.isVisible())await resume.click();
+}
+test('same-profile stale tab cannot overwrite a claimed or spent stamp and can export its draft',async({page,context})=>{
+ const key='driftwillow:island:v1',save=await atExpansionCounter();
+ await page.addInitScript(({key,save})=>{if(!localStorage.getItem(key))localStorage.setItem(key,save);},{key,save});
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');await expect(page.locator('#save-status')).toHaveAttribute('data-state','writer');
+ const b=await context.newPage();await b.goto(path);await expect(b.locator('#ready')).toHaveText('Island ready');await expect(b.locator('#save-status')).toHaveAttribute('data-state','busy');
+ await frontAndResume(page);await page.keyboard.press('j');await page.locator('#milestone-list li').filter({hasText:'Patient angler'}).getByRole('button',{name:/Claim stamp/}).click();await page.keyboard.press('Escape');await page.keyboard.press('e');await page.getByRole('button',{name:'Wardrobe · 1 stamp'}).click();await expect(page.getByRole('button',{name:'Wardrobe owned'})).toBeVisible();await page.getByRole('button',{name:'Save island',exact:true}).click();
+ const written=await page.evaluate(k=>localStorage.getItem(k),key);await expect(b.locator('#save-status')).toHaveAttribute('data-state','conflict');
+ await frontAndResume(b);await b.keyboard.press('j');await b.locator('#milestone-list li').filter({hasText:'Patient angler'}).getByRole('button',{name:/Claim stamp/}).click();await b.keyboard.press('Escape');await b.getByRole('button',{name:'Save island',exact:true}).click();await expect(b.locator('#message')).toContainText('newer island save');
+ await b.getByRole('button',{name:'Backup',exact:true}).click();const download=b.waitForEvent('download');await b.getByRole('button',{name:'Download island'}).click();const draft=(await readFile(await (await download).path(),'utf8')).trim();expect(draft).not.toBe(written);
+ await b.close();expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe(written);
+ const third=await context.newPage();await third.goto(path);await expect(third.locator('#ready')).toHaveText('Island ready');await third.keyboard.press('e');await expect(third.getByRole('button',{name:'Wardrobe owned'})).toBeVisible();expect(await third.evaluate(k=>localStorage.getItem(k),key)).toBe(written);await third.close();
+});
+test('same-profile reviewed backup cannot replace a newer valid save from the other tab',async({page,context})=>{
+ const key='driftwillow:island:v1',save=await atExpansionCounter();await page.addInitScript(({key,save})=>{if(!localStorage.getItem(key))localStorage.setItem(key,save);},{key,save});
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ const stale=await context.newPage();await stale.goto(path);await expect(stale.locator('#ready')).toHaveText('Island ready');await stale.getByRole('button',{name:'Backup',exact:true}).click();
+ const other=await islandAtShell();await stale.locator('#backup-input').setInputFiles({name:'island.driftwillow',mimeType:'text/plain',buffer:Buffer.from(other)});await expect(stale.getByRole('button',{name:'Replace current island'})).toBeEnabled();
+ await frontAndResume(page);await page.keyboard.press('e');await page.getByRole('button',{name:'Expand cottage · 500'}).click();await page.getByRole('button',{name:'Save island',exact:true}).click();const written=await page.evaluate(k=>localStorage.getItem(k),key);
+ await frontAndResume(stale);await stale.getByRole('button',{name:'Replace current island'}).click();await expect(stale.locator('#backup-status')).toContainText('newer island save');expect(await stale.evaluate(k=>localStorage.getItem(k),key)).toBe(written);await expect(stale.locator('#balance')).toHaveText('580');await stale.close();
+ await page.reload();await expect(page.locator('#balance')).toHaveText('80');expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe(written);
+});

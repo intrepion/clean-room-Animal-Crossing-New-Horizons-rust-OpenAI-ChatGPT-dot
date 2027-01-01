@@ -1,4 +1,5 @@
 import {SAVE_KEY,encodeSnapshot,restoreSnapshot,validateSnapshot} from './save.js';
+import {createSaveLease,saveIssue} from './save-lease.js';
 import {VIEWS,nextView,viewUnit,project,follow} from './camera.js';
 export {project} from './camera.js';
 // Original procedural art; all world rules are in Rust.
@@ -30,21 +31,27 @@ export async function start(root) {
   const roomKey=()=>world.inside()?world.room_x()+":"+world.room_z()+":"+world.room_fx()+":"+world.room_fz():"outside";
   let lastRoom=roomKey();
   let saveAllowed=true,lastX=world.x(),lastZ=world.z(),lastCollected=world.collected_count(),lastFx=world.facing_x(),lastFz=world.facing_z();lastRoom=roomKey();
+  let stored=null;
   try {
-    const stored=localStorage.getItem(SAVE_KEY);
+    stored=localStorage.getItem(SAVE_KEY);
     if(stored!==null&&!restoreSnapshot(world,stored)){
       saveAllowed=false;saveButton.textContent='Replace damaged save';
       message.textContent='Your old island save is damaged. It has not been overwritten.';
     }else if(stored!==null){message.textContent='Welcome back to your island.';}
   }catch{saveAllowed=false;message.textContent='Local storage is unavailable. You can still explore.';}
+  const saveStatus=root.querySelector('#save-status');
+  const showSaveState=state=>{saveStatus.dataset.state=state;const issue=saveIssue(state);saveStatus.textContent=issue;saveStatus.hidden=!issue;};
+  const lease=createSaveLease({get:()=>localStorage.getItem(SAVE_KEY),set:value=>localStorage.setItem(SAVE_KEY,value),locks:navigator.locks,key:SAVE_KEY,initial:stored,onStatus:showSaveState});
+  await lease.acquire();
+  addEventListener('storage',event=>{if(event.key===SAVE_KEY||event.key===null)lease.observe();});
   shells.textContent=String(world.shells());twigs.textContent=String(world.twigs());fishCount.textContent=String(world.fish_count()+world.moonstripe_count());balance.textContent=String(world.balance());
   lastX=world.x();lastZ=world.z();lastCollected=world.collected_count();lastFx=world.facing_x();lastFz=world.facing_z();lastRoom=roomKey();
   function persist(explicit=false){
     if(!explicit&&!saveAllowed)return;
     try{
       const value=encodeSnapshot(world);
-      localStorage.setItem(SAVE_KEY,value);
-      saveAllowed=true;saveButton.textContent='Save island';
+      const result=lease.write(value);if(result!=='saved'){showSaveState(result);if(explicit)message.textContent=saveIssue(result);return;}
+      showSaveState('writer');saveAllowed=true;saveButton.textContent='Save island';
       lastX=world.x();lastZ=world.z();lastCollected=world.collected_count();lastFx=world.facing_x();lastFz=world.facing_z();lastRoom=roomKey();
       if(explicit)message.textContent='Island saved on this device.';
     }catch{message.textContent='Island could not be saved. Local storage may be full or disabled.';}
@@ -52,7 +59,8 @@ export async function start(root) {
   const flush=()=>{if(world.x()!==lastX||world.z()!==lastZ||world.collected_count()!==lastCollected||world.facing_x()!==lastFx||world.facing_z()!==lastFz||roomKey()!==lastRoom)persist();};
   saveButton.addEventListener('click',()=>persist(true));
   setInterval(flush,1000);
-  addEventListener('pagehide',flush);
+  addEventListener('pagehide',()=>{flush();lease.release();});
+  addEventListener('pageshow',event=>{if(event.persisted)void lease.acquire();});
   const islandClock=root.querySelector('#island-clock');
   const weatherLabel=root.querySelector('#island-weather');
   let gardenRevision=0,sceneRevision=0,landscapeRevision=0;
@@ -128,7 +136,10 @@ export async function start(root) {
     }catch{if(token===readToken)backupStatus.textContent='Could not read the backup.';}
   });
   importButton.addEventListener('click',()=>{
-    if(!candidate||!restoreSnapshot(world,candidate)){backupStatus.textContent='Backup no longer valid. Your island has not changed.';return;}
+    if(!candidate||!validateSnapshot(world,candidate)){backupStatus.textContent='Backup no longer valid. Your island has not changed.';return;}
+    // Check and write under the origin lock before mutating this tab's live island.
+    const result=lease.write(candidate);if(result!=='saved'){showSaveState(result);backupStatus.textContent=saveIssue(result);return;}
+    if(!restoreSnapshot(world,candidate)){backupStatus.textContent='Could not reopen the validated backup. Reload to recover it.';return;}
     cx=world.x()/1000;cz=world.z()/1000;phase=0;moving=false;lastFishing=0;lastFled=world.insect_fled_count();lastFledDay=world.gameplay_day();viewportRevision++;
     ground=groundCache(world);mapUpdate=makeMap(world,minimap.querySelector('canvas'),minimap.querySelector('figcaption'),()=>landscapeRevision,root.querySelector('#landscape-map-summary'));mapUpdate();
     shells.textContent=String(world.shells());twigs.textContent=String(world.twigs());fishCount.textContent=String(world.fish_count()+world.moonstripe_count());balance.textContent=String(world.balance());

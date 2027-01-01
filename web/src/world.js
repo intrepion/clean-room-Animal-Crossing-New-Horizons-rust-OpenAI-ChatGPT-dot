@@ -3,6 +3,7 @@ import {VIEWS,nextView,viewUnit,project,follow} from './camera.js';
 export {project} from './camera.js';
 // Original procedural art; all world rules are in Rust.
 import {InputGate,inputVector} from './input.js';
+import {makeMap} from './map.js';
 export {inputVector} from './input.js';
 export async function start(root) {
   const canvas=root.querySelector('canvas'),ctx=canvas.getContext('2d',{alpha:false});
@@ -42,6 +43,11 @@ export async function start(root) {
   let width=1,height=1,viewIndex=0,lastCamera=false,lastPickup=false,lastPocket=false,paused=false;
   const gate=new InputGate();
   const pauseButton=root.querySelector('#pause'),pauseScreen=root.querySelector('#pause-screen');
+  const minimap=root.querySelector('#minimap'),mapButton=root.querySelector('#map-toggle');
+  const mapUpdate=makeMap(world,minimap.querySelector('canvas'),minimap.querySelector('figcaption'));
+  function toggleMap(){minimap.hidden=!minimap.hidden;mapButton.setAttribute('aria-pressed',String(!minimap.hidden));if(!minimap.hidden)mapUpdate();}
+  mapButton.addEventListener('click',toggleMap);mapUpdate();
+
   const pockets=root.querySelector('#pockets'),pocketsButton=root.querySelector('#open-pockets'),pocketsGrid=root.querySelector('#pocket-grid');
   function drawPockets(){
     pocketsGrid.replaceChildren();
@@ -86,6 +92,7 @@ export async function start(root) {
     const key=e.key.toLowerCase();
     if(key==='escape'&&!e.repeat){e.preventDefault();if(pockets.open)pockets.close();else setPaused(!paused);return;}
     if(key==='i'&&!e.repeat){e.preventDefault();togglePockets();return;}
+    if(key==='m'&&!e.repeat){e.preventDefault();if(!paused&&!pockets.open)toggleMap();return;}
     if(!['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright','shift','e','c','f'].includes(key))return;
     e.preventDefault();if(paused||pockets.open||e.repeat&&!keys.has(key))return;
     keys.add(key);if(key==='e'&&!e.repeat)interact();if(key==='c'&&!e.repeat)cycleCamera();if(key==='f'&&!e.repeat)pickup();
@@ -177,7 +184,7 @@ export async function start(root) {
     if(cameraTilt&&!lastCamera)cycleCamera();
     lastCamera=cameraTilt;
     while(acc>=1000/60){world.step(dx,dz,run?1:0);acc-=1000/60;if(dx||dz)phase+=run?.26:.18;}
-    cx=follow(cx,world.x()/1000,elapsed);cz=follow(cz,world.z()/1000,elapsed);draw(!!(dx||dz));requestAnimationFrame(frame);
+    cx=follow(cx,world.x()/1000,elapsed);cz=follow(cz,world.z()/1000,elapsed);if(!minimap.hidden)mapUpdate();draw(!!(dx||dz));requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
   if('serviceWorker' in navigator){

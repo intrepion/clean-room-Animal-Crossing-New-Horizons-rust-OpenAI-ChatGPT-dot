@@ -123,3 +123,14 @@ test('pockets show twenty bounded slots, reflect actual pickup, and stop movemen
  await page.getByRole('button',{name:'Save island'}).click();
  expect((await page.evaluate(k=>localStorage.getItem(k),key)).slice(16,32)).toBe(before.slice(16,32));
 });
+test('minimap updates with real movement and toggles independently of camera',async({page})=>{
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ const map=page.locator('#minimap'),canvas=map.locator('canvas');
+ await expect(map).toBeVisible();await expect(map.locator('figcaption')).toHaveText('You are in C3');
+ const before=await canvas.evaluate(c=>c.toDataURL());
+ await page.keyboard.down('a');await expect(map.locator('figcaption')).toHaveText('You are in B3');await page.keyboard.up('a');
+ await expect(map.locator('figcaption')).toHaveText('You are in B3');
+ expect(await canvas.evaluate(c=>c.toDataURL())).not.toBe(before);
+ await page.keyboard.press('m');await expect(map).not.toBeVisible();
+ await page.getByRole('button',{name:'Map',exact:true}).click();await expect(map).toBeVisible();
+});

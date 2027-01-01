@@ -62,3 +62,12 @@ test('input source arbitration and controller reconnect require neutral',async()
  assert.deepEqual(inputVector(new Set(),[200,-200],held),[100,-100,false]);
  assert.deepEqual(inputVector(new Set(),[0,0],{axes:[Infinity,NaN]}),[0,0,false]);
 });
+test('map sectors clamp safely and terrain colors follow encoded Rust cells',async()=>{
+ const {sector,terrainColor}=await import('../src/map.js');
+ assert.equal(sector(16500,16500),'C3');
+ assert.equal(sector(0,0),'A1');assert.equal(sector(7999,8000),'A2');
+ assert.equal(sector(-1,90000),'A4');
+ assert.equal(terrainColor(0),'#9bcace');
+ assert.equal(terrainColor(1+3*8),'#efd39a');
+ assert.equal(terrainColor(2+4*8),'#7fad6c');
+});

@@ -48,3 +48,8 @@ WASM size: 20130 bytes
 - Shared bounded pocket model: 20 slots, ten shells per stack, atomic capacity checks with no ground-item loss on full pockets. Compatible with prior 158-byte saves: validated shell bitmap reconstructs compact pocket stacks, with a tested 180-cell sand bound.
 - Original pocket dialog (I, Pockets, or controller X), capacity/stack totals, accessible slot labels, and simulation pause while open. Input clears on close.
 - 17 Rust tests, 6 Node tests, and 8 browser tests each root/Pages; 100% line and branch coverage on both Rust components.
+
+## v0.8.0 — north-up island minimap (8/1024)
+
+- Exact terrain/cottage map from shared WASM world cells, labelled acre sectors, live explorer marker, toggleable map independent of view rotation, and compact touch layout. No item locations leaked to map.
+- Pre-rendered terrain, updates only when explorer position changes. 17 Rust tests, 7 Node tests, and 9 browser tests each root/Pages; both Rust components maintain 100% line and branch coverage.

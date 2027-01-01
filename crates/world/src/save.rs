@@ -61,15 +61,18 @@ impl World {
             return Err(SaveError::Facing);
         }
         w.tick = u64::from_le_bytes(bytes[18..26].try_into().unwrap());
+        let mut shells = 0u16;
         for i in 0..w.harvested.len() {
             if bytes[26 + i / 8] & (1 << (i % 8)) != 0 {
                 if w.cell(i as i32 % SIZE, i as i32 / SIZE).feature != Feature::Shell {
                     return Err(SaveError::Harvest);
                 }
                 w.harvested[i] = true;
-                w.shells += 1;
+                shells += 1;
             }
         }
+        // Only validated shell cells can contribute; the 180-cell sand annulus fits 200 pockets.
+        w.pockets = super::pockets::Pockets::from_validated_harvest(shells);
         Ok(w)
     }
 }
@@ -92,7 +95,7 @@ mod tests {
             .find(|&(x, z)| w.cell(x, z).feature == Feature::Shell)
             .unwrap();
         w.harvested[(z * SIZE + x) as usize] = true;
-        w.shells = 1;
+        assert!(w.pockets.insert_shells(1));
         assert_eq!(World::load(&w.save()), Ok(w));
     }
     #[test]

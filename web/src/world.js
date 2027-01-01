@@ -39,13 +39,35 @@ export async function start(root) {
   addEventListener('pagehide',flush);
   ready.textContent='Island ready';
   const keys=new Set(); const pointers=new Map(); let cx=world.x()/1000,cz=world.z()/1000,previous=performance.now(),acc=0,lastAction=false,face=1,phase=0;
-  let width=1,height=1,viewIndex=0,lastCamera=false,lastPickup=false,paused=false;
+  let width=1,height=1,viewIndex=0,lastCamera=false,lastPickup=false,lastPocket=false,paused=false;
   const gate=new InputGate();
   const pauseButton=root.querySelector('#pause'),pauseScreen=root.querySelector('#pause-screen');
-  const clearInput=()=>{keys.clear();pointers.clear();gate.reset();lastAction=false;lastCamera=false;lastPickup=false;acc=0;};
+  const pockets=root.querySelector('#pockets'),pocketsButton=root.querySelector('#open-pockets'),pocketsGrid=root.querySelector('#pocket-grid');
+  function drawPockets(){
+    pocketsGrid.replaceChildren();
+    let used=0;
+    for(let i=0;i<world.pocket_slots();i++){
+      const count=world.pocket_stack(i),slot=document.createElement('li');
+      slot.className='pocket-slot';
+      slot.textContent=count?'◒ '+count:'·';
+      slot.setAttribute('aria-label',count?('Slot '+(i+1)+': '+count+(count===1?' shell':' shells')):'Slot '+(i+1)+': empty');
+      if(count){slot.classList.add('occupied');used++;}
+      pocketsGrid.append(slot);
+    }
+    root.querySelector('#pocket-total').textContent=used+' / '+world.pocket_slots()+' slots · '+world.shells()+(world.shells()===1?' shell':' shells');
+  }
+  function togglePockets(){
+    if(paused)return;
+    if(pockets.open){pockets.close();return;}
+    clearInput();drawPockets();pockets.showModal();flush();
+  }
+  pocketsButton.addEventListener('click',togglePockets);
+  pockets.addEventListener('close',()=>{clearInput();previous=performance.now();if(!paused)pocketsButton.focus();});
+  pockets.querySelector('button').addEventListener('click',()=>pockets.close());
+  const clearInput=()=>{keys.clear();pointers.clear();gate.reset();lastAction=false;lastCamera=false;lastPickup=false;lastPocket=false;acc=0;};
   function setPaused(value){
     if(paused===value)return;
-    paused=value;clearInput();previous=performance.now();
+    paused=value;if(value&&pockets.open)pockets.close();clearInput();previous=performance.now();
     pauseScreen.hidden=!paused;pauseButton.textContent=paused?'Resume':'Pause';
     pauseButton.setAttribute('aria-pressed',String(paused));
     if(paused){pauseScreen.querySelector('button').focus();flush();}
@@ -58,20 +80,21 @@ export async function start(root) {
   cameraButton.addEventListener('click',cycleCamera);
   function resize(){const box=canvas.getBoundingClientRect(),ratio=Math.min(devicePixelRatio||1,2);width=box.width;height=box.height;canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);}
   new ResizeObserver(resize).observe(canvas);resize();
-  function interact(){if(paused)return;const result=world.interact();message.textContent=['Nothing close enough yet.','A shell! Use Pick up to collect it.','A sturdy coastal tree.','A smooth weathered stone.','Your little cottage awaits.'][result];}
-  function pickup(){if(paused)return;const collected=world.pickup()===1;message.textContent=collected?'A pretty shell! You tucked it safely away.':'There is nothing loose within reach.';shells.textContent=String(world.shells());if(collected)persist();}
+  function interact(){if(paused||pockets.open)return;const result=world.interact();message.textContent=['Nothing close enough yet.','A shell! Use Pick up to collect it.','A sturdy coastal tree.','A smooth weathered stone.','Your little cottage awaits.'][result];}
+  function pickup(){if(paused||pockets.open)return;const result=world.pickup();message.textContent=result===1?'A pretty shell! You tucked it safely away.':result===2?'Your pockets are full.':'There is nothing loose within reach.';shells.textContent=String(world.shells());if(result===1)persist();}
   addEventListener('keydown',e=>{
     const key=e.key.toLowerCase();
-    if(key==='escape'&&!e.repeat){e.preventDefault();setPaused(!paused);return;}
+    if(key==='escape'&&!e.repeat){e.preventDefault();if(pockets.open)pockets.close();else setPaused(!paused);return;}
+    if(key==='i'&&!e.repeat){e.preventDefault();togglePockets();return;}
     if(!['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright','shift','e','c','f'].includes(key))return;
-    e.preventDefault();if(paused||e.repeat&&!keys.has(key))return;
+    e.preventDefault();if(paused||pockets.open||e.repeat&&!keys.has(key))return;
     keys.add(key);if(key==='e'&&!e.repeat)interact();if(key==='c'&&!e.repeat)cycleCamera();if(key==='f'&&!e.repeat)pickup();
   });
   addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
   addEventListener('blur',()=>setPaused(true));
   document.addEventListener('visibilitychange',()=>{if(document.hidden)setPaused(true);});
   root.querySelectorAll('[data-dir]').forEach(button=>{
-    button.addEventListener('pointerdown',e=>{if(paused)return;button.setPointerCapture(e.pointerId);pointers.set(e.pointerId,button.dataset.dir.split(',').map(Number));});
+    button.addEventListener('pointerdown',e=>{if(paused||pockets.open)return;button.setPointerCapture(e.pointerId);pointers.set(e.pointerId,button.dataset.dir.split(',').map(Number));});
     for(const name of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(name,e=>pointers.delete(e.pointerId));
   });
   root.querySelector('#action').addEventListener('click',interact);
@@ -138,8 +161,11 @@ export async function start(root) {
   function frame(now){
     const elapsed=Math.max(0,Math.min(100,now-previous));previous=now;
     if(paused){draw(false);requestAnimationFrame(frame);return;}
-    acc+=elapsed;
     const gamepad=gate.read(Array.from(navigator.getGamepads?.()||[]).find(Boolean));
+    if(gamepad?.buttons[2]?.pressed&&!lastPocket){togglePockets();lastPocket=true;draw(false);requestAnimationFrame(frame);return;}
+    lastPocket=!!gamepad?.buttons[2]?.pressed;
+    if(pockets.open){acc=0;draw(false);requestAnimationFrame(frame);return;}
+    acc+=elapsed;
     const touch=[...pointers.values()].reduce((a,b)=>[a[0]+b[0],a[1]+b[1]],[0,0]);
     const [dx,dz,run]=inputVector(keys,touch,gamepad);
     if(dx)face=Math.sign(dx);

@@ -105,3 +105,21 @@ test('pickup collects a nearby real shell and persists it; interact does not col
  await page.getByRole('button',{name:/Pick up/}).click();
  await expect(page.locator('#shells')).toHaveText('1');
 });
+test('pockets show twenty bounded slots, reflect actual pickup, and stop movement while open',async({page})=>{
+ const saved=await islandAtShell();
+ await page.addInitScript(value=>localStorage.setItem('driftwillow:island:v1',value),saved);
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('f');await expect(page.locator('#shells')).toHaveText('1');
+ await page.keyboard.press('i');
+ const pockets=page.getByRole('dialog',{name:'Pockets'});
+ await expect(pockets).toBeVisible();
+ await expect(pockets.locator('.pocket-slot')).toHaveCount(20);
+ await expect(pockets.locator('.occupied')).toHaveAttribute('aria-label','Slot 1: 1 shell');
+ await expect(page.locator('#pocket-total')).toHaveText('1 / 20 slots · 1 shell');
+ const key='driftwillow:island:v1';
+ const before=await page.evaluate(k=>localStorage.getItem(k),key);
+ await page.keyboard.down('d');await page.waitForTimeout(300);await page.keyboard.up('d');
+ await page.keyboard.press('Escape');await expect(pockets).not.toBeVisible();
+ await page.getByRole('button',{name:'Save island'}).click();
+ expect((await page.evaluate(k=>localStorage.getItem(k),key)).slice(16,32)).toBe(before.slice(16,32));
+});

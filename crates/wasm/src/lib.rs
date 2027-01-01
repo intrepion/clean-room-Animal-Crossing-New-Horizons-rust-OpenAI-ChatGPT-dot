@@ -1,4 +1,4 @@
-use driftwillow_world::{Action, World};
+use driftwillow_world::{Action, Pickup, World};
 use std::cell::RefCell;
 thread_local! { static WORLD: RefCell<World> = RefCell::new(World::new(42)); }
 #[unsafe(no_mangle)]
@@ -19,7 +19,7 @@ pub extern "C" fn z() -> i32 {
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn shells() -> u32 {
-    WORLD.with(|w| w.borrow().shells)
+    WORLD.with(|w| w.borrow().shells())
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn cell(x: i32, z: i32) -> i32 {
@@ -40,7 +40,19 @@ pub extern "C" fn interact() -> u32 {
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn pickup() -> u32 {
-    WORLD.with(|w| u32::from(w.borrow_mut().pickup()))
+    WORLD.with(|w| match w.borrow_mut().pickup() {
+        Pickup::Nothing => 0,
+        Pickup::Collected => 1,
+        Pickup::Full => 2,
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn pocket_slots() -> u32 {
+    driftwillow_world::pockets::SLOTS as u32
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn pocket_stack(index: u32) -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().pockets.stack(index as usize)))
 }
 // Copy through indexed bytes, avoiding unchecked host pointers or variable lengths.
 use driftwillow_world::save::SAVE_LEN;
@@ -128,6 +140,9 @@ mod tests {
             }
         }
         assert_eq!(shells(), 1);
+        assert_eq!(pocket_slots(), 20);
+        assert_eq!(pocket_stack(0), 1);
+        assert_eq!(pocket_stack(20), 0);
         reset(42);
         assert_eq!(pickup(), 0);
     }
@@ -151,5 +166,21 @@ mod tests {
         }
         assert_eq!(restore_commit(), 1);
         assert_eq!(x(), prior);
+    }
+    #[test]
+    fn full_pocket_result() {
+        use driftwillow_world::{Feature, SIZE, TILE};
+        reset(42);
+        WORLD.with(|w| {
+            let mut w = w.borrow_mut();
+            let (x, z) = (0..SIZE)
+                .flat_map(|x| (0..SIZE).map(move |z| (x, z)))
+                .find(|&(x, z)| w.cell(x, z).feature == Feature::Shell)
+                .unwrap();
+            w.x = x * TILE + 500;
+            w.z = z * TILE + 500;
+            assert!(w.pockets.insert_shells(200));
+        });
+        assert_eq!(pickup(), 2);
     }
 }

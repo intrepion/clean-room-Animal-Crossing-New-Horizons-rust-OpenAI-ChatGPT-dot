@@ -4,6 +4,7 @@ pub const SIZE: i32 = 32;
 pub const TICKS_PER_SECOND: u32 = 60;
 pub const WALK: i32 = 60;
 pub const RUN: i32 = 100;
+pub mod pockets;
 pub mod save;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -28,6 +29,12 @@ pub struct Cell {
     pub feature: Feature,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pickup {
+    Nothing,
+    Collected,
+    Full,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
     Nothing,
     LooseShell,
@@ -41,7 +48,7 @@ pub struct World {
     pub z: i32,
     pub facing: (i32, i32),
     pub tick: u64,
-    pub shells: u32,
+    pub pockets: pockets::Pockets,
     seed: u32,
     harvested: [bool; (SIZE * SIZE) as usize],
 }
@@ -52,10 +59,13 @@ impl World {
             z: 16 * TILE + TILE / 2,
             facing: (0, 1),
             tick: 0,
-            shells: 0,
+            pockets: pockets::Pockets::default(),
             seed,
             harvested: [false; (SIZE * SIZE) as usize],
         }
+    }
+    pub fn shells(&self) -> u32 {
+        u32::from(self.pockets.count())
     }
     pub fn cell(&self, x: i32, z: i32) -> Cell {
         if !(0..SIZE).contains(&x) || !(0..SIZE).contains(&z) {
@@ -130,7 +140,7 @@ impl World {
         }
     }
     /// Collect a loose shell in reach. Prefer the nearest item, then tile order.
-    pub fn pickup(&mut self) -> bool {
+    pub fn pickup(&mut self) -> Pickup {
         let (tx, tz) = (self.x.div_euclid(TILE), self.z.div_euclid(TILE));
         let mut best = None;
         for z in tz - 1..=tz + 1 {
@@ -149,11 +159,13 @@ impl World {
             }
         }
         if let Some((_, x, z)) = best {
+            if !self.pockets.insert_shells(1) {
+                return Pickup::Full;
+            }
             self.harvested[(z * SIZE + x) as usize] = true;
-            self.shells = self.shells.saturating_add(1);
-            true
+            Pickup::Collected
         } else {
-            false
+            Pickup::Nothing
         }
     }
 }
@@ -276,17 +288,17 @@ mod tests {
         w.z = z * TILE - 100;
         w.facing = (0, 1);
         assert_eq!(w.interact(), Action::LooseShell);
-        assert_eq!(w.shells, 0);
-        assert!(w.pickup());
-        assert_eq!(w.shells, 1);
+        assert_eq!(w.shells(), 0);
+        assert_eq!(w.pickup(), Pickup::Collected);
+        assert_eq!(w.shells(), 1);
         assert_eq!(w.interact(), Action::Nothing);
-        assert!(!w.pickup());
+        assert_eq!(w.pickup(), Pickup::Nothing);
         assert_eq!(w.cell(x, z).feature, Feature::Empty);
     }
     #[test]
     fn pickup_nearest_and_reach() {
         let mut w = World::new(42);
-        assert!(!w.pickup());
+        assert_eq!(w.pickup(), Pickup::Nothing);
         // Find a reproducible adjacent pair, preserving the original generation rules.
         let pair = (0..200)
             .find_map(|seed| {
@@ -305,10 +317,34 @@ mod tests {
         w.x = x * TILE + 900;
         w.z = z * TILE + 500;
         // Both are in reach; nearer is the western shell.
-        assert!(w.pickup());
+        assert_eq!(w.pickup(), Pickup::Collected);
         assert_eq!(w.cell(x, z).feature, Feature::Empty);
         assert_eq!(w.cell(x + 1, z).feature, Feature::Shell);
-        assert!(w.pickup());
-        assert_eq!(w.shells, 2);
+        assert_eq!(w.pickup(), Pickup::Collected);
+        assert_eq!(w.shells(), 2);
+    }
+    #[test]
+    fn full_pockets_leave_shell_on_ground() {
+        let mut w = World::new(42);
+        let (x, z) = (0..SIZE)
+            .flat_map(|x| (0..SIZE).map(move |z| (x, z)))
+            .find(|&(x, z)| w.cell(x, z).feature == Feature::Shell)
+            .unwrap();
+        w.x = x * TILE + TILE / 2;
+        w.z = z * TILE + TILE / 2;
+        assert!(w.pockets.insert_shells(200));
+        assert_eq!(w.pickup(), Pickup::Full);
+        assert_eq!(w.cell(x, z).feature, Feature::Shell);
+        assert_eq!(w.shells(), 200);
+    }
+    #[test]
+    fn all_possible_shell_cells_fit_pockets() {
+        let w = World::new(0);
+        let sand = (0..SIZE)
+            .flat_map(|x| (0..SIZE).map(move |z| (x, z)))
+            .filter(|&(x, z)| w.cell(x, z).ground == Ground::Sand)
+            .count();
+        assert_eq!(sand, 180);
+        assert!(sand <= pockets::SLOTS * usize::from(pockets::STACK_LIMIT));
     }
 }

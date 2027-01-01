@@ -42,3 +42,9 @@ WASM size: 20130 bytes
 - Separate world interaction and loose-object pickup, nearest eligible shell within 0.95 metres, deterministic tie order, no duplicate collection, and exact save update on pickup.
 - F/button/Y collects; E/A interacts; camera on right-stick tilt or C. Touch provides distinct pickup and interaction. Controller input is synthetically tested, not hardware-verified.
 - Real WASM-driven reachable shell fixture exercised in Chromium; 13 Rust, 6 Node, and 7 browser tests per root/Pages. Both Rust components 100% line and branch coverage.
+
+## v0.7.0 — twenty-slot pockets (7/1024)
+
+- Shared bounded pocket model: 20 slots, ten shells per stack, atomic capacity checks with no ground-item loss on full pockets. Compatible with prior 158-byte saves: validated shell bitmap reconstructs compact pocket stacks, with a tested 180-cell sand bound.
+- Original pocket dialog (I, Pockets, or controller X), capacity/stack totals, accessible slot labels, and simulation pause while open. Input clears on close.
+- 17 Rust tests, 6 Node tests, and 8 browser tests each root/Pages; 100% line and branch coverage on both Rust components.

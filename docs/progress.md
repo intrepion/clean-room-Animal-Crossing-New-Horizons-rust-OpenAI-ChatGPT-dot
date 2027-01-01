@@ -359,3 +359,8 @@ WASM size: 20130 bytes
 
 - Donate the first coastal silverfin and moonstripe to independent permanent island exhibits; both consume one legitimate retained fish without coins. Sales and releases remain separate, and a donated specimen cannot be sold again. Both journal fish cards show exhibit status independently.
 - DW28 adds a two-bit fish donation mask and checks donation, sale, retained fish, and lifetime catches together. Genuine DW27 moth-exhibit saves migrate. 132 Rust, 32 Node, 77 browser checks per root/Pages passed; world coverage 5,053/5,053 and 1,088/1,088; WASM 1,163/1,163 and 66/66.
+
+## v0.64.0 — original collection cabinet and exhibit tally
+
+- The cottage collection cabinet now shows five independent donation spaces with original artwork for actual exhibits and empty spaces for undonated specimens. Open it at the drop-off counter or from the indoor shelf after an exhibit is donated. The shelf itself displays miniature specimen plaques and the cabinet pauses player movement; it does not depend on pocket contents.
+- 133 Rust, 32 Node, and 79 browser checks per path passed, including empty cabinet, actual shelf access, donated-only art, and reload. Rust coverage 5,086/5,086 lines and 1,092/1,092 branches; WASM 1,168/1,168 and 66/66. No storage schema change.

@@ -199,3 +199,12 @@ async function atInsect(counter=false,kind=1,month=1){
 
 export const atCedarwing=(counter=false)=>atInsect(counter,1,1);
 export const atAmbermoth=(counter=false)=>atInsect(counter,2,7);
+
+export async function besideCollection(){
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ if(!restoreSnapshot(w,await atCounterWithGoods(false))||w.donate_fish(4)!==1||!w.enter_cottage())throw Error('cabinet fixture');
+ for(let i=0;i<25;i++)w.step(100,0,1);
+ for(let i=0;i<20;i++)w.step(0,-100,1);
+ if(w.context_hint()!==33)throw Error('not beside collection shelf');
+ return encodeSnapshot(w);
+}

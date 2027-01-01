@@ -23,6 +23,7 @@ export function drawRoom(ctx,width,height,world,drawPlayer){
  rect(2.5,4.45,1,.55,'#b77d56');rect(2.6,4.54,.8,.35,'#f2dcaa');
  ctx.fillStyle='#715b41';ctx.font='bold '+Math.max(10,u*.16)+'px system-ui';ctx.textAlign='center';ctx.fillText('EXIT',...pt(3,4.83));ctx.textAlign='start';
  // Draw only the furniture anchors described by the shared collision grid.
+ const donated=world.collection_mask();
  for(let x=0;x<6;x++){
   const kind=world.room_furniture(x,0);
   if(kind===1){
@@ -36,7 +37,11 @@ export function drawRoom(ctx,width,height,world,drawPlayer){
    for(let n=0;n<3;n++){
     const y=.12+n*.38;
     poly([[x+.13,.85,y],[x+.87,.85,y],[x+.87,.85,y+.34],[x+.13,.85,y+.34]],'#d7ad79');
-    for(let j=0;j<4;j++){const a=x+.18+j*.15;poly([[a,.87,y+.03],[a+.12,.87,y+.03],[a+.12,.87,y+.27],[a,.87,y+.27]],['#6a8f94','#d99e79','#b1ae76','#806b86'][j]);}
+    if(!donated){for(let j=0;j<4;j++){const a=x+.18+j*.15;poly([[a,.87,y+.03],[a+.12,.87,y+.03],[a+.12,.87,y+.27],[a,.87,y+.27]],['#6a8f94','#d99e79','#b1ae76','#806b86'][j]);}}
+    else for(let j=0;j<2;j++){const specimen=n*2+j;if(specimen>=5||!(donated&(1<<specimen)))continue;const a=x+.20+j*.36;
+      poly([[a,.87,y+.02],[a+.23,.87,y+.02],[a+.23,.87,y+.29],[a,.87,y+.29]],'#f4e6bf');
+      const [px,py]=pt(a+.115,.90,y+.16);ctx.fillStyle=['#619eae','#65618d','#947f66','#39766b','#d0a051'][specimen];ctx.beginPath();ctx.ellipse(px,py,u*.076,u*.09,0,0,Math.PI*2);ctx.fill();
+    }
    }
   }
  }

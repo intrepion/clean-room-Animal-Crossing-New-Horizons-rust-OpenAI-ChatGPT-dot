@@ -1,5 +1,5 @@
 import {readFile} from 'node:fs/promises';
-import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod,atCounterWithGoods,atAlder,atAlderWithShell,besideBed,atGarden,atBloom,atTree,atFullWorkbench,atCanGarden,atShoreCaught,atFruitRecipient,atFlowerRecipient,atDigSite,atFossilSite,atCedarwing,atAmbermoth,} from './fixtures.mjs';
+import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod,atCounterWithGoods,atAlder,atAlderWithShell,besideBed,atGarden,atBloom,atTree,atFullWorkbench,atCanGarden,atShoreCaught,atFruitRecipient,atFlowerRecipient,atDigSite,atFossilSite,atCedarwing,atAmbermoth,besideCollection} from './fixtures.mjs';
 import {test,expect} from '@playwright/test';
 const path=process.env.PAGES==='1'?'/clean-room-Animal-Crossing-New-Horizons-rust-OpenAI-ChatGPT-dot/':'/';
 test('world loads and renders; keyboard movement and interaction work',async({page})=>{
@@ -950,3 +950,19 @@ for(const [night,name,exhibit,other]of [[false,'silverfin','silverfin-exhibit','
   await expect(page.locator('#'+exhibit)).toHaveText('Island collection: on display');await expect(page.locator('#'+other)).toHaveText('Island collection: not donated');
  });
 }
+
+test('collection cabinet displays only donated specimens and empty spaces',async({page})=>{
+ const save=await besideCollection();
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');await expect(page.locator('#context-hint')).toContainText('View collection cabinet');
+ await page.keyboard.press('e');const cabinet=page.getByRole('dialog',{name:'Island collection cabinet'});await expect(cabinet).toBeVisible();await expect(page.locator('#collection-total')).toHaveText('1 / 5 exhibits donated');
+ await expect(cabinet.getByRole('img',{name:'Original coastal silverfin illustration'})).toBeVisible();await expect(cabinet.locator('.empty-exhibit')).toHaveCount(4);
+ await page.keyboard.press('Escape');await expect(cabinet).toBeHidden();await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('e');
+ await expect(page.locator('#collection-total')).toHaveText('1 / 5 exhibits donated');
+});
+test('empty collection can be reviewed from cottage counter',async({page})=>{
+ const save=await atWorkbenchWithTwigs();
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('e');
+ await page.getByRole('button',{name:'View island collection'}).click();await expect(page.locator('#collection-total')).toHaveText('0 / 5 exhibits donated');await expect(page.locator('.empty-exhibit')).toHaveCount(5);
+});

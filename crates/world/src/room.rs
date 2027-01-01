@@ -99,6 +99,7 @@ impl World {
     /// A=rest, stand, read, or report no furniture in reach. The room location
     /// stays on a safe floor tile, so standing and saving never trap the player.
     pub fn use_furniture(&mut self) -> u32 {
+        let has_collection = self.collection_mask() != 0;
         let Some(room) = self.room.as_mut() else {
             return 0;
         };
@@ -113,7 +114,13 @@ impl World {
                 room.resting = true;
                 1
             }
-            2 => 3,
+            2 => {
+                if has_collection {
+                    5
+                } else {
+                    3
+                }
+            }
             _ => 4,
         }
     }
@@ -145,6 +152,27 @@ impl World {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn donated_collection_is_accessible_at_shelf_not_remotely() {
+        let mut w = World::new(42);
+        assert_eq!(w.collection_mask(), 0);
+        w.fossil_donated = true;
+        w.insect_donated = true;
+        assert_eq!(w.collection_mask(), 12);
+        assert_eq!(w.use_furniture(), 0);
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        assert!(w.enter_cottage());
+        w.room = Some(Room {
+            x: 5500,
+            z: 2250,
+            facing: (0, -1),
+            resting: false,
+        });
+        assert_eq!(w.context_hint(), 33);
+        assert_eq!(w.use_furniture(), 5);
+    }
     #[test]
     fn separate_room_collision_and_door_only_exit() {
         let mut w = World::new(42);

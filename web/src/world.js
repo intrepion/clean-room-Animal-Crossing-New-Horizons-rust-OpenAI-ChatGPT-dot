@@ -111,8 +111,8 @@ export async function start(root) {
     closeBackup();
   });
 
-  const conversation=root.querySelector('#conversation');
-  const anyModal=()=>pockets.open||journal.open||backup.open||conversation.open;
+  const conversation=root.querySelector('#conversation'),collection=root.querySelector('#collection'),collectionButton=root.querySelector('#open-collection');
+  const anyModal=()=>pockets.open||journal.open||backup.open||conversation.open||collection.open;
   function closeConversation(){clearInput();previous=performance.now();conversation.close();if(!paused)root.querySelector('#action').focus();}
   conversation.querySelector('button').addEventListener('click',closeConversation);
   root.querySelector('#gift-alder').addEventListener('click',()=>{
@@ -132,8 +132,22 @@ export async function start(root) {
     if(result===1||result===3){persist();viewportRevision++;}conversation.showModal();
   }
 
+  function closeCollection(){collection.close();clearInput();previous=performance.now();if(!paused)(world.inside()?actionButton:collectionButton).focus();}
+  function showCollection(){
+    if(paused||anyModal())return;
+    clearInput();const mask=world.collection_mask(),grid=root.querySelector('#collection-grid');
+    const specimens=[['Coastal silverfin','#journal-art'],['Moonstripe','#moonstripe-art'],['Spiral imprint fossil','#field-fossil-art'],['Cedarwing beetle','#field-insect-art'],['Amber lantern moth','#field-moth-art']];
+    grid.replaceChildren();let count=0;
+    for(let i=0;i<specimens.length;i++){const [name,art]=specimens[i],card=document.createElement('article'),title=document.createElement('h3');
+      card.className='exhibit-card';if(mask&(1<<i)){count++;const pic=root.querySelector(art).cloneNode(true);pic.removeAttribute('id');pic.removeAttribute('hidden');card.append(pic);title.textContent=name;}else{const empty=document.createElement('div');empty.className='empty-exhibit';empty.textContent='Space for a donation';card.append(empty);title.textContent='Undonated specimen';}
+      card.append(title);grid.append(card);
+    }
+    root.querySelector('#collection-total').textContent=count+' / 5 exhibits donated';collection.showModal();flush();
+  }
+  collection.querySelector('button').addEventListener('click',closeCollection);
+  collectionButton.addEventListener('click',()=>{if(world.context_hint()===6)showCollection();});
   function showJournal(){
-    if(paused||pockets.open||backup.open||conversation.open)return;
+    if(paused||pockets.open||backup.open||conversation.open||collection.open)return;
     if(journal.open){journal.close();return;}
     clearInput();const caught=world.fish_caught(),moon=world.moonstripe_caught();
     root.querySelector('#journal-total').textContent=(Number(!!caught)+Number(!!moon))+' / 2 species discovered';
@@ -188,7 +202,7 @@ export async function start(root) {
     root.querySelector('#pocket-total').textContent=used+' / '+world.pocket_slots()+' slots · '+world.shells()+(world.shells()===1?' shell':' shells')+(world.twigs()?' · '+world.twigs()+(world.twigs()===1?' twig':' twigs'):'')+(world.has_rod()?' · Twig rod':'')+(world.has_can()?' · Watering can':'')+(world.has_shovel()?' · Twig shovel':'')+(world.has_net()?' · Twig net':'')+(world.fish_count()?' · '+world.fish_count()+' silverfin':'')+(world.moonstripe_count()?' · '+world.moonstripe_count()+' moonstripe':'')+(world.flower_count()?' · '+world.flower_count()+' dawnbell':'')+(world.fruit_count()?' · '+world.fruit_count()+' sunpear':'')+(world.fossil_count()?' · '+world.fossil_count()+' fossil':'')+(world.insect_count()?' · '+world.insect_count()+' cedarwing':'')+(world.moth_count()?' · '+world.moth_count()+' amber moth':'');
   }
   function togglePockets(){
-    if(paused||journal.open||backup.open||conversation.open)return;
+    if(paused||journal.open||backup.open||conversation.open||collection.open)return;
     if(pockets.open){pockets.close();return;}
     clearInput();releaseStatus.textContent='';releaseInsectStatus.textContent='';drawPockets();pockets.showModal();flush();
   }
@@ -202,7 +216,7 @@ export async function start(root) {
   const clearInput=()=>{cancelNetAim();if(netStrikeUntil){netStrikeUntil=0;viewportRevision++;}keys.clear();pointers.clear();gate.reset();toolGate.reset();lastAction=false;lastCamera=false;lastPickup=false;lastPocket=false;acc=0;};
   function setPaused(value){
     if(paused===value)return;
-    paused=value;if(value&&pockets.open)pockets.close();if(value&&journal.open)journal.close();if(value&&backup.open)closeBackup();if(value&&conversation.open)closeConversation();clearInput();previous=performance.now();
+    paused=value;if(value&&pockets.open)pockets.close();if(value&&journal.open)journal.close();if(value&&backup.open)closeBackup();if(value&&conversation.open)closeConversation();if(value&&collection.open)closeCollection();clearInput();previous=performance.now();
     pauseScreen.hidden=!paused;pauseButton.textContent=paused?'Resume':'Pause';
     pauseButton.setAttribute('aria-pressed',String(paused));
     if(paused){pauseScreen.querySelector('button').focus();flush();}
@@ -257,11 +271,11 @@ export async function start(root) {
   function beginNetAim(source){if(paused||anyModal()||netAimSource!==null)return;if(world.begin_net_aim()){netAimSource=source;refreshRod();message.textContent='Net raised. Move slowly, then release to swing.';viewportRevision++;}}
   function releaseNetAim(source){if(netAimSource!==source)return;netAimSource=null;const result=world.release_net_aim();refreshRod();if(result)netFeedback(result);}
   function cancelNetAim(){if(netAimSource!==null){netAimSource=null;netPointerId=null;world.cancel_net_aim();viewportRevision++;if(actionButton)actionButton.dataset.netAiming='false';}}
-  function interact(){if(paused||anyModal())return;if(world.inside()){if(world.leave_cottage()){syncScene();persist();message.textContent='Back outside your cottage.';}else {const result=world.use_furniture();message.textContent=['','You settle into a quiet rest. Move or interact to stand.','You get back up.','You read a few pages about coastal plants.','Walk to the marked door to leave.'][result]||'Walk to the marked door to leave.';viewportRevision++;}return;}if(world.net_equipped()){if(netAimSource===null){world.begin_net_aim();netFeedback(world.release_net_aim());}return;}if(world.shovel_equipped()){const result=world.dig_action();message.textContent=['Equip a shovel on an island day.','Dug a hole. Interact again to fill it.','Filled the hole.','Face empty grass, clear of your feet.','You excavated a fossil!','Pockets are full; the buried find is safe.'][result];if(result===1||result===2||result===4){persist();viewportRevision++;sceneRevision++;}return;}if(world.can_equipped()){const n=world.water_zone();message.textContent=n?'Watered '+n+(n===1?' garden bed.':' garden beds.'):'Face a garden bed with unwatered sprouts.';if(n){persist();viewportRevision++;sceneRevision++;}return;}if(world.equipped()){fish();return;}if(world.kick_hole()){message.textContent='Kicked soil back into the hole.';persist();viewportRevision++;sceneRevision++;return;}const result=world.interact();if(result===4&&!enterButton.hidden){enterCottage();return;}if(result===6){talk();return;}if(result===2){const shaken=world.shake_tree();message.textContent=['Face a tree.','A branch dropped! Use Pick up.','A branch is lying at the base.','You already gathered a branch from this tree today.','Stow your rod and wait for the island clock.','A sunpear dropped! Use Pick up.','A sunpear lies at the base.'][shaken];if(shaken===1||shaken===5){persist();viewportRevision++;sceneRevision++;}return;}if(result===7){const action=world.tend_garden();message.textContent=['Face a garden bed.','A little dawnbell seed is planted. Interact again to water.','Watered! Come back after the next 05:00 island day begins.','Already watered today.','Your dawnbell is in bloom! Use Pick up to harvest.','Stow your rod and wait for the island clock.'][action];if(action===1||action===2){persist();viewportRevision++;sceneRevision++;}return;}craftButton.hidden=result!==4;sellOptions.hidden=result!==4;enterButton.hidden=result!==4;refreshRecipe();if(result===4)collapseNotes(false);message.textContent=['Nothing close enough yet.','A shell! Use Pick up to collect it.','A sturdy coastal tree.','A smooth weathered stone.','Your cottage. Craft, sell a find, or interact again to enter.','A fallen twig. Pick it up for later.'][result];}
+  function interact(){if(paused||anyModal())return;if(world.inside()){if(world.leave_cottage()){syncScene();persist();message.textContent='Back outside your cottage.';}else {const result=world.use_furniture();if(result===5){showCollection();return;}message.textContent=['','You settle into a quiet rest. Move or interact to stand.','You get back up.','You read a few pages about coastal plants.','Walk to the marked door to leave.'][result]||'Walk to the marked door to leave.';viewportRevision++;}return;}if(world.net_equipped()){if(netAimSource===null){world.begin_net_aim();netFeedback(world.release_net_aim());}return;}if(world.shovel_equipped()){const result=world.dig_action();message.textContent=['Equip a shovel on an island day.','Dug a hole. Interact again to fill it.','Filled the hole.','Face empty grass, clear of your feet.','You excavated a fossil!','Pockets are full; the buried find is safe.'][result];if(result===1||result===2||result===4){persist();viewportRevision++;sceneRevision++;}return;}if(world.can_equipped()){const n=world.water_zone();message.textContent=n?'Watered '+n+(n===1?' garden bed.':' garden beds.'):'Face a garden bed with unwatered sprouts.';if(n){persist();viewportRevision++;sceneRevision++;}return;}if(world.equipped()){fish();return;}if(world.kick_hole()){message.textContent='Kicked soil back into the hole.';persist();viewportRevision++;sceneRevision++;return;}const result=world.interact();if(result===4&&!enterButton.hidden){enterCottage();return;}if(result===6){talk();return;}if(result===2){const shaken=world.shake_tree();message.textContent=['Face a tree.','A branch dropped! Use Pick up.','A branch is lying at the base.','You already gathered a branch from this tree today.','Stow your rod and wait for the island clock.','A sunpear dropped! Use Pick up.','A sunpear lies at the base.'][shaken];if(shaken===1||shaken===5){persist();viewportRevision++;sceneRevision++;}return;}if(result===7){const action=world.tend_garden();message.textContent=['Face a garden bed.','A little dawnbell seed is planted. Interact again to water.','Watered! Come back after the next 05:00 island day begins.','Already watered today.','Your dawnbell is in bloom! Use Pick up to harvest.','Stow your rod and wait for the island clock.'][action];if(action===1||action===2){persist();viewportRevision++;sceneRevision++;}return;}craftButton.hidden=result!==4;sellOptions.hidden=result!==4;enterButton.hidden=result!==4;refreshRecipe();if(result===4)collapseNotes(false);message.textContent=['Nothing close enough yet.','A shell! Use Pick up to collect it.','A sturdy coastal tree.','A smooth weathered stone.','Your cottage. Craft, sell a find, or interact again to enter.','A fallen twig. Pick it up for later.'][result];}
   function pickup(){if(paused||anyModal()||world.inside())return;const result=world.pickup();message.textContent=result===1?'A pretty shell! You tucked it safely away.':result===2?'Your pockets are full.':result===3?'A fallen twig! You tucked it away.':result===4?'You picked a dawnbell!':result===5?'You picked a sunpear!':'There is nothing loose within reach.';shells.textContent=String(world.shells());twigs.textContent=String(world.twigs());fishCount.textContent=String(world.fish_count()+world.moonstripe_count());if(result===1||result===3||result===4||result===5){persist();viewportRevision++;sceneRevision++;}}
   addEventListener('keydown',e=>{
     const key=e.key.toLowerCase();
-    if(key==='escape'&&!e.repeat){e.preventDefault();if(pockets.open)pockets.close();else if(journal.open)journal.close();else if(backup.open)closeBackup();else if(conversation.open)closeConversation();else setPaused(!paused);return;}
+    if(key==='escape'&&!e.repeat){e.preventDefault();if(pockets.open)pockets.close();else if(journal.open)journal.close();else if(backup.open)closeBackup();else if(conversation.open)closeConversation();else if(collection.open)closeCollection();else setPaused(!paused);return;}
     if(key==='h'&&!e.repeat){e.preventDefault();if(!paused&&!anyModal())collapseNotes(notesPanel.dataset.collapsed!=='true');return;}
     if(key==='j'&&!e.repeat){e.preventDefault();showJournal();return;}
     if(key==='i'&&!e.repeat){e.preventDefault();togglePockets();return;}
@@ -473,7 +487,7 @@ export async function start(root) {
     drawWeather(ctx,world.clock_weather(),width,height);
   }
   const contextLabel=root.querySelector('#context-hint');
-  const contextLines=['','F / Y · Pick up','E / A · Shake tree','F / Y · Pick up branch','Tree already gathered today','E / A · Inspect stone','E / A · Cottage workbench','E / A · Talk to Alder','E / A · Plant seed','E / A · Water seedling','Watered · Wait until 05:00','F / Y · Harvest dawnbell','E / A · Leave cottage','E / A · Rest in bed','E / A · Stand up','E / A · Read a book','Walk to door or furniture','E / A · Cast rod','Watch for a bite','E / A · Reel in now','E / A · Water nearby beds','Face a garden bed','E / A · Shake for sunpear','F / Y · Pick up sunpear','Face open water from the beach','E / A · Dig a hole','E / A · Fill hole','Face empty grass','E / A · Excavate buried find','E / A · Kick soil into hole','E / A · Catch cedarwing beetle','Face a tree with an insect','E / A · Catch amber lantern moth'];
+  const contextLines=['','F / Y · Pick up','E / A · Shake tree','F / Y · Pick up branch','Tree already gathered today','E / A · Inspect stone','E / A · Cottage workbench','E / A · Talk to Alder','E / A · Plant seed','E / A · Water seedling','Watered · Wait until 05:00','F / Y · Harvest dawnbell','E / A · Leave cottage','E / A · Rest in bed','E / A · Stand up','E / A · Read a book','Walk to door or furniture','E / A · Cast rod','Watch for a bite','E / A · Reel in now','E / A · Water nearby beds','Face a garden bed','E / A · Shake for sunpear','F / Y · Pick up sunpear','Face open water from the beach','E / A · Dig a hole','E / A · Fill hole','Face empty grass','E / A · Excavate buried find','E / A · Kick soil into hole','E / A · Catch cedarwing beetle','Face a tree with an insect','E / A · Catch amber lantern moth','E / A · View collection cabinet'];
   let lastContext=-1,lastFled=world.insect_fled_count(),lastFledDay=world.gameplay_day();
   function refreshContext(){
     const hint=world.context_hint();

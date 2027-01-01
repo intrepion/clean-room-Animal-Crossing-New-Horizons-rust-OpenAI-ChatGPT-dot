@@ -14,7 +14,13 @@ impl World {
             let z = (room.z + room.facing.1 * 750).div_euclid(TILE);
             return match Room::furniture(x, z, self.cottage_layout()) {
                 1 => 13,
-                2 => 15,
+                2 => {
+                    if self.collection_mask() != 0 {
+                        33
+                    } else {
+                        15
+                    }
+                }
                 _ => 16,
             };
         }

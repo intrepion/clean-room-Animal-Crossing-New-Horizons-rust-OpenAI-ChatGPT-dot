@@ -478,6 +478,10 @@ pub extern "C" fn fish_caught() -> u32 {
     WORLD.with(|w| w.borrow().fish_caught())
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn collection_mask() -> u32 {
+    WORLD.with(|w| w.borrow().collection_mask())
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn balance() -> u64 {
     WORLD.with(|w| w.borrow().balance())
 }
@@ -786,6 +790,7 @@ mod tests {
         assert_eq!(sell_moonstripe(), 3);
         assert_eq!(fish_caught(), 0);
         assert_eq!(fish_donated(4), 0);
+        assert_eq!(collection_mask(), 0);
         assert_eq!(donate_fish(4), 3);
         assert_eq!(fish_count(), 0);
     }

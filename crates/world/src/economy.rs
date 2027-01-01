@@ -17,6 +17,14 @@ pub enum Sale {
     LedgerFull = 4,
 }
 impl World {
+    /// Five unique species/specimen exhibits, independent of retained inventory.
+    pub fn collection_mask(&self) -> u32 {
+        u32::from(self.fish_donated(4))
+            | (u32::from(self.fish_donated(5)) << 1)
+            | (u32::from(self.fossil_donated) << 2)
+            | (u32::from(self.insect_donated) << 3)
+            | (u32::from(self.moth_donated) << 4)
+    }
     pub fn balance(&self) -> u64 {
         u64::from(self.sold_shells) * SHELL_VALUE
             + u64::from(self.sold_fish) * FISH_VALUE
@@ -294,6 +302,7 @@ mod tests {
         assert_eq!(w.donate_fish(4), 4);
         assert_eq!(w.donate_fish(5), 4);
         assert_eq!(w.balance(), 0);
+        assert_eq!(w.collection_mask(), 3);
         assert_eq!(w.sell_fish(), Sale::Sold);
         assert_eq!(w.sell_moonstripe(), Sale::Sold);
         assert_eq!(w.balance(), 300);

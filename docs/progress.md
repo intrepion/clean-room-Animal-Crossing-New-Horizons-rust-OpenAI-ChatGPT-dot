@@ -112,3 +112,8 @@ WASM size: 20130 bytes
 
 - Northern hemisphere winter, spring, summer, and autumn palettes for meadow, foliage, trunks, and blossom/leaf accents. Sand and authoritative terrain remain stable. One season/lighting lookup per frame rather than per tile; render gate invalidates only when phase or season changes.
 - Real browser calendar boundary switches sky-independent terrain from winter to spring without changing inventory. 34 Rust, 14 Node, and 17 browser checks per root/Pages; both Rust components 100% line/branch coverage.
+
+## v0.19.0 — seeded seasonal island weather (19/1024)
+
+- Original deterministic three-hour weather schedule by island seed and local civil date; clear, cloudy, rainy, and winter snowfall conditions. Weather is simulated rather than fetched. A distinct weather label, atmospheric colors, and sparse precipitation marks are independent of HUD and use the existing dirty-frame gate.
+- Weather remains identical within an interval and after reload; browser advances across intervals. 35 Rust, 15 Node, and 18 browser checks per root/Pages; both Rust components 100% line and branch coverage.

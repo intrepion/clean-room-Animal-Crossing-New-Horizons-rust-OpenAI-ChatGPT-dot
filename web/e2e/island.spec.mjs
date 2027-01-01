@@ -224,3 +224,14 @@ test('seasonal terrain changes at a calendar boundary, preserving inventory and 
  expect(await canvas.evaluate(c=>c.toDataURL())).not.toBe(winter);
  await expect(page.locator('#shells')).toHaveText('0');
 });
+test('simulated island weather changes deterministically across forecast intervals',async({page})=>{
+ await page.clock.install({time:new Date(2027,0,1,0,0)});
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ const label=page.locator('#island-weather'),first=await label.textContent(),seen=new Set([first]);
+ for(let n=1;n<=12;n++){
+  await page.clock.setSystemTime(new Date(2027,0,1,n*3,0));await page.clock.runFor(1050);
+  seen.add(await label.textContent());if(seen.size>1)break;
+ }
+ expect(seen.size).toBeGreaterThan(1);expect([...seen]).not.toContain('Rain');
+ const state=await label.textContent();await page.reload();await expect(label).toHaveText(state);
+});

@@ -126,3 +126,14 @@ test('each northern season has distinct grass and canopy colors while sand stays
  assert.equal(new Set([0,1,2,3].map(season=>seasonalTree(season).accent)).size,4);
  assert.equal(seasonalTree(99),seasonalTree(2));
 });
+test('seeded weather is stable within its interval, and winter alone can snow',async()=>{
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ const {WEATHER,weatherTint}=await import('../src/weather.js');
+ w.reset(42);const found=new Set();
+ for(const m of [1,7])for(let d=1;d<=28;d++)for(let h=0;h<24;h+=3){
+  w.clock_set(2027,m,d,h,0);const kind=w.clock_weather();found.add(kind);
+  w.clock_set(2027,m,d,h+2,59);assert.equal(w.clock_weather(),kind);
+  assert.notEqual(WEATHER[kind],m===1?'Rain':'Snow');
+ }
+ assert.equal(found.size,4);assert.equal(weatherTint(0),null);assert.ok(weatherTint(2));
+});

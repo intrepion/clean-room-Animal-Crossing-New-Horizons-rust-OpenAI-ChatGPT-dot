@@ -7,6 +7,7 @@ import {makeMap} from './map.js';
 import {FrameGate} from './frame-gate.js';
 import {updateClock} from './calendar.js';
 import {lightPalette} from './light.js';
+import {WEATHER,drawWeather} from './weather.js';
 import {groundColor,tileHash,shoreEdges,groundCache,seasonalTree} from './terrain-art.js';
 export {inputVector} from './input.js';
 export async function start(root) {
@@ -43,7 +44,8 @@ export async function start(root) {
   setInterval(flush,1000);
   addEventListener('pagehide',flush);
   const islandClock=root.querySelector('#island-clock');
-  const refreshClock=()=>updateClock(world,islandClock);refreshClock();setInterval(refreshClock,1000);
+  const weatherLabel=root.querySelector('#island-weather');
+  const refreshClock=()=>{if(updateClock(world,islandClock)){const text=WEATHER[world.clock_weather()];if(weatherLabel.textContent!==text)weatherLabel.textContent=text;}};refreshClock();setInterval(refreshClock,1000);
   ready.textContent='Island ready';
   const keys=new Set(); const pointers=new Map(); let cx=world.x()/1000,cz=world.z()/1000,previous=performance.now(),acc=0,lastAction=false,phase=0,moving=false;
   let width=1,height=1,viewportRevision=0,viewIndex=0,lastCamera=false,lastPickup=false,lastPocket=false,paused=false,lastFishing=0;
@@ -246,9 +248,10 @@ export async function start(root) {
       glow.addColorStop(0,'#ffe8a76b');glow.addColorStop(1,'#ffe8a700');
       ellipse(hx+u*.37,hy-u*.56,r,r,glow);
     }
+    drawWeather(ctx,world.clock_weather(),width,height);
   }
   function render(moving){
-    if(frameGate.dirty(world.x(),world.z(),cx,cz,world.facing_x(),world.facing_z(),viewIndex,moving?phase:0,world.collected_count(),viewportRevision,world.clock_phase()+world.clock_season()*4))draw(moving);
+    if(frameGate.dirty(world.x(),world.z(),cx,cz,world.facing_x(),world.facing_z(),viewIndex,moving?phase:0,world.collected_count(),viewportRevision,world.clock_phase()+world.clock_season()*4+world.clock_weather()*16))draw(moving);
   }
   function frame(now){
     const elapsed=Math.max(0,Math.min(100,now-previous));previous=now;

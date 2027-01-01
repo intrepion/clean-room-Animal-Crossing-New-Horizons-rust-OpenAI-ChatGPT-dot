@@ -149,6 +149,10 @@ pub extern "C" fn clock_phase() -> u32 {
 pub extern "C" fn clock_season() -> u32 {
     CLOCK.with(|c| c.borrow().season() as u32)
 }
+#[unsafe(no_mangle)]
+pub extern "C" fn clock_weather() -> u32 {
+    CLOCK.with(|c| WORLD.with(|w| w.borrow().weather(*c.borrow()) as u32))
+}
 // Copy through indexed bytes, avoiding unchecked host pointers or variable lengths.
 use driftwillow_world::save::{OLD_LEN, SAVE_LEN, V3_LEN};
 thread_local! { static SNAPSHOT: RefCell<[u8; SAVE_LEN]> = const { RefCell::new([0; SAVE_LEN]) }; static SNAPSHOT_LEN: std::cell::Cell<usize> = const { std::cell::Cell::new(SAVE_LEN) }; }
@@ -374,6 +378,7 @@ mod tests {
         assert_eq!(clock_date(), 20270101);
         assert_eq!(clock_set(2027, 7, 1, 20, 8), 1);
         assert_eq!(clock_season(), 2);
+        assert!(clock_weather() < 4);
         assert_eq!(clock_phase(), 3);
     }
 }

@@ -9,6 +9,7 @@ pub mod crafting;
 pub mod fishing;
 pub mod pockets;
 pub mod save;
+pub mod weather;
 use pockets::Item;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

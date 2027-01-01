@@ -534,3 +534,9 @@ WASM size: 20130 bytes
 
 - Open a photo studio with a paused island or cottage, preview the original scene, select any outdoor camera framing, and download the actual game canvas as PNG. The photo contains no desktop or other browser content, never moves the player, and never changes the persisted framing. The 3D capture redraws immediately to avoid exporting a cleared WebGL back buffer.
 - All 197 Rust, 63 Node, and 120 browser checks per path passed, including the real PNG signature and nonempty WebGL pixels. Rust world and WASM line and branch coverage remain at 100%.
+
+## v0.99.0 — native deterministic replay adapter
+
+- A dependency-free native Rust replay executable accepts bounded text inputs on stdin and returns canonical portable island bytes on stdout. Seed, saved snapshot, day, fixed-step controls, and pickup commands share the existing simulation. Invalid commands and oversized workloads fail without a snapshot.
+- `printf 'seed 42\nstep 100 0 1 10\npickup\n' | cargo run --locked -q -p driftwillow-replay` is a reproducible native smoke test. Exact native/WASM byte parity passed in the Node suite; this is a headless native foundation, not the desktop graphical client.
+- All 201 Rust, 64 Node, and 120 browser checks per path passed; original Rust gates stay at 100%, and the new replay component is gated at 212/212 lines and 14/14 branches, including the actual instrumented executable.

@@ -487,3 +487,11 @@ test('photo download name and nonempty game canvas PNG contract',async()=>{
  assert.equal(photoFilename(new Date(2027,0,2,5,3,9)),'driftwillow-20270102-050309.png');
  const canvas={width:32,height:32,toDataURL:type=>{assert.equal(type,'image/png');return 'data:image/png;base64,AAAA';}};assert.equal(photoData(canvas),'data:image/png;base64,AAAA');assert.throws(()=>photoData({...canvas,width:0}));assert.throws(()=>photoData({...canvas,toDataURL:()=> 'data:,'}));
 });
+
+test('native replay executable produces exact shared WASM save bytes',async()=>{
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ const {encodeSnapshot}=await import('../src/save.js');const {spawnSync}=await import('node:child_process');
+ const input='seed 42\nday 2027 1 1 5 0\nstep 100 0 1 10\nstep 0 -100 0 20\npickup\n';
+ w.reset(42);w.clock_set(2027,1,1,5,0);w.refresh_day();for(let i=0;i<10;i++)w.step(100,0,1);for(let i=0;i<20;i++)w.step(0,-100,0);w.pickup();
+ const result=spawnSync('cargo',['run','--locked','--offline','--quiet','-p','driftwillow-replay'],{cwd:new URL('../..',import.meta.url),input,encoding:'utf8',timeout:30000});assert.equal(result.status,0,result.stderr);assert.equal(result.stdout.trim(),encodeSnapshot(w));
+});

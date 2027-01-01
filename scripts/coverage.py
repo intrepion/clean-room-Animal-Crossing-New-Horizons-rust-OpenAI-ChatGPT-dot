@@ -26,7 +26,7 @@ with tempfile.TemporaryDirectory(prefix="driftwillow-coverage-") as d:
     for line in log.splitlines():
         try: item=json.loads(line)
         except json.JSONDecodeError: continue
-        if item.get("reason")=="compiler-artifact" and item.get("executable") and item["profile"]["test"]:
+        if item.get("reason")=="compiler-artifact" and item.get("executable") and (item["profile"]["test"] or item["target"]["name"]=="driftwillow-replay"):
             exes.append(item["executable"])
     assert len(exes)>=2,exes
     prof=d/"coverage.profdata"
@@ -35,7 +35,7 @@ with tempfile.TemporaryDirectory(prefix="driftwillow-coverage-") as d:
     if not a.details:cmd.append("-summary-only")
     for exe in exes[1:]: cmd+=["-object",exe]
     files=json.loads(output(cmd))["data"][0]["files"]
-    for crate in ["world","wasm"]:
+    for crate in ["world","wasm","replay"]:
         selection=[f for f in files if f"/crates/{crate}/src/" in f["filename"]]
         assert selection,crate
         if a.details:

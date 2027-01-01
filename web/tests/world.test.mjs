@@ -444,3 +444,11 @@ test('genuine DW50 placed lantern migrates unlit, light location and intensity a
  const {restoreSnapshot,encodeSnapshot}=await import('../src/save.js');const {lanternLight}=await import('../src/lantern-art.js');
  const old=(await readFile(new URL('./fixtures/dw50-lantern.hex',import.meta.url),'utf8')).trim();assert.equal(old.slice(0,8),'44573530');assert.equal(old.length,5554);assert.ok(restoreSnapshot(w,old));assert.equal(w.lantern_lit(),0);assert.deepEqual(lanternLight(w,0),[0,0,0]);assert.equal(w.toggle_lantern(),1);const night=lanternLight(w,0);assert.equal(night[2],.85);assert.deepEqual(lanternLight(w,2),[night[0],night[1],.12]);assert.deepEqual(lanternLight(w,99),[night[0],night[1],.12]);assert.ok(restoreSnapshot(w,encodeSnapshot(w)));assert.equal(w.lantern_lit(),1);
 });
+
+test('landmark directory uses actual resident and furniture inventory without teleporting',async()=>{
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ const {islandLandmarks}=await import('../src/map.js');const {restoreSnapshot}=await import('../src/save.js');const {atLanternWorkbench,atMiraCounter}=await import('../e2e/fixtures.mjs');
+ assert.ok(restoreSnapshot(w,await atLanternWorkbench(true)));let items=islandLandmarks(w);assert.ok(items.some(i=>i.id==='cottage'));assert.ok(items.some(i=>i.id==='alder'));assert.equal(items.find(i=>i.id==='lantern').state,'In pockets');assert.equal(items.find(i=>i.id==='lantern').x,null);
+ assert.equal(w.place_lantern(),1);assert.equal(w.toggle_lantern(),1);items=islandLandmarks(w);const lamp=items.find(i=>i.id==='lantern');assert.equal(lamp.state,'Lit');assert.equal(Math.floor(w.cell(lamp.x,lamp.z)/8),10);
+ assert.ok(restoreSnapshot(w,await atMiraCounter()));assert.equal(w.invite_mira(),1);const mira=islandLandmarks(w).find(i=>i.id==='mira');assert.equal(w.resident_at(mira.x,mira.z),2);
+});

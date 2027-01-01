@@ -504,3 +504,8 @@ WASM size: 20130 bytes
 
 - Switch the placed lantern on or off with the normal interaction control. An original warm glow responds to island time in both renderers; WebGL uses a bounded light uniform, so switching does not upload terrain geometry again. Picking up furniture switches it off.
 - DW51 preserves the light state and rejects impossible illuminated pocket items; genuine DW50 placed lantern migrates unlit. All 191 Rust, 56 Node, and 113 browser checks per path passed; world coverage 8,814/8,814 lines, 1,980/1,980 branches; WASM 1,735/1,735 and 120/120.
+
+## v0.93.0 — searchable island landmark directory
+
+- The atlas now lists actual cottage, residents, and owned outdoor furniture, with case-insensitive search and direct tile inspection without moving the player. Held furniture is marked in pockets, installed lanterns report lit/unlit, and uninvited neighbors are not fabricated.
+- All 191 Rust, 57 Node, and 114 browser checks on each path passed, including real keyboard search, selection, and invitation state. Rust world and WASM line and branch coverage remain at 100%.

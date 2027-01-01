@@ -5,7 +5,7 @@ export {project} from './camera.js';
 import {InputGate,ToolCycleGate,inputVector} from './input.js';
 import {lanternParts,lanternLight} from './lantern-art.js';
 import {benchParts,benchFacing,benchSeat} from './bench-art.js';
-import {makeMap,describeMapTile,mapTile} from './map.js';
+import {makeMap,describeMapTile,mapTile,islandLandmarks,sector} from './map.js';
 import {FrameGate} from './frame-gate.js';
 import {updateClock} from './calendar.js';
 import {PATH_COLORS,PATH_NAMES,nextPathMaterial} from './path-art.js';
@@ -82,11 +82,22 @@ export async function start(root) {
   function toggleMap(){if(world.inside())return;minimap.hidden=!minimap.hidden;mapButton.setAttribute('aria-pressed',String(!minimap.hidden));if(!minimap.hidden)mapUpdate();}
   mapButton.addEventListener('click',toggleMap);mapUpdate();
   const atlas=root.querySelector('#map-atlas'),atlasButton=root.querySelector('#atlas-open'),atlasCanvas=atlas.querySelector('canvas'),atlasDetail=root.querySelector('#atlas-detail');
-  let atlasSelection=[0,0],atlasUpdate;
+  let atlasSelection=[0,0],atlasUpdate,landmarks=[];
+  const landmarkSearch=atlas.querySelector('#landmark-search'),landmarkList=atlas.querySelector('#landmark-list'),landmarkEmpty=atlas.querySelector('#landmark-empty');
+  function drawLandmarks(){
+    const query=landmarkSearch.value.trim().toLocaleLowerCase('en'),matches=landmarks.filter(item=>(item.name+' '+item.state).toLocaleLowerCase('en').includes(query));
+    landmarkList.replaceChildren();landmarkEmpty.hidden=matches.length!==0;
+    for(const item of matches){const row=document.createElement('li'),name=document.createElement('span'),detail=document.createElement('small');name.textContent=item.name;detail.textContent=item.state+(item.x===null?'':' · '+sector(item.x*1000,item.z*1000));name.append(detail);row.append(name);
+      if(item.x!==null){const button=document.createElement('button');button.type='button';button.textContent='Locate '+item.name;button.addEventListener('click',()=>{inspectAtlas(item.x,item.z);atlasCanvas.focus();});row.append(button);}
+      landmarkList.append(row);
+    }
+  }
+  landmarkSearch.addEventListener('input',drawLandmarks);
+  landmarkSearch.addEventListener('keydown',event=>{if(event.key!=='Escape')event.stopPropagation();});
   function inspectAtlas(x,z){atlasSelection=[x,z];atlasDetail.textContent=describeMapTile(world,x,z);atlasUpdate();}
   atlasButton.addEventListener('click',()=>{if(paused||anyModal()||world.inside())return;clearInput();
     atlasUpdate=makeMap(world,atlasCanvas,atlas.querySelector('figcaption'),()=>landscapeRevision,null,()=>atlasSelection,320);
-    inspectAtlas(Math.floor(world.x()/1000),Math.floor(world.z()/1000));atlas.showModal();atlasCanvas.focus();});
+    landmarks=islandLandmarks(world);landmarkSearch.value='';drawLandmarks();inspectAtlas(Math.floor(world.x()/1000),Math.floor(world.z()/1000));atlas.showModal();atlasCanvas.focus();});
   atlasCanvas.addEventListener('click',event=>{const r=atlasCanvas.getBoundingClientRect();inspectAtlas(mapTile(event.clientX,r.left,r.width),mapTile(event.clientY,r.top,r.height));});
   atlasCanvas.addEventListener('keydown',event=>{const direction={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key];if(!direction)return;event.preventDefault();event.stopPropagation();inspectAtlas(Math.max(0,Math.min(31,atlasSelection[0]+direction[0])),Math.max(0,Math.min(31,atlasSelection[1]+direction[1])));});
   atlas.querySelector('button').addEventListener('click',()=>atlas.close());

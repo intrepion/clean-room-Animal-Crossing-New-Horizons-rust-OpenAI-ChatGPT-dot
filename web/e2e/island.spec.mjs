@@ -1281,3 +1281,10 @@ test('switch the coastal lantern on at night with persistent light in both rende
  await page.keyboard.press('e');await expect(gl).toHaveAttribute('data-lantern-light','0');await expect(gl).toHaveAttribute('data-geometry-uploads',uploads);await page.keyboard.press('e');await expect(gl).toHaveAttribute('data-lantern-light','0.85');
  await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('e');await expect(page.locator('#message')).toContainText('switched off');
 });
+
+test('search the island landmark directory and locate actual furniture without moving',async({page})=>{
+ const save=await atLanternWorkbench(true);await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('i');await page.getByRole('button',{name:'Place coastal lantern'}).click();await page.keyboard.press('Escape');await page.keyboard.press('e');await page.getByRole('button',{name:'Island atlas',exact:true}).click();
+ const atlas=page.getByRole('dialog',{name:'Island atlas'});await atlas.getByRole('searchbox').pressSequentially('lantern');await expect(atlas.locator('#landmark-list li')).toHaveCount(1);await atlas.getByRole('button',{name:'Locate Coastal lantern'}).click();await expect(atlas.locator('#atlas-detail')).toContainText('Coastal lantern · lit');
+ await atlas.getByRole('searchbox').fill('unknown place');await expect(atlas.locator('#landmark-empty')).toBeVisible();await atlas.getByRole('searchbox').fill('cottage');await atlas.getByRole('button',{name:'Locate Your cottage'}).click();await expect(atlas.locator('#atlas-detail')).toContainText('Your cottage');
+});

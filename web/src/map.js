@@ -13,7 +13,7 @@ export function describeMapTile(world,x,z){
  const code=world.cell(x,z),stage=world.orchard_stage(x,z),style=world.path_style(x,z);
  const land=['Open sea','Sandy shore','Grass'][code%8]||'Unknown terrain';
  const feature=['','Coastal tree','Weathered stone','Shell','Your cottage','Fallen twig','Alder Finch','Dawnbell garden','Young sunpear tree','Cedar bench','Coastal lantern'][Math.floor(code/8)]||'';
- return sector(x*1000,z*1000)+' · '+(style?['','Packed-earth path','Flagstone path','Boardwalk'][style]:stage===4?'Planted sunpear tree':Math.floor(code/8)===6&&world.resident_at(x,z)===2?'Mira Sedge':Math.floor(code/8)===9?'Cedar bench facing '+benchFacing(world.bench_orientation()):feature||land);
+ return sector(x*1000,z*1000)+' · '+(style?['','Packed-earth path','Flagstone path','Boardwalk'][style]:stage===4?'Planted sunpear tree':Math.floor(code/8)===6&&world.resident_at(x,z)===2?'Mira Sedge':Math.floor(code/8)===9?'Cedar bench facing '+benchFacing(world.bench_orientation()):Math.floor(code/8)===10?'Coastal lantern · '+(world.lantern_lit()?'lit':'unlit'):feature||land);
 }
 export function mapTile(value,start,extent){return Math.max(0,Math.min(MAP_SIZE-1,Math.floor((value-start)/extent*MAP_SIZE)));}
 export function makeMap(world,canvas,caption,revision=()=>0,summary=null,selection=()=>null,resolution=128){
@@ -51,4 +51,19 @@ export function makeMap(world,canvas,caption,revision=()=>0,summary=null,selecti
   if(selected){ctx.strokeStyle='#273f34';ctx.lineWidth=2;ctx.strokeRect(selected[0]*scale+1,selected[1]*scale+1,scale-2,scale-2);}
   const text='You are in '+sector(x,z);if(caption.textContent!==text)caption.textContent=text;
  };
+}
+
+// A searchable directory is derived from the same tiles and ownership as the map.
+export function islandLandmarks(world){
+ const places=[];
+ for(let z=0;z<MAP_SIZE;z++)for(let x=0;x<MAP_SIZE;x++){
+  const feature=Math.floor(world.cell(x,z)/8);
+  if(feature===4)places.push({id:'cottage',name:'Your cottage',x,z,state:'Workbench and home'});
+  else if(feature===6){const mira=world.resident_at(x,z)===2;places.push({id:mira?'mira':'alder',name:mira?'Mira Sedge':'Alder Finch',x,z,state:'Resident'});}
+ }
+ for(const [id,name,location,state] of [['bench','Cedar bench',world.bench_location(),'Facing '+benchFacing(world.bench_orientation())],['lantern','Coastal lantern',world.lantern_location(),world.lantern_lit()?'Lit':'Unlit']]){
+  if(location>=2&&location<=1025){const i=location-2;places.push({id,name,x:i%32,z:Math.floor(i/32),state});}
+  else if(location===1)places.push({id,name,x:null,z:null,state:'In pockets'});
+ }
+ return places.sort((a,b)=>a.name.localeCompare(b.name,'en'));
 }

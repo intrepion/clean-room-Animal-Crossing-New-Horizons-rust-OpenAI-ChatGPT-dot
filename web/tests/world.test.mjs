@@ -92,7 +92,7 @@ test('real v0.10 snapshot loads into mixed-item inventory and migrates without c
  const {restoreSnapshot,encodeSnapshot}=await import('../src/save.js');
  const old=(await readFile(new URL('./fixtures/v0.10-save.hex',import.meta.url),'utf8')).trim();
  assert.equal(old.slice(0,8),'44573031');assert.equal(restoreSnapshot(w,old),true);
- const upgraded=encodeSnapshot(w);assert.equal(upgraded.slice(0,8),'44573137');assert.equal(upgraded.slice(8,52),old.slice(8,52));
+ const upgraded=encodeSnapshot(w);assert.equal(upgraded.slice(0,8),'44573138');assert.equal(upgraded.slice(8,52),old.slice(8,52));
  assert.equal(w.collected_count(),0);
 });
 test('original terrain coloring is deterministic, and foam only follows sea edges',async()=>{

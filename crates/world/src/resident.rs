@@ -26,7 +26,7 @@ impl World {
     }
     /// One consensual shell gift after greeting, per gameplay day.
     /// 1=accepted, 2=already donated, 3=none, 4=not greeting/nearby, 5=max friendship.
-    pub fn gift_alder_shell(&mut self) -> u32 {
+    fn gift_gate(&self) -> u32 {
         if self.interact() != Action::Resident
             || self.daily_key == 0
             || self.alder_chat_day != self.daily_key
@@ -39,6 +39,13 @@ impl World {
         if self.alder_friendship == 100 {
             return 5;
         }
+        0
+    }
+    pub fn gift_alder_shell(&mut self) -> u32 {
+        let gate = self.gift_gate();
+        if gate != 0 {
+            return gate;
+        }
         if u64::from(self.sold_shells) + u64::from(self.gifted_shells)
             >= u64::from(self.shells_gathered)
             || !self.pockets.remove_shell()
@@ -48,6 +55,23 @@ impl World {
         self.gifted_shells += 1;
         self.alder_gift_day = self.daily_key;
         self.alder_friendship = (self.alder_friendship + 2).min(100);
+        1
+    }
+    /// A sunpear and a shell compete for the same one-gift-per-day slot.
+    pub fn gift_alder_fruit(&mut self) -> u32 {
+        let gate = self.gift_gate();
+        if gate != 0 {
+            return gate;
+        }
+        if u64::from(self.sold_fruit) + u64::from(self.gifted_fruit)
+            >= u64::from(self.fruit_gathered)
+            || !self.pockets.remove_fruit()
+        {
+            return 3;
+        }
+        self.gifted_fruit += 1;
+        self.alder_gift_day = self.daily_key;
+        self.alder_friendship = (self.alder_friendship + 3).min(100);
         1
     }
     /// 0 is unavailable (not facing the resident); 1–6 select original dialogue.
@@ -155,5 +179,26 @@ mod tests {
         w.alder_friendship = 4;
         w.shells_gathered += 1;
         assert_eq!(w.gift_alder_shell(), 3);
+    }
+
+    #[test]
+    fn fruit_gift_competes_with_shell_and_keeps_coins() {
+        let mut w = World::new(42);
+        assert_eq!(w.gift_alder_fruit(), 4);
+        w.x = 18500;
+        w.z = 15250;
+        w.facing = (0, -1);
+        w.refresh_day(CivilTime::new(2027, 1, 1, 5, 0).unwrap());
+        w.greet_alder();
+        assert_eq!(w.gift_alder_fruit(), 3);
+        w.fruit_gathered = 1;
+        assert_eq!(w.gift_alder_fruit(), 3);
+        w.pockets.insert(crate::pockets::Item::Sunpear, 1);
+        assert_eq!(w.gift_alder_fruit(), 1);
+        assert_eq!(w.alder_friendship(), 4);
+        assert_eq!(w.balance(), 0);
+        assert_eq!(w.gift_alder_shell(), 2);
+        assert_eq!(w.gift_alder_fruit(), 2);
+        assert_eq!(World::load(&w.save()), Ok(w));
     }
 }

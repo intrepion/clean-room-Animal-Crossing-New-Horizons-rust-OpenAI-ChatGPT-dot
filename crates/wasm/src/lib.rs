@@ -114,6 +114,14 @@ pub extern "C" fn fruit_status(x: i32, z: i32) -> u32 {
     WORLD.with(|w| w.borrow().fruit_status(x, z))
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn sell_fruit() -> u32 {
+    WORLD.with(|w| w.borrow_mut().sell_fruit() as u32)
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn gift_alder_fruit() -> u32 {
+    WORLD.with(|w| w.borrow_mut().gift_alder_fruit())
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn fruit_count() -> u32 {
     WORLD.with(|w| u32::from(w.borrow().pockets.fruit()))
 }
@@ -348,7 +356,7 @@ pub extern "C" fn gift_alder_shell() -> u32 {
 // Copy through indexed bytes, avoiding unchecked host pointers or variable lengths.
 use driftwillow_world::save::{
     OLD_LEN, SAVE_LEN, V3_LEN, V4_LEN, V5_LEN, V6_LEN, V7_LEN, V8_LEN, V9_LEN, V10_LEN, V11_LEN,
-    V12_LEN, V13_LEN, V14_LEN, V15_LEN, V16_LEN,
+    V12_LEN, V13_LEN, V14_LEN, V15_LEN, V16_LEN, V17_LEN,
 };
 thread_local! { static SNAPSHOT: RefCell<[u8; SAVE_LEN]> = const { RefCell::new([0; SAVE_LEN]) }; static SNAPSHOT_LEN: std::cell::Cell<usize> = const { std::cell::Cell::new(SAVE_LEN) }; }
 #[unsafe(no_mangle)]
@@ -373,6 +381,7 @@ pub extern "C" fn save_byte(index: u32) -> i32 {
 pub extern "C" fn restore_prepare(len: u32) -> u32 {
     let n = len as usize;
     if n != SAVE_LEN
+        && n != V17_LEN
         && n != V16_LEN
         && n != V15_LEN
         && n != V14_LEN
@@ -574,6 +583,7 @@ mod tests {
         assert_eq!(restore_prepare(V14_LEN as u32), 1);
         assert_eq!(restore_prepare(V15_LEN as u32), 1);
         assert_eq!(restore_prepare(V16_LEN as u32), 1);
+        assert_eq!(restore_prepare(V17_LEN as u32), 1);
         assert_eq!(moonstripe_count(), 0);
         assert_eq!(moonstripe_caught(), 0);
         assert_eq!(sell_moonstripe(), 3);
@@ -892,5 +902,12 @@ mod tests {
         assert_eq!(shake_tree(), 5);
         assert_eq!(pickup(), 5);
         assert_eq!(fruit_count(), 1);
+    }
+
+    #[test]
+    fn fruit_trade_bridge() {
+        reset(42);
+        assert_eq!(sell_fruit(), 2);
+        assert_eq!(gift_alder_fruit(), 4);
     }
 }

@@ -4,6 +4,7 @@ pub const SHELL_VALUE: u64 = 40;
 pub const FISH_VALUE: u64 = 120;
 pub const MOONSTRIPE_VALUE: u64 = 180;
 pub const FLOWER_VALUE: u64 = 60;
+pub const FRUIT_VALUE: u64 = 100;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u32)]
 pub enum Sale {
@@ -18,6 +19,7 @@ impl World {
             + u64::from(self.sold_fish) * FISH_VALUE
             + u64::from(self.sold_moonstripe) * MOONSTRIPE_VALUE
             + u64::from(self.sold_flowers) * FLOWER_VALUE
+            + u64::from(self.sold_fruit) * FRUIT_VALUE
     }
     pub fn sell_shell(&mut self) -> Sale {
         if self.interact() != Action::House {
@@ -61,6 +63,22 @@ impl World {
         }
         self.pockets.remove_flower();
         self.sold_flowers += 1;
+        Sale::Sold
+    }
+    pub fn sell_fruit(&mut self) -> Sale {
+        if self.interact() != Action::House {
+            return Sale::NotAtCounter;
+        }
+        if self.pockets.fruit() == 0 {
+            return Sale::Empty;
+        }
+        if u64::from(self.sold_fruit) + u64::from(self.gifted_fruit)
+            >= u64::from(self.fruit_gathered)
+        {
+            return Sale::LedgerFull;
+        }
+        self.pockets.remove_fruit();
+        self.sold_fruit += 1;
         Sale::Sold
     }
     pub fn sell_fish(&mut self) -> Sale {
@@ -150,6 +168,26 @@ mod tests {
         assert_eq!(w.sell_flower(), Sale::Sold);
         assert_eq!(w.balance(), 60);
         assert_eq!(w.sell_flower(), Sale::Empty);
+        assert_eq!(World::load(&w.save()), Ok(w));
+    }
+
+    #[test]
+    fn fruit_sale_is_bounded_by_shared_provenance() {
+        let mut w = World::new(42);
+        assert_eq!(w.sell_fruit(), Sale::NotAtCounter);
+        counter(&mut w);
+        assert_eq!(w.sell_fruit(), Sale::Empty);
+        w.pockets.insert(Item::Sunpear, 1);
+        assert_eq!(w.sell_fruit(), Sale::LedgerFull);
+        w.refresh_day(crate::calendar::CivilTime::new(2027, 1, 1, 5, 0).unwrap());
+        w.fruit_gathered = 2;
+        w.gifted_fruit = 1;
+        w.alder_gift_day = w.daily_key;
+        w.alder_chat_day = w.daily_key;
+        w.alder_friendship = 4;
+        assert_eq!(w.sell_fruit(), Sale::Sold);
+        assert_eq!(w.balance(), 100);
+        assert_eq!(w.sell_fruit(), Sale::Empty);
         assert_eq!(World::load(&w.save()), Ok(w));
     }
 }

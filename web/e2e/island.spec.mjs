@@ -1,5 +1,5 @@
 import {readFile} from 'node:fs/promises';
-import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod,atCounterWithGoods,atAlder,atAlderWithShell,besideBed,atGarden,atBloom,atTree,atFullWorkbench,atCanGarden,atShoreCaught} from './fixtures.mjs';
+import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod,atCounterWithGoods,atAlder,atAlderWithShell,besideBed,atGarden,atBloom,atTree,atFullWorkbench,atCanGarden,atShoreCaught,atFruitRecipient} from './fixtures.mjs';
 import {test,expect} from '@playwright/test';
 const path=process.env.PAGES==='1'?'/clean-room-Animal-Crossing-New-Horizons-rust-OpenAI-ChatGPT-dot/':'/';
 test('world loads and renders; keyboard movement and interaction work',async({page})=>{
@@ -35,7 +35,7 @@ test('local save survives reload, and a corrupt save is preserved',async({page})
  await expect(page.locator('#message')).toHaveText('Island saved on this device.');
  const key='driftwillow:island:v1';
  const saved=await page.evaluate(k=>localStorage.getItem(k),key);
- expect(saved).toMatch(/^[0-9a-f]{2012}$/);
+ expect(saved).toMatch(/^[0-9a-f]{2028}$/);
  await page.reload();await expect(page.locator('#message')).toHaveText('Welcome back to your island.');
  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe(saved);
  await page.evaluate(k=>localStorage.setItem(k,'damaged'),key);
@@ -43,7 +43,7 @@ test('local save survives reload, and a corrupt save is preserved',async({page})
  await page.keyboard.down('d');await page.waitForTimeout(1100);await page.keyboard.up('d');
  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe('damaged');
  await page.getByRole('button',{name:'Replace damaged save'}).click();
- expect(await page.evaluate(k=>localStorage.getItem(k),key)).toMatch(/^[0-9a-f]{2012}$/);
+ expect(await page.evaluate(k=>localStorage.getItem(k),key)).toMatch(/^[0-9a-f]{2028}$/);
 });
 test('service worker caches the exact app and reloads offline with saved state',async({page,context})=>{
  await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
@@ -294,7 +294,7 @@ test('portable backup downloads, validates malformed input, and requires explici
  const dialog=page.getByRole('dialog',{name:'Island backup'});await expect(dialog).toBeVisible();
  const downloaded=page.waitForEvent('download');await page.getByRole('button',{name:'Download island'}).click();const file=await downloaded;
  const raw=await readFile(await file.path());
- expect(file.suggestedFilename()).toBe('driftwillow-island.driftwillow');expect(raw.toString().trim()).toMatch(/^[0-9a-f]{2012}$/);
+ expect(file.suggestedFilename()).toBe('driftwillow-island.driftwillow');expect(raw.toString().trim()).toMatch(/^[0-9a-f]{2028}$/);
  await page.locator('#backup-input').setInputFiles({name:'bad.driftwillow',mimeType:'text/plain',buffer:Buffer.from('damaged')});
  await expect(page.locator('#backup-status')).toContainText('Invalid backup');await expect(page.getByRole('button',{name:'Replace current island'})).toBeDisabled();
  await page.getByRole('button',{name:'Close backup'}).click();
@@ -595,4 +595,22 @@ test('sunpear trees drop fruit, preserve it across reload, and regrow after thre
  await expect(page.locator('#context-hint')).toContainText('Shake for sunpear');
  await page.keyboard.press('e');await page.keyboard.press('f');await page.keyboard.press('i');
  await expect(page.getByLabel('Slot 1: 2 sunpears')).toBeVisible();
+});
+
+test('sunpear sale is worth 100 coins and cannot be repeated',async({page})=>{
+ const save=await atFruitRecipient();
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('e');await page.getByRole('button',{name:'Sell sunpear · 100'}).click();await expect(page.locator('#balance')).toHaveText('100');
+ await page.getByRole('button',{name:'Sell sunpear · 100'}).click();await expect(page.locator('#balance')).toHaveText('100');
+ await page.reload();await expect(page.locator('#balance')).toHaveText('100');
+});
+test('sunpear gift raises friendship and shares the daily shell-gift limit',async({page})=>{
+ const save=await atFruitRecipient(true);
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('e');
+ await page.getByRole('button',{name:'Give a sunpear'}).click();await expect(page.locator('#resident-friendship')).toHaveText('Friendship: 4 / 100');
+ await page.getByRole('button',{name:'Give a shell'}).click();await expect(page.locator('#gift-feedback')).toContainText('One gift is plenty');
+ await page.getByRole('button',{name:'See you around!'}).click();await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('e');await expect(page.locator('#resident-friendship')).toHaveText('Friendship: 4 / 100');await expect(page.locator('#balance')).toHaveText('0');
 });

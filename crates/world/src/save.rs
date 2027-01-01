@@ -1,7 +1,8 @@
 //! Fixed-size, versioned local snapshots, independent of platform storage.
 use super::{Feature, SIZE, TILE, World};
 
-const HEADER: [u8; 4] = *b"DW17";
+const HEADER: [u8; 4] = *b"DW18";
+const V17: [u8; 4] = *b"DW17";
 const V16: [u8; 4] = *b"DW16";
 const V15: [u8; 4] = *b"DW15";
 const V14: [u8; 4] = *b"DW14";
@@ -34,7 +35,8 @@ pub const V13_LEN: usize = V12_LEN + 4;
 pub const V14_LEN: usize = V13_LEN + 8;
 pub const V15_LEN: usize = V14_LEN + 4 + BIT_BYTES * 2;
 pub const V16_LEN: usize = V15_LEN + 1;
-pub const SAVE_LEN: usize = V16_LEN + 4 + BIT_BYTES * 4;
+pub const V17_LEN: usize = V16_LEN + 4 + BIT_BYTES * 4;
+pub const SAVE_LEN: usize = V17_LEN + 8;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {
     Length,
@@ -113,6 +115,8 @@ impl World {
         for (i, state) in self.fruit_states.iter().enumerate() {
             out[V16_LEN + i / 2] |= *state << ((i % 2) * 4);
         }
+        out[V17_LEN - 4..V17_LEN].copy_from_slice(&self.sold_fruit.to_le_bytes());
+        out[V17_LEN..V17_LEN + 4].copy_from_slice(&self.gifted_fruit.to_le_bytes());
         let hash = checksum(&out[..SAVE_LEN - 4]);
         out[SAVE_LEN - 4..].copy_from_slice(&hash.to_le_bytes());
         out
@@ -120,6 +124,7 @@ impl World {
     pub fn load(bytes: &[u8]) -> Result<Self, SaveError> {
         let len = bytes.len();
         if len != SAVE_LEN
+            && len != V17_LEN
             && len != V16_LEN
             && len != V15_LEN
             && len != V14_LEN
@@ -154,6 +159,7 @@ impl World {
             || (len == V14_LEN && bytes[..4] != V14)
             || (len == V15_LEN && bytes[..4] != V15)
             || (len == V16_LEN && bytes[..4] != V16)
+            || (len == V17_LEN && bytes[..4] != V17)
             || (len == SAVE_LEN && bytes[..4] != HEADER)
         {
             return Err(SaveError::Version);
@@ -217,12 +223,16 @@ impl World {
                 return Err(SaveError::Resident);
             }
         }
+        if len == SAVE_LEN {
+            w.sold_fruit = at(V17_LEN - 4);
+            w.gifted_fruit = at(V17_LEN);
+        }
         if len >= V9_LEN {
             w.alder_gift_day = at(V8_LEN - 4);
             w.gifted_shells = at(V8_LEN);
             if !super::calendar::CivilTime::valid_day_key(w.alder_gift_day)
                 || w.alder_gift_day > w.alder_chat_day
-                || (w.gifted_shells == 0) != (w.alder_gift_day == 0)
+                || (w.gifted_shells == 0 && w.gifted_fruit == 0) != (w.alder_gift_day == 0)
             {
                 return Err(SaveError::Gift);
             }
@@ -350,7 +360,7 @@ impl World {
                 .ok_or(SaveError::Trade)?,
         )
         .map_err(|_| SaveError::Trade)?;
-        if len == SAVE_LEN {
+        if len >= V17_LEN {
             w.fruit_gathered = at(V16_LEN - 4);
             let mut collected_pending = 0;
             for i in 0..w.fruit_states.len() {
@@ -372,7 +382,12 @@ impl World {
                 return Err(SaveError::Fruit);
             }
         }
-        let fruit = u16::try_from(w.fruit_gathered).map_err(|_| SaveError::Fruit)?;
+        let fruit = u16::try_from(
+            u64::from(w.fruit_gathered)
+                .checked_sub(u64::from(w.sold_fruit) + u64::from(w.gifted_fruit))
+                .ok_or(SaveError::Fruit)?,
+        )
+        .map_err(|_| SaveError::Fruit)?;
         w.pockets = super::pockets::Pockets::from_validated_harvest(
             shells,
             twigs,
@@ -979,5 +994,25 @@ mod tests {
         b[V16_LEN + i / 2] = 7 << ((i % 2) * 4);
         resign(&mut b);
         assert_eq!(World::load(&b), Err(SaveError::Fruit));
+    }
+
+    #[test]
+    fn fruit_trade_migration_and_invalid_total() {
+        let w = World::new(42);
+        let mut old = w.save()[..V17_LEN].to_vec();
+        old[..4].copy_from_slice(&V17);
+        resign(&mut old);
+        assert_eq!(World::load(&old), Ok(w.clone()));
+        old[0] = 0;
+        resign(&mut old);
+        assert_eq!(World::load(&old), Err(SaveError::Version));
+        let mut bad = w.save();
+        bad[V17_LEN - 4] = 1;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Fruit));
+        let mut bad = w.save();
+        bad[V17_LEN] = 1;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Gift));
     }
 }

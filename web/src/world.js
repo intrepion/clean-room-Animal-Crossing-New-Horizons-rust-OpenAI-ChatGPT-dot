@@ -119,6 +119,7 @@ export async function start(root) {
     root.querySelector('#resident-friendship').textContent='Friendship: '+world.alder_friendship()+' / 100';
     if(result===1){shells.textContent=String(world.shells());persist();}
   });
+  root.querySelector('#gift-fruit').addEventListener('click',()=>{const result=world.gift_alder_fruit();root.querySelector('#gift-feedback').textContent=['','Alder: A sunpear! I was saving an afternoon snack.','Alder: One gift is plenty for today.','You have no sunpear to give.','Say hello to Alder first.','Alder: Your company is enough.'][result];root.querySelector('#resident-friendship').textContent='Friendship: '+world.alder_friendship()+' / 100';if(result===1)persist();});
   function talk(){
     const line=world.resident_line();if(!line)return;
     clearInput();root.querySelector('#resident-dialogue').textContent=ALDER_LINES[line];
@@ -236,7 +237,7 @@ export async function start(root) {
   root.querySelector('#action').addEventListener('click',interact);
   root.querySelector('#pickup').addEventListener('click',pickup);
   function sell(kind){if(paused||anyModal())return;
-    const result=kind==='shell'?world.sell_shell():kind==='moon'?world.sell_moonstripe():kind==='flower'?world.sell_flower():world.sell_fish(),price=kind==='shell'?40:kind==='moon'?180:kind==='flower'?60:120;
+    const result=kind==='shell'?world.sell_shell():kind==='moon'?world.sell_moonstripe():kind==='flower'?world.sell_flower():kind==='fruit'?world.sell_fruit():world.sell_fish(),price=kind==='shell'?40:kind==='moon'?180:kind==='flower'?60:kind==='fruit'?100:120;
     message.textContent=['','Sold! '+price+' island coins added.','Face the cottage drop-off counter.','You have none of that item to sell.','The sales ledger is full.'][result];
     if(result===1){shells.textContent=String(world.shells());fishCount.textContent=String(world.fish_count()+world.moonstripe_count());balance.textContent=String(world.balance());persist();refreshRecipe();}
     else if(result===2)sellOptions.hidden=true;
@@ -245,6 +246,7 @@ export async function start(root) {
   root.querySelector('#sell-fish').addEventListener('click',()=>sell('fish'));
   root.querySelector('#sell-moonstripe').addEventListener('click',()=>sell('moon'));
   root.querySelector('#sell-flower').addEventListener('click',()=>sell('flower'));
+  root.querySelector('#sell-fruit').addEventListener('click',()=>sell('fruit'));
   craftButton.addEventListener('click',()=>{
     if(paused||anyModal())return;
     const result=world.craft_rod();

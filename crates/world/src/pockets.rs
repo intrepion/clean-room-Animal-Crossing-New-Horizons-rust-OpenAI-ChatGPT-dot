@@ -199,6 +199,13 @@ impl Pockets {
     pub(super) fn remove_moonstripe(&mut self) {
         self.moonstripe -= 1;
     }
+    pub(super) fn remove_fruit(&mut self) -> bool {
+        if self.fruit == 0 {
+            return false;
+        }
+        self.fruit -= 1;
+        true
+    }
     pub(super) fn remove_flower(&mut self) {
         self.flowers -= 1;
     }

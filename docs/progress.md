@@ -250,3 +250,9 @@ WASM size: 20130 bytes
 - A deterministic subset of ordinary island trees grows visible sunpears. Shaking a ripe tree drops a fruit, pickup stores it in a bounded stack, and the tree regrows after three forward island days. An uncollected drop survives day changes independently of regrowth. Growing trees still supply renewable branches.
 - Gregorian ordinal arithmetic handles month, year, leap-year, and multi-day offline transitions without iterating over days; backwards dates cannot regenerate fruit. DW17 packs a four-bit state per tile and a harvest ledger while preserving older saves. Corrupt non-fruit states and impossible inventories are rejected.
 - 92 Rust, 18 Node, and 46 browser checks per root/Pages passed with 100% Rust line and branch coverage (world 3,108/3,108 and 680/680; WASM 868/868 and 44/44). Browser shakes, reloads, collects, crosses a month boundary, and verifies three-day regrowth and two retained sunpears.
+
+## v0.43.0 — sunpear sales and gifts (43/1024)
+
+- A sunpear sells for 100 coins at the cottage counter or can be given to Alder for up to three friendship points. Fruit and shell gifts share one daily limit; a fruit gift never earns coins. Separate sale and gift ledgers account for every harvested fruit and prevent duplication.
+- DW18 migrates the earlier fruit inventory and validates joint sale/gift provenance and the shared gift-day history.
+- 96 Rust, 18 Node, and 48 browser checks per root/Pages passed with 100% Rust line and branch coverage (world 3,222/3,222 and 706/706; WASM 883/883 and 46/46). Browser verifies both the sale and the relationship gift, rejects repeats, and reloads the outcomes.

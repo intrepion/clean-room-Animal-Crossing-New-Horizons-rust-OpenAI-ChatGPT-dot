@@ -1009,3 +1009,8 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 
 - Deterministic optimized C workloads review and reverse a chest transfer, reject stale backup restore, and measure selective wallpaper and outfit mesh changes.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 69 Node tests, and 129 browser tests per route passed.
+
+## v0.186.0 — headless native GLES completion benchmark
+
+- Original GLES3 island and cottage scenes with pinned geometry, 32 warmups and 240 measured frames; separate CPU submission and glFinish completion, not display latency.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 69 Node tests, and 129 browser tests per route passed.

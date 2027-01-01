@@ -32,3 +32,8 @@ Preliminary v0.158.0 Omarchy ARM64 benchmark (uninstrumented native release, 18,
 ### Reviewed mobile actions
 
 The same release C harness also uses genuine saved-island fixtures: 32 warm-up and 512 measured iterations of reversible chest withdrawal/deposit (including a rejected stale quote), read-only portable backup inspection plus stale restore, and authorized cottage wallpaper/outfit changes. Report p50/p95/p99/max monotonic CPU wall time and process peak RSS. Chest operations must leave the canonical snapshot exactly unchanged after inverse transfer and must not replace any mesh; wallpaper may replace only terrain, and outfit may replace only the actor. Backup review must leave the current bytes untouched. The semantic assertions are regression gates; timing is machine-specific, not a promise of physical GPU latency or phone frame rate.
+
+
+### Native mobile GLES offscreen completion
+
+On Linux with EGL/GLES3 development libraries, run bash scripts/benchmark-mobile-gles.sh. The same original mobile shader and genuine seed-42 island/cottage geometry render into a 480×720 pbuffer. The normal readback assertions still verify terrain, avatar, movement, camera changes, and cottage. Measure 240 serial frames per scene after 32 warm-up frames, report CPU submit duration and full wall completion with glFinish, p50/p95/p99/max, renderer name, vertex counts, and process peak RSS. Software rendering is reported as software, not hardware GPU performance. This is not GPU timestamps, GPU utilization, display presentation, input latency, or physical phone performance.

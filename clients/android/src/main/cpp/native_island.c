@@ -179,6 +179,20 @@ JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_giftReviewed(
 JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_errandReviewed(JNIEnv *env,jclass cls,jlong handle,jint day,jint status,jint kind){
     (void)env;(void)cls;uint32_t code=dw_mobile_errand_reviewed((uint64_t)handle,(uint32_t)day,(uint32_t)status,(uint32_t)kind);return code==UINT32_MAX?-1:(jint)code;
 }
+JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_fillStorageReview(JNIEnv *env,jclass cls,jlong handle,jintArray output){
+    (void)cls;if(output==NULL||(*env)->GetArrayLength(env,output)<24)return JNI_FALSE;
+    uint32_t words[24];
+    if(dw_mobile_storage_review((uint64_t)handle,words,24)!=24)return JNI_FALSE;
+    jint fields[24];for(size_t i=0;i<24;i++)fields[i]=(jint)words[i];
+    (*env)->SetIntArrayRegion(env,output,0,24,fields);
+    return (*env)->ExceptionCheck(env)?JNI_FALSE:JNI_TRUE;
+}
+JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_storagePreview(JNIEnv *env,jclass cls,jlong handle,jint kind,jint count,jboolean deposit){
+    (void)env;(void)cls;uint32_t code=dw_mobile_storage_preview((uint64_t)handle,(uint32_t)kind,(uint32_t)count,deposit==JNI_TRUE);return code==UINT32_MAX?-1:(jint)code;
+}
+JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_storageTransferReviewed(JNIEnv *env,jclass cls,jlong handle,jint kind,jint count,jboolean deposit,jlong expected){
+    (void)env;(void)cls;uint32_t code=dw_mobile_storage_transfer_reviewed((uint64_t)handle,(uint32_t)kind,(uint32_t)count,deposit==JNI_TRUE,(uint64_t)expected);return code==UINT32_MAX?-1:(jint)code;
+}
 JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_fillCamera(JNIEnv *env,jclass cls,jlong handle,jint view,jint width,jint height,jfloatArray output){
     (void)cls;if(output==NULL||(*env)->GetArrayLength(env,output)<35||width<0||height<0)return JNI_FALSE;
     DwMobileCameraV1 f=dw_mobile_camera((uint64_t)handle,(uint32_t)view,(uint32_t)width,(uint32_t)height);

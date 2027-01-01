@@ -388,6 +388,65 @@ pub extern "C" fn dw_mobile_errand_reviewed(id: u64, day: u32, status: u32, kind
         s.errand_reviewed(id, day, status, kind).unwrap_or(u32::MAX)
     })
 }
+/// 24 words: at-chest, total stored, eleven held counts, eleven stored counts.
+/// Null or too-short caller storage returns required capacity without writing.
+///
+/// # Safety
+/// Non-null sufficient output must point to writable storage for 24 u32 values.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dw_mobile_storage_review(
+    id: u64,
+    out: *mut u32,
+    capacity: usize,
+) -> usize {
+    access(0, |s| {
+        let Some(r) = s.storage_review(id) else {
+            return 0;
+        };
+        const N: usize = 24;
+        if out.is_null() || capacity < N {
+            return N;
+        }
+        let mut words = [0u32; N];
+        words[0] = u32::from(r.at_chest);
+        words[1] = r.total;
+        for (i, (held, stored)) in r.held.into_iter().zip(r.stored).enumerate() {
+            words[2 + i] = u32::from(held);
+            words[13 + i] = u32::from(stored);
+        }
+        // SAFETY: caller guarantees enough aligned writable memory.
+        unsafe {
+            std::ptr::copy_nonoverlapping(words.as_ptr(), out, N);
+        }
+        N
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_storage_preview(id: u64, kind: u32, count: u32, deposit: u32) -> u32 {
+    if deposit > 1 {
+        return u32::MAX;
+    }
+    access(u32::MAX, |s| {
+        s.storage_preview(id, kind, count, deposit == 1)
+            .unwrap_or(u32::MAX)
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_storage_transfer_reviewed(
+    id: u64,
+    kind: u32,
+    count: u32,
+    deposit: u32,
+    expected: u64,
+) -> u32 {
+    if deposit > 1 {
+        return u32::MAX;
+    }
+    access(u32::MAX, |s| {
+        s.storage_transfer_reviewed(id, kind, count, deposit == 1, expected)
+            .unwrap_or(u32::MAX)
+    })
+}
 /// 35 native floats: sky RGB, terrain uniform 16 floats, actor uniform 16 floats.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -645,6 +704,23 @@ mod tests {
         assert_eq!(dw_mobile_errand_reviewed(a, 0, 1, 1), 2);
         assert_eq!(dw_mobile_gift_reviewed(0, 1, 0, 1), u32::MAX);
         assert_eq!(dw_mobile_errand_reviewed(0, 0, 1, 1), u32::MAX);
+        let mut chest = [99u32; 25];
+        // SAFETY: null is a size query; short and full buffers are writable.
+        unsafe {
+            assert_eq!(dw_mobile_storage_review(a, std::ptr::null_mut(), 0), 24);
+            assert_eq!(dw_mobile_storage_review(a, chest.as_mut_ptr(), 23), 24);
+            assert_eq!(chest, [99; 25]);
+            assert_eq!(dw_mobile_storage_review(a, chest.as_mut_ptr(), 25), 24);
+            assert_eq!(chest[24], 99);
+            assert_eq!(chest[0], 0);
+            assert_eq!(dw_mobile_storage_review(0, chest.as_mut_ptr(), 25), 0);
+        }
+        assert_eq!(dw_mobile_storage_preview(a, 1, 1, 0), 2);
+        assert_eq!(dw_mobile_storage_preview(a, 1, 1, 2), u32::MAX);
+        assert_eq!(dw_mobile_storage_preview(0, 1, 1, 0), u32::MAX);
+        assert_eq!(dw_mobile_storage_transfer_reviewed(a, 1, 1, 0, 0), 2);
+        assert_eq!(dw_mobile_storage_transfer_reviewed(a, 1, 1, 2, 0), u32::MAX);
+        assert_eq!(dw_mobile_storage_transfer_reviewed(0, 1, 1, 0, 0), u32::MAX);
 
         assert_eq!(
             dw_mobile_interact(a),

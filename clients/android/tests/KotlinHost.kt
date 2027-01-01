@@ -112,6 +112,22 @@ fun main() {
             check(reviewed.options.last().label.contains("Deliver"))
             check(IslandFeedback.neighborLine(2,1).contains("notebook"))
             check(b.restore(socialOriginal))
+            val chest=IntArray(25){99}
+            check(a.fillStorageReview(chest)&&chest[0]==0&&chest[24]==99)
+            val shortChest=IntArray(23){99}
+            check(!a.fillStorageReview(shortChest)&&shortChest.all{it==99})
+            val originalChest=b.snapshot()!!
+            val chestFixture=java.io.File("web/tests/fixtures/dw38-stored-shell.hex").readText().trim().toByteArray()
+            check(b.restore(chestFixture)&&b.fillStorageReview(chest)&&chest[0]==1)
+            val expected=IslandStorage.expectation(chest,0)!!
+            val initial=b.snapshot()!!
+            check(b.storagePreview(1,1,false)==1&&b.snapshot()!!.contentEquals(initial))
+            check(b.storageTransferReviewed(1,1,false,expected)==1)
+            check(b.storageTransferReviewed(1,1,false,expected)==7)
+            check(b.fillStorageReview(chest))
+            check(b.storageTransferReviewed(1,1,true,IslandStorage.expectation(chest,0)!!)==1)
+            check(b.snapshot()!!.contentEquals(initial))
+            check(b.restore(originalChest))
             val camera=FloatArray(35)
             check(a.fillCamera(0,720,1280,camera))
             check(camera[9]>0f)

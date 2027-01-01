@@ -940,3 +940,8 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 - Native engine presents exact held/stored quantities for all eleven supported materials and bounded 100-item chest occupancy. The review fingerprint packs source, destination, and total counts without a hash collision; transfer rechecks actual chest context and rejects changed values before mutating.
 - Four genuine portable fixtures prove preview leaves bytes unchanged, withdrawal/deposit inverse restores exact state, and stale, malformed, or out-of-context operations do not transfer.
 - All local Rust, native C/Swift/Kotlin, GLES, both browser paths, and seven 100% coverage gates passed. Prior iOS neighbor candidate passed exact hosted native compilation without device claims.
+
+## v0.173.0 — bounded native chest adapters
+
+- Add an allocation-bounded 24-word C review, JNI caller-owned arrays, Swift/Kotlin exact expectation construction, preview and reviewed transfer. Null/short output never writes beyond the caller's buffer; invalid direction and handles are rejected.
+- Both native hosts restore a genuine stored-shell save, confirm read-only preview, withdraw one, reject the stale quote, deposit one with the new review, and recover the original bytes. All local Rust tests, native hosts, GLES, both browser paths, and seven 100% coverage gates passed.

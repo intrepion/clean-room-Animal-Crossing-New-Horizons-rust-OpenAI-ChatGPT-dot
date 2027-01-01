@@ -45,6 +45,9 @@ internal object NativeIsland {
     @JvmStatic external fun fillResidentReview(handle:Long,output:IntArray):Boolean
     @JvmStatic external fun giftReviewed(handle:Long,who:Int,day:Int,item:Int):Int
     @JvmStatic external fun errandReviewed(handle:Long,day:Int,status:Int,kind:Int):Int
+    @JvmStatic external fun fillStorageReview(handle:Long,output:IntArray):Boolean
+    @JvmStatic external fun storagePreview(handle:Long,kind:Int,count:Int,deposit:Boolean):Int
+    @JvmStatic external fun storageTransferReviewed(handle:Long,kind:Int,count:Int,deposit:Boolean,expected:Long):Int
     @JvmStatic external fun fillCamera(handle:Long,view:Int,width:Int,height:Int,output:FloatArray):Boolean
     @JvmStatic external fun prepareGeometry(handle:Long,output:LongArray):Boolean
     @JvmStatic external fun fillGeometry(handle:Long,token:Long,kind:Int,output:ByteBuffer):Boolean
@@ -90,6 +93,18 @@ object IslandClock {
     const val WATERED=8
 }
 
+object IslandStorage {
+    const val SIZE=24
+    const val AT_CHEST=0
+    const val TOTAL=1
+    const val HELD=2
+    const val STORED=13
+    val kinds:IntArray get()=intArrayOf(1,2,6,8,4,5,10,12,13,16,18)
+    fun expectation(fields:IntArray,index:Int):Long? {
+        if(fields.size<SIZE||index !in 0..10)return null
+        return (fields[HELD+index].toLong() and 65535) or ((fields[STORED+index].toLong() and 65535) shl 16) or (fields[TOTAL].toLong() shl 32)
+    }
+}
 object IslandResident{
     const val SIZE=11
     const val VALID=0
@@ -166,6 +181,9 @@ class IslandSession private constructor(private var handle: Long) : AutoCloseabl
     fun fillResidentReview(output:IntArray):Boolean=output.size>=IslandResident.SIZE && NativeIsland.fillResidentReview(handle,output)
     fun giftReviewed(who:Int,day:Int,item:Int):Int?=NativeIsland.giftReviewed(handle,who,day,item).takeIf{it>=0}
     fun errandReviewed(day:Int,status:Int,kind:Int):Int?=NativeIsland.errandReviewed(handle,day,status,kind).takeIf{it>=0}
+    fun fillStorageReview(output:IntArray):Boolean=output.size>=IslandStorage.SIZE&&NativeIsland.fillStorageReview(handle,output)
+    fun storagePreview(kind:Int,count:Int,deposit:Boolean):Int?=NativeIsland.storagePreview(handle,kind,count,deposit).takeIf{it>=0}
+    fun storageTransferReviewed(kind:Int,count:Int,deposit:Boolean,expected:Long):Int?=NativeIsland.storageTransferReviewed(handle,kind,count,deposit,expected).takeIf{it>=0}
     fun craftRecipe(recipe:Int):Int?=NativeIsland.craftRecipe(handle,recipe).takeIf{it>=0}
     fun fillCamera(view:Int,width:Int,height:Int,output:FloatArray):Boolean=NativeIsland.fillCamera(handle,view,width,height,output)
     fun prepareGeometry(output:LongArray):Boolean=NativeIsland.prepareGeometry(handle,output)

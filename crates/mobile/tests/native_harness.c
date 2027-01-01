@@ -46,6 +46,10 @@ int main(void) {
     DwMobileResidentV1 neighbor=dw_mobile_resident_review(a);
     assert(neighbor.valid==1&&neighbor.resident==0&&dw_mobile_resident_review(0).valid==0);
     assert(dw_mobile_gift_reviewed(a,1,0,1)==4&&dw_mobile_errand_reviewed(a,0,1,1)==2);
+    uint32_t chest[25];for(size_t i=0;i<25;i++)chest[i]=99;
+    assert(dw_mobile_storage_review(a,chest,23)==24&&chest[0]==99);
+    assert(dw_mobile_storage_review(a,chest,25)==24&&chest[24]==99);
+    assert(dw_mobile_storage_preview(a,1,1,0)==2);
     uint32_t pockets[30]={0};
     assert(dw_mobile_pockets(a,pockets,30)==30);
     assert(dw_mobile_activate_pocket(a,0,pockets[0])==0);

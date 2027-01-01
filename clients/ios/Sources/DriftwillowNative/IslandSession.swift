@@ -184,6 +184,23 @@ public final class IslandSession {
         let code=dw_mobile_errand_reviewed(handle,day,status,kind)
         return code==UInt32.max ? nil : code
     }
+    public func fillStorageReview(_ output:inout [UInt32])->Bool {
+        guard output.count>=24 else{return false}
+        return output.withUnsafeMutableBufferPointer{dw_mobile_storage_review(handle,$0.baseAddress,$0.count)==24}
+    }
+    public static let storageKinds:[UInt32]=[1,2,6,8,4,5,10,12,13,16,18]
+    public static func storageExpectation(_ fields:[UInt32],index:Int)->UInt64? {
+        guard fields.count>=24,(0...10).contains(index) else{return nil}
+        return UInt64(fields[2+index]&65535)|(UInt64(fields[13+index]&65535)<<16)|(UInt64(fields[1])<<32)
+    }
+    public func storagePreview(kind:UInt32,count:UInt32,deposit:Bool)->UInt32? {
+        let code=dw_mobile_storage_preview(handle,kind,count,deposit ? 1:0)
+        return code==UInt32.max ? nil : code
+    }
+    public func storageTransferReviewed(kind:UInt32,count:UInt32,deposit:Bool,expected:UInt64)->UInt32? {
+        let code=dw_mobile_storage_transfer_reviewed(handle,kind,count,deposit ? 1:0,expected)
+        return code==UInt32.max ? nil : code
+    }
     public func camera(view:UInt32,width:UInt32,height:UInt32)->DwMobileCameraV1? {
         let f=dw_mobile_camera(handle,view,width,height)
         return f.valid==1 ? f : nil

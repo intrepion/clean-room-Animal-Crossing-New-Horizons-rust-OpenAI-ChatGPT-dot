@@ -10,6 +10,7 @@ import {lightPalette} from './light.js';
 import {WEATHER,drawWeather} from './weather.js';
 import {ALDER_LINES} from './resident.js';
 import {drawRoom} from './room-art.js';
+import {createIslandRenderer} from './webgl-island.js';
 import {groundColor,tileHash,shoreEdges,groundCache,seasonalTree} from './terrain-art.js';
 export {inputVector} from './input.js';
 export async function start(root) {
@@ -184,7 +185,11 @@ export async function start(root) {
   }
   pauseButton.addEventListener('click',()=>setPaused(!paused));
   pauseScreen.querySelector('button').addEventListener('click',()=>setPaused(false));
-  const cameraButton=root.querySelector('#camera');
+  const cameraButton=root.querySelector('#camera'),gpuCanvas=root.querySelector('#world-3d'),gpuButton=root.querySelector('#preview-3d');
+  let gpu=null,gpuActive=false;
+  function stopGpu(text){gpuActive=false;gpuCanvas.hidden=true;gpuButton.setAttribute('aria-pressed','false');gpuButton.textContent='3D preview';if(text)message.textContent=text;viewportRevision++;}
+  gpuCanvas.addEventListener('webglcontextlost',()=>{gpu=null;stopGpu('3D context lost. Returned to the original island view.');});
+  gpuButton.addEventListener('click',()=>{if(paused||anyModal()||world.inside())return;if(gpuActive){stopGpu();return;}try{gpu??=createIslandRenderer(gpuCanvas);if(!gpu){stopGpu('3D preview is unavailable on this browser.');return;}gpuActive=true;gpuButton.setAttribute('aria-pressed','true');gpuButton.textContent='Use original view';viewportRevision++;message.textContent='Experimental low-poly 3D island view.';}catch{stopGpu('3D preview is unavailable on this browser.');}});
   function cycleCamera(){if(world.inside())return;viewIndex=nextView(viewIndex);cameraButton.textContent='View: '+VIEWS[viewIndex].label;cameraButton.setAttribute('aria-label','Change camera view, current '+VIEWS[viewIndex].label);}
   cameraButton.addEventListener('click',cycleCamera);
   function resize(){const box=canvas.getBoundingClientRect(),ratio=Math.min(devicePixelRatio||1,2);width=box.width;height=box.height;canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);viewportRevision++;}
@@ -195,7 +200,7 @@ export async function start(root) {
   arrangeButton.addEventListener('click',()=>{if(paused||anyModal())return;const result=world.arrange_cottage(1-world.cottage_layout());if(result===1){refreshArrangement();viewportRevision++;persist();message.textContent='Furniture rearranged.';}else message.textContent='Step clear of the new furniture first.';});
   function syncScene(){
     const inside=!!world.inside();sceneLabel.hidden=!inside;canvas.setAttribute('aria-label',inside?'Your cottage interior':'Driftwillow island');
-    minimap.hidden=inside||mapButton.getAttribute('aria-pressed')==='false';mapButton.disabled=inside;cameraButton.disabled=inside;
+    minimap.hidden=inside||mapButton.getAttribute('aria-pressed')==='false';mapButton.disabled=inside;cameraButton.disabled=inside;gpuButton.disabled=inside;
     craftButton.hidden=true;sellOptions.hidden=true;enterButton.hidden=true;refreshRecipe();
     actionButton.innerHTML=inside?'Use / leave <kbd>E / A</kbd>':'Interact <kbd>E / A</kbd>';
     refreshRod();refreshArrangement();viewportRevision++;clearInput();
@@ -418,7 +423,7 @@ export async function start(root) {
   }
   function render(moving){
     const inside=world.inside();
-    if(frameGate.dirty(inside?world.room_x():world.x(),inside?world.room_z():world.z(),cx,cz,inside?world.room_fx():world.facing_x(),inside?world.room_fz():world.facing_z(),viewIndex,moving?phase:0,world.collected_count(),viewportRevision+gardenRevision,world.clock_phase()+world.clock_season()*4+world.clock_weather()*16+world.gameplay_day()*64)){refreshContext();draw(moving);}
+    if(frameGate.dirty(inside?world.room_x():world.x(),inside?world.room_z():world.z(),cx,cz,inside?world.room_fx():world.facing_x(),inside?world.room_fz():world.facing_z(),viewIndex,moving?phase:0,world.collected_count(),viewportRevision+gardenRevision,world.clock_phase()+world.clock_season()*4+world.clock_weather()*16+world.gameplay_day()*64)){refreshContext();if(gpuActive&&!inside&&width>0&&height>0){try{gpuCanvas.hidden=false;gpu.draw(world,width,height,cx,cz,VIEWS[viewIndex],viewportRevision+gardenRevision);return;}catch{stopGpu('3D rendering failed. Returned to the original view.');}}gpuCanvas.hidden=true;draw(moving);}
   }
   function frame(now){
     const elapsed=Math.max(0,Math.min(100,now-previous));previous=now;

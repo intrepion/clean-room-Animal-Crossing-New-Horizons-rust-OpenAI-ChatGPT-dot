@@ -256,3 +256,9 @@ WASM size: 20130 bytes
 - A sunpear sells for 100 coins at the cottage counter or can be given to Alder for up to three friendship points. Fruit and shell gifts share one daily limit; a fruit gift never earns coins. Separate sale and gift ledgers account for every harvested fruit and prevent duplication.
 - DW18 migrates the earlier fruit inventory and validates joint sale/gift provenance and the shared gift-day history.
 - 96 Rust, 18 Node, and 48 browser checks per root/Pages passed with 100% Rust line and branch coverage (world 3,222/3,222 and 706/706; WASM 883/883 and 46/46). Browser verifies both the sale and the relationship gift, rejects repeats, and reloads the outcomes.
+
+## v0.44.0 — experimental depth-tested island view (44/1024)
+
+- The optional 3D preview uses raw WebGL2 and original low-poly geometry for the rolling terrain, water, trees, fruit, loose items, cottage, garden, resident, and explorer. It follows the same Rust game state and camera settings; original 2D presentation remains available and is used indoors. No external renderer dependency or proprietary assets.
+- Static mesh buffers are cached across ordinary movement, with one island and one explorer draw call. Unsupported or lost WebGL contexts restore the original view rather than stopping gameplay. This is an early 3D foundation, not completed visual parity or a native GPU implementation.
+- 96 Rust, 19 Node, and 50 browser checks per root/Pages passed, 100% Rust line and branch coverage. The real headless WebGL2 browser verifies movement changes the visible 3D scene without uploading static geometry, and unavailable-WebGL fallback.

@@ -614,3 +614,19 @@ test('sunpear gift raises friendship and shares the daily shell-gift limit',asyn
  await page.getByRole('button',{name:'See you around!'}).click();await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');
  await page.keyboard.press('e');await expect(page.locator('#resident-friendship')).toHaveText('Friendship: 4 / 100');await expect(page.locator('#balance')).toHaveText('0');
 });
+
+test('optional 3D renderer draws the same controllable island and reuses static geometry on walking',async({page})=>{
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.getByRole('button',{name:'3D preview'}).click();
+ const canvas=page.locator('#world-3d');await expect(canvas).toBeVisible();await expect(canvas).toHaveAttribute('data-renderer','webgl2');await expect(canvas).toHaveAttribute('data-draw-calls','2');
+ const initial=await canvas.screenshot(),uploads=await canvas.getAttribute('data-geometry-uploads');
+ await page.keyboard.down('d');await page.waitForTimeout(400);await page.keyboard.up('d');await page.waitForTimeout(150);
+ expect(await canvas.screenshot()).not.toEqual(initial);expect(await canvas.getAttribute('data-geometry-uploads')).toBe(uploads);
+ await page.getByRole('button',{name:'Use original view'}).click();await expect(canvas).toBeHidden();await expect(page.locator('#world')).toBeVisible();
+});
+test('3D preview has an original-view fallback if WebGL2 is unavailable',async({page})=>{
+ await page.addInitScript(()=>{const original=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...args){return type==='webgl2'?null:original.call(this,type,...args);};});
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.getByRole('button',{name:'3D preview'}).click();await expect(page.locator('#message')).toContainText('unavailable');
+ await expect(page.locator('#world-3d')).toBeHidden();await expect(page.locator('#world')).toBeVisible();
+});

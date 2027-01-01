@@ -166,3 +166,11 @@ test('controller tool cycling is edge triggered, accepts either direction, and i
  assert.equal(gate.read(null),0);assert.equal(gate.read(pad(true,false)),-1);
  gate.reset();assert.equal(gate.read(pad(false,true)),1);
 });
+
+test('original 3D geometry is deterministic, finite, and contains world features',async()=>{
+ const {buildIslandMesh,buildExplorerMesh}=await import('../src/scene-3d.js');
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ const a=buildIslandMesh(w,1),b=buildIslandMesh(w,1),avatar=buildExplorerMesh();
+ assert.deepEqual(a,b);assert.equal(a.length%18,0);assert.ok(a.length>42*42*36);assert.ok(a.every(Number.isFinite));
+ assert.ok(avatar.length>0&&avatar.length%18===0);assert.notDeepEqual(a,buildIslandMesh(w,3));
+});

@@ -287,3 +287,24 @@ test('real DW06 sold and retained shells survive offline 05:00 refresh, pickup a
  await page.keyboard.press('j');await expect(page.locator('#journal-count')).toHaveText('Caught: 1 · In pockets: 1');
  await context.setOffline(false);
 });
+test('portable backup downloads, validates malformed input, and requires explicit restore',async({page})=>{
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.getByRole('button',{name:'Backup',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:'Island backup'});await expect(dialog).toBeVisible();
+ const downloaded=page.waitForEvent('download');await page.getByRole('button',{name:'Download island'}).click();const file=await downloaded;
+ const raw=await readFile(await file.path());
+ expect(file.suggestedFilename()).toBe('driftwillow-island.driftwillow');expect(raw.toString().trim()).toMatch(/^[0-9a-f]{362}$/);
+ await page.locator('#backup-input').setInputFiles({name:'bad.driftwillow',mimeType:'text/plain',buffer:Buffer.from('damaged')});
+ await expect(page.locator('#backup-status')).toContainText('Invalid backup');await expect(page.getByRole('button',{name:'Replace current island'})).toBeDisabled();
+ await page.getByRole('button',{name:'Close backup'}).click();
+ await page.keyboard.down('d');await page.waitForTimeout(300);await page.keyboard.up('d');
+ await page.getByRole('button',{name:'Save island'}).click();
+ const before=await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'));expect(before.slice(16,32)).not.toBe('7440000074400000');
+ await page.getByRole('button',{name:'Backup',exact:true}).click();
+ await page.locator('#backup-input').setInputFiles({name:'island.driftwillow',mimeType:'text/plain',buffer:raw});
+ const install=page.getByRole('button',{name:'Replace current island'});
+ await expect(install).toBeEnabled();
+ expect(await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'))).toBe(before);
+ await install.click();await expect(dialog).not.toBeVisible();
+ expect((await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'))).slice(16,32)).toBe('7440000074400000');
+});

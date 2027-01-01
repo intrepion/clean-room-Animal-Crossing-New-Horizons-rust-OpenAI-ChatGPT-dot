@@ -221,6 +221,10 @@ pub extern "C" fn restore_byte(index: u32, byte: u32) -> u32 {
     1
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn restore_validate() -> u32 {
+    SNAPSHOT.with(|s| u32::from(World::load(&s.borrow()[..SNAPSHOT_LEN.with(|n| n.get())]).is_ok()))
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn restore_commit() -> u32 {
     SNAPSHOT.with(
         |s| match World::load(&s.borrow()[..SNAPSHOT_LEN.with(|n| n.get())]) {
@@ -302,11 +306,14 @@ mod tests {
         reset(1);
         assert_ne!(x(), prior);
         assert_eq!(restore_byte(0, 0), 1);
+        assert_eq!(restore_validate(), 0);
         assert_eq!(restore_commit(), 0);
         assert_eq!(x(), 16500);
         for (i, b) in bytes.into_iter().enumerate() {
             assert_eq!(restore_byte(i as u32, b as u32), 1);
         }
+        assert_eq!(restore_validate(), 1);
+        assert_eq!(x(), 16500);
         assert_eq!(restore_commit(), 1);
         assert_eq!(x(), prior);
     }

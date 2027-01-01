@@ -1,4 +1,4 @@
-import {SAVE_KEY,encodeSnapshot,restoreSnapshot} from './save.js';
+import {SAVE_KEY,encodeSnapshot,restoreSnapshot,validateSnapshot} from './save.js';
 import {VIEWS,nextView,viewUnit,project,follow} from './camera.js';
 export {project} from './camera.js';
 // Original procedural art; all world rules are in Rust.
@@ -67,15 +67,45 @@ export async function start(root) {
   collapseNotes(matchMedia('(max-width:650px)').matches);
 
   const minimap=root.querySelector('#minimap'),mapButton=root.querySelector('#map-toggle');
-  const mapUpdate=makeMap(world,minimap.querySelector('canvas'),minimap.querySelector('figcaption'));
+  let mapUpdate=makeMap(world,minimap.querySelector('canvas'),minimap.querySelector('figcaption'));
   function toggleMap(){minimap.hidden=!minimap.hidden;mapButton.setAttribute('aria-pressed',String(!minimap.hidden));if(!minimap.hidden)mapUpdate();}
   mapButton.addEventListener('click',toggleMap);mapUpdate();
 
   const pockets=root.querySelector('#pockets'),pocketsButton=root.querySelector('#open-pockets'),pocketsGrid=root.querySelector('#pocket-grid');
   const journal=root.querySelector('#journal'),journalButton=root.querySelector('#open-journal');
-  const anyModal=()=>pockets.open||journal.open;
+  const backup=root.querySelector('#backup'),backupButton=root.querySelector('#open-backup');
+  const backupInput=root.querySelector('#backup-input'),backupStatus=root.querySelector('#backup-status'),importButton=root.querySelector('#import-backup');
+  let candidate=null,readToken=0;
+  backupButton.addEventListener('click',()=>{if(paused||anyModal())return;clearInput();backup.showModal();flush();});
+  function closeBackup(){clearInput();previous=performance.now();backup.close();if(!paused)backupButton.focus();}
+  backup.querySelector('button[aria-label="Close backup"]').addEventListener('click',closeBackup);
+  backup.addEventListener('close',()=>{readToken++;candidate=null;importButton.disabled=true;backupInput.value='';backupStatus.textContent='Choose a backup file to validate it.';});
+  root.querySelector('#download-backup').addEventListener('click',()=>{
+    const url=URL.createObjectURL(new Blob([encodeSnapshot(world)+'\n'],{type:'text/plain'}));
+    const anchor=document.createElement('a');anchor.href=url;anchor.download='driftwillow-island.driftwillow';anchor.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    backupStatus.textContent='Backup downloaded. Keep it somewhere safe.';
+  });
+  backupInput.addEventListener('change',async()=>{
+    const token=++readToken,file=backupInput.files?.[0];candidate=null;importButton.disabled=true;
+    if(!file||file.size>4096){backupStatus.textContent='No valid bounded backup selected.';return;}
+    try{const value=(await file.text()).trim();if(token!==readToken)return;
+      if(!validateSnapshot(world,value)){backupStatus.textContent='Invalid backup. Your current island has not changed.';return;}
+      candidate=value;importButton.disabled=false;backupStatus.textContent='Valid island backup. Replace current island only if you are ready.';
+    }catch{if(token===readToken)backupStatus.textContent='Could not read the backup.';}
+  });
+  importButton.addEventListener('click',()=>{
+    if(!candidate||!restoreSnapshot(world,candidate)){backupStatus.textContent='Backup no longer valid. Your island has not changed.';return;}
+    cx=world.x()/1000;cz=world.z()/1000;phase=0;moving=false;lastFishing=0;viewportRevision++;
+    ground=groundCache(world);mapUpdate=makeMap(world,minimap.querySelector('canvas'),minimap.querySelector('figcaption'));mapUpdate();
+    shells.textContent=String(world.shells());twigs.textContent=String(world.twigs());fishCount.textContent=String(world.fish_count());balance.textContent=String(world.balance());
+    craftButton.hidden=true;sellOptions.hidden=true;refreshRod();saveAllowed=true;refreshClock();persist(true);
+    if(message.textContent==='Island saved on this device.')message.textContent='Backup restored and saved on this device.';
+    closeBackup();
+  });
+
+  const anyModal=()=>pockets.open||journal.open||backup.open;
   function showJournal(){
-    if(paused||pockets.open)return;
+    if(paused||pockets.open||backup.open)return;
     if(journal.open){journal.close();return;}
     clearInput();const caught=world.fish_caught();
     root.querySelector('#journal-total').textContent=(caught?'1':'0')+' / 1 species discovered';
@@ -104,7 +134,7 @@ export async function start(root) {
     root.querySelector('#pocket-total').textContent=used+' / '+world.pocket_slots()+' slots · '+world.shells()+(world.shells()===1?' shell':' shells')+(world.twigs()?' · '+world.twigs()+(world.twigs()===1?' twig':' twigs'):'')+(world.has_rod()?' · Twig rod':'')+(world.fish_count()?' · '+world.fish_count()+' silverfin':'');
   }
   function togglePockets(){
-    if(paused||journal.open)return;
+    if(paused||journal.open||backup.open)return;
     if(pockets.open){pockets.close();return;}
     clearInput();drawPockets();pockets.showModal();flush();
   }
@@ -114,7 +144,7 @@ export async function start(root) {
   const clearInput=()=>{keys.clear();pointers.clear();gate.reset();lastAction=false;lastCamera=false;lastPickup=false;lastPocket=false;acc=0;};
   function setPaused(value){
     if(paused===value)return;
-    paused=value;if(value&&pockets.open)pockets.close();if(value&&journal.open)journal.close();clearInput();previous=performance.now();
+    paused=value;if(value&&pockets.open)pockets.close();if(value&&journal.open)journal.close();if(value&&backup.open)closeBackup();clearInput();previous=performance.now();
     pauseScreen.hidden=!paused;pauseButton.textContent=paused?'Resume':'Pause';
     pauseButton.setAttribute('aria-pressed',String(paused));
     if(paused){pauseScreen.querySelector('button').focus();flush();}
@@ -137,7 +167,7 @@ export async function start(root) {
   function pickup(){if(paused||anyModal())return;const result=world.pickup();message.textContent=result===1?'A pretty shell! You tucked it safely away.':result===2?'Your pockets are full.':result===3?'A fallen twig! You tucked it away.':'There is nothing loose within reach.';shells.textContent=String(world.shells());twigs.textContent=String(world.twigs());fishCount.textContent=String(world.fish_count());if(result===1||result===3)persist();}
   addEventListener('keydown',e=>{
     const key=e.key.toLowerCase();
-    if(key==='escape'&&!e.repeat){e.preventDefault();if(pockets.open)pockets.close();else if(journal.open)journal.close();else setPaused(!paused);return;}
+    if(key==='escape'&&!e.repeat){e.preventDefault();if(pockets.open)pockets.close();else if(journal.open)journal.close();else if(backup.open)closeBackup();else setPaused(!paused);return;}
     if(key==='h'&&!e.repeat){e.preventDefault();if(!paused&&!anyModal())collapseNotes(notesPanel.dataset.collapsed!=='true');return;}
     if(key==='j'&&!e.repeat){e.preventDefault();showJournal();return;}
     if(key==='i'&&!e.repeat){e.preventDefault();togglePockets();return;}
@@ -148,8 +178,8 @@ export async function start(root) {
     keys.add(key);if(key==='e'&&!e.repeat)interact();if(key==='c'&&!e.repeat)cycleCamera();if(key==='f'&&!e.repeat)pickup();
   });
   addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
-  addEventListener('blur',()=>setPaused(true));
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)setPaused(true);});
+  addEventListener('blur',()=>{if(backup.open)clearInput();else setPaused(true);});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){if(backup.open)clearInput();else setPaused(true);}});
   root.querySelectorAll('[data-dir]').forEach(button=>{
     button.addEventListener('pointerdown',e=>{if(paused||anyModal())return;button.setPointerCapture(e.pointerId);pointers.set(e.pointerId,button.dataset.dir.split(',').map(Number));});
     for(const name of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(name,e=>pointers.delete(e.pointerId));
@@ -172,7 +202,7 @@ export async function start(root) {
     if(result===4)craftButton.hidden=true;
   });
 
-  const ground=groundCache(world);
+  let ground=groundCache(world);
   const p=(x,z,y=0)=>project(x,z,y,cx,cz,width,height,VIEWS[viewIndex]);
   const ellipse=(x,y,rx,ry,color)=>{ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,Math.max(.1,rx),Math.max(.1,ry),0,0,Math.PI*2);ctx.fill();};
   const poly=(points,color)=>{ctx.fillStyle=color;ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();};

@@ -149,3 +149,11 @@ test('authentic DW06 sold and retained shell fixture survives daily refresh and 
  assert.equal(w.refresh_day(),0);assert.equal(w.pickup(),0);assert.equal(w.shells(),2);assert.equal(w.balance(),40n);
  w.clock_set(2027,1,1,4,0);assert.equal(w.refresh_day(),0);assert.equal(w.gameplay_day(),20270101);
 });
+test('staged backup validation never changes live state and invalid imports remain rejected',async()=>{
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ const {validateSnapshot,restoreSnapshot,encodeSnapshot}=await import('../src/save.js');
+ w.reset(42);const old=encodeSnapshot(w);w.step(100,0,1);const moved=w.x();
+ assert.equal(validateSnapshot(w,old),true);assert.equal(w.x(),moved);
+ assert.equal(validateSnapshot(w,'00'),false);assert.equal(w.x(),moved);
+ assert.equal(restoreSnapshot(w,old),true);assert.equal(w.x(),16500);
+});

@@ -1,0 +1,102 @@
+import SwiftUI
+import MetalKit
+
+@MainActor
+struct NativeIslandView:UIViewRepresentable {
+    let model:IslandModel
+    final class Coordinator { var renderer:IslandMetalRenderer? }
+    func makeCoordinator()->Coordinator{Coordinator()}
+    func makeUIView(context:Context)->MTKView{
+        let view=MTKView(frame:.zero,device:MTLCreateSystemDefaultDevice())
+        view.colorPixelFormat = .bgra8Unorm
+        view.depthStencilPixelFormat = .depth32Float
+        view.framebufferOnly=true
+        context.coordinator.renderer=IslandMetalRenderer(view:view,model:model)
+        return view
+    }
+    func updateUIView(_ view:MTKView,context:Context){}
+    static func dismantleUIView(_ view:MTKView,coordinator:Coordinator){
+        coordinator.renderer?.stop()
+        view.delegate=nil
+        coordinator.renderer=nil
+    }
+}
+@MainActor
+struct HoldControl:View {
+    let title:String
+    let action:@MainActor (Bool)->Void
+    @State private var held=false
+    var body:some View{
+        Text(title).font(.headline).padding(.vertical,12).frame(maxWidth:.infinity)
+            .background(held ? Color(red:0.52,green:0.72,blue:0.51) : Color(red:0.94,green:0.90,blue:0.72))
+            .foregroundStyle(Color(red:0.13,green:0.26,blue:0.22))
+            .clipShape(RoundedRectangle(cornerRadius:10))
+            .gesture(DragGesture(minimumDistance:0).onChanged{_ in
+                if !held{held=true;action(true)}
+            }.onEnded{_ in held=false;action(false)})
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction{action(true);Task{@MainActor in try? await Task.sleep(for:.milliseconds(100));action(false)}}
+            .onDisappear{if held{held=false;action(false)}}
+    }
+}
+@MainActor
+struct IslandContent:View {
+    @StateObject private var model=IslandModel()
+    @Environment(\.scenePhase) private var phase
+    @State private var directions:UInt32=0
+    @State private var profile:UInt32=0
+    func direction(_ bit:UInt32,_ pressed:Bool){
+        directions=pressed ? directions|bit : directions & ~bit
+        let x:Int32=(directions&8 != 0 ? 100:0)-(directions&2 != 0 ? 100:0)
+        let z:Int32=(directions&4 != 0 ? 100:0)-(directions&1 != 0 ? 100:0)
+        model.motion(x,z)
+    }
+    private func itemName(_ id:UInt32)->String{
+        let names=["","Shell","Twig","Fishing rod","Silverfin","Moonstripe","Dawnbell","Watering can","Sunpear","Shovel","Fossil","Net","Cedarwing","Amber lantern moth","Potted sapling","Cedar bench","Stone","Axe","Wood","Coastal lantern"]
+        return Int(id)<names.count ? names[Int(id)] : "Island item"
+    }
+    var body:some View{
+        VStack(spacing:8){
+            HStack{
+                Text(model.status).font(.headline).foregroundStyle(.white)
+                Spacer()
+                Picker("Controller",selection:$profile){Text("Switch").tag(UInt32(0));Text("Xbox").tag(UInt32(1))}
+                    .pickerStyle(.menu).tint(.white)
+                    .onChange(of:profile){_,value in directions=0;model.setProfile(value)}
+            }.padding(.top,8)
+            NativeIslandView(model:model).frame(maxWidth:.infinity,maxHeight:.infinity)
+            HStack{
+                HoldControl(title:"←"){direction(2,$0)}
+                HoldControl(title:"↑"){direction(1,$0)}
+                HoldControl(title:"↓"){direction(4,$0)}
+                HoldControl(title:"→"){direction(8,$0)}
+            }
+            HStack{
+                HoldControl(title:"Interact"){model.press(profile==0 ? 2:1,$0)}
+                HoldControl(title:"Run"){model.press(profile==0 ? 1:2,$0)}
+                HoldControl(title:"Pick up"){model.press(profile==0 ? 4:8,$0)}
+                HoldControl(title:"Pockets"){model.press(profile==0 ? 8:4,$0)}
+            }
+            HStack{
+                HoldControl(title:"Tool ◀"){model.press(16,$0)}
+                HoldControl(title:"Tool ▶"){model.press(32,$0)}
+                HoldControl(title:"Camera"){model.press(64,$0)}
+                HoldControl(title:model.paused ? "Resume":"Pause"){model.press(128,$0)}
+            }
+        }.padding(.horizontal,8).padding(.bottom,8)
+        .background(Color(red:0.11,green:0.19,blue:0.18))
+        .sheet(isPresented:$model.showPockets,onDismiss:{model.acceptNeutral()}){
+            NavigationStack{
+                List(model.pocketItems.indices.filter{model.pocketItems[$0] != 0},id:\.self){index in
+                    Button("\(itemName(model.pocketItems[index]&65535)) ×\(model.pocketItems[index]>>16)"){model.selectPocket(index)}
+                }.navigationTitle("Pockets")
+            }
+        }
+        .onChange(of:phase){_,newPhase in if newPhase != .active{directions=0;model.focusLost()}else{model.acceptNeutral()}}
+    }
+}
+@main
+@MainActor
+struct DriftwillowApp:App {
+    var body:some Scene{WindowGroup{IslandContent()}}
+}

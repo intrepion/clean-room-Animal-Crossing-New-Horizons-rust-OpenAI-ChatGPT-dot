@@ -849,3 +849,13 @@ mobile branches: 150/150 (100.00%)
 
 - Added original native Kotlin Activity and GLES surface consuming shared Rust controls, fixed ticks, camera and selective vertex buffers. Touch holds, positional gamepad edges, local AtomicFile saves (damaged prior saves retained), pause/neutral gating, native pockets, and original feedback stand separate from the simulation. No WebView and no network permission.
 - Added pinned Gradle/AGP/NDK/SDK instructions and scoped hosted x64 Linux debug APK assembly workflow covering arm64-v8a and x86_64. This branch-only validation does not open a PR or deploy/publish. The Omarchy host gates (Rust, C/Swift/Kotlin bridge, actual GLES readback, coverage and both browser paths) passed. Native Android application SDK compilation is pending the hosted exact-head run; do not count this candidate as fully verified or claim an installable app until that run succeeds.
+
+### v0.158.0 hosted Android assembly verified
+
+- Exact candidate head adf2a497db119eb98166e0c71ace15ed91ec3eda, hosted run [53207121158](https://github.com/intrepion/clean-room-Animal-Crossing-New-Horizons-rust-OpenAI-ChatGPT-dot/actions/runs/53207121158), completed successfully. Installed SDK API 36 (explicit fallback when package index did not list API 37 under the expected name), exact NDK r30 30.0.16248370, checksum-pinned Gradle 9.6.0, AGP 9.5.3, JDK 17.
+- Actual debug APK Driftwillow-debug.apk was assembled and its ZIP contained both arm64-v8a and x86_64 native Rust and JNI libraries, original shader assets, and classes.dex. Reported size 1.9 MiB; SHA256 c74cc970303b172c81a4d7db244ea45577101c2a00ec8c66c7099cf23087a248. No release signing, upload, install, or physical Android device verification.
+
+## v0.159.0 candidate — native iOS SwiftUI/MetalKit surface
+
+- Original native SwiftUI and MetalKit client shares Rust fixed ticks, positional controller profiles, neutral input and source-owned gestures, selective terrain/actor buffers, and the rolling camera. Native surface uses the original Metal shader, app-only atomic saved bytes, and touch/pocket controls. No WebView, original assets only.
+- Exact local gates: C/Swift/Kotlin native bridge hosts, original GLES rehearsal, Swift source syntax, coverage and both web paths pass. Scoped Intel Mac hosted compilation will attempt an unsigned iPhoneOS arm64 binary and Metal library using existing Xcode SDK and Rust static archive. Do not count this candidate as fully verified until actual hosted SDK compilation succeeds; no IPA, signing, deployment, or physical Apple device claims.

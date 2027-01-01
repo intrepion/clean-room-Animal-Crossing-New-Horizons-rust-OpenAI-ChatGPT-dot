@@ -17,3 +17,5 @@
 /clients/android/.kotlin/
 /clients/android/local.properties
 /clients/android/src/main/jniLibs/
+
+/clients/ios/build/

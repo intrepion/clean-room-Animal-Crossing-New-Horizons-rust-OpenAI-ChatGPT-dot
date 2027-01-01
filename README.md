@@ -88,6 +88,18 @@ bash scripts/build-android.sh
 
 The scoped hosted Android assembly workflow validates debug APK packaging for arm64-v8a and x86_64; it does not publish or sign a release. Physical phone/gamepad testing remains separate. Android SDK compilation is not available on the Omarchy ARM64 machine; the native host bridge and GLES rehearsal remain local.
 
+### Native iOS app candidate
+
+The SwiftUI and MetalKit client uses the shared Rust simulation, rolling camera, and original Metal shader with separate cached terrain/avatar buffers. Touch and standard controller inputs use the shared native profiles. App-only saves are atomic and retain an unreadable prior save.
+
+On an approved Apple Xcode host with the Rust iOS target and iPhoneOS SDK, run:
+
+```sh
+bash scripts/build-ios.sh
+```
+
+The hosted Intel Mac workflow compiles an unsigned arm64 application bundle and shader for verification; it does not sign or distribute an IPA. Physical iPhone, iPad, and controller verification is separate.
+
 ## Optional local island-save service
 
 The game never needs this process for offline play. If you want to run the separately compiled local service, provide a new random 32-byte hex token (64 lowercase hex characters) and a local database path. For example, in a shell with OpenSSL installed:

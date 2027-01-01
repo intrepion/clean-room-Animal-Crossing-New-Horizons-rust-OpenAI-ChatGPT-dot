@@ -1,0 +1,29 @@
+name: Native iOS compilation
+on:
+  push:
+    branches: [dev/v0.1024]
+    paths:
+      - '.github/workflows/ios-native.yml'
+      - 'clients/ios/App/**'
+      - 'scripts/build-ios.sh'
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: macos-26-intel
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Native iOS target and unsigned build
+        shell: bash
+        run: |
+          rustup target add aarch64-apple-ios
+          bash scripts/build-ios.sh
+      - name: Verify unsigned bundle outputs
+        shell: bash
+        run: |
+          test -s clients/ios/build/Driftwillow.app/Driftwillow
+          test -s clients/ios/build/Driftwillow.app/default.metallib
+          plutil -lint clients/ios/build/Driftwillow.app/Info.plist
+          shasum -a 256 clients/ios/build/Driftwillow.app/Driftwillow clients/ios/build/Driftwillow.app/default.metallib

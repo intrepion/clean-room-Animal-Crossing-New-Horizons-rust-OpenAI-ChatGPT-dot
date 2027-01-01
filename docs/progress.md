@@ -815,3 +815,10 @@ mobile branches: 110/110 (100.00%)
 
 - Standardized held-button snapshots now trigger actual Rust island actions on fresh edges. The mobile gate prioritizes menu/pause (suppresses run, camera, and gameplay), requires neutral at launch/profile switch/restore, dispatches equipped tools and bare-handed context separately, and preserves token ownership so controller releases cannot swing an externally held net.
 - Real tests exercise startup neutral, pickup, context, cycle, menu/pausing, held-net ownership, cancellation, path/shovel fixtures, and both profiles. 264 default Rust tests (269 with RPC/executable), 68 Node, and 128 browser cases per path; seven coverage gates 100% (mobile1784/1784 lines132/132 branches). Actual C/Swift/Kotlin hosts and native GLES headless rendering pass. Platform UI and physical gamepad/device verification remain subsequent work.
+
+## v0.153.0 — selective native vertex refresh and zero-rebuild movement
+
+- Native sessions now distinguish static scene changes from actor pose changes. A moving avatar can keep its same pinned geometry/token while camera uniforms update; actor-only tool/net pose changes keep the terrain buffer allocation. Day/season, scene edits, actual insect flee, and restore invalidate the appropriate mesh. A bounded update failure retains the last valid snapshot. A new C refresh report exposes terrain/actor upload flags while preserving previous explicit snapshot APIs.
+- Actual tests compare 60 consecutive movement steps with identical mesh token and pointer, driver motion, shift to a new island day, tool/net pose changes, real bench pickup/placement and stale selection, restore, capacity failure, and invalid session/token. Seven coverage gates at 100%; native C/Swift/Kotlin hosts, headless GLES, Node, and both browser paths pass.
+mobile lines: 2016/2016 (100.00%)
+mobile branches: 150/150 (100.00%)

@@ -337,6 +337,33 @@ pub unsafe extern "C" fn dw_mobile_geometry_copy(
         bytes.len()
     })
 }
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct MobileGeometryRefreshV1 {
+    pub geometry: MobileGeometryV1,
+    pub changed: u32,
+    pub reserved: u32,
+}
+/// Zero changed bits means no CPU geometry allocation or GPU upload is needed.
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_refresh_geometry(id: u64) -> MobileGeometryRefreshV1 {
+    access(MobileGeometryRefreshV1::default(), |s| {
+        s.refresh_geometry(id)
+            .map_or_else(MobileGeometryRefreshV1::default, |(g, changed)| {
+                MobileGeometryRefreshV1 {
+                    geometry: MobileGeometryV1 {
+                        token: g.token,
+                        terrain_bytes: g.terrain_bytes as u32,
+                        actor_bytes: g.actor_bytes as u32,
+                        stride: super::geometry::VERTEX_STRIDE as u32,
+                        reserved: 0,
+                    },
+                    changed,
+                    reserved: 0,
+                }
+            })
+    })
+}
 /// Return required bytes, or zero on an invalid handle. No trailing NUL.
 /// A null output or insufficient capacity returns the required size without writing.
 ///
@@ -602,6 +629,23 @@ mod tests {
         assert_eq!(dw_mobile_destroy(id), 1);
         assert_eq!(dw_mobile_drive(id, 1, 0, 0, 0), u32::MAX);
         assert_eq!(dw_mobile_reset_driver(id), 0);
+    }
+    #[test]
+    fn ffi_geometry_refresh_returns_both_then_no_upload() {
+        let _serial = SERIAL.lock().unwrap();
+        let id = dw_mobile_create(42);
+        let first = dw_mobile_refresh_geometry(id);
+        assert_eq!(first.changed, 3);
+        assert_ne!(first.geometry.token, 0);
+        assert_eq!(dw_mobile_step(id, 100, 0, 0), 1);
+        let next = dw_mobile_refresh_geometry(id);
+        assert_eq!(next.geometry, first.geometry);
+        assert_eq!(next.changed, 0);
+        assert_eq!(dw_mobile_destroy(id), 1);
+        assert_eq!(
+            dw_mobile_refresh_geometry(id),
+            MobileGeometryRefreshV1::default()
+        );
     }
     #[test]
     fn ffi_bulk_tile_copy_preserves_short_and_invalid_buffers() {

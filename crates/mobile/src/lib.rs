@@ -117,6 +117,7 @@ struct Slot {
     next_net: u64,
     geometry: Option<geometry::Geometry>,
     next_geometry: u64,
+    static_dirty: bool,
     driver: driver::Driver,
     buttons: controls::Gate,
     controller_net: Option<u64>,
@@ -146,6 +147,7 @@ impl Sessions {
             next_net: 1,
             geometry: None,
             next_geometry: 1,
+            static_dirty: true,
             driver: driver::Driver::default(),
             buttons: {
                 let mut gate = controls::Gate::default();
@@ -176,10 +178,9 @@ impl Sessions {
     }
     fn world_mut(&mut self, id: Handle) -> Option<&mut World> {
         let i = self.index(id)?;
-        self.slots
-            .get_mut(i)?
-            .as_mut()
-            .map(|slot| slot.world.as_mut())
+        let slot = self.slots.get_mut(i)?.as_mut()?;
+        slot.static_dirty = true;
+        Some(slot.world.as_mut())
     }
     pub fn clock(&self, id: Handle) -> Option<ClockFrame> {
         let slot = self.slots.get(self.index(id)?)?.as_ref()?;
@@ -188,9 +189,11 @@ impl Sessions {
     pub fn sync_clock(&mut self, id: Handle, time: CivilTime) -> Option<ClockFrame> {
         let i = self.index(id)?;
         let slot = self.slots.get_mut(i)?.as_mut()?;
+        let season_changed = slot.time.season() != time.season();
         slot.time = time;
         let advanced = slot.world.refresh_day(time);
         let watered = slot.world.rain_water(time);
+        slot.static_dirty |= season_changed | advanced | (watered > 0);
         Some(ClockFrame::of(&slot.world, time, advanced, watered))
     }
     pub fn frame(&self, id: Handle) -> Option<Frame> {
@@ -215,10 +218,13 @@ impl Sessions {
         }))
     }
     pub fn step(&mut self, id: Handle, dx: i32, dz: i32, run: bool) -> bool {
-        let Some(w) = self.world_mut(id) else {
+        let Some(i) = self.index(id) else {
             return false;
         };
-        w.step(dx, dz, run);
+        let slot = self.slots[i].as_mut().expect("validated index");
+        let prior = slot.world.insect_fled_count();
+        slot.world.step(dx, dz, run);
+        slot.static_dirty |= slot.world.insect_fled_count() != prior;
         true
     }
     pub fn drive(
@@ -231,10 +237,12 @@ impl Sessions {
     ) -> Option<u32> {
         let i = self.index(id)?;
         let slot = self.slots.get_mut(i)?.as_mut()?;
-        Some(
-            slot.driver
-                .advance(&mut slot.world, elapsed_ns, dx, dz, run),
-        )
+        let prior = slot.world.insect_fled_count();
+        let ticks = slot
+            .driver
+            .advance(&mut slot.world, elapsed_ns, dx, dz, run);
+        slot.static_dirty |= slot.world.insect_fled_count() != prior;
+        Some(ticks)
     }
     pub fn reset_driver(&mut self, id: Handle) -> bool {
         let Some(i) = self.index(id) else {
@@ -291,6 +299,7 @@ impl Sessions {
             return None;
         }
         slot.held_net = None;
+        slot.static_dirty = true;
         Some(slot.world.release_net_aim())
     }
     pub fn net_cancel(&mut self, id: Handle) -> Option<bool> {
@@ -303,12 +312,22 @@ impl Sessions {
     pub fn tool_action(&mut self, id: Handle) -> Option<tool::ToolFeedback> {
         let i = self.index(id)?;
         let slot = self.slots.get_mut(i)?.as_mut()?;
-        Some(tool::perform(&mut slot.world, slot.time))
+        let result = tool::perform(&mut slot.world, slot.time);
+        slot.static_dirty |= matches!(
+            result.kind,
+            tool::ToolActionKind::Watering
+                | tool::ToolActionKind::Digging
+                | tool::ToolActionKind::Timber
+                | tool::ToolActionKind::Path
+        );
+        Some(result)
     }
     pub fn interact(&mut self, id: Handle) -> Option<interaction::Interaction> {
         let i = self.index(id)?;
         let slot = self.slots.get_mut(i)?.as_mut()?;
-        Some(interaction::perform(&mut slot.world))
+        let result = interaction::perform(&mut slot.world);
+        slot.static_dirty = true;
+        Some(result)
     }
     pub fn pockets(&self, id: Handle) -> Option<[u32; pocket::POCKET_COUNT]> {
         self.world(id).map(pocket::snapshot)
@@ -316,7 +335,18 @@ impl Sessions {
     pub fn activate_pocket(&mut self, id: Handle, index: usize, expected: u32) -> Option<u32> {
         let i = self.index(id)?;
         let slot = self.slots.get_mut(i)?.as_mut()?;
+        let place = slot.world.pockets.slot(index).is_some_and(|(item, _)| {
+            matches!(
+                item,
+                driftwillow_world::pockets::Item::Bench
+                    | driftwillow_world::pockets::Item::Lantern
+                    | driftwillow_world::pockets::Item::Sunpear
+                    | driftwillow_world::pockets::Item::DawnBell
+                    | driftwillow_world::pockets::Item::PottedSapling
+            )
+        });
         let code = pocket::activate(&mut slot.world, index, expected);
+        slot.static_dirty |= place && code == 1;
         if !slot.world.net_aiming() {
             slot.held_net = None;
         }
@@ -363,7 +393,28 @@ impl Sessions {
         let info = prepared.info();
         slot.next_geometry = next;
         slot.geometry = Some(prepared);
+        slot.static_dirty = false;
         Some(info)
+    }
+    /// Refresh only dirty scene buffers; unchanged motion retains the exact token and allocations.
+    /// Flags: bit0 terrain/cottage, bit1 actor. A fresh session or restore returns both flags.
+    pub fn refresh_geometry(&mut self, id: Handle) -> Option<(geometry::GeometryInfo, u32)> {
+        let i = self.index(id)?;
+        let slot = self.slots.get_mut(i)?.as_mut()?;
+        let Some(current) = slot.geometry.as_ref() else {
+            return self.prepare_geometry(id).map(|info| (info, 3));
+        };
+        if !slot.static_dirty && !current.actor_changed(&slot.world) {
+            return Some((current.info(), 0));
+        }
+        let token = slot.next_geometry;
+        let next = token.checked_add(1)?;
+        let current = slot.geometry.as_mut()?;
+        let flags = current.refresh(&slot.world, slot.time, slot.static_dirty, token)?;
+        let info = current.info();
+        slot.next_geometry = next;
+        slot.static_dirty = false;
+        Some((info, flags))
     }
     pub fn geometry_bytes(&self, id: Handle, token: u64, kind: u32) -> Option<&[u8]> {
         let slot = self.slots.get(self.index(id)?)?.as_ref()?;
@@ -444,6 +495,7 @@ impl Sessions {
         *slot.world = loaded;
         slot.held_net = None;
         slot.geometry = None;
+        slot.static_dirty = true;
         slot.driver.reset();
         slot.buttons.reset();
         slot.controller_net = None;
@@ -655,6 +707,71 @@ mod tests {
         assert_eq!(s.net_aiming(id), Some(true));
         assert_eq!(s.activate_pocket(id, index, exp), Some(2));
         assert_eq!(s.net_release(id, token), None);
+    }
+    #[test]
+    fn mobile_selective_geometry_refresh_does_not_rebuild_on_motion() {
+        let mut s = Sessions::default();
+        let id = s.create(42).unwrap();
+        let (first, flags) = s.refresh_geometry(id).unwrap();
+        assert_eq!(flags, 3);
+        let before = s.geometry_bytes(id, first.token, 1).unwrap().as_ptr();
+        for _ in 0..60 {
+            assert!(s.step(id, 100, 0, false));
+            assert_eq!(s.refresh_geometry(id), Some((first, 0)));
+            assert_eq!(
+                s.geometry_bytes(id, first.token, 1).unwrap().as_ptr(),
+                before
+            );
+        }
+        assert_eq!(s.drive(id, 100_000_000, 0, 100, false), Some(6));
+        assert_eq!(s.refresh_geometry(id), Some((first, 0)));
+        let day = driftwillow_world::calendar::CivilTime::new(2027, 1, 1, 12, 0).unwrap();
+        s.sync_clock(id, day).unwrap();
+        let (next, flags) = s.refresh_geometry(id).unwrap();
+        assert_eq!(flags, 1);
+        assert_ne!(next.token, first.token);
+        assert_eq!(s.geometry_bytes(id, first.token, 1), None);
+        let fixture = include_str!("../../../web/tests/fixtures/dw23-beetle-counter.hex").trim();
+        assert!(s.restore(id, fixture));
+        let (restored, flags) = s.refresh_geometry(id).unwrap();
+        assert_eq!(flags, 3);
+        let buf = s.geometry_bytes(id, restored.token, 1).unwrap().as_ptr();
+        let slots = s.pockets(id).unwrap();
+        let index = slots
+            .iter()
+            .position(|word| word & 65535 == driftwillow_world::pockets::Item::Net as u32)
+            .unwrap();
+        assert_eq!(s.activate_pocket(id, index, slots[index]), Some(1));
+        let (equip, flags) = s.refresh_geometry(id).unwrap();
+        assert_eq!(flags, 2);
+        assert_eq!(s.geometry_bytes(id, equip.token, 1).unwrap().as_ptr(), buf);
+        let token = s.net_press(id).unwrap();
+        let (aim, flags) = s.refresh_geometry(id).unwrap();
+        assert_eq!(flags, 2);
+        assert_eq!(s.geometry_bytes(id, aim.token, 1).unwrap().as_ptr(), buf);
+        s.net_release(id, token);
+        let (_, flags) = s.refresh_geometry(id).unwrap();
+        assert_eq!(flags, 3);
+        let bench = include_str!("../../../web/tests/fixtures/dw35-placed-bench.hex").trim();
+        assert!(s.restore(id, bench));
+        assert_ne!(s.pickup(id), Some(0));
+        let (holding, flags) = s.refresh_geometry(id).unwrap();
+        assert_eq!(flags, 3);
+        let slots = s.pockets(id).unwrap();
+        let index = slots
+            .iter()
+            .position(|word| word & 65535 == driftwillow_world::pockets::Item::Bench as u32)
+            .unwrap();
+        assert_eq!(s.activate_pocket(id, index, slots[index] ^ 65536), Some(0));
+        assert_eq!(s.refresh_geometry(id), Some((holding, 0)));
+        assert_eq!(s.activate_pocket(id, index, slots[index]), Some(1));
+        assert_eq!(s.refresh_geometry(id).unwrap().1, 1);
+        let i = s.index(id).unwrap();
+        let slot = s.slots[i].as_mut().unwrap();
+        slot.static_dirty = true;
+        slot.next_geometry = u64::MAX;
+        assert_eq!(s.refresh_geometry(id), None);
+        assert_eq!(s.refresh_geometry(0), None);
     }
     #[test]
     fn geometry_tokens_pin_old_observations_and_restore_invalidates() {

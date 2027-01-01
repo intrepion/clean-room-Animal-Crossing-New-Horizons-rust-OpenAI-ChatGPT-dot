@@ -31,6 +31,9 @@ DwMobileGeometryV1 dw_mobile_prepare_geometry(uint64_t id);
 size_t dw_mobile_geometry_copy(uint64_t id,uint64_t token,uint32_t kind,uint8_t *out,size_t capacity);
 uint32_t dw_mobile_drive(uint64_t id,uint64_t elapsed_ns,int32_t dx,int32_t dz,uint32_t run);
 uint32_t dw_mobile_reset_driver(uint64_t id);
+/* changed: bit 0 terrain/cottage, bit 1 actor; unchanged token/zero mask needs no upload. */
+typedef struct DwMobileGeometryRefreshV1 {DwMobileGeometryV1 geometry;uint32_t changed,reserved;} DwMobileGeometryRefreshV1;
+DwMobileGeometryRefreshV1 dw_mobile_refresh_geometry(uint64_t id);
 uint32_t dw_mobile_abi_version(void);
 DwMobileClockV1 dw_mobile_clock(uint64_t id);
 DwMobileClockV1 dw_mobile_set_clock(uint64_t id,uint32_t year,uint32_t month,uint32_t day,uint32_t hour,uint32_t minute);

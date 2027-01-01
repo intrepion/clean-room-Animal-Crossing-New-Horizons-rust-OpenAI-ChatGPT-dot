@@ -23,6 +23,8 @@ int main(void) {
     DwMobileGeometryV1 geometry=dw_mobile_prepare_geometry(a);
     assert(geometry.token && geometry.stride==24 && geometry.terrain_bytes>0);
     assert(dw_mobile_geometry_copy(a,geometry.token,1,NULL,0)==geometry.terrain_bytes);
+    DwMobileGeometryRefreshV1 same=dw_mobile_refresh_geometry(a);
+    assert(same.geometry.token==geometry.token && same.changed==0);
     DwMobileCameraV1 camera=dw_mobile_camera(a,0,720,1280);
     assert(camera.valid==1 && camera.terrain[6]>0.0f);
     assert(dw_mobile_camera(a,3,720,1280).valid==0);

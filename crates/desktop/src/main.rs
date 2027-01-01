@@ -6,6 +6,7 @@ use driftwillow_desktop::pocket::PocketPanel;
 use driftwillow_desktop::room::{camera as room_camera, cottage};
 use driftwillow_desktop::savefile::SaveSlot;
 use driftwillow_desktop::shop::ShopPanel;
+use driftwillow_desktop::storage::StoragePanel;
 use driftwillow_desktop::terrain_season;
 use driftwillow_desktop::trade::TradePanel;
 use driftwillow_desktop::{Mesh, Motion, View, actor_for};
@@ -667,6 +668,34 @@ async fn render_test() -> Result<()> {
     if displayed == reviewed {
         return Err("Donation status did not redraw".into());
     }
+    let mut chest =
+        World::load_hex(include_str!("../../../web/tests/fixtures/dw38-stored-shell.hex").trim())
+            .map_err(|_| "Chest fixture invalid")?;
+    let panel = StoragePanel::new(&chest, 0, 1, false);
+    scene.update_hud(
+        &device,
+        Hud {
+            storage: Some(panel),
+            ..hud
+        },
+    );
+    scene.render(&device, &queue, &target_view, &world, View::Island);
+    let stored = readback(&device, &queue, &target, size)?;
+    if panel.activate(&mut chest) != 1 {
+        return Err("Native chest transfer failed".into());
+    }
+    scene.update_hud(
+        &device,
+        Hud {
+            storage: Some(StoragePanel::new(&chest, 0, 1, false)),
+            ..hud
+        },
+    );
+    scene.render(&device, &queue, &target_view, &world, View::Island);
+    let withdrawn = readback(&device, &queue, &target, size)?;
+    if stored == withdrawn {
+        return Err("Native chest transfer failed redraw".into());
+    }
     let distinct = first
         .as_chunks::<4>()
         .0
@@ -683,7 +712,7 @@ async fn render_test() -> Result<()> {
         return Err("Offscreen island frames failed image invariants".into());
     }
     println!(
-        "Offscreen island verified: backend={:?}, device_type={:?}, {} opaque colors, repeat/camera/movement/night/HUD/pockets/workbench/cottage/trade/shop/journal/donation checks passed",
+        "Offscreen island verified: backend={:?}, device_type={:?}, {} opaque colors, repeat/camera/movement/night/HUD/pockets/workbench/cottage/trade/shop/journal/donation/chest checks passed",
         adapter.get_info().backend,
         adapter.get_info().device_type,
         distinct
@@ -707,6 +736,7 @@ struct App {
     trade: Option<(usize, u32)>,
     shop: Option<usize>,
     journal: Option<(usize, bool)>,
+    storage: Option<(usize, u32, bool)>,
     next: Instant,
     error: Option<String>,
 }
@@ -763,6 +793,7 @@ impl ApplicationHandler for App {
                 self.trade = None;
                 self.shop = None;
                 self.journal = None;
+                self.storage = None;
                 self.motion = Motion::default();
                 g.window.set_title("Driftwillow • Paused · Esc resumes");
                 if self.dirty {
@@ -779,6 +810,48 @@ impl ApplicationHandler for App {
                     return;
                 };
                 let pressed = key.state == ElementState::Pressed;
+                if let Some((cursor, amount, deposit)) = self.storage {
+                    if !pressed || key.repeat {
+                        return;
+                    }
+                    let panel = StoragePanel::new(&self.world, cursor, amount, deposit);
+                    match code {
+                        KeyCode::Escape => {
+                            self.storage = None;
+                            self.motion = Motion::default();
+                            self.next = Instant::now();
+                        }
+                        KeyCode::ArrowUp => self.storage = Some((panel.moved(-1), amount, deposit)),
+                        KeyCode::ArrowDown => {
+                            self.storage = Some((panel.moved(1), amount, deposit))
+                        }
+                        KeyCode::ArrowLeft => {
+                            self.storage = Some((cursor, panel.quantity(-1), deposit))
+                        }
+                        KeyCode::ArrowRight => {
+                            self.storage = Some((cursor, panel.quantity(1), deposit))
+                        }
+                        KeyCode::PageUp => {
+                            self.storage = Some((cursor, panel.quantity(10), deposit))
+                        }
+                        KeyCode::PageDown => {
+                            self.storage = Some((cursor, panel.quantity(-10), deposit))
+                        }
+                        KeyCode::Tab => self.storage = Some((cursor, amount, !deposit)),
+                        KeyCode::Enter => {
+                            if panel.activate(&mut self.world) == 1 {
+                                self.dirty = true;
+                                self.close_armed = false;
+                            }
+                        }
+                        KeyCode::F5 | KeyCode::F12 => {}
+                        _ => return,
+                    }
+                    g.window.request_redraw();
+                    if !matches!(code, KeyCode::F5 | KeyCode::F12) {
+                        return;
+                    }
+                }
                 if let Some((cursor, museum)) = self.journal {
                     if !pressed || key.repeat {
                         return;
@@ -1049,6 +1122,12 @@ impl ApplicationHandler for App {
                     }
                     KeyCode::KeyE if pressed && !key.repeat => {
                         let changed = match self.world.context_hint() {
+                            44 => {
+                                self.storage = Some((0, 1, true));
+                                self.motion = Motion::default();
+                                false
+                            }
+
                             38 | 39 | 41 => matches!(self.world.path_action(), 1 | 2 | 4),
                             29 => self.world.kick_hole(),
 
@@ -1104,6 +1183,9 @@ impl ApplicationHandler for App {
                     &self.world,
                     self.view,
                     Hud {
+                        storage: self.storage.map(|(cursor, amount, deposit)| {
+                            StoragePanel::new(&self.world, cursor, amount, deposit)
+                        }),
                         journal: self
                             .journal
                             .map(|(cursor, museum)| JournalPanel::new(&self.world, cursor, museum)),
@@ -1164,6 +1246,7 @@ impl ApplicationHandler for App {
             || self.trade.is_some()
             || self.shop.is_some()
             || self.journal.is_some()
+            || self.storage.is_some()
             || (!self.motion.active() && !matches!(self.world.fishing().status(), 1 | 2))
         {
             event.set_control_flow(ControlFlow::WaitUntil(self.next_clock));
@@ -1282,6 +1365,7 @@ fn main() -> Result<()> {
         trade: None,
         shop: None,
         journal: None,
+        storage: None,
         next: Instant::now(),
         error: None,
     };

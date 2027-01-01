@@ -45,7 +45,7 @@ The native preview uses the same authoritative world, local civil time, seasonal
 | Key | Action |
 | --- | --- |
 | WASD / arrows, Shift | Move, run |
-| E / F | Context action / pick up |
+| E / F | Context action (including expanded home chest) / pick up |
 | Q / X | Cycle owned tools |
 | P / 1, 2, 3 | Toggle landscape mode / earth, stone, or boardwalk (permit required) |
 | C | Change outdoor camera |

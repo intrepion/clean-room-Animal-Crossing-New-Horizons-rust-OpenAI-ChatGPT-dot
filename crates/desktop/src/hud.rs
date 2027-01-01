@@ -1,5 +1,6 @@
 //! Small original bitmap lettering, rendered as opaque triangles without a font library.
 use super::journal::JournalPanel;
+use super::storage::StoragePanel;
 use super::{
     Mesh, View, bench::BenchPanel, pocket::PocketPanel, shop::ShopPanel, trade::TradePanel,
 };
@@ -22,6 +23,7 @@ pub struct Hud {
     pub trade: Option<TradePanel>,
     pub shop: Option<ShopPanel>,
     pub journal: Option<JournalPanel>,
+    pub storage: Option<StoragePanel>,
 }
 impl Hud {
     pub fn new(world: &World, time: CivilTime, view: View, paused: bool, dirty: bool) -> Self {
@@ -45,6 +47,7 @@ impl Hud {
             trade: None,
             shop: None,
             journal: None,
+            storage: None,
         }
     }
     pub fn lines(self) -> [String; 3] {
@@ -72,6 +75,7 @@ impl Hud {
                 6 => "E ENTER  B CRAFT  T TRADE  U SHOP",
                 12 => "E EXIT",
                 15 | 33 => "E EXHIBITS",
+                44 => "E HOME CHEST",
                 13 => "E REST",
                 14 => "E STAND",
                 8..=10 | 20 => "E TEND",
@@ -108,29 +112,34 @@ impl Hud {
     }
     /// Fit the three lines inside the viewport, including narrow resized windows.
     pub fn mesh(self, width: u32, height: u32) -> Mesh {
-        let lines = self.journal.map_or_else(
+        let lines = self.storage.map_or_else(
             || {
-                self.shop.map_or_else(
+                self.journal.map_or_else(
                     || {
-                        self.trade.map_or_else(
+                        self.shop.map_or_else(
                             || {
-                                self.bench.map_or_else(
+                                self.trade.map_or_else(
                                     || {
-                                        self.pocket.map_or_else(
-                                            || Vec::from(self.lines()),
-                                            PocketPanel::lines,
+                                        self.bench.map_or_else(
+                                            || {
+                                                self.pocket.map_or_else(
+                                                    || Vec::from(self.lines()),
+                                                    PocketPanel::lines,
+                                                )
+                                            },
+                                            BenchPanel::lines,
                                         )
                                     },
-                                    BenchPanel::lines,
+                                    TradePanel::lines,
                                 )
                             },
-                            TradePanel::lines,
+                            ShopPanel::lines,
                         )
                     },
-                    ShopPanel::lines,
+                    JournalPanel::lines,
                 )
             },
-            JournalPanel::lines,
+            StoragePanel::lines,
         );
         let columns = lines.iter().map(String::len).max().unwrap_or(0) as f32;
         let w = width.max(1) as f32;
@@ -252,7 +261,7 @@ mod tests {
         h = Hud::new(&world, time, View::Island, false, false);
         assert_eq!(h.lines()[1], "POCKET 2/20  ISLAND");
         for hint in [
-            0, 1, 2, 6, 8, 12, 13, 14, 15, 17, 18, 19, 20, 25, 30, 29, 38, 40, 42, 43, 49, 53,
+            0, 1, 2, 6, 8, 12, 13, 14, 15, 17, 18, 19, 20, 25, 30, 29, 38, 40, 42, 43, 44, 49, 53,
         ] {
             h.hint = hint;
             assert!(h.lines()[2].ends_with("SAVED  I POCKETS  J JOURNAL"));
@@ -299,6 +308,15 @@ mod tests {
                 }
             }
             assert_eq!(m.bytes, h.mesh(w, t).bytes);
+            assert!(
+                Hud {
+                    storage: Some(StoragePanel::new(&world, 0, 1, true)),
+                    ..h
+                }
+                .mesh(w, t)
+                .count()
+                    > 6
+            );
             assert!(
                 Hud {
                     journal: Some(JournalPanel::new(&world, 0, false)),

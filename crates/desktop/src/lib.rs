@@ -8,6 +8,7 @@ pub mod pocket;
 pub mod room;
 pub mod savefile;
 pub mod shop;
+pub mod storage;
 pub mod trade;
 pub const STRIDE: usize = 24;
 pub type Color = [f32; 3];

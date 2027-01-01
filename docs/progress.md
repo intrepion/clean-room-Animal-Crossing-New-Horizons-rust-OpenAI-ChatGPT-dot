@@ -617,3 +617,8 @@ WASM size: 20130 bytes
 
 - The exhibit tab now shows actual lifetime discoveries, retained quantities, occupied exhibits, and donation readiness. At the cottage counter select one of five kinds and explicitly donate one through the shared ledger; no coins are granted. Outside the counter the panel is informational. Displayed specimens cannot be redonated.
 - Tests caught day and night fish using actual simulation ticks, donated authentic fossil/cedarwing/ambermoth receipts, rejected unavailable and duplicate requests, and proved previews leave the save unchanged. Native feature and GL GPU readback confirmed donation status redraw; 219 workspace Rust, 66 Node, and 122 browser tests per path passed. All four Rust coverage gates remain 100% (desktop 1,764/1,764 lines, 96/96 branches).
+
+## v0.115.0 — native expanded home chest
+
+- E at the actual expanded cottage chest opens transfer review: eleven material kinds, retained and stored counts, total 100-item capacity, selected quantity, direction, and actual readiness. Up/Down selects; Left/Right adjust by one, PageUp/PageDown by ten, Tab switches direction, and only Enter transfers. Shared location, source, storage, and pocket capacity rules remain authoritative.
+- Authentic shell, garden, and wildlife cupboard receipts exercised withdrawals and redeposits with exact save equality and previews without mutation. The GL integrated GPU readback verified a visible chest count change. All 220 workspace Rust, native Clippy/tests/build, 66 Node, and 122 browser tests per path passed; all four default Rust coverage gates remain 100% (desktop 1,884/1,884 lines,100/100 branches).

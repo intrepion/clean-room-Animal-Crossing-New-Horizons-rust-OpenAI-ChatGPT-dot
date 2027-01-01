@@ -687,6 +687,14 @@ pub extern "C" fn greet_mira() -> u32 {
     WORLD.with(|w| w.borrow_mut().greet_mira())
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn mira_errand_kind() -> u32 {
+    WORLD.with(|w| w.borrow().mira_errand_kind())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn mira_errand_reward() -> u32 {
+    WORLD.with(|w| w.borrow().mira_errand_reward())
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn mira_errand_status() -> u32 {
     WORLD.with(|w| w.borrow().mira_errand_status())
 }
@@ -736,7 +744,7 @@ use driftwillow_world::save::{
     V12_LEN, V13_LEN, V14_LEN, V15_LEN, V16_LEN, V17_LEN, V18_LEN, V19_LEN, V20_LEN, V21_LEN,
     V22_LEN, V23_LEN, V24_LEN, V25_LEN, V26_LEN, V27_LEN, V28_LEN, V29_LEN, V30_LEN, V31_LEN,
     V32_LEN, V33_LEN, V34_LEN, V35_LEN, V36_LEN, V37_LEN, V38_LEN, V39_LEN, V40_LEN, V41_LEN,
-    V42_LEN, V43_LEN,
+    V42_LEN, V43_LEN, V44_LEN,
 };
 thread_local! { static SNAPSHOT: RefCell<[u8; SAVE_LEN]> = const { RefCell::new([0; SAVE_LEN]) }; static SNAPSHOT_LEN: std::cell::Cell<usize> = const { std::cell::Cell::new(SAVE_LEN) }; }
 #[unsafe(no_mangle)]
@@ -761,6 +769,7 @@ pub extern "C" fn save_byte(index: u32) -> i32 {
 pub extern "C" fn restore_prepare(len: u32) -> u32 {
     let n = len as usize;
     if n != SAVE_LEN
+        && n != V44_LEN
         && n != V43_LEN
         && n != V42_LEN
         && n != V41_LEN
@@ -1016,6 +1025,7 @@ mod tests {
         assert_eq!(restore_prepare(V41_LEN as u32), 1);
         assert_eq!(restore_prepare(V42_LEN as u32), 1);
         assert_eq!(restore_prepare(V43_LEN as u32), 1);
+        assert_eq!(restore_prepare(V44_LEN as u32), 1);
         assert_eq!(moonstripe_count(), 0);
         assert_eq!(moonstripe_caught(), 0);
         assert_eq!(sell_moonstripe(), 3);
@@ -1169,6 +1179,8 @@ mod tests {
         assert_eq!(greet_mira(), 0);
         assert_eq!(gift_mira(1), 4);
         assert_eq!(mira_errand_status(), 0);
+        assert_eq!(mira_errand_kind(), 0);
+        assert_eq!(mira_errand_reward(), 0);
         assert_eq!(accept_mira_errand(), 2);
         assert_eq!(complete_mira_errand(), 2);
         assert_eq!(mira_errands(), 0);

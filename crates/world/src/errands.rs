@@ -1,12 +1,35 @@
 //! One daily, explicitly accepted neighbor errand. Rewards are derived from completed deliveries.
 use super::World;
 pub const SHELL_ERRAND_REWARD: u64 = 100;
+pub const TWIG_ERRAND_REWARD: u64 = 80;
 impl World {
     pub fn mira_errands(&self) -> u32 {
         self.mira_errands
     }
     pub(super) fn shell_disposed(&self) -> u64 {
-        u64::from(self.sold_shells) + u64::from(self.gifted_shells) + u64::from(self.mira_errands)
+        u64::from(self.sold_shells)
+            + u64::from(self.gifted_shells)
+            + u64::from(self.mira_errands - self.mira_twig_errands)
+    }
+    pub(super) fn mira_reward_total(&self) -> u64 {
+        u64::from(self.mira_errands - self.mira_twig_errands) * SHELL_ERRAND_REWARD
+            + u64::from(self.mira_twig_errands) * TWIG_ERRAND_REWARD
+    }
+    pub fn mira_errand_kind(&self) -> u32 {
+        if self.mira_errand_status() == 0 {
+            return 0;
+        }
+        if self.mira_errand_accepted == self.daily_key {
+            return u32::from(self.mira_errand_kind);
+        }
+        if self.daily_key % 2 == 1 { 1 } else { 2 }
+    }
+    pub fn mira_errand_reward(&self) -> u32 {
+        match self.mira_errand_kind() {
+            1 => SHELL_ERRAND_REWARD as u32,
+            2 => TWIG_ERRAND_REWARD as u32,
+            _ => 0,
+        }
     }
     /// 0 unavailable, 1 offered, 2 accepted, 3 completed today.
     pub fn mira_errand_status(&self) -> u32 {
@@ -28,6 +51,7 @@ impl World {
         if self.mira_errand_status() != 1 {
             return 2;
         }
+        self.mira_errand_kind = self.mira_errand_kind() as u8;
         self.mira_errand_accepted = self.daily_key;
         1
     }
@@ -36,9 +60,20 @@ impl World {
         if self.mira_errand_status() != 2 {
             return 2;
         }
-        if self.shell_disposed() >= u64::from(self.shells_gathered) || !self.pockets.remove_shell()
-        {
+        if self.mira_errands == u32::MAX {
             return 3;
+        }
+        if self.mira_errand_kind == 1 {
+            if self.shell_disposed() >= u64::from(self.shells_gathered)
+                || !self.pockets.remove_shell()
+            {
+                return 3;
+            }
+        } else {
+            if !self.pockets.remove_material(super::pockets::Item::Twig, 1) {
+                return 3;
+            }
+            self.mira_twig_errands += 1;
         }
         self.mira_errands += 1;
         self.mira_errand_completed = self.daily_key;
@@ -100,5 +135,42 @@ mod tests {
         w.refresh_day(t(2));
         assert_eq!(w.mira_errand_status(), 2);
         assert_eq!(w.balance(), 120);
+    }
+    #[test]
+    fn twig_errand_varies_by_day_and_retains_accepted_kind() {
+        let mut w = World::new(42);
+        assert_eq!(w.mira_errand_kind(), 0);
+        assert_eq!(w.mira_errand_reward(), 0);
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        w.sold_shells = 13;
+        w.shells_gathered = 13;
+        w.cottage_expanded = true;
+        assert_eq!(w.invite_mira(), 1);
+        let i = i32::from(w.mira_site()) - 1;
+        w.x = i % 32 * 1000 + 500;
+        w.z = i / 32 * 1000 + 1250;
+        w.facing = (0, -1);
+        w.refresh_day(CivilTime::new(2027, 1, 2, 5, 0).unwrap());
+        w.greet_mira();
+        assert_eq!(w.mira_errand_kind(), 2);
+        assert_eq!(w.mira_errand_reward(), 80);
+        assert_eq!(w.accept_mira_errand(), 1);
+        assert_eq!(w.mira_errand_kind(), 2);
+        assert_eq!(w.complete_mira_errand(), 3);
+        w.tree_twigs_gathered = 1;
+        assert!(w.pockets.insert(Item::Twig, 1));
+        assert_eq!(w.complete_mira_errand(), 1);
+        assert_eq!(w.balance(), 100);
+        assert_eq!(w.mira_reward_total(), 80);
+        assert_eq!(World::load(&w.save()), Ok(w.clone()));
+        w.refresh_day(CivilTime::new(2027, 1, 3, 5, 0).unwrap());
+        w.greet_mira();
+        assert_eq!(w.mira_errand_kind(), 1);
+        assert_eq!(w.mira_errand_reward(), 100);
+        assert_eq!(w.accept_mira_errand(), 1);
+        w.mira_errands = u32::MAX;
+        assert_eq!(w.complete_mira_errand(), 3);
     }
 }

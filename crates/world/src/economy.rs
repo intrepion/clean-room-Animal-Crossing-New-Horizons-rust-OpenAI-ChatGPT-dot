@@ -34,7 +34,7 @@ impl World {
             + u64::from(self.fossils_sold) * FOSSIL_VALUE
             + u64::from(self.insects_sold) * INSECT_VALUE
             + u64::from(self.moths_sold) * MOTH_VALUE
-            + u64::from(self.mira_errands) * super::errands::SHELL_ERRAND_REWARD
+            + self.mira_reward_total()
     }
     pub(super) fn purchase_total(&self) -> u64 {
         u64::from(self.path_permit) * super::paths::PATH_PERMIT_COST

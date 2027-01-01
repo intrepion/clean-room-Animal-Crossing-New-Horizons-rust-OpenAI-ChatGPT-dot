@@ -140,13 +140,13 @@ export async function start(root) {
   root.querySelector('#gift-fruit').addEventListener('click',()=>giveResident(8));
   root.querySelector('#gift-flower').addEventListener('click',()=>giveResident(6));
   function refreshMiraErrand(){
-    const status=world.mira_errand_status();root.querySelector('#mira-errand').hidden=status===0;
-    root.querySelector('#mira-errand-description').textContent=['','Mira is looking for a coastal shell to sketch. Reward: 100 island coins.','Bring one coastal shell from your pockets. Reward: 100 island coins.','Today’s errand is complete.'][status]+' · Completed: '+world.mira_errands();
-    root.querySelector('#mira-accept').hidden=status!==1;root.querySelector('#mira-deliver').hidden=status!==2;
+    const status=world.mira_errand_status(),item=world.mira_errand_kind()===2?'twig':'shell',reward=world.mira_errand_reward();root.querySelector('#mira-errand').hidden=status===0;
+    root.querySelector('#mira-errand-description').textContent=['','Mira is looking for a '+(item==='shell'?'coastal shell to sketch.':'twig to use as a bookmark.')+' Reward: '+reward+' island coins.','Bring one '+(item==='shell'?'coastal shell':'twig')+' from your pockets. Reward: '+reward+' island coins.','Today’s errand is complete.'][status]+' · Completed: '+world.mira_errands();
+    const accept=root.querySelector('#mira-accept'),deliver=root.querySelector('#mira-deliver');accept.hidden=status!==1;deliver.hidden=status!==2;accept.textContent='Accept '+item+' errand';deliver.textContent='Deliver '+item;
   }
-  root.querySelector('#mira-accept').addEventListener('click',()=>{if(!conversation.open||paused)return;const r=world.accept_mira_errand();if(r===1){persist();refreshMiraErrand();root.querySelector('#mira-errand-feedback').textContent='Mira: Thanks! I’ll look forward to drawing it.';}});
-  root.querySelector('#mira-deliver').addEventListener('click',()=>{if(!conversation.open||paused)return;const r=world.complete_mira_errand();if(r===1){persist();refreshMiraErrand();shells.textContent=String(world.shells());balance.textContent=String(world.balance());root.querySelector('#resident-friendship').textContent='Friendship: '+world.mira_friendship()+' / 100';}
-    root.querySelector('#mira-errand-feedback').textContent=['','Mira: Perfect! Here are 100 island coins for your time.','No active errand today.','You have no shell in pockets.'][r];});
+  root.querySelector('#mira-accept').addEventListener('click',()=>{if(!conversation.open||paused)return;const r=world.accept_mira_errand();if(r===1){persist();refreshMiraErrand();root.querySelector('#mira-errand-feedback').textContent='Mira: Thanks! That will be a big help.';}});
+  root.querySelector('#mira-deliver').addEventListener('click',()=>{if(!conversation.open||paused)return;const item=world.mira_errand_kind()===2?'twig':'shell',reward=world.mira_errand_reward(),r=world.complete_mira_errand();if(r===1){persist();refreshMiraErrand();shells.textContent=String(world.shells());twigs.textContent=String(world.twigs());balance.textContent=String(world.balance());root.querySelector('#resident-friendship').textContent='Friendship: '+world.mira_friendship()+' / 100';}
+    root.querySelector('#mira-errand-feedback').textContent=['','Mira: Perfect! Here are '+reward+' island coins for your time.','No active errand today.','You have no '+item+' in pockets.'][r];});
   function talk(){
     const line=world.resident_line();if(!line)return;
     clearInput();const mira=world.facing_resident()===2,name=mira?'Mira':'Alder';

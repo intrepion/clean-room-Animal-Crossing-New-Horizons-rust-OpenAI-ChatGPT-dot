@@ -1,7 +1,8 @@
 //! Fixed-size, versioned local snapshots, independent of platform storage.
 use super::{Feature, SIZE, TILE, World};
 
-const HEADER: [u8; 4] = *b"DW44";
+const HEADER: [u8; 4] = *b"DW45";
+const V44: [u8; 4] = *b"DW44";
 const V43: [u8; 4] = *b"DW43";
 const V42: [u8; 4] = *b"DW42";
 const V41: [u8; 4] = *b"DW41";
@@ -88,7 +89,8 @@ pub const V40_LEN: usize = V39_LEN + 10;
 pub const V41_LEN: usize = V40_LEN + 1;
 pub const V42_LEN: usize = V41_LEN + 8;
 pub const V43_LEN: usize = V42_LEN + 4;
-pub const SAVE_LEN: usize = V43_LEN + 12;
+pub const V44_LEN: usize = V43_LEN + 12;
+pub const SAVE_LEN: usize = V44_LEN + 5;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {
     Length,
@@ -260,6 +262,8 @@ impl World {
         out[V43_LEN - 4..V43_LEN].copy_from_slice(&self.mira_errand_accepted.to_le_bytes());
         out[V43_LEN..V43_LEN + 4].copy_from_slice(&self.mira_errand_completed.to_le_bytes());
         out[V43_LEN + 4..V43_LEN + 8].copy_from_slice(&self.mira_errands.to_le_bytes());
+        out[V44_LEN - 4] = self.mira_errand_kind;
+        out[V44_LEN - 3..V44_LEN + 1].copy_from_slice(&self.mira_twig_errands.to_le_bytes());
         let hash = checksum(&out[..SAVE_LEN - 4]);
         out[SAVE_LEN - 4..].copy_from_slice(&hash.to_le_bytes());
         out
@@ -267,6 +271,7 @@ impl World {
     pub fn load(bytes: &[u8]) -> Result<Self, SaveError> {
         let len = bytes.len();
         if len != SAVE_LEN
+            && len != V44_LEN
             && len != V43_LEN
             && len != V42_LEN
             && len != V41_LEN
@@ -355,6 +360,7 @@ impl World {
             || (len == V41_LEN && bytes[..4] != V41)
             || (len == V42_LEN && bytes[..4] != V42)
             || (len == V43_LEN && bytes[..4] != V43)
+            || (len == V44_LEN && bytes[..4] != V44)
             || (len == SAVE_LEN && bytes[..4] != HEADER)
         {
             return Err(SaveError::Version);
@@ -393,10 +399,21 @@ impl World {
             w.mira_gift_day = at(V42_LEN - 4);
         }
         w.fish_caught = catches;
-        if len == SAVE_LEN {
+        if len >= V44_LEN {
             w.mira_errand_accepted = at(V43_LEN - 4);
             w.mira_errand_completed = at(V43_LEN);
             w.mira_errands = at(V43_LEN + 4);
+            w.mira_errand_kind = u8::from(w.mira_errand_accepted != 0);
+        }
+        if len == SAVE_LEN {
+            w.mira_errand_kind = bytes[V44_LEN - 4];
+            w.mira_twig_errands = at(V44_LEN - 3);
+            if w.mira_errand_kind > 2
+                || (w.mira_errand_kind == 0) != (w.mira_errand_accepted == 0)
+                || w.mira_twig_errands > w.mira_errands
+            {
+                return Err(SaveError::Errand);
+            }
         }
         if len >= V6_LEN {
             w.sold_shells = u32::from(u16::from_le_bytes(
@@ -594,7 +611,12 @@ impl World {
         let total_twigs = u32::from(twigs)
             .checked_add(w.tree_twigs_gathered)
             .ok_or(SaveError::Tree)?;
-        twigs = u16::try_from(total_twigs).map_err(|_| SaveError::Tree)?;
+        twigs = u16::try_from(
+            total_twigs
+                .checked_sub(w.mira_twig_errands)
+                .ok_or(SaveError::Errand)?,
+        )
+        .map_err(|_| SaveError::Tree)?;
         // Only validated harvested tiles and the tree branch ledger contribute to retained twigs.
         if rod {
             twigs = twigs
@@ -1023,9 +1045,7 @@ impl World {
             || w.mira_errand_completed > w.mira_errand_accepted
             || (w.mira_errands == 0) != (w.mira_errand_completed == 0)
             || (w.mira_errands != 0
-                && w.gross_earnings()
-                    - u64::from(w.mira_errands) * super::errands::SHELL_ERRAND_REWARD
-                    < super::room::EXPANSION_COST)
+                && w.gross_earnings() - w.mira_reward_total() < super::room::EXPANSION_COST)
         {
             return Err(SaveError::Errand);
         }
@@ -2485,6 +2505,7 @@ mod tests {
             b[V43_LEN - 4..V43_LEN].copy_from_slice(&a.to_le_bytes());
             b[V43_LEN..V43_LEN + 4].copy_from_slice(&c.to_le_bytes());
             b[V43_LEN + 4..V43_LEN + 8].copy_from_slice(&n.to_le_bytes());
+            b[V44_LEN - 4] = u8::from(a != 0);
             resign(&mut b);
             b
         };
@@ -2505,5 +2526,30 @@ mod tests {
         w.mira_friendship = 1;
         w.mira_chat_day = day;
         assert_eq!(World::load(&forge(&w, day, day, 1)), Err(SaveError::Errand));
+    }
+    #[test]
+    fn rotating_errand_migration_and_invalid_kind_or_count() {
+        let w = World::new(42);
+        let mut old = w.save()[..V44_LEN].to_vec();
+        old[..4].copy_from_slice(&V44);
+        resign(&mut old);
+        assert_eq!(World::load(&old), Ok(w.clone()));
+        old[0] = 0;
+        resign(&mut old);
+        assert_eq!(World::load(&old), Err(SaveError::Version));
+        let mut bad = w.save();
+        bad[V44_LEN - 4] = 3;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Errand));
+        bad[V44_LEN - 4] = 2;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Errand));
+        bad = w.save();
+        bad[V44_LEN - 3..V44_LEN + 1].copy_from_slice(&1u32.to_le_bytes());
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Errand));
+        bad[V43_LEN + 4..V43_LEN + 8].copy_from_slice(&1u32.to_le_bytes());
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Errand));
     }
 }

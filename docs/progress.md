@@ -469,3 +469,8 @@ WASM size: 20130 bytes
 
 - After greeting Mira, explicitly accept her coastal shell errand, then deliver a real retained shell. She rewards 100 island coins and two friendship points; the shell leaves pockets and cannot be sold, gifted, or reused. Acceptance and completion persist through reload, and repeat delivery or time rollback cannot duplicate rewards.
 - DW44 adds accepted/completed day keys and a completed count; validates dates, shell provenance, and the requirement that sales funded the expanded cottage before errand rewards. Genuine DW43 gift history migrates. All 172 Rust, 49 Node, and 104 browser checks on each path passed; world coverage 7,624/7,624 lines and 1,702/1,702 branches; WASM 1,500/1,500 and 100/100.
+
+## v0.86.0 — rotating daily requests for shell or twig
+
+- Mira's requested material varies by island day. A shell delivery earns 100 coins, and a twig delivery earns 80; each requires explicit acceptance, one real pocket item, and the same once-per-day completion rule. Accepted requests retain their agreed item and reward through reload, including genuine DW44 accepted shell errands on even-numbered days.
+- DW45 records the accepted kind and separate twig deliveries; validates reward, material provenance, expiry, and aggregate counts. All 174 Rust, 50 Node, and 105 browser checks per path passed; world coverage 7,734/7,734 and 1,728/1,728; WASM 1,512/1,512 and 102/102.

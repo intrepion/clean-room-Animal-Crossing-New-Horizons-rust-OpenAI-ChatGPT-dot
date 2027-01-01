@@ -320,3 +320,11 @@ export async function atMiraWithShell(){
  const cells=[];for(let z=0;z<32;z++)for(let x=0;x<32;x++)if(Math.floor(w.cell(x,z)/8)===3)cells.push([x,z]);cells.sort((a,b)=>Math.hypot(a[0]-13,a[1]-14)-Math.hypot(b[0]-13,b[1]-14));walkTo(w,...cells[0],false);if(w.pickup()!==1)throw Error('neighbor shell');
  const i=w.mira_site()-1,x=i%32,z=Math.floor(i/32);walkTo(w,x,z+1,false);w.step(0,-100,0);if(w.facing_resident()!==2)throw Error('cannot reach Mira');return encodeSnapshot(w);
 }
+
+export async function atMiraWithTwig(){
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ if(!restoreSnapshot(w,await atMiraCounter())||w.invite_mira()!==1)throw Error('neighbor invitation');
+ const current=encodeSnapshot(w);if(!restoreSnapshot(w,await atTree(false)))throw Error('twig tree site');const [x,z,dx,dz]=[Math.floor(w.x()/1000),Math.floor(w.z()/1000),w.facing_x(),w.facing_z()];
+ if(!restoreSnapshot(w,current))throw Error('restore Mira progress');w.clock_set(2027,1,2,5,0);w.refresh_day();walkTo(w,x,z,false);w.step(dx*100,dz*100,0);if(w.shake_tree()!==1||w.pickup()!==3)throw Error('errand twig');
+ const i=w.mira_site()-1;walkTo(w,i%32,Math.floor(i/32)+1,false);w.step(0,-100,0);if(w.facing_resident()!==2)throw Error('cannot reach Mira with twig');return encodeSnapshot(w);
+}

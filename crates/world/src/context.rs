@@ -88,7 +88,13 @@ impl World {
             },
             Action::Stone => 5,
             Action::House => 6,
-            Action::Resident => 7,
+            Action::Resident => {
+                if self.facing_resident() == 2 {
+                    45
+                } else {
+                    7
+                }
+            }
             Action::Garden => 7 + self.garden_at(x, z),
             Action::Sapling => 34,
         }

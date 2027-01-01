@@ -1,17 +1,97 @@
 //! Original island resident and deterministic local-context dialogue selector.
 use super::{
-    Action, World,
+    Action, SIZE, TILE, World,
     calendar::{CivilTime, Phase},
     weather::Weather,
 };
 pub const ALDER_POSITION: (i32, i32) = (18, 14);
+pub const MIRA_SITES: [(i32, i32); 12] = [
+    (20, 14),
+    (20, 15),
+    (21, 14),
+    (21, 15),
+    (22, 14),
+    (22, 15),
+    (19, 13),
+    (20, 13),
+    (21, 13),
+    (22, 13),
+    (23, 14),
+    (23, 15),
+];
 impl World {
+    pub fn mira_site(&self) -> u16 {
+        self.mira_site
+    }
+    pub fn mira_friendship(&self) -> u16 {
+        self.mira_friendship
+    }
+    pub fn mira_at(&self, x: i32, z: i32) -> bool {
+        if !(0..SIZE).contains(&x) || !(0..SIZE).contains(&z) {
+            return false;
+        }
+        self.mira_site == (z * SIZE + x) as u16 + 1
+    }
+    pub fn resident_at(&self, x: i32, z: i32) -> u32 {
+        if (x, z) == ALDER_POSITION {
+            1
+        } else if self.mira_at(x, z) {
+            2
+        } else {
+            0
+        }
+    }
+    pub fn facing_resident(&self) -> u32 {
+        if self.room().is_some() {
+            return 0;
+        }
+        let x = (self.x + self.facing.0 * 750).div_euclid(TILE);
+        let z = (self.z + self.facing.1 * 750).div_euclid(TILE);
+        self.resident_at(x, z)
+    }
+    pub(super) fn mira_site_valid(&self, x: i32, z: i32) -> bool {
+        MIRA_SITES.contains(&(x, z)) && self.pathable_tile(x, z) && !self.path_at(x, z)
+    }
+    /// Invite a second original resident after the cottage grows.
+    pub fn invite_mira(&mut self) -> u32 {
+        if self.interact() != Action::House {
+            return 2;
+        }
+        if self.mira_site != 0 {
+            return 3;
+        }
+        if !self.cottage_expanded() {
+            return 5;
+        }
+        let Some((x, z)) = MIRA_SITES
+            .into_iter()
+            .find(|&(x, z)| self.mira_site_valid(x, z))
+        else {
+            return 4;
+        };
+        self.mira_site = (z * SIZE + x) as u16 + 1;
+        1
+    }
+    pub fn greet_mira(&mut self) -> u32 {
+        if self.facing_resident() != 2 || self.daily_key == 0 {
+            return 0;
+        }
+        if self.mira_chat_day == self.daily_key {
+            return 2;
+        }
+        self.mira_chat_day = self.daily_key;
+        if self.mira_friendship == 100 {
+            return 3;
+        }
+        self.mira_friendship += 1;
+        1
+    }
     pub fn alder_friendship(&self) -> u16 {
         self.alder_friendship
     }
     /// First greeting per local gameplay day earns one point; time rollback cannot duplicate it.
     pub fn greet_alder(&mut self) -> u32 {
-        if self.interact() != Action::Resident || self.daily_key == 0 {
+        if self.facing_resident() != 1 || self.daily_key == 0 {
             return 0;
         }
         if self.alder_chat_day == self.daily_key {
@@ -27,7 +107,7 @@ impl World {
     /// One consensual shell gift after greeting, per gameplay day.
     /// 1=accepted, 2=already donated, 3=none, 4=not greeting/nearby, 5=max friendship.
     fn gift_gate(&self) -> u32 {
-        if self.interact() != Action::Resident
+        if self.facing_resident() != 1
             || self.daily_key == 0
             || self.alder_chat_day != self.daily_key
         {
@@ -243,5 +323,57 @@ mod tests {
         assert_eq!(w.gift_alder_shell(), 2);
         assert_eq!(w.gift_alder_fruit(), 2);
         assert_eq!(World::load(&w.save()), Ok(w));
+    }
+    #[test]
+    fn independent_neighbor_invitation_and_daily_friendship() {
+        let mut w = World::new(42);
+        assert_eq!(w.invite_mira(), 2);
+        assert_eq!(w.greet_mira(), 0);
+        assert!(!w.mira_at(-1, 0));
+        assert!(!w.mira_at(0, 32));
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        assert_eq!(w.invite_mira(), 5);
+        w.cottage_expanded = true;
+        w.sold_shells = 13;
+        w.shells_gathered = 13;
+        for (x, z) in MIRA_SITES {
+            w.holes[(z * SIZE + x) as usize] = true;
+        }
+        assert_eq!(w.invite_mira(), 4);
+        w.holes.fill(false);
+        let (x, z) = MIRA_SITES
+            .into_iter()
+            .find(|&(x, z)| w.mira_site_valid(x, z))
+            .unwrap();
+        w.paths[(z * SIZE + x) as usize] = 1;
+        assert!(!w.mira_site_valid(x, z));
+        w.paths.fill(0);
+        assert_eq!(w.invite_mira(), 1);
+        assert_eq!(w.invite_mira(), 3);
+        assert_eq!(w.mira_site(), (z * SIZE + x) as u16 + 1);
+        assert_eq!(w.resident_at(x, z), 2);
+        assert_eq!(w.cell(x, z).feature, crate::Feature::Resident);
+        assert!(!w.diggable_tile(x, z));
+        assert!(w.enter_cottage());
+        assert_eq!(w.facing_resident(), 0);
+        assert!(w.leave_cottage());
+        w.x = x * TILE + 500;
+        w.z = z * TILE + 1250;
+        w.facing = (0, -1);
+        assert_eq!(w.greet_mira(), 0);
+        w.refresh_day(CivilTime::new(2027, 1, 1, 5, 0).unwrap());
+        assert_eq!(w.context_hint(), 45);
+        assert_eq!(w.greet_mira(), 1);
+        assert_eq!(w.greet_mira(), 2);
+        assert_eq!(w.greet_alder(), 0);
+        assert_eq!(w.gift_alder_shell(), 4);
+        assert_eq!(w.alder_friendship(), 0);
+        assert_eq!(w.mira_friendship(), 1);
+        assert_eq!(World::load(&w.save()).unwrap(), w);
+        w.mira_friendship = 100;
+        w.refresh_day(CivilTime::new(2027, 1, 2, 5, 0).unwrap());
+        assert_eq!(w.greet_mira(), 3);
     }
 }

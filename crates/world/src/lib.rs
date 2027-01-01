@@ -115,6 +115,9 @@ pub struct World {
     shells_gathered: u32,
     daily_key: u32,
     alder_friendship: u16,
+    mira_site: u16,
+    mira_friendship: u16,
+    mira_chat_day: u32,
     alder_chat_day: u32,
     alder_gift_day: u32,
     gifted_shells: u32,
@@ -187,6 +190,9 @@ impl World {
             shells_gathered: 0,
             daily_key: 0,
             alder_friendship: 0,
+            mira_site: 0,
+            mira_friendship: 0,
+            mira_chat_day: 0,
             alder_chat_day: 0,
             alder_gift_day: 0,
             gifted_shells: 0,
@@ -273,6 +279,9 @@ impl World {
         }
         if self.bench_at(x, z) {
             c.feature = Feature::Bench;
+        }
+        if self.mira_at(x, z) {
+            c.feature = Feature::Resident;
         }
         c
     }

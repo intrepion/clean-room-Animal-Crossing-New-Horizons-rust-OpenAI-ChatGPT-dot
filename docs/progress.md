@@ -454,3 +454,8 @@ WASM size: 20130 bytes
 
 - Purchase a 180-coin decor kit once to choose Original, Sea Glass, or Evening Ochre inside either cottage size. The palettes change original wallpaper, trim, floorboards, drapes, and rug artwork without affecting furniture collision or room position. Selection survives reload.
 - DW41 adds a bounded ownership/palette byte, rejects unfunded or invalid decor, and migrates genuine DW40 wildlife storage. All 166 Rust, 46 Node, and 100 browser checks per path passed; world coverage 7,125/7,125 lines, 1,570/1,570 branches; WASM 1,439/1,439 and 94/94.
+
+## v0.83.0 — invite a second original neighbor
+
+- After expanding the cottage, invite Mira Sedge, an original amber hare with lavender clothing. She occupies a clear east-island site chosen from a bounded set; existing landscaping, furnishings, and holes are protected. Both renderers and the island atlas distinguish Mira from Alder.
+- Mira has distinct weather/time-sensitive dialogue and independent daily friendship. Existing players are not forced to invite her; genuine DW41 decorated cottage snapshots migrate unchanged. DW42 validates her site and greeting history. All 168 Rust, 47 Node, and 102 browser checks per path passed; world coverage 7,316/7,316 lines and 1,630/1,630 branches; WASM 1,471/1,471 and 96/96.

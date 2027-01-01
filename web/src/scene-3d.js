@@ -86,6 +86,12 @@ export function buildIslandMesh(world,season){
       m.triangle(a,b,e,'#bf7658');m.triangle(c,d,f,'#b56c50');m.quad(a,d,f,e,'#c68060',.82);m.quad(b,c,f,e,'#c68060');
       m.box(px,.01,pz+.60,.35,.72,.07,'#749b89');m.box(px+.39,.55,pz+.60,.27,.27,.07,'#e8c982');
     }else if(feature===5)m.box(px,.025,pz,.6,.08,.10,'#97704d');
+    else if(feature===6&&world.resident_at(x,z)===2){
+      m.shadow(px,pz,.66,.51,color);
+      m.ellipsoid(px,.44,pz,.60,.64,.57,'#9879a3');m.ellipsoid(px,.88,pz,.65,.57,.60,'#dca47b');
+      for(const dx of [-.16,.16]){m.ellipsoid(px+dx,1.30,pz,.17,.52,.17,'#d49a71',4,8);m.ellipsoid(px+dx,1.30,pz+.072,.09,.36,.042,'#f0bda5',3,7);m.box(px+dx,.92,pz+.27,.053,.065,.035,'#433c3c');}
+      m.ellipsoid(px,.74,pz+.25,.30,.19,.18,'#f0c7a2',3,8);m.box(px,.80,pz+.32,.068,.05,.035,'#875f59');m.box(px,.49,pz,.49,.10,.45,'#87a89a');
+    }
     else if(feature===6){
       m.shadow(px,pz,.66,.51,color);
       m.ellipsoid(px,.44,pz,.60,.62,.57,'#638d86');m.ellipsoid(px,.89,pz,.66,.58,.61,'#f0e1c5');

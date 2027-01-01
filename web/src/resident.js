@@ -8,3 +8,14 @@ export const ALDER_LINES=[
  'The sky is turning peach. I think this is my favorite part of the day.',
  'Still out exploring? I like the island at night. The waves seem louder.'
 ];
+
+// Mira Sedge, an original neighbor who enjoys walking the coast.
+export const MIRA_LINES=[
+ '',
+ "I brought a little notebook out in the rain. The drops make such funny marks on the page.",
+ "Snow has a way of making every familiar path look new. I'm glad I wore my scarf.",
+ "Good morning! I’m Mira. I’m trying to learn the names of the birds on this island.",
+ "Hi, neighbor! I've been looking for a quiet place to sketch the dunes.",
+ "The light on the grass is beautiful right now. I think I’ll stay out another minute.",
+ "I’m listening to the tide before I head home. Thanks for stopping by."
+];

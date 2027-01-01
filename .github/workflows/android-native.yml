@@ -29,7 +29,16 @@ jobs:
           printf '%s/bin\n' "$JAVA_HOME_17_X64" >> "$GITHUB_PATH"
           export JAVA_HOME="$JAVA_HOME_17_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
-          sdkmanager --install 'platforms;android-37' 'build-tools;36.0.0' 'ndk;30.0.16248370'
+          manager=$(command -v sdkmanager || true)
+          if [ -z "$manager" ]; then
+            if [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+              manager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+            else
+              manager=$(find "$ANDROID_HOME/cmdline-tools" -type f -path '*/bin/sdkmanager' -print | sort -V | tail -1)
+            fi
+          fi
+          test -x "$manager"
+          "$manager" --sdk_root="$ANDROID_HOME" --install 'platforms;android-37' 'build-tools;36.0.0' 'ndk;30.0.16248370'
           rustup target add aarch64-linux-android x86_64-linux-android
       - name: Checksum-pinned Gradle
         shell: bash

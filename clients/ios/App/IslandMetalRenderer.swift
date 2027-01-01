@@ -14,6 +14,7 @@ final class IslandModel:ObservableObject {
     @Published var utility:IslandUtility?
     @Published var choices:[NativeMenuChoice]=[]
     @Published var neighborMenu:NativeNeighborMenu?
+    @Published var chestMenu:NativeChestMenu?
     @Published var hud="Coins 0 • Pockets 0/20"
     private var modal:Bool{showPockets || utility != nil}
 
@@ -61,7 +62,7 @@ final class IslandModel:ObservableObject {
         touchMask=0;padMask=0;x=0;z=0;padX=0;padZ=0;running=false;lastTime=0;lastCivilCheck=0;padNeedsNeutral=true;_=island?.resetDriver()
     }
     func acceptNeutral(){resetInput();_=island?.controls(mask:0)}
-    func focusLost(){resetInput();showPockets=false;utility=nil;neighborMenu=nil;paused=true;status="Paused. Press Pause to resume.";save()}
+    func focusLost(){resetInput();showPockets=false;utility=nil;neighborMenu=nil;chestMenu=nil;paused=true;status="Paused. Press Pause to resume.";save()}
     func motion(_ dx:Int32,_ dz:Int32){x=dx;z=dz}
     func press(_ bit:UInt32,_ pressed:Bool){
         touchMask=pressed ? touchMask|bit : touchMask & ~bit
@@ -84,6 +85,9 @@ final class IslandModel:ObservableObject {
                 if feedback.action_tool==0 && (feedback.action_kind==7 || feedback.action_kind==8) && feedback.action_code != 0,
                    let island,let menu=IslandMenus.neighbor(island){
                     neighborMenu=menu;choices=menu.choices;utility = .neighbor;resetInput()
+                }else if feedback.action_tool==0 && feedback.action_kind==4 && feedback.action_code==6,
+                   let island,let menu=IslandMenus.chest(island){
+                    chestMenu=menu;choices=[];utility = .chest;resetInput()
                 }
             }
             if feedback.pickup_valid != 0 {
@@ -113,6 +117,7 @@ final class IslandModel:ObservableObject {
     func commitUtility(_ id:UInt32){
         guard !paused,let selected=utility,let island,let choice=choices.first(where:{$0.id==id && $0.ready}) else{return}
         switch selected{
+        case .chest:return
         case .neighbor:
             guard let menu=neighborMenu else{return}
             if id==100{
@@ -148,6 +153,12 @@ final class IslandModel:ObservableObject {
             }
         }
         utility=nil;neighborMenu=nil;acceptNeutral();renderer?.requestVisual()
+    }
+    func commitChest(_ row:NativeChestRow,_ count:Int,_ deposit:Bool){
+        guard !paused,utility == .chest,let island,(1...100).contains(count) else{return}
+        let result=island.storageTransferReviewed(kind:row.id,count:UInt32(count),deposit:deposit,expected:row.expected) ?? 0
+        status=result==1 ? (deposit ? "Stored " : "Withdrew ")+String(count)+" × "+row.name+"." : IslandMenus.storageStatus(result)
+        utility=nil;chestMenu=nil;acceptNeutral();renderer?.requestVisual()
     }
     /// Standard physical gamepad positions use the same Rust edge/neutral policy as desktop.
     private func pollController(){

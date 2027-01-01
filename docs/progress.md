@@ -951,3 +951,8 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 - Interacting with the expanded cottage's actual chest opens all eleven materials with held/stored counts and exact 100-item occupancy. Choose a direction, review the bounded quantity in a native number picker, and explicitly transfer; exact reviewed counts, location, and capacity are revalidated by Rust.
 - Pure Kotlin host reviews a genuine stored-shell fixture, verifies real transfer then rejection of stale contents, and restores the original save. All local coverage, Rust, native hosts, GLES, and both browser paths passed.
 - Actual hosted Android API/ABI assembly verifies the application candidate before counting; physical phone testing not claimed.
+
+## v0.175.0 candidate — native iOS home chest
+
+- The expanded cottage's actual storage chest now opens the native SwiftUI material list with held/stored quantities and 100-item occupancy. Choose deposit/withdraw, review a bounded quantity, and explicitly transfer; Rust rejects changed or unavailable selections.
+- Pure Swift model and actual stored-shell fixture verify real withdrawal, stale rejection, and exact restore. All local hosts, coverage, GLES, and both browser paths passed. Prior Android chest candidate passed exact hosted SDK assembly; hosted iPhoneOS ARM64 compilation verifies this candidate before tally.

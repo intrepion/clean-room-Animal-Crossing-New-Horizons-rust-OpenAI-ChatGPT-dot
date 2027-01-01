@@ -40,6 +40,52 @@ struct HoldControl:View {
     }
 }
 @MainActor
+struct NativeChestTransferView:View{
+    let row:NativeChestRow
+    let total:UInt32
+    let transfer:@MainActor(NativeChestRow,Int,Bool)->Void
+    @State private var deposit:Bool
+    @State private var amount=1
+    private var depositMax:Int{Int(min(row.held,total<100 ? 100-total : 0))}
+    private var withdrawMax:Int{Int(row.stored)}
+    private var maximum:Int{max(1,deposit ? depositMax : withdrawMax)}
+    init(row:NativeChestRow,total:UInt32,transfer:@escaping @MainActor(NativeChestRow,Int,Bool)->Void){
+        self.row=row;self.total=total;self.transfer=transfer
+        _deposit=State(initialValue:row.held>0 && total<100)
+    }
+    var body:some View{
+        Form{
+            Text("Held "+String(row.held)+" • Stored "+String(row.stored))
+            Picker("Transfer direction",selection:$deposit){
+                Text("Deposit").tag(true).disabled(depositMax==0)
+                Text("Withdraw").tag(false).disabled(withdrawMax==0)
+            }.pickerStyle(.segmented)
+            Stepper("Quantity "+String(amount),value:$amount,in:1...maximum)
+                .onChange(of:deposit){_,_ in amount=min(amount,maximum)}
+            Button("Transfer "+String(amount)+" × "+row.name){transfer(row,amount,deposit)}
+                .disabled((deposit ? depositMax : withdrawMax)==0 || amount>maximum)
+        }.navigationTitle(row.name)
+    }
+}
+@MainActor
+struct NativeChestView:View{
+    let menu:NativeChestMenu
+    let transfer:@MainActor(NativeChestRow,Int,Bool)->Void
+    var body:some View{
+        List(menu.rows){row in
+            NavigationLink{
+                NativeChestTransferView(row:row,total:menu.total,transfer:transfer)
+            }label:{
+                VStack(alignment:.leading){
+                    Text(row.name)
+                    Text("Held "+String(row.held)+" • Stored "+String(row.stored)).font(.caption).foregroundStyle(.secondary)
+                }
+            }.disabled(row.stored==0 && (row.held==0 || menu.total>=100))
+        }
+        .navigationTitle("Home chest "+String(menu.total)+"/100")
+    }
+}
+@MainActor
 struct IslandContent:View {
     @StateObject private var model=IslandModel()
     @Environment(\.scenePhase) private var phase
@@ -102,8 +148,12 @@ struct IslandContent:View {
                 }.navigationTitle("Pockets")
             }
         }
-        .sheet(item:$model.utility,onDismiss:{pendingChoice=nil;model.neighborMenu=nil;model.acceptNeutral()}){menu in
+        .sheet(item:$model.utility,onDismiss:{pendingChoice=nil;model.neighborMenu=nil;model.chestMenu=nil;model.acceptNeutral()}){menu in
             NavigationStack{
+                if menu == .chest,let chest=model.chestMenu{
+                    NativeChestView(menu:chest){row,count,deposit in model.commitChest(row,count,deposit)}
+                        .toolbar{ToolbarItem(placement:.cancellationAction){Button("Close"){model.utility=nil}}}
+                }else{
                 List{
                     if menu == .neighbor,let neighbor=model.neighborMenu{
                         VStack(alignment:.leading,spacing:8){
@@ -125,6 +175,7 @@ struct IslandContent:View {
                         Button("Confirm"){model.commitUtility(choice.id);pendingChoice=nil}
                         Button("Cancel",role:.cancel){pendingChoice=nil}
                     }message:{choice in Text(choice.detail)}
+                }
             }
         }
         .onChange(of:phase){_,newPhase in if newPhase != .active{directions=0;model.focusLost()}else{model.acceptNeutral()}}

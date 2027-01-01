@@ -101,6 +101,16 @@ struct SwiftHost {
         precondition(b.fillStorageReview(&chest))
         precondition(b.storageTransferReviewed(kind:1,count:1,deposit:true,expected:IslandSession.storageExpectation(chest,index:0)!)==1)
         precondition(b.snapshot()==initial && b.restore(originalChest))
+        precondition(IslandMenus.chest(a)==nil)
+        let chestOriginal=b.snapshot()!
+        let chestFixture=try! String(contentsOfFile:"web/tests/fixtures/dw38-stored-shell.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
+        precondition(b.restore(Data(chestFixture.utf8)))
+        let chestMenu=IslandMenus.chest(b)!
+        let shell=chestMenu.rows.first{$0.id==1}!
+        precondition(shell.stored>0 && chestMenu.total>0)
+        precondition(b.storageTransferReviewed(kind:1,count:1,deposit:false,expected:shell.expected)==1)
+        precondition(b.storageTransferReviewed(kind:1,count:1,deposit:false,expected:shell.expected)==7)
+        precondition(b.restore(chestOriginal))
         precondition(a.camera(view:0,width:720,height:1280)?.valid==1)
         precondition(a.camera(view:3,width:720,height:1280)==nil)
         guard let g=a.prepareGeometry() else { fatalError("geometry") }

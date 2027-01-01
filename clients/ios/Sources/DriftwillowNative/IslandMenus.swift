@@ -1,7 +1,7 @@
 import Foundation
 
 enum IslandUtility:String,Identifiable {
-    case workbench="Workbench", improvements="Improvements", landscape="Landscape", trade="Cottage counter", milestones="Island journal", neighbor="Neighbor"
+    case workbench="Workbench", improvements="Improvements", landscape="Landscape", trade="Cottage counter", milestones="Island journal", neighbor="Neighbor", chest="Home chest"
     var id:String{rawValue}
 }
 struct NativeMenuChoice:Identifiable {
@@ -21,6 +21,17 @@ struct NativeNeighborMenu {
     let kind:UInt32
     let reward:UInt32
     let choices:[NativeMenuChoice]
+}
+struct NativeChestRow:Identifiable{
+    let id:UInt32
+    let name:String
+    let held:UInt32
+    let stored:UInt32
+    let expected:UInt64
+}
+struct NativeChestMenu{
+    let total:UInt32
+    let rows:[NativeChestRow]
 }
 /// Presentation-only quotes and journal rows built from the same live native session.
 enum IslandMenus {
@@ -69,10 +80,23 @@ enum IslandMenus {
         }
         return NativeNeighborMenu(who:r.resident,day:r.day,name:name,line:line,friendship:r.friendship,errand:r.errand,kind:r.errand_kind,reward:r.reward,choices:choices)
     }
+    static func storageStatus(_ code:UInt32)->String{
+        switch code{case 1:return "Transfer complete.";case 2:return "Face the home chest.";case 3:return "Invalid transfer.";case 4:return "Not enough items.";case 5:return "The chest is full.";case 6:return "Your pockets are full.";case 7:return "Storage contents changed. Review again.";default:return "Storage unavailable."}
+    }
+    static func chest(_ island:IslandSession)->NativeChestMenu?{
+        var fields=Array(repeating:UInt32(0),count:24)
+        guard island.fillStorageReview(&fields),fields[0]==1 else{return nil}
+        let names=["Shell","Twig","Dawnbell","Sunpear","Silverfin","Moonstripe","Fossil","Cedarwing","Amber lantern moth","Stone","Wood"]
+        let rows=IslandSession.storageKinds.enumerated().map{index,kind in
+            NativeChestRow(id:kind,name:names[index],held:fields[2+index],stored:fields[13+index],expected:IslandSession.storageExpectation(fields,index:index)!)
+        }
+        return NativeChestMenu(total:fields[1],rows:rows)
+    }
     static func choices(_ selected:IslandUtility,_ island:IslandSession)->[NativeMenuChoice]?{
         var rows:[NativeMenuChoice]=[]
         switch selected{
         case .neighbor:return neighbor(island)?.choices
+        case .chest:return nil
         case .workbench:
             let recipes:[(UInt32,String)]=[(3,"Fishing rod"),(7,"Watering can"),(9,"Shovel"),(11,"Net"),(17,"Axe"),(19,"Coastal lantern")]
             rows=recipes.map{id,name in

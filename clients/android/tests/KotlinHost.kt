@@ -197,6 +197,17 @@ fun main() {
             if(style[IslandStyle.INDOORS]==0){val enter=IntArray(3);check(b.interact(enter)&&enter[1]==2&&enter[2]==1)}
             check(b.changeStyle(2,1)==1&&b.fillStyleReview(style)&&style[IslandStyle.OUTFIT]==2)
             check(b.restore(styleOriginal))
+            check(IslandMenus.style(a)==null)
+            val homeOriginal=b.snapshot()!!
+            val wallpaperHome=java.io.File("web/tests/fixtures/dw41-decor.hex").readText().trim().toByteArray()
+            check(b.restore(wallpaperHome))
+            if(IslandMenus.style(b)==null){val enter=IntArray(3);check(b.interact(enter)&&enter[1]==2&&enter[2]==1)}
+            val homeStyle=checkNotNull(IslandMenus.style(b))
+            val palette=homeStyle.single{it.kind==1}
+            check(palette.ready&&palette.label.contains("Sea glass"))
+            check(b.changeStyle(palette.kind,palette.expected)==1)
+            check(checkNotNull(IslandMenus.style(b)).single{it.kind==1}.label.contains("Evening ochre"))
+            check(b.restore(homeOriginal))
             val camera=FloatArray(35)
             check(a.fillCamera(0,720,1280,camera))
             check(camera[9]>0f)

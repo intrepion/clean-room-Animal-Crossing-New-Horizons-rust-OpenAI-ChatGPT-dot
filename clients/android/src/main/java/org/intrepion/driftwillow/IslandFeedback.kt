@@ -78,6 +78,15 @@ object IslandFeedback {
         val name=if(kind==1)"shell" else if(kind==2)"twig" else "item"
         return when(status){1->"Accept a $name errand • $reward coins";2->"Deliver one $name • $reward coins";3->"Today's errand is complete";else->"No errand offered"}
     }
+    fun styleName(kind:Int,value:Int):String=when(kind){
+        0->if(value==0)"By the walls" else "Framed window"
+        1->pick(listOf("Locked","Original","Sea glass","Evening ochre"),value)
+        2->pick(listOf("Locked","Original","Kelp green","Berry","Twilight"),value)
+        else->"Unavailable"
+    }
+    fun styleResult(code:Int):String=when(code){
+        0->"Not available in the cottage.";2->"Invalid style.";3->"Step clear of the new furniture first.";4->"Style changed. Review again.";else->"Style unavailable."
+    }
     fun storageResult(code:Int):String=when(code){
         1->"Transfer complete.";2->"Face the home chest.";3->"Invalid transfer.";4->"Not enough items.";5->"The chest is full.";6->"Your pockets are full.";7->"Storage contents changed. Review again.";else->"Storage unavailable."
     }
@@ -105,7 +114,19 @@ data class NeighborOption(val item:Int,val ready:Boolean,val label:String,val er
 data class NeighborMenu(val who:Int,val day:Int,val line:Int,val friendship:Int,val errand:Int,val kind:Int,val reward:Int,val options:List<NeighborOption>)
 data class ChestRow(val kind:Int,val held:Int,val stored:Int,val expected:Long)
 data class ChestMenu(val total:Int,val rows:List<ChestRow>)
+data class HomeStyleOption(val kind:Int,val expected:Int,val ready:Boolean,val label:String)
 object IslandMenus {
+    fun style(session:IslandSession):List<HomeStyleOption>?{
+        val f=IntArray(IslandStyle.SIZE)
+        if(!session.fillStyleReview(f)||f[IslandStyle.INDOORS]==0)return null
+        val layout=f[IslandStyle.LAYOUT];val decor=f[IslandStyle.DECOR];val outfit=f[IslandStyle.OUTFIT]
+        val move=f[IslandStyle.NEXT_LAYOUT]==1
+        return listOf(
+            HomeStyleOption(0,layout,move,"Furniture: "+IslandFeedback.styleName(0,layout)+(if(move)"" else " — Step clear first")),
+            HomeStyleOption(1,decor,decor!=0,"Wallpaper: "+IslandFeedback.styleName(1,decor)),
+            HomeStyleOption(2,outfit,outfit!=0,"Outfit: "+IslandFeedback.styleName(2,outfit))
+        )
+    }
     fun chest(session:IslandSession):ChestMenu?{
         val f=IntArray(IslandStorage.SIZE)
         if(!session.fillStorageReview(f)||f[IslandStorage.AT_CHEST]==0)return null

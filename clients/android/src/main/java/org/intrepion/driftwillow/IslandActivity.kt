@@ -104,6 +104,7 @@ class IslandActivity:Activity() {
             {options,stamps->runOnUiThread{if(alive)showMilestones(options,stamps)}},
             {menu->runOnUiThread{if(alive)showNeighbor(menu)}},
             {menu->runOnUiThread{if(alive)showChest(menu)}},
+            {options->runOnUiThread{if(alive)showStyle(options)}},
             {runOnUiThread{if(alive)showBackupMenu()}},
             {bytes->runOnUiThread{if(alive)launchExport(bytes)}},
             {review->runOnUiThread{if(alive)showImportReview(review)}},
@@ -133,7 +134,7 @@ class IslandActivity:Activity() {
         }
         root.addView(utilities)
         val menus=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
-        for((title,request) in listOf<Pair<String,()->Unit>>("Craft" to {renderer.requestRecipes()},"Build" to {renderer.requestImprovements()},"Paths" to {renderer.requestLandscape()},"Trade" to {renderer.requestTrade()},"Journal" to {renderer.requestMilestones()})){
+        for((title,request) in listOf<Pair<String,()->Unit>>("Craft" to {renderer.requestRecipes()},"Home" to {renderer.requestImprovements()},"Paths" to {renderer.requestLandscape()},"Trade" to {renderer.requestTrade()},"Journal" to {renderer.requestMilestones()})){
             menus.addView(Button(this).apply{text=title;isAllCaps=false;minWidth=0;minimumWidth=0;setPadding(4,0,4,0);textSize=12f;setOnClickListener{surface.queueEvent{request()}}},LinearLayout.LayoutParams(0,-2,1f))
         }
         root.addView(menus)
@@ -281,6 +282,18 @@ class IslandActivity:Activity() {
             .setMessage(PortableBackup.description(review.details)+"\n\nYour current island will be saved to the previous-island recovery slot, replacing that slot if it exists.")
             .setPositiveButton("Replace island"){_,_->surface.queueEvent{renderer.commitBackup(review)}}
             .setNegativeButton("Cancel"){_,_->surface.queueEvent{renderer.closeModal()}}
+            .setOnCancelListener{surface.queueEvent{renderer.closeModal()}}.show()
+    }
+    private fun showStyle(options:List<HomeStyleOption>){
+        val labels=options.map{it.label}.toTypedArray()
+        AlertDialog.Builder(this).setTitle("Cottage style").setItems(labels){_,index->
+            val option=options[index]
+            if(option.ready)surface.queueEvent{renderer.commitStyle(option)}
+            else{
+                status.text=if(option.kind==0)"Step clear of the new furniture first." else "Unlock this improvement at the cottage counter."
+                surface.queueEvent{renderer.closeModal()}
+            }
+        }.setNegativeButton("Close"){_,_->surface.queueEvent{renderer.closeModal()}}
             .setOnCancelListener{surface.queueEvent{renderer.closeModal()}}.show()
     }
     private fun showChest(menu:ChestMenu){

@@ -752,3 +752,8 @@ WASM size: 20130 bytes
 
 - All 30 possible pocket slots can be read in one packed copy to reusable native storage, preserving the authoritative item/count ordering. Selecting a slot checks the reviewed packed kind/count before applying a tool, furniture, fruit/flower, or potted tree action. Empty, out-of-range, unsupported, stale selections and repeat placement never consume a different item; a real tool switch invalidates an outstanding net gesture.
 - Actual crafted tools, portable placement and replant fixtures, exact persistence, and gesture cancellation tested. 252 default Rust tests (257 with RPC/executable), 68 Node, and 128 browser cases per path; six coverage gates 100% (mobile 1121/1121 lines,82/82 branches). C static/dynamic, strict Swift6, and Kotlin JNI hosts passed. No real mobile device claim.
+
+## v0.142.0 — native workbench preview and craft
+
+- Six original recipes (rod, can, shovel, net, axe, and lantern) share the exact Rust transaction and feedback encoding with the existing WASM client, including material and capacity checks, already-owned, unavailable, and invalid-recipe results.
+- Real workbench recipes are crafted once, exact inventory changes are checked, previews are non-mutating, and rejected/duplicate attempts leave the world unchanged. 253 default Rust tests (258 with RPC/executable), 68 Node, and 128 browser cases per path; six coverage gates 100% (world9128/9128, WASM1780/1780, mobile1191/1191 lines and82/82 branches). C static/dynamic, Swift6, and Kotlin JNI host tests pass.

@@ -14,6 +14,18 @@ pub enum Craft {
     NotAtWorkbench,
     PocketsFull,
 }
+impl Craft {
+    /// Shared stable feedback for all platforms and ABI adapters.
+    pub const fn code(self) -> u32 {
+        match self {
+            Self::Built => 1,
+            Self::AlreadyOwned => 2,
+            Self::MissingMaterials => 3,
+            Self::NotAtWorkbench => 4,
+            Self::PocketsFull => 5,
+        }
+    }
+}
 impl World {
     pub fn has_rod(&self) -> bool {
         self.pockets.has_rod()

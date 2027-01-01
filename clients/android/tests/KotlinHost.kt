@@ -42,6 +42,8 @@ fun main() {
             val pockets=IntArray(30)
             check(a.fillPockets(pockets))
             check(a.activatePocket(0,pockets[0])==0)
+            check(a.recipePreview(3)==4)
+            check(a.craftRecipe(3)==4)
             val save = checkNotNull(a.snapshot())
             check(b.restore(save))
             check(b.fillFrame(other) && frame.contentEquals(other))

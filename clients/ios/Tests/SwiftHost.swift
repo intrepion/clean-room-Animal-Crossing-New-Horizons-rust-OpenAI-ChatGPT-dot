@@ -32,6 +32,8 @@ struct SwiftHost {
         var pockets=[UInt32](repeating:0,count:30)
         precondition(a.fillPockets(&pockets))
         precondition(a.activatePocket(index:0,expected:pockets[0])==0)
+        precondition(a.recipePreview(3)==4)
+        precondition(a.craftRecipe(3)==4)
         guard let snapshot = a.snapshot() else { fatalError("Missing snapshot") }
         precondition(b.restore(snapshot))
         precondition(a.frame.x == b.frame.x && a.frame.tick == b.frame.tick)

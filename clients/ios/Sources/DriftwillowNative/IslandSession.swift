@@ -108,6 +108,14 @@ public final class IslandSession {
         let code=dw_mobile_activate_pocket(handle,index,expected)
         return code==UInt32.max ? nil : code
     }
+    public func recipePreview(_ recipe:UInt32)->UInt32? {
+        let code=dw_mobile_recipe_preview(handle,recipe)
+        return code==UInt32.max ? nil : code
+    }
+    public func craftRecipe(_ recipe:UInt32)->UInt32? {
+        let code=dw_mobile_craft_recipe(handle,recipe)
+        return code==UInt32.max ? nil : code
+    }
     public func snapshot() -> Data? {
         let length = dw_mobile_snapshot(handle, nil, 0)
         guard length > 0, length <= 8192 else { return nil }

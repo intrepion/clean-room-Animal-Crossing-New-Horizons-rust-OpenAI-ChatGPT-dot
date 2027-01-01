@@ -101,6 +101,14 @@ JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_activatePocke
     uint32_t code=dw_mobile_activate_pocket((uint64_t)handle,(size_t)index,(uint32_t)expected);
     return code==UINT32_MAX?-1:(jint)code;
 }
+JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_recipePreview(JNIEnv *env,jclass cls,jlong handle,jint recipe){
+    (void)env;(void)cls;uint32_t code=dw_mobile_recipe_preview((uint64_t)handle,(uint32_t)recipe);
+    return code==UINT32_MAX?-1:(jint)code;
+}
+JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_craftRecipe(JNIEnv *env,jclass cls,jlong handle,jint recipe){
+    (void)env;(void)cls;uint32_t code=dw_mobile_craft_recipe((uint64_t)handle,(uint32_t)recipe);
+    return code==UINT32_MAX?-1:(jint)code;
+}
 JNIEXPORT jbyteArray JNICALL Java_org_intrepion_driftwillow_NativeIsland_snapshot(JNIEnv *env,jclass cls,jlong handle){
     (void)cls;
     size_t length=dw_mobile_snapshot((uint64_t)handle,NULL,0);

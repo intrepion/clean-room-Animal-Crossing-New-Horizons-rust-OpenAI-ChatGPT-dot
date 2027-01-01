@@ -4,6 +4,7 @@ pub mod ffi;
 pub mod interaction;
 pub mod pocket;
 pub mod tool;
+pub mod workbench;
 use driftwillow_world::{SIZE, World, calendar::CivilTime};
 pub const MAX_SESSIONS: usize = 8;
 pub const TILE_COUNT: usize = (SIZE * SIZE) as usize;
@@ -264,6 +265,12 @@ impl Sessions {
             slot.held_net = None;
         }
         Some(code)
+    }
+    pub fn recipe_preview(&self, id: Handle, recipe: u32) -> Option<u32> {
+        self.world(id).map(|w| workbench::preview(w, recipe))
+    }
+    pub fn craft_recipe(&mut self, id: Handle, recipe: u32) -> Option<u32> {
+        self.world_mut(id).map(|w| workbench::craft(w, recipe))
     }
     pub fn snapshot(&self, id: Handle) -> Option<String> {
         self.world(id).map(World::save_hex)

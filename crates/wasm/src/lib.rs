@@ -263,13 +263,7 @@ pub extern "C" fn pocket_kind(index: u32) -> u32 {
     })
 }
 fn craft_code(result: Craft) -> u32 {
-    match result {
-        Craft::Built => 1,
-        Craft::AlreadyOwned => 2,
-        Craft::MissingMaterials => 3,
-        Craft::NotAtWorkbench => 4,
-        Craft::PocketsFull => 5,
-    }
+    result.code()
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn active_tool() -> u32 {

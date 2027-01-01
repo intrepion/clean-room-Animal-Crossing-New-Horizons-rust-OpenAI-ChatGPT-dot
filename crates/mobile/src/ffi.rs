@@ -242,6 +242,16 @@ pub extern "C" fn dw_mobile_interact(id: u64) -> MobileInteractionV1 {
             })
     })
 }
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_recipe_preview(id: u64, recipe: u32) -> u32 {
+    access(u32::MAX, |s| {
+        s.recipe_preview(id, recipe).unwrap_or(u32::MAX)
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_craft_recipe(id: u64, recipe: u32) -> u32 {
+    access(u32::MAX, |s| s.craft_recipe(id, recipe).unwrap_or(u32::MAX))
+}
 /// Return required bytes, or zero on an invalid handle. No trailing NUL.
 /// A null output or insufficient capacity returns the required size without writing.
 ///
@@ -304,6 +314,11 @@ mod tests {
         assert_eq!(dw_mobile_step(a, 0, 0, 2), 0);
         assert_ne!(dw_mobile_hint(a), u32::MAX);
         assert_eq!(dw_mobile_pickup(a), 0);
+        assert_eq!(dw_mobile_recipe_preview(a, 3), 4);
+        assert_eq!(dw_mobile_craft_recipe(a, 3), 4);
+        assert_eq!(dw_mobile_recipe_preview(0, 3), u32::MAX);
+        assert_eq!(dw_mobile_craft_recipe(0, 3), u32::MAX);
+
         assert_eq!(
             dw_mobile_interact(a),
             MobileInteractionV1 {

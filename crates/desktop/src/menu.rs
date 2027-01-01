@@ -1,0 +1,314 @@
+//! One active native menu and one semantic command stream, independent of the OS input API.
+use crate::{
+    bench::BenchPanel, hud::Hud, journal::JournalPanel, pocket::PocketPanel,
+    resident::ResidentPanel, shop::ShopPanel, storage::StoragePanel, trade::TradePanel,
+};
+use driftwillow_world::{World, calendar::CivilTime, crafting::Craft};
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Menu {
+    #[default]
+    None,
+    Pockets(usize),
+    Bench(usize),
+    Trade(usize, u32),
+    Shop(usize),
+    Journal(usize, bool),
+    Storage(usize, u32, bool),
+    Resident(usize),
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MenuCommand {
+    Up,
+    Down,
+    Left,
+    Right,
+    PageUp,
+    PageDown,
+    Tab,
+    Mark,
+    Activate,
+    Close,
+}
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Change {
+    pub changed: bool,
+    pub rebuild: bool,
+}
+impl Menu {
+    pub fn is_open(self) -> bool {
+        self != Self::None
+    }
+    pub fn overlay(self, mut hud: Hud, w: &World, time: CivilTime) -> Hud {
+        hud.pocket = None;
+        hud.bench = None;
+        hud.trade = None;
+        hud.shop = None;
+        hud.journal = None;
+        hud.storage = None;
+        hud.resident = None;
+        match self {
+            Self::None => {}
+            Self::Pockets(c) => hud.pocket = Some(PocketPanel::new(w, c)),
+            Self::Bench(c) => hud.bench = Some(BenchPanel::new(w, c)),
+            Self::Trade(c, m) => hud.trade = Some(TradePanel::new(w, c, m)),
+            Self::Shop(c) => hud.shop = Some(ShopPanel::new(w, c)),
+            Self::Journal(c, m) => hud.journal = Some(JournalPanel::new(w, c, m)),
+            Self::Storage(c, q, d) => hud.storage = Some(StoragePanel::new(w, c, q, d)),
+            Self::Resident(c) => hud.resident = Some(ResidentPanel::new(w, time, c)),
+        }
+        hud
+    }
+    pub fn apply(&mut self, w: &mut World, time: CivilTime, command: MenuCommand) -> Change {
+        use MenuCommand::*;
+        let mut result = Change::default();
+        if command == Close {
+            *self = Self::None;
+            return result;
+        }
+        match *self {
+            Self::None => {}
+            Self::Pockets(c) => {
+                let p = PocketPanel::new(w, c);
+                match command {
+                    Left => *self = Self::Pockets(p.moved(-1)),
+                    Right => *self = Self::Pockets(p.moved(1)),
+                    Up => *self = Self::Pockets(p.moved(-5)),
+                    Down => *self = Self::Pockets(p.moved(5)),
+                    Activate => {
+                        result.changed = PocketPanel::activate(w, c);
+                        result.rebuild = result.changed;
+                    }
+                    _ => {}
+                }
+            }
+            Self::Bench(c) => {
+                let p = BenchPanel::new(w, c);
+                match command {
+                    Up => *self = Self::Bench(p.moved(-1)),
+                    Down => *self = Self::Bench(p.moved(1)),
+                    Activate => result.changed = BenchPanel::activate(w, c) == Craft::Built,
+                    _ => {}
+                }
+            }
+            Self::Trade(c, m) => {
+                let p = TradePanel::new(w, c, m);
+                match command {
+                    Up => *self = Self::Trade(p.moved(-1), p.mask),
+                    Down => *self = Self::Trade(p.moved(1), p.mask),
+                    Mark => *self = Self::Trade(p.cursor, p.toggled()),
+                    Activate => {
+                        result.changed = p.activate(w) == 1;
+                        if result.changed {
+                            *self = Self::Trade(c, 0);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            Self::Shop(c) => {
+                let p = ShopPanel::new(w, c);
+                match command {
+                    Up => *self = Self::Shop(p.moved(-1)),
+                    Down => *self = Self::Shop(p.moved(1)),
+                    Activate => {
+                        result.changed = ShopPanel::activate(w, c) == 1;
+                        result.rebuild = result.changed;
+                    }
+                    _ => {}
+                }
+            }
+            Self::Journal(c, m) => {
+                let p = JournalPanel::new(w, c, m);
+                match command {
+                    Up => *self = Self::Journal(p.moved(-1), m),
+                    Down => *self = Self::Journal(p.moved(1), m),
+                    Tab => *self = Self::Journal(c, !m),
+                    Activate => result.changed = p.activate(w) == 1,
+                    _ => {}
+                }
+            }
+            Self::Storage(c, q, d) => {
+                let p = StoragePanel::new(w, c, q, d);
+                match command {
+                    Up => *self = Self::Storage(p.moved(-1), q, d),
+                    Down => *self = Self::Storage(p.moved(1), q, d),
+                    Left => *self = Self::Storage(c, p.quantity(-1), d),
+                    Right => *self = Self::Storage(c, p.quantity(1), d),
+                    PageUp => *self = Self::Storage(c, p.quantity(10), d),
+                    PageDown => *self = Self::Storage(c, p.quantity(-10), d),
+                    Tab => *self = Self::Storage(c, q, !d),
+                    Activate => result.changed = p.activate(w) == 1,
+                    _ => {}
+                }
+            }
+            Self::Resident(c) => {
+                let p = ResidentPanel::new(w, time, c);
+                match command {
+                    Up => *self = Self::Resident(p.moved(-1)),
+                    Down => *self = Self::Resident(p.moved(1)),
+                    Activate => result.changed = p.activate(w) == 1,
+                    _ => {}
+                }
+            }
+        };
+        result
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn each_menu_owns_commands_and_cannot_open_another() {
+        let mut w = World::new(42);
+        let t = CivilTime::default_epoch();
+        let menu_values = [
+            Menu::None,
+            Menu::Pockets(0),
+            Menu::Bench(0),
+            Menu::Trade(0, 0),
+            Menu::Shop(0),
+            Menu::Journal(0, false),
+            Menu::Storage(0, 1, true),
+            Menu::Resident(0),
+        ];
+        for m in menu_values {
+            let hud = m.overlay(Hud::new(&w, t, crate::View::Island, false, false), &w, t);
+            assert_eq!(
+                [
+                    hud.pocket.is_some(),
+                    hud.bench.is_some(),
+                    hud.trade.is_some(),
+                    hud.shop.is_some(),
+                    hud.journal.is_some(),
+                    hud.storage.is_some(),
+                    hud.resident.is_some()
+                ]
+                .into_iter()
+                .filter(|x| *x)
+                .count(),
+                usize::from(m.is_open())
+            );
+            for key in [
+                MenuCommand::Up,
+                MenuCommand::Down,
+                MenuCommand::Left,
+                MenuCommand::Right,
+                MenuCommand::PageUp,
+                MenuCommand::PageDown,
+                MenuCommand::Tab,
+                MenuCommand::Mark,
+                MenuCommand::Activate,
+            ] {
+                let mut menu = m;
+                let before = w.clone();
+                let change = menu.apply(&mut w, t, key);
+                assert_eq!(std::mem::discriminant(&menu), std::mem::discriminant(&m));
+                assert!(!change.changed);
+                assert_eq!(w, before);
+            }
+            let mut close = m;
+            close.apply(&mut w, t, MenuCommand::Close);
+            assert_eq!(close, Menu::None);
+        }
+        let mut w = World::load_hex(
+            include_str!("../../../web/tests/fixtures/v0.22-sold-retained.hex").trim(),
+        )
+        .unwrap();
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        let mut trade = Menu::Trade(0, 0);
+        trade.apply(&mut w, t, MenuCommand::Mark);
+        assert_eq!(trade, Menu::Trade(0, 1));
+        assert!(trade.apply(&mut w, t, MenuCommand::Activate).changed);
+        assert_eq!(trade, Menu::Trade(0, 0));
+    }
+    #[test]
+    fn explicit_menu_actions_share_real_transactions_and_rebuild_only_when_needed() {
+        use driftwillow_world::pockets::Item;
+        let t = CivilTime::new(2027, 1, 1, 12, 0).unwrap();
+        let mut w = World::new(42);
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        assert!(w.pockets.insert(Item::Twig, 5));
+        let crafted = Menu::Bench(0).apply(&mut w, t, MenuCommand::Activate);
+        assert_eq!(
+            crafted,
+            Change {
+                changed: true,
+                rebuild: false
+            }
+        );
+        assert_eq!(
+            Menu::Pockets(0).apply(&mut w, t, MenuCommand::Activate),
+            Change {
+                changed: true,
+                rebuild: true
+            }
+        );
+        let mut earned = World::load_hex(
+            include_str!("../../../web/tests/fixtures/dw51-earned-milestones.hex").trim(),
+        )
+        .unwrap();
+        assert!(
+            Menu::Journal(5, false)
+                .apply(&mut earned, t, MenuCommand::Activate)
+                .changed
+        );
+        earned.x = 13500;
+        earned.z = 14250;
+        earned.facing = (0, -1);
+        assert_eq!(
+            Menu::Shop(4).apply(&mut earned, t, MenuCommand::Activate),
+            Change {
+                changed: true,
+                rebuild: true
+            }
+        );
+        let mut chest = World::load_hex(
+            include_str!("../../../web/tests/fixtures/dw38-stored-shell.hex").trim(),
+        )
+        .unwrap();
+        let mut m = Menu::Storage(0, 1, false);
+        assert_eq!(
+            m.apply(&mut chest, t, MenuCommand::Activate),
+            Change {
+                changed: true,
+                rebuild: false
+            }
+        );
+        m.apply(&mut chest, t, MenuCommand::Tab);
+        assert_eq!(
+            m.apply(&mut chest, t, MenuCommand::Activate),
+            Change {
+                changed: true,
+                rebuild: false
+            }
+        );
+        let mut neighbor = World::load_hex(
+            include_str!("../../../web/tests/fixtures/v0.22-sold-retained.hex").trim(),
+        )
+        .unwrap();
+        neighbor.refresh_day(t);
+        neighbor.x = 18500;
+        neighbor.z = 15250;
+        neighbor.facing = (0, -1);
+        assert_eq!(ResidentPanel::greet(&mut neighbor), 1);
+        assert_eq!(
+            Menu::Resident(0).apply(&mut neighbor, t, MenuCommand::Activate),
+            Change {
+                changed: true,
+                rebuild: false
+            }
+        );
+        let first = Menu::Pockets(0).overlay(
+            Hud::new(&neighbor, t, crate::View::Island, false, false),
+            &neighbor,
+            t,
+        );
+        let second = Menu::Journal(0, false).overlay(first, &neighbor, t);
+        assert!(second.pocket.is_none());
+        assert!(second.journal.is_some());
+    }
+}

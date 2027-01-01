@@ -2,6 +2,7 @@ use driftwillow_desktop::bench::BenchPanel;
 use driftwillow_desktop::clock::{Clock, Visual};
 use driftwillow_desktop::hud::Hud;
 use driftwillow_desktop::journal::JournalPanel;
+use driftwillow_desktop::menu::{Menu, MenuCommand};
 use driftwillow_desktop::pocket::PocketPanel;
 use driftwillow_desktop::resident::ResidentPanel;
 use driftwillow_desktop::room::{camera as room_camera, cottage};
@@ -762,15 +763,236 @@ struct App {
     motion: Motion,
     view: View,
     paused: bool,
-    pocket: Option<usize>,
-    bench: Option<usize>,
-    trade: Option<(usize, u32)>,
-    shop: Option<usize>,
-    journal: Option<(usize, bool)>,
-    storage: Option<(usize, u32, bool)>,
-    resident: Option<usize>,
+    menu: Menu,
     next: Instant,
     error: Option<String>,
+}
+impl App {
+    /// One keyboard-equivalent command path, suitable for event-based controller input too.
+    fn handle_key(&mut self, code: KeyCode, pressed: bool, repeat: bool) {
+        let Some(g) = self.graphics.as_mut() else {
+            return;
+        };
+        // Do not resume held movement through OS auto-repeat or focus-generated presses.
+        if repeat && pressed {
+            return;
+        }
+        if self.menu.is_open() {
+            if !pressed {
+                return;
+            }
+            if !matches!(code, KeyCode::F5 | KeyCode::F12) {
+                use MenuCommand::*;
+                let command = match (self.menu, code) {
+                    (_, KeyCode::Escape)
+                    | (Menu::Pockets(_), KeyCode::KeyI)
+                    | (Menu::Bench(_), KeyCode::KeyB)
+                    | (Menu::Trade(..), KeyCode::KeyT)
+                    | (Menu::Shop(_), KeyCode::KeyU)
+                    | (Menu::Journal(..), KeyCode::KeyJ) => Close,
+                    (_, KeyCode::ArrowUp) => Up,
+                    (_, KeyCode::ArrowDown) => Down,
+                    (_, KeyCode::ArrowLeft) => Left,
+                    (_, KeyCode::ArrowRight) => Right,
+                    (_, KeyCode::PageUp) => PageUp,
+                    (_, KeyCode::PageDown) => PageDown,
+                    (_, KeyCode::Tab) => Tab,
+                    (_, KeyCode::Space) => Mark,
+                    (_, KeyCode::Enter) => Activate,
+                    _ => return,
+                };
+                let change = self.menu.apply(&mut self.world, self.civil, command);
+                if change.changed {
+                    self.dirty = true;
+                    self.close_armed = false;
+                }
+                if change.rebuild {
+                    g.rebuild(&self.world);
+                }
+                if command == Close {
+                    self.motion = Motion::default();
+                    self.next = Instant::now();
+                }
+                g.window.request_redraw();
+                return;
+            }
+        }
+        if self.paused
+            && !(matches!(code, KeyCode::Escape | KeyCode::F5 | KeyCode::F12) && pressed && !repeat)
+        {
+            return;
+        }
+        match code {
+            KeyCode::KeyW | KeyCode::ArrowUp => self.motion.north = pressed,
+            KeyCode::KeyA | KeyCode::ArrowLeft => self.motion.west = pressed,
+            KeyCode::KeyS | KeyCode::ArrowDown => self.motion.south = pressed,
+            KeyCode::KeyD | KeyCode::ArrowRight => self.motion.east = pressed,
+            KeyCode::ShiftLeft | KeyCode::ShiftRight => self.motion.running = pressed,
+            KeyCode::Escape if pressed && !repeat => {
+                self.paused = !self.paused;
+                self.motion = Motion::default();
+                g.window.set_title(if self.paused {
+                    "Driftwillow • Paused · Esc resumes"
+                } else {
+                    "Driftwillow • Exploring"
+                });
+            }
+            KeyCode::F5 if pressed && !repeat => match self.save_slot.save(&self.world) {
+                Ok(()) => {
+                    self.dirty = false;
+                    self.close_armed = false;
+                    g.window.set_title("Driftwillow • Island saved");
+                }
+                Err(e) => g
+                    .window
+                    .set_title(&format!("Save failed: {e}. F12 exports draft.")),
+            },
+            KeyCode::F12 if pressed && !repeat => match self.save_slot.export_draft(&self.world) {
+                Ok(path) => g
+                    .window
+                    .set_title(&format!("Draft exported: {}", path.display())),
+                Err(e) => g.window.set_title(&format!("Draft export failed: {e}")),
+            },
+            KeyCode::KeyJ if pressed && !repeat => {
+                self.menu = Menu::Journal(0, false);
+                self.motion = Motion::default();
+            }
+            KeyCode::KeyU if pressed && !repeat && ShopPanel::can_open(&self.world) => {
+                self.menu = Menu::Shop(0);
+                self.motion = Motion::default();
+            }
+            KeyCode::KeyT if pressed && !repeat && TradePanel::can_open(&self.world) => {
+                self.menu = Menu::Trade(0, 0);
+                self.motion = Motion::default();
+            }
+            KeyCode::KeyB if pressed && !repeat && BenchPanel::can_open(&self.world) => {
+                self.menu = Menu::Bench(0);
+                self.motion = Motion::default();
+            }
+            KeyCode::KeyI if pressed && !repeat => {
+                self.menu = Menu::Pockets(0);
+                self.motion = Motion::default();
+            }
+            KeyCode::KeyQ if pressed && !repeat => {
+                self.world.cycle_tool(-1);
+                self.dirty = true;
+            }
+            KeyCode::KeyX if pressed && !repeat => {
+                self.world.cycle_tool(1);
+                self.dirty = true;
+            }
+            KeyCode::KeyP if pressed && !repeat => {
+                if self.world.toggle_path_mode() != 0 {
+                    self.dirty = true;
+                    self.close_armed = false;
+                }
+            }
+            KeyCode::Digit1 | KeyCode::Digit2 | KeyCode::Digit3 if pressed && !repeat => {
+                let style = match code {
+                    KeyCode::Digit1 => 1,
+                    KeyCode::Digit2 => 2,
+                    _ => 3,
+                };
+                if self.world.select_path_material(style) {
+                    self.dirty = true;
+                    self.close_armed = false;
+                }
+            }
+            KeyCode::KeyR | KeyCode::KeyV | KeyCode::KeyO
+                if pressed && !repeat && self.world.room().is_some() =>
+            {
+                let result = match code {
+                    KeyCode::KeyR => {
+                        self.world
+                            .arrange_cottage(1 - u32::from(self.world.cottage_layout()))
+                            == 1
+                    }
+                    KeyCode::KeyV => self.world.cycle_room_decor() != 0,
+                    _ => self.world.cycle_outfit() != 0,
+                };
+                if result {
+                    self.dirty = true;
+                    self.close_armed = false;
+                    g.rebuild(&self.world);
+                    g.window.request_redraw();
+                }
+            }
+            KeyCode::KeyC if pressed && !repeat => {
+                self.view = self.view.next();
+                g.window.request_redraw();
+            }
+            KeyCode::KeyF if pressed && !repeat => {
+                if !matches!(self.world.pickup(), Pickup::Nothing | Pickup::Full) {
+                    self.dirty = true;
+                    self.close_armed = false;
+                    g.rebuild(&self.world);
+                    g.window.request_redraw();
+                }
+            }
+            KeyCode::KeyE if pressed && !repeat => {
+                let changed = match self.world.context_hint() {
+                    7 | 45 => {
+                        self.menu = Menu::Resident(0);
+                        self.motion = Motion::default();
+                        matches!(ResidentPanel::greet(&mut self.world), 1 | 3)
+                    }
+
+                    44 => {
+                        self.menu = Menu::Storage(0, 1, true);
+                        self.motion = Motion::default();
+                        false
+                    }
+
+                    38 | 39 | 41 => matches!(self.world.path_action(), 1 | 2 | 4),
+                    29 => self.world.kick_hole(),
+
+                    15 | 33 => {
+                        self.menu = Menu::Journal(0, true);
+                        self.motion = Motion::default();
+                        false
+                    }
+
+                    6 => self.world.enter_cottage(),
+                    12 => self.world.leave_cottage(),
+                    13 | 14 => matches!(self.world.use_furniture(), 1 | 2),
+
+                    17..=19 => matches!(
+                        self.world.fish_action_at(self.civil),
+                        driftwillow_world::fishing::FishAction::Cast
+                            | driftwillow_world::fishing::FishAction::Early
+                            | driftwillow_world::fishing::FishAction::Landed
+                            | driftwillow_world::fishing::FishAction::FullReleased
+                            | driftwillow_world::fishing::FishAction::MoonstripeLanded
+                    ),
+                    25..=28 | 35..=37 | 46..=48 if self.world.shovel_equipped() => {
+                        self.world.dig_action() != 0
+                    }
+                    30 | 32 => matches!(self.world.catch_insect(), 1 | 4),
+                    49 => self.world.wood_action() == 1,
+                    42 => self.world.rotate_bench(),
+                    43 => self.world.stand_bench(),
+                    53 => self.world.toggle_lantern() != 0,
+                    20 => self.world.water_zone() > 0,
+                    8..=11 => matches!(self.world.tend_garden(), 1 | 2),
+                    _ if self.world.interact() == Action::Tree => {
+                        matches!(self.world.shake_tree(), 1 | 5)
+                    }
+                    _ => false,
+                };
+                if changed {
+                    self.dirty = true;
+                    self.close_armed = false;
+                    g.rebuild(&self.world);
+                    g.window.request_redraw();
+                }
+            }
+            _ => {}
+        }
+        if pressed && !repeat {
+            self.next = Instant::now();
+            g.window.request_redraw();
+        }
+    }
 }
 impl ApplicationHandler for App {
     fn resumed(&mut self, event: &ActiveEventLoop) {
@@ -810,6 +1032,7 @@ impl ApplicationHandler for App {
                 } else {
                     self.close_armed = true;
                     self.paused = true;
+                    self.menu = Menu::None;
                     self.motion = Motion::default();
                     g.window.set_title(
                         "Save failed. F12 exports draft; close again to discard unsaved changes.",
@@ -820,13 +1043,7 @@ impl ApplicationHandler for App {
             WindowEvent::Focused(false) => {
                 g.window.request_redraw();
                 self.paused = true;
-                self.pocket = None;
-                self.bench = None;
-                self.trade = None;
-                self.shop = None;
-                self.journal = None;
-                self.storage = None;
-                self.resident = None;
+                self.menu = Menu::None;
                 self.motion = Motion::default();
                 g.window.set_title("Driftwillow • Paused · Esc resumes");
                 if self.dirty {
@@ -838,438 +1055,26 @@ impl ApplicationHandler for App {
                     }
                 }
             }
-            WindowEvent::KeyboardInput { event: key, .. } => {
+            WindowEvent::KeyboardInput {
+                event: key,
+                is_synthetic,
+                ..
+            } => {
                 let PhysicalKey::Code(code) = key.physical_key else {
                     return;
                 };
                 let pressed = key.state == ElementState::Pressed;
-                if let Some(cursor) = self.resident {
-                    if !pressed || key.repeat {
-                        return;
-                    }
-                    let panel = ResidentPanel::new(&self.world, self.civil, cursor);
-                    match code {
-                        KeyCode::Escape => {
-                            self.resident = None;
-                            self.motion = Motion::default();
-                            self.next = Instant::now();
-                        }
-                        KeyCode::ArrowUp => self.resident = Some(panel.moved(-1)),
-                        KeyCode::ArrowDown => self.resident = Some(panel.moved(1)),
-                        KeyCode::Enter => {
-                            if panel.activate(&mut self.world) == 1 {
-                                self.dirty = true;
-                                self.close_armed = false;
-                            }
-                        }
-                        KeyCode::F5 | KeyCode::F12 => {}
-                        _ => return,
-                    }
-                    g.window.request_redraw();
-                    if !matches!(code, KeyCode::F5 | KeyCode::F12) {
-                        return;
-                    }
-                }
-                if let Some((cursor, amount, deposit)) = self.storage {
-                    if !pressed || key.repeat {
-                        return;
-                    }
-                    let panel = StoragePanel::new(&self.world, cursor, amount, deposit);
-                    match code {
-                        KeyCode::Escape => {
-                            self.storage = None;
-                            self.motion = Motion::default();
-                            self.next = Instant::now();
-                        }
-                        KeyCode::ArrowUp => self.storage = Some((panel.moved(-1), amount, deposit)),
-                        KeyCode::ArrowDown => {
-                            self.storage = Some((panel.moved(1), amount, deposit))
-                        }
-                        KeyCode::ArrowLeft => {
-                            self.storage = Some((cursor, panel.quantity(-1), deposit))
-                        }
-                        KeyCode::ArrowRight => {
-                            self.storage = Some((cursor, panel.quantity(1), deposit))
-                        }
-                        KeyCode::PageUp => {
-                            self.storage = Some((cursor, panel.quantity(10), deposit))
-                        }
-                        KeyCode::PageDown => {
-                            self.storage = Some((cursor, panel.quantity(-10), deposit))
-                        }
-                        KeyCode::Tab => self.storage = Some((cursor, amount, !deposit)),
-                        KeyCode::Enter => {
-                            if panel.activate(&mut self.world) == 1 {
-                                self.dirty = true;
-                                self.close_armed = false;
-                            }
-                        }
-                        KeyCode::F5 | KeyCode::F12 => {}
-                        _ => return,
-                    }
-                    g.window.request_redraw();
-                    if !matches!(code, KeyCode::F5 | KeyCode::F12) {
-                        return;
-                    }
-                }
-                if let Some((cursor, museum)) = self.journal {
-                    if !pressed || key.repeat {
-                        return;
-                    }
-                    let panel = JournalPanel::new(&self.world, cursor, museum);
-                    match code {
-                        KeyCode::KeyJ | KeyCode::Escape => {
-                            self.journal = None;
-                            self.motion = Motion::default();
-                            self.next = Instant::now();
-                        }
-                        KeyCode::ArrowUp => self.journal = Some((panel.moved(-1), museum)),
-                        KeyCode::ArrowDown => self.journal = Some((panel.moved(1), museum)),
-                        KeyCode::Tab => self.journal = Some((cursor, !museum)),
-                        KeyCode::Enter => {
-                            if panel.activate(&mut self.world) == 1 {
-                                self.dirty = true;
-                                self.close_armed = false;
-                            }
-                        }
-                        KeyCode::F5 | KeyCode::F12 => {}
-                        _ => return,
-                    }
-                    g.window.request_redraw();
-                    if !matches!(code, KeyCode::F5 | KeyCode::F12) {
-                        return;
-                    }
-                }
-                if let Some(cursor) = self.shop {
-                    if !pressed || key.repeat {
-                        return;
-                    }
-                    let panel = ShopPanel::new(&self.world, cursor);
-                    match code {
-                        KeyCode::KeyU | KeyCode::Escape => {
-                            self.shop = None;
-                            self.motion = Motion::default();
-                            self.next = Instant::now();
-                        }
-                        KeyCode::ArrowUp => self.shop = Some(panel.moved(-1)),
-                        KeyCode::ArrowDown => self.shop = Some(panel.moved(1)),
-                        KeyCode::Enter => {
-                            if ShopPanel::activate(&mut self.world, cursor) == 1 {
-                                self.dirty = true;
-                                self.close_armed = false;
-                                g.rebuild(&self.world);
-                            }
-                        }
-                        KeyCode::F5 | KeyCode::F12 => {}
-                        _ => return,
-                    }
-                    g.window.request_redraw();
-                    if !matches!(code, KeyCode::F5 | KeyCode::F12) {
-                        return;
-                    }
-                }
-                if let Some((cursor, mask)) = self.trade {
-                    if !pressed || key.repeat {
-                        return;
-                    }
-                    let panel = TradePanel::new(&self.world, cursor, mask);
-                    match code {
-                        KeyCode::KeyT | KeyCode::Escape => {
-                            self.trade = None;
-                            self.motion = Motion::default();
-                            self.next = Instant::now();
-                        }
-                        KeyCode::ArrowUp => self.trade = Some((panel.moved(-1), panel.mask)),
-                        KeyCode::ArrowDown => self.trade = Some((panel.moved(1), panel.mask)),
-                        KeyCode::Space => self.trade = Some((panel.cursor, panel.toggled())),
-                        KeyCode::Enter => {
-                            if panel.activate(&mut self.world) == 1 {
-                                self.trade = Some((cursor, 0));
-                                self.dirty = true;
-                                self.close_armed = false;
-                            }
-                        }
-                        KeyCode::F5 | KeyCode::F12 => {}
-                        _ => return,
-                    }
-                    g.window.request_redraw();
-                    if !matches!(code, KeyCode::F5 | KeyCode::F12) {
-                        return;
-                    }
-                }
-                if let Some(cursor) = self.bench {
-                    if !pressed || key.repeat {
-                        return;
-                    }
-                    let panel = BenchPanel::new(&self.world, cursor);
-                    match code {
-                        KeyCode::KeyB | KeyCode::Escape => {
-                            self.bench = None;
-                            self.motion = Motion::default();
-                            self.next = Instant::now();
-                        }
-                        KeyCode::ArrowUp => self.bench = Some(panel.moved(-1)),
-                        KeyCode::ArrowDown => self.bench = Some(panel.moved(1)),
-                        KeyCode::Enter => {
-                            if BenchPanel::activate(&mut self.world, cursor)
-                                == driftwillow_world::crafting::Craft::Built
-                            {
-                                self.dirty = true;
-                                self.close_armed = false;
-                            }
-                        }
-                        KeyCode::F5 | KeyCode::F12 => {}
-                        _ => return,
-                    }
-                    g.window.request_redraw();
-                    if !matches!(code, KeyCode::F5 | KeyCode::F12) {
-                        return;
-                    }
-                }
-                if let Some(cursor) = self.pocket {
-                    if !pressed || key.repeat {
-                        return;
-                    }
-                    let panel = PocketPanel::new(&self.world, cursor);
-                    match code {
-                        KeyCode::KeyI | KeyCode::Escape => {
-                            self.pocket = None;
-                            self.motion = Motion::default();
-                            self.next = Instant::now();
-                        }
-                        KeyCode::ArrowLeft => self.pocket = Some(panel.moved(-1)),
-                        KeyCode::ArrowRight => self.pocket = Some(panel.moved(1)),
-                        KeyCode::ArrowUp => self.pocket = Some(panel.moved(-5)),
-                        KeyCode::ArrowDown => self.pocket = Some(panel.moved(5)),
-                        KeyCode::Enter => {
-                            if PocketPanel::activate(&mut self.world, cursor) {
-                                g.rebuild(&self.world);
-                                self.dirty = true;
-                                self.close_armed = false;
-                            }
-                        }
-                        KeyCode::F5 | KeyCode::F12 => {}
-                        _ => return,
-                    }
-                    g.window.request_redraw();
-                    if !matches!(code, KeyCode::F5 | KeyCode::F12) {
-                        return;
-                    }
-                }
-                if self.paused
-                    && !(matches!(code, KeyCode::Escape | KeyCode::F5 | KeyCode::F12)
-                        && pressed
-                        && !key.repeat)
-                {
-                    return;
-                }
-                match code {
-                    KeyCode::KeyW | KeyCode::ArrowUp => self.motion.north = pressed,
-                    KeyCode::KeyA | KeyCode::ArrowLeft => self.motion.west = pressed,
-                    KeyCode::KeyS | KeyCode::ArrowDown => self.motion.south = pressed,
-                    KeyCode::KeyD | KeyCode::ArrowRight => self.motion.east = pressed,
-                    KeyCode::ShiftLeft | KeyCode::ShiftRight => self.motion.running = pressed,
-                    KeyCode::Escape if pressed && !key.repeat => {
-                        self.paused = !self.paused;
-                        self.motion = Motion::default();
-                        g.window.set_title(if self.paused {
-                            "Driftwillow • Paused · Esc resumes"
-                        } else {
-                            "Driftwillow • Exploring"
-                        });
-                    }
-                    KeyCode::F5 if pressed && !key.repeat => {
-                        match self.save_slot.save(&self.world) {
-                            Ok(()) => {
-                                self.dirty = false;
-                                self.close_armed = false;
-                                g.window.set_title("Driftwillow • Island saved");
-                            }
-                            Err(e) => g
-                                .window
-                                .set_title(&format!("Save failed: {e}. F12 exports draft.")),
-                        }
-                    }
-                    KeyCode::F12 if pressed && !key.repeat => {
-                        match self.save_slot.export_draft(&self.world) {
-                            Ok(path) => g
-                                .window
-                                .set_title(&format!("Draft exported: {}", path.display())),
-                            Err(e) => g.window.set_title(&format!("Draft export failed: {e}")),
-                        }
-                    }
-                    KeyCode::KeyJ if pressed && !key.repeat => {
-                        self.journal = Some((0, false));
-                        self.motion = Motion::default();
-                    }
-                    KeyCode::KeyU if pressed && !key.repeat && ShopPanel::can_open(&self.world) => {
-                        self.shop = Some(0);
-                        self.motion = Motion::default();
-                    }
-                    KeyCode::KeyT
-                        if pressed && !key.repeat && TradePanel::can_open(&self.world) =>
-                    {
-                        self.trade = Some((0, 0));
-                        self.motion = Motion::default();
-                    }
-                    KeyCode::KeyB
-                        if pressed && !key.repeat && BenchPanel::can_open(&self.world) =>
-                    {
-                        self.bench = Some(0);
-                        self.motion = Motion::default();
-                    }
-                    KeyCode::KeyI if pressed && !key.repeat => {
-                        self.pocket = Some(0);
-                        self.motion = Motion::default();
-                    }
-                    KeyCode::KeyQ if pressed && !key.repeat => {
-                        self.world.cycle_tool(-1);
-                        self.dirty = true;
-                    }
-                    KeyCode::KeyX if pressed && !key.repeat => {
-                        self.world.cycle_tool(1);
-                        self.dirty = true;
-                    }
-                    KeyCode::KeyP if pressed && !key.repeat => {
-                        if self.world.toggle_path_mode() != 0 {
-                            self.dirty = true;
-                            self.close_armed = false;
-                        }
-                    }
-                    KeyCode::Digit1 | KeyCode::Digit2 | KeyCode::Digit3
-                        if pressed && !key.repeat =>
-                    {
-                        let style = match code {
-                            KeyCode::Digit1 => 1,
-                            KeyCode::Digit2 => 2,
-                            _ => 3,
-                        };
-                        if self.world.select_path_material(style) {
-                            self.dirty = true;
-                            self.close_armed = false;
-                        }
-                    }
-                    KeyCode::KeyR | KeyCode::KeyV | KeyCode::KeyO
-                        if pressed && !key.repeat && self.world.room().is_some() =>
-                    {
-                        let result = match code {
-                            KeyCode::KeyR => {
-                                self.world
-                                    .arrange_cottage(1 - u32::from(self.world.cottage_layout()))
-                                    == 1
-                            }
-                            KeyCode::KeyV => self.world.cycle_room_decor() != 0,
-                            _ => self.world.cycle_outfit() != 0,
-                        };
-                        if result {
-                            self.dirty = true;
-                            self.close_armed = false;
-                            g.rebuild(&self.world);
-                            g.window.request_redraw();
-                        }
-                    }
-                    KeyCode::KeyC if pressed && !key.repeat => {
-                        self.view = self.view.next();
-                        g.window.request_redraw();
-                    }
-                    KeyCode::KeyF if pressed && !key.repeat => {
-                        if !matches!(self.world.pickup(), Pickup::Nothing | Pickup::Full) {
-                            self.dirty = true;
-                            self.close_armed = false;
-                            g.rebuild(&self.world);
-                            g.window.request_redraw();
-                        }
-                    }
-                    KeyCode::KeyE if pressed && !key.repeat => {
-                        let changed = match self.world.context_hint() {
-                            7 | 45 => {
-                                self.resident = Some(0);
-                                self.motion = Motion::default();
-                                matches!(ResidentPanel::greet(&mut self.world), 1 | 3)
-                            }
-
-                            44 => {
-                                self.storage = Some((0, 1, true));
-                                self.motion = Motion::default();
-                                false
-                            }
-
-                            38 | 39 | 41 => matches!(self.world.path_action(), 1 | 2 | 4),
-                            29 => self.world.kick_hole(),
-
-                            15 | 33 => {
-                                self.journal = Some((0, true));
-                                self.motion = Motion::default();
-                                false
-                            }
-
-                            6 => self.world.enter_cottage(),
-                            12 => self.world.leave_cottage(),
-                            13 | 14 => matches!(self.world.use_furniture(), 1 | 2),
-
-                            17..=19 => matches!(
-                                self.world.fish_action_at(self.civil),
-                                driftwillow_world::fishing::FishAction::Cast
-                                    | driftwillow_world::fishing::FishAction::Early
-                                    | driftwillow_world::fishing::FishAction::Landed
-                                    | driftwillow_world::fishing::FishAction::FullReleased
-                                    | driftwillow_world::fishing::FishAction::MoonstripeLanded
-                            ),
-                            25..=28 | 35..=37 | 46..=48 if self.world.shovel_equipped() => {
-                                self.world.dig_action() != 0
-                            }
-                            30 | 32 => matches!(self.world.catch_insect(), 1 | 4),
-                            49 => self.world.wood_action() == 1,
-                            42 => self.world.rotate_bench(),
-                            43 => self.world.stand_bench(),
-                            53 => self.world.toggle_lantern() != 0,
-                            20 => self.world.water_zone() > 0,
-                            8..=11 => matches!(self.world.tend_garden(), 1 | 2),
-                            _ if self.world.interact() == Action::Tree => {
-                                matches!(self.world.shake_tree(), 1 | 5)
-                            }
-                            _ => false,
-                        };
-                        if changed {
-                            self.dirty = true;
-                            self.close_armed = false;
-                            g.rebuild(&self.world);
-                            g.window.request_redraw();
-                        }
-                    }
-                    _ => {}
-                }
-                if pressed && !key.repeat {
-                    self.next = Instant::now();
-                    g.window.request_redraw();
-                }
+                self.handle_key(code, pressed, key.repeat || (is_synthetic && pressed));
             }
             WindowEvent::RedrawRequested => {
                 if let Err(e) = g.draw(
                     &self.world,
                     self.view,
-                    Hud {
-                        resident: self
-                            .resident
-                            .map(|cursor| ResidentPanel::new(&self.world, self.civil, cursor)),
-                        storage: self.storage.map(|(cursor, amount, deposit)| {
-                            StoragePanel::new(&self.world, cursor, amount, deposit)
-                        }),
-                        journal: self
-                            .journal
-                            .map(|(cursor, museum)| JournalPanel::new(&self.world, cursor, museum)),
-                        shop: self.shop.map(|cursor| ShopPanel::new(&self.world, cursor)),
-                        trade: self
-                            .trade
-                            .map(|(cursor, mask)| TradePanel::new(&self.world, cursor, mask)),
-                        bench: self
-                            .bench
-                            .map(|cursor| BenchPanel::new(&self.world, cursor)),
-                        pocket: self
-                            .pocket
-                            .map(|cursor| PocketPanel::new(&self.world, cursor)),
-                        ..Hud::new(&self.world, self.civil, self.view, self.paused, self.dirty)
-                    },
+                    self.menu.overlay(
+                        Hud::new(&self.world, self.civil, self.view, self.paused, self.dirty),
+                        &self.world,
+                        self.civil,
+                    ),
                 ) {
                     self.error = Some(e.to_string());
                     event.exit();
@@ -1310,13 +1115,7 @@ impl ApplicationHandler for App {
             }
         }
         if self.paused
-            || self.pocket.is_some()
-            || self.bench.is_some()
-            || self.trade.is_some()
-            || self.shop.is_some()
-            || self.journal.is_some()
-            || self.storage.is_some()
-            || self.resident.is_some()
+            || self.menu.is_open()
             || (!self.motion.active() && !matches!(self.world.fishing().status(), 1 | 2))
         {
             event.set_control_flow(ControlFlow::WaitUntil(self.next_clock));
@@ -1430,13 +1229,7 @@ fn main() -> Result<()> {
         motion: Motion::default(),
         view: View::default(),
         paused: false,
-        pocket: None,
-        bench: None,
-        trade: None,
-        shop: None,
-        journal: None,
-        storage: None,
-        resident: None,
+        menu: Menu::None,
         next: Instant::now(),
         error: None,
     };

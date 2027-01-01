@@ -1,5 +1,6 @@
 //! Original native scene projection and CPU-side static mesh; no platform dependency.
 use driftwillow_world::{Feature, Ground, World};
+pub mod avatar;
 pub mod bench;
 pub mod clock;
 pub mod gesture;
@@ -272,6 +273,9 @@ pub fn actor() -> Mesh {
     actor_for(0)
 }
 pub fn actor_for(outfit: u8) -> Mesh {
+    actor_body(outfit, false)
+}
+fn actor_body(outfit: u8, seated: bool) -> Mesh {
     let (coat, boots) = match outfit {
         2 => ([0.47, 0.61, 0.40], [0.28, 0.35, 0.33]),
         3 => ([0.72, 0.42, 0.50], [0.39, 0.31, 0.42]),
@@ -280,26 +284,38 @@ pub fn actor_for(outfit: u8) -> Mesh {
     };
     let mut mesh = Mesh::default();
     for x in [-0.11, 0.11] {
-        mesh.block(x, 0., 0., [0.16, 0.22, 0.22], boots);
+        if seated {
+            mesh.block(x, -0.05, 0.22, [0.16, 0.18, 0.36], boots);
+            mesh.block(x, -0.16, 0.36, [0.16, 0.16, 0.20], boots);
+        } else {
+            mesh.block(x, 0., 0., [0.16, 0.22, 0.22], boots);
+        }
     }
-    mesh.block(0., 0.2, 0., [0.43, 0.53, 0.33], coat);
-    mesh.block(0., 0.73, 0., [0.54, 0.49, 0.53], [0.9, 0.72, 0.59]);
-    mesh.block(0., 1.18, -0.035, [0.58, 0.16, 0.57], [0.4, 0.28, 0.25]);
+    let y = |h: f32| h - if seated { 0.19 } else { 0. };
+    mesh.block(0., y(0.2), 0., [0.43, 0.53, 0.33], coat);
+    mesh.block(0., y(0.73), 0., [0.54, 0.49, 0.53], [0.9, 0.72, 0.59]);
+    mesh.block(0., y(1.18), -0.035, [0.58, 0.16, 0.57], [0.4, 0.28, 0.25]);
     // Small, original facial landmarks on local +Z; camera uniform rotates them
     // with the authoritative facing without rebuilding vertex buffers.
     for x in [-0.115, 0.115] {
-        mesh.block(x, 0.97, 0.269, [0.065, 0.075, 0.025], [0.13, 0.18, 0.19]);
+        mesh.block(x, y(0.97), 0.269, [0.065, 0.075, 0.025], [0.13, 0.18, 0.19]);
         mesh.block(
             x * 1.55,
-            0.88,
+            y(0.88),
             0.268,
             [0.075, 0.045, 0.02],
             [0.82, 0.49, 0.39],
         );
     }
-    mesh.block(0., 0.9, 0.29, [0.075, 0.055, 0.06], [0.84, 0.58, 0.44]);
-    mesh.block(0., 0.82, 0.268, [0.075, 0.025, 0.025], [0.47, 0.27, 0.24]);
-    mesh.block(0., 1.17, 0.3, [0.6, 0.07, 0.18], [0.44, 0.32, 0.28]);
+    mesh.block(0., y(0.9), 0.29, [0.075, 0.055, 0.06], [0.84, 0.58, 0.44]);
+    mesh.block(
+        0.,
+        y(0.82),
+        0.268,
+        [0.075, 0.025, 0.025],
+        [0.47, 0.27, 0.24],
+    );
+    mesh.block(0., y(1.17), 0.3, [0.6, 0.07, 0.18], [0.44, 0.32, 0.28]);
 
     mesh
 }

@@ -1,5 +1,6 @@
 mod controller;
 use controller::{Controller, PadEvent};
+use driftwillow_desktop::avatar::{AvatarPose, anchor};
 use driftwillow_desktop::bench::BenchPanel;
 use driftwillow_desktop::clock::{Clock, Visual};
 use driftwillow_desktop::gesture::{NetGesture, Source};
@@ -15,7 +16,7 @@ use driftwillow_desktop::shop::ShopPanel;
 use driftwillow_desktop::storage::StoragePanel;
 use driftwillow_desktop::terrain_season;
 use driftwillow_desktop::trade::TradePanel;
-use driftwillow_desktop::{Mesh, Motion, View, actor_net, oriented_uniform};
+use driftwillow_desktop::{Mesh, Motion, View, oriented_uniform};
 use driftwillow_world::{Action, Pickup, World, calendar::CivilTime};
 use std::{
     sync::Arc,
@@ -69,8 +70,7 @@ struct GpuScene {
     count: u32,
     actor: wgpu::Buffer,
     actor_count: u32,
-    outfit: u8,
-    net_pose: (bool, bool),
+    pose: AvatarPose,
     uniforms: [wgpu::Buffer; 2],
     groups: [wgpu::BindGroup; 2],
 }
@@ -182,7 +182,8 @@ impl GpuScene {
         };
         let count = m.count();
         let mesh = buffer(device, &m);
-        let a = actor_net(world.wardrobe(), world.net_equipped(), world.net_aiming());
+        let pose = AvatarPose::of(world);
+        let a = pose.mesh();
         let actor_count = a.count();
         let actor = buffer(device, &a);
 
@@ -198,8 +199,7 @@ impl GpuScene {
             count,
             actor,
             actor_count,
-            outfit: world.wardrobe(),
-            net_pose: (world.net_equipped(), world.net_aiming()),
+            pose,
             uniforms,
             groups,
         }
@@ -220,13 +220,12 @@ impl GpuScene {
         self.update_actor(device, world);
     }
     fn update_actor(&mut self, device: &wgpu::Device, world: &World) {
-        let pose = (world.net_equipped(), world.net_aiming());
-        if self.outfit != world.wardrobe() || self.net_pose != pose {
-            self.outfit = world.wardrobe();
-            self.net_pose = pose;
-            let a = actor_net(self.outfit, pose.0, pose.1);
-            self.actor_count = a.count();
-            self.actor = buffer(device, &a);
+        let pose = AvatarPose::of(world);
+        if self.pose != pose {
+            self.pose = pose;
+            let mesh = pose.mesh();
+            self.actor_count = mesh.count();
+            self.actor = buffer(device, &mesh);
         }
     }
     fn update_hud(&mut self, device: &wgpu::Device, hud: Hud) {
@@ -248,7 +247,8 @@ impl GpuScene {
         world: &World,
         view: View,
     ) {
-        let sky = if let Some(room) = world.room() {
+        let avatar = anchor(world);
+        let sky = if world.room().is_some() {
             queue.write_buffer(
                 &self.uniforms[0],
                 0,
@@ -261,13 +261,8 @@ impl GpuScene {
                 &self.uniforms[1],
                 0,
                 &oriented_uniform(
-                    room_camera(
-                        world,
-                        self.size.width,
-                        self.size.height,
-                        [room.x as f32 / 1000., 0., room.z as f32 / 1000.],
-                    ),
-                    room.facing,
+                    room_camera(world, self.size.width, self.size.height, avatar.position),
+                    avatar.facing,
                 ),
             );
             [0.14, 0.19, 0.17]
@@ -295,10 +290,10 @@ impl GpuScene {
                         self.size.width,
                         self.size.height,
                         center,
-                        [center[0], 0., center[1]],
+                        avatar.position,
                         self.visual.ambient,
                     ),
-                    world.facing,
+                    avatar.facing,
                 ),
             );
             self.visual.sky
@@ -793,6 +788,28 @@ async fn render_test() -> Result<()> {
     if east == west || avatar_buffer != net_scene.actor || terrain != net_scene.mesh {
         return Err("Avatar facing did not update without geometry".into());
     }
+    let mut bench =
+        World::load_hex(include_str!("../../../web/tests/fixtures/dw35-placed-bench.hex").trim())
+            .map_err(|_| "Bench fixture invalid")?;
+    let mut sitting = GpuScene::new(&device, format, size, &bench);
+    let terrain_before = sitting.mesh.clone();
+    sitting.render(&device, &queue, &target_view, &bench, View::Island);
+    let standing_image = readback(&device, &queue, &target, size)?;
+    for _ in 0..30 {
+        if bench.bench_resting() {
+            break;
+        }
+        bench.step(0, -100, false);
+    }
+    if !bench.bench_resting() {
+        return Err("Fixture did not sit".into());
+    }
+    sitting.update_actor(&device, &bench);
+    sitting.render(&device, &queue, &target_view, &bench, View::Island);
+    let resting_image = readback(&device, &queue, &target, size)?;
+    if standing_image == resting_image || sitting.mesh != terrain_before {
+        return Err("Seat pose failed or changed terrain".into());
+    }
     let distinct = first
         .as_chunks::<4>()
         .0
@@ -809,7 +826,7 @@ async fn render_test() -> Result<()> {
         return Err("Offscreen island frames failed image invariants".into());
     }
     println!(
-        "Offscreen island verified: backend={:?}, device_type={:?}, {} opaque colors, repeat/camera/movement/night/HUD/pockets/workbench/cottage/trade/shop/journal/donation/chest/resident/net pose/facing checks passed",
+        "Offscreen island verified: backend={:?}, device_type={:?}, {} opaque colors, repeat/camera/movement/night/HUD/pockets/workbench/cottage/trade/shop/journal/donation/chest/resident/net pose/facing/rest checks passed",
         adapter.get_info().backend,
         adapter.get_info().device_type,
         distinct

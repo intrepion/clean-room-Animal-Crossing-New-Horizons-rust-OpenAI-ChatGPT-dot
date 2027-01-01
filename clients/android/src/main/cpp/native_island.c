@@ -81,6 +81,14 @@ JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_toolActio
     (*env)->SetIntArrayRegion(env,output,0,3,fields);
     return (*env)->ExceptionCheck(env)?JNI_FALSE:JNI_TRUE;
 }
+JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_interact(JNIEnv *env,jclass cls,jlong handle,jintArray output){
+    (void)cls;if(output==NULL||(*env)->GetArrayLength(env,output)<3)return JNI_FALSE;
+    DwMobileInteractionV1 result=dw_mobile_interact((uint64_t)handle);
+    if(!result.valid)return JNI_FALSE;
+    jint fields[3]={(jint)result.valid,(jint)result.kind,(jint)result.code};
+    (*env)->SetIntArrayRegion(env,output,0,3,fields);
+    return (*env)->ExceptionCheck(env)?JNI_FALSE:JNI_TRUE;
+}
 JNIEXPORT jbyteArray JNICALL Java_org_intrepion_driftwillow_NativeIsland_snapshot(JNIEnv *env,jclass cls,jlong handle){
     (void)cls;
     size_t length=dw_mobile_snapshot((uint64_t)handle,NULL,0);

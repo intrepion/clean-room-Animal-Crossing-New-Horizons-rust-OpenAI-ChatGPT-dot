@@ -742,3 +742,8 @@ WASM size: 20130 bytes
 
 - Shared authoritative tool feedback for fishing, watering, digging, timber harvesting, and path building, with net hold/release still exclusively token-owned. Stable native result codes and reusable Kotlin result arrays. Tested actual silverfin catch, flower watering, fixture-equivalent shovel, axe, path, and net behavior.
 - Native C static/dynamic, Swift6 and Kotlin JNI host tests passed; 247 default Rust tests (252 with RPC/executable), 68 Node, and 128 browser cases per path; all six coverage gates 100% (mobile 812/812 lines,58/58 branches). No new dependencies or physical-device claims.
+
+## v0.140.0 — native bare-handed interaction
+
+- Native interaction uses authoritative world context and stable feedback kinds: cottage entry/exit, furniture, garden, fruit/tree, Alder/Mira greeting, bench rotate/stand, lantern, and hole fill. An equipped tool or path mode cannot accidentally fire a bare-handed action. Actual fixtures, world actions, and native host adapters tested.
+- 249 default Rust tests (254 with RPC/executable), 68 Node, and 128 browser cases per path; six coverage gates 100% (mobile 960/960 lines,68/68 branches), C static/dynamic, Swift6, and Kotlin JNI host tests passed. No physical-device claim.

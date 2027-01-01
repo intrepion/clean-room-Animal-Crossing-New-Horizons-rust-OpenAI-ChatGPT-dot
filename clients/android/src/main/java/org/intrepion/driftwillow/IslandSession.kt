@@ -22,6 +22,7 @@ internal object NativeIsland {
     @JvmStatic external fun netRelease(handle:Long,token:Long):Int
     @JvmStatic external fun netCancel(handle:Long):Int
     @JvmStatic external fun toolAction(handle:Long,output:IntArray):Boolean
+    @JvmStatic external fun interact(handle:Long,output:IntArray):Boolean
     @JvmStatic external fun snapshot(handle: Long): ByteArray?
     @JvmStatic external fun restore(handle: Long, snapshot: ByteArray): Boolean
 }
@@ -97,6 +98,8 @@ class IslandSession private constructor(private var handle: Long) : AutoCloseabl
     fun cancelNet():Boolean=NativeIsland.netCancel(handle)==1
 
     fun toolAction(output:IntArray):Boolean=NativeIsland.toolAction(handle,output)
+
+    fun interact(output:IntArray):Boolean=NativeIsland.interact(handle,output)
 
     fun snapshot(): ByteArray? = NativeIsland.snapshot(handle)
 

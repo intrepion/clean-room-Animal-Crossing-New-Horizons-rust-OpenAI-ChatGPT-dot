@@ -37,6 +37,8 @@ fun main() {
             check(!a.netAiming && a.pressNet()==null && a.releaseNet(1)==null && !a.cancelNet())
             val action=IntArray(3)
             check(a.toolAction(action) && action.contentEquals(intArrayOf(1,0,0)))
+            val interaction=IntArray(3)
+            check(a.interact(interaction) && interaction.contentEquals(intArrayOf(1,0,0)))
             val save = checkNotNull(a.snapshot())
             check(b.restore(save))
             check(b.fillFrame(other) && frame.contentEquals(other))

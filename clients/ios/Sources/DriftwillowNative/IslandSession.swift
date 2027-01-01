@@ -94,6 +94,11 @@ public final class IslandSession {
         return result.valid==1 ? result : nil
     }
 
+    @discardableResult public func interact()->DwMobileInteractionV1? {
+        let result=dw_mobile_interact(handle)
+        return result.valid==1 ? result : nil
+    }
+
     public func snapshot() -> Data? {
         let length = dw_mobile_snapshot(handle, nil, 0)
         guard length > 0, length <= 8192 else { return nil }

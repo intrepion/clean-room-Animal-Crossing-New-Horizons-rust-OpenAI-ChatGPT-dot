@@ -30,12 +30,14 @@ The native replay adapter can verify deterministic save bytes without a graphics
 printf 'seed 42\nstep 100 0 1 10\npickup\n' | cargo run --locked -q -p driftwillow-replay
 ```
 
-Build or run the raw-wgpu/winit graphical client on a supported desktop:
+Build or run the raw-wgpu/winit graphical client on a supported desktop (Linux requires libudev development headers, such as libudev-dev on Debian/Ubuntu):
 
 ```sh
 cargo run --locked -p driftwillow-desktop --features native --bin driftwillow
 # Offscreen-only GPU verification (no window):
 cargo run --locked -p driftwillow-desktop --features native --bin driftwillow -- --render-test
+# Enumerate controller availability without opening a window:
+cargo run --locked -p driftwillow-desktop --features native --bin driftwillow -- --controller-probe
 # Check the detected local civil clock without opening a window:
 cargo run --locked -p driftwillow-desktop --features native --bin driftwillow -- --clock-test
 ```
@@ -55,6 +57,8 @@ The native preview uses the same authoritative world, local civil time, seasonal
 | R / V / O | Indoors: change furniture arrangement, owned decor, or owned outfit |
 | Escape | Close a menu, pause, or resume |
 | F5 / F12 | Save / export a separate draft |
+
+Standard controller mapping matches the web input positions: left stick moves, south interacts/accepts, east runs or closes a menu, west opens pockets, north picks up, Start pauses, Select opens the journal, and the directional pad cycles tools or navigates menus. Right stick click switches camera, left stick click opens cottage improvements, and shoulder buttons open the workbench/trade at the counter or change chest quantity by ten. The native controller worker is event-driven, with a fresh neutral requirement after focus, menu transitions, disconnect, or controller changes. Physical controller interaction has not yet been verified.
 
 Native progress is saved in the local application-data folder; choose another portable file with `-- --island /path/to/island.driftwillow`. A damaged, externally changed, or locked save is never overwritten. Native offscreen GPU verification has been exercised on Linux ARM64; physical desktop controls, mobile clients, and every gameplay feature are not yet verified. Use the web client for the most complete current experience.
 

@@ -1,8 +1,11 @@
+mod controller;
+use controller::{Controller, PadEvent};
 use driftwillow_desktop::bench::BenchPanel;
 use driftwillow_desktop::clock::{Clock, Visual};
 use driftwillow_desktop::hud::Hud;
 use driftwillow_desktop::journal::JournalPanel;
 use driftwillow_desktop::menu::{Menu, MenuCommand};
+use driftwillow_desktop::pad::{self, Gate, Snapshot};
 use driftwillow_desktop::pocket::PocketPanel;
 use driftwillow_desktop::resident::ResidentPanel;
 use driftwillow_desktop::room::{camera as room_camera, cottage};
@@ -761,6 +764,10 @@ struct App {
     close_armed: bool,
     graphics: Option<Graphics>,
     motion: Motion,
+    pad_gate: Gate,
+    pad_last: Option<Snapshot>,
+    pad_vector: (i32, i32, bool),
+    focused: bool,
     view: View,
     paused: bool,
     menu: Menu,
@@ -768,6 +775,75 @@ struct App {
     error: Option<String>,
 }
 impl App {
+    fn clear_pad(&mut self) {
+        self.pad_vector = (0, 0, false);
+        self.pad_gate.reset();
+        if self.focused {
+            let _ = self.pad_gate.read(self.pad_last);
+        }
+    }
+    fn movement(&self) -> (i32, i32, bool) {
+        let keyboard =
+            self.motion.north || self.motion.south || self.motion.west || self.motion.east;
+        pad::combined(self.motion.vector(), keyboard, self.pad_vector)
+    }
+    fn moving(&self) -> bool {
+        let (x, z, _) = self.movement();
+        x != 0 || z != 0
+    }
+    fn dispatch_key(&mut self, code: KeyCode, pressed: bool, repeat: bool) {
+        let previous = (self.menu.is_open(), self.paused);
+        self.handle_key(code, pressed, repeat);
+        if previous != (self.menu.is_open(), self.paused) {
+            self.clear_pad();
+        }
+    }
+    fn handle_pad(&mut self, snapshot: Option<Snapshot>) {
+        self.pad_last = snapshot;
+        if !self.focused {
+            self.clear_pad();
+            return;
+        }
+        let was_moving = self.moving();
+        let Some(frame) = self.pad_gate.read(snapshot) else {
+            self.pad_vector = (0, 0, false);
+            return;
+        };
+        self.pad_vector = if self.paused || self.menu.is_open() {
+            (0, 0, false)
+        } else {
+            frame.vector
+        };
+        if !was_moving && self.moving() {
+            self.next = Instant::now();
+        }
+        if let Some(action) = frame.action(self.menu.is_open()) {
+            let key = match action {
+                pad::Action::Interact => KeyCode::KeyE,
+                pad::Action::Pickup => KeyCode::KeyF,
+                pad::Action::Pockets => KeyCode::KeyI,
+                pad::Action::Pause | pad::Action::Close => KeyCode::Escape,
+                pad::Action::Journal => KeyCode::KeyJ,
+                pad::Action::Camera => KeyCode::KeyC,
+                pad::Action::Craft => KeyCode::KeyB,
+                pad::Action::Trade => KeyCode::KeyT,
+                pad::Action::Shop => KeyCode::KeyU,
+                pad::Action::PrevTool => KeyCode::KeyQ,
+                pad::Action::NextTool => KeyCode::KeyX,
+                pad::Action::Up => KeyCode::ArrowUp,
+                pad::Action::Down => KeyCode::ArrowDown,
+                pad::Action::Left => KeyCode::ArrowLeft,
+                pad::Action::Right => KeyCode::ArrowRight,
+                pad::Action::Confirm => KeyCode::Enter,
+                pad::Action::Mark => KeyCode::Space,
+                pad::Action::Tab => KeyCode::Tab,
+                pad::Action::PageUp => KeyCode::PageUp,
+                pad::Action::PageDown => KeyCode::PageDown,
+            };
+            self.dispatch_key(key, true, false);
+        }
+    }
+
     /// One keyboard-equivalent command path, suitable for event-based controller input too.
     fn handle_key(&mut self, code: KeyCode, pressed: bool, repeat: bool) {
         let Some(g) = self.graphics.as_mut() else {
@@ -994,7 +1070,11 @@ impl App {
         }
     }
 }
-impl ApplicationHandler for App {
+impl ApplicationHandler<PadEvent> for App {
+    fn user_event(&mut self, _event: &ActiveEventLoop, event: PadEvent) {
+        let PadEvent::Snapshot(snapshot) = event;
+        self.handle_pad(snapshot);
+    }
     fn resumed(&mut self, event: &ActiveEventLoop) {
         if self.graphics.is_some() {
             return;
@@ -1040,7 +1120,14 @@ impl ApplicationHandler for App {
                 }
             }
             WindowEvent::Resized(s) => g.resize(s),
+            WindowEvent::Focused(true) => {
+                self.focused = true;
+                self.clear_pad();
+            }
             WindowEvent::Focused(false) => {
+                self.focused = false;
+                self.pad_vector = (0, 0, false);
+                self.pad_gate.reset();
                 g.window.request_redraw();
                 self.paused = true;
                 self.menu = Menu::None;
@@ -1064,7 +1151,7 @@ impl ApplicationHandler for App {
                     return;
                 };
                 let pressed = key.state == ElementState::Pressed;
-                self.handle_key(code, pressed, key.repeat || (is_synthetic && pressed));
+                self.dispatch_key(code, pressed, key.repeat || (is_synthetic && pressed));
             }
             WindowEvent::RedrawRequested => {
                 if let Err(e) = g.draw(
@@ -1116,7 +1203,7 @@ impl ApplicationHandler for App {
         }
         if self.paused
             || self.menu.is_open()
-            || (!self.motion.active() && !matches!(self.world.fishing().status(), 1 | 2))
+            || (!self.moving() && !matches!(self.world.fishing().status(), 1 | 2))
         {
             event.set_control_flow(ControlFlow::WaitUntil(self.next_clock));
             return;
@@ -1126,7 +1213,7 @@ impl ApplicationHandler for App {
         let fled = self.world.insect_fled_count();
         let prior_fishing = self.world.fishing().status();
         while self.next <= now && steps < 6 {
-            let (dx, dz, run) = self.motion.vector();
+            let (dx, dz, run) = self.movement();
             self.world.step(dx, dz, run);
             self.dirty = true;
             self.close_armed = false;
@@ -1137,7 +1224,7 @@ impl ApplicationHandler for App {
             self.next = now + STEP;
         }
         if steps > 0
-            && (self.motion.active()
+            && (self.moving()
                 || prior_fishing != self.world.fishing().status()
                 || fled != self.world.insect_fled_count())
             && let Some(g) = self.graphics.as_mut()
@@ -1193,6 +1280,13 @@ fn main() -> Result<()> {
         Some(arg) if arg == "--render-test" && args.next().is_none() => {
             return pollster::block_on(render_test());
         }
+        Some(arg) if arg == "--controller-probe" && args.next().is_none() => {
+            println!(
+                "Controller backend ready; {} connected",
+                controller::probe()?
+            );
+            return Ok(());
+        }
         Some(arg) if arg == "--clock-test" && args.next().is_none() => {
             let t = local_civil();
             println!(
@@ -1210,7 +1304,10 @@ fn main() -> Result<()> {
             }
             path.into()
         }
-        _ => return Err("Use --render-test, --clock-test, --island FILE, or no arguments".into()),
+        _ => return Err(
+            "Use --render-test, --clock-test, --controller-probe, --island FILE, or no arguments"
+                .into(),
+        ),
     };
     let (save_slot, loaded) = SaveSlot::open(path)?;
     let mut world = loaded.unwrap_or_else(|| World::new(42));
@@ -1227,13 +1324,19 @@ fn main() -> Result<()> {
         close_armed: false,
         graphics: None,
         motion: Motion::default(),
+        pad_gate: Gate::default(),
+        pad_last: None,
+        pad_vector: (0, 0, false),
+        focused: false,
         view: View::default(),
         paused: false,
         menu: Menu::None,
         next: Instant::now(),
         error: None,
     };
-    EventLoop::new()?.run_app(&mut app)?;
+    let event_loop = EventLoop::<PadEvent>::with_user_event().build()?;
+    let _controller = Controller::spawn(event_loop.create_proxy());
+    event_loop.run_app(&mut app)?;
     if let Some(error) = app.error {
         return Err(error.into());
     }

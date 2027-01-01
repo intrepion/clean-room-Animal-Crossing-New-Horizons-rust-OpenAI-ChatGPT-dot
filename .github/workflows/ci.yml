@@ -17,6 +17,9 @@ jobs:
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - run: cargo test --locked --workspace
       - run: cargo build --locked --release --workspace
+      - name: Linux controller development headers
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libudev-dev
       - run: cargo clippy --locked -p driftwillow-desktop --features native --all-targets -- -D warnings
       - run: cargo test --locked -p driftwillow-desktop --features native
   coverage:

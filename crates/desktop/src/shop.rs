@@ -2,11 +2,8 @@
 //! preview of the same shared transaction used for the actual explicit purchase.
 use driftwillow_world::{
     Action, World,
-    furniture::BENCH_COST,
-    paths::PATH_PERMIT_COST,
-    room::{DECOR_COST, EXPANSION_COST},
+    improvements::{self, COST, COUNT as N},
 };
-const N: usize = 7;
 const LABELS: [&str; N] = [
     "CEDAR BENCH",
     "COTTAGE EXPANSION",
@@ -15,15 +12,6 @@ const LABELS: [&str; N] = [
     "WARDROBE",
     "POCKET EXPANSION",
     "INVITE MIRA",
-];
-const COST: [u64; N] = [
-    BENCH_COST,
-    EXPANSION_COST,
-    DECOR_COST,
-    PATH_PERMIT_COST,
-    1,
-    2,
-    0,
 ];
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ShopPanel {
@@ -41,7 +29,7 @@ impl ShopPanel {
             cursor: cursor.min(N - 1),
             balance: w.balance(),
             stamps: w.island_stamps(),
-            status: std::array::from_fn(|i| Self::activate(&mut w.clone(), i)),
+            status: std::array::from_fn(|i| improvements::preview(w, i as u32)),
         }
     }
     pub fn moved(self, delta: i32) -> usize {
@@ -78,27 +66,24 @@ impl ShopPanel {
         lines
     }
     pub fn activate(w: &mut World, cursor: usize) -> u32 {
-        match cursor {
-            0 => w.buy_bench(),
-            1 => w.buy_cottage_expansion(),
-            2 => w.buy_decor(),
-            3 => w.buy_path_permit(),
-            4 => w.redeem_wardrobe(),
-            5 => w.redeem_pocket_upgrade(),
-            6 => w.invite_mira(),
-            _ => 0,
-        }
+        u32::try_from(cursor).map_or(0, |id| improvements::purchase(w, id))
     }
 }
 #[cfg(test)]
 mod tests {
     use super::*;
-    use driftwillow_world::{Feature, Pickup};
+    use driftwillow_world::{
+        Feature, Pickup,
+        furniture::BENCH_COST,
+        paths::PATH_PERMIT_COST,
+        room::{DECOR_COST, EXPANSION_COST},
+    };
     #[test]
     fn real_earned_coins_spent_once_and_preview_never_changes_state() {
         let mut w = World::new(42);
         assert!(!ShopPanel::can_open(&w));
         assert_eq!(ShopPanel::activate(&mut w, 7), 0);
+        assert_eq!(ShopPanel::activate(&mut w, usize::MAX), 0);
         assert_eq!(ShopPanel::activate(&mut w, 0), 2);
         w.x = 13500;
         w.z = 14250;

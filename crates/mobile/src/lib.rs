@@ -358,6 +358,42 @@ impl Sessions {
     pub fn craft_recipe(&mut self, id: Handle, recipe: u32) -> Option<u32> {
         self.world_mut(id).map(|w| workbench::craft(w, recipe))
     }
+    /// A menu preview is read-only; purchase rechecks the counter and balance.
+    pub fn improvement_preview(&self, id: Handle, item: u32) -> Option<u32> {
+        self.world(id)
+            .map(|w| driftwillow_world::improvements::preview(w, item))
+    }
+    pub fn purchase_improvement(&mut self, id: Handle, item: u32) -> Option<u32> {
+        let i = self.index(id)?;
+        let slot = self.slots.get_mut(i)?.as_mut()?;
+        let result = driftwillow_world::improvements::purchase(&mut slot.world, item);
+        slot.static_dirty |= result == 1;
+        Some(result)
+    }
+    /// Packed state: bit 0 permit, bit 1 active, bits 8–15 material, bits 16–23 target outcome.
+    pub fn landscape_state(&self, id: Handle) -> Option<u32> {
+        self.world(id).map(|w| {
+            u32::from(w.path_permit())
+                | (u32::from(w.path_mode()) << 1)
+                | (u32::from(w.path_material()) << 8)
+                | (w.path_preview() << 16)
+        })
+    }
+    pub fn toggle_landscape(&mut self, id: Handle) -> Option<u32> {
+        let i = self.index(id)?;
+        let slot = self.slots.get_mut(i)?.as_mut()?;
+        let result = slot.world.toggle_path_mode();
+        if result != 0 {
+            slot.held_net = None;
+            slot.controller_net = None;
+        }
+        Some(result)
+    }
+    pub fn select_landscape_material(&mut self, id: Handle, style: u32) -> Option<bool> {
+        let i = self.index(id)?;
+        let slot = self.slots.get_mut(i)?.as_mut()?;
+        Some(slot.world.select_path_material(style))
+    }
     /// One coherent camera observation, without rebuilding or uploading geometry.
     pub fn camera(
         &self,
@@ -505,6 +541,70 @@ impl Sessions {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn mobile_improvements_and_landscaping_revalidate_the_live_session() {
+        use driftwillow_world::{Feature, Pickup};
+        let mut s = Sessions::default();
+        let id = s.create(42).unwrap();
+        let other = s.create(7).unwrap();
+        let other_before = s.snapshot(other);
+        assert_eq!(s.improvement_preview(0, 0), None);
+        assert_eq!(s.purchase_improvement(0, 0), None);
+        assert_eq!(s.landscape_state(0), None);
+        assert_eq!(s.toggle_landscape(0), None);
+        assert_eq!(s.select_landscape_material(0, 1), None);
+        assert_eq!(s.improvement_preview(id, 0), Some(2));
+        assert_eq!(s.purchase_improvement(id, 0), Some(2));
+        assert_eq!(s.toggle_landscape(id), Some(0));
+        assert_eq!(s.select_landscape_material(id, 1), Some(false));
+        let mut w = World::new(42);
+        for day in 1..=3 {
+            w.refresh_day(CivilTime::new(2027, 1, day, 5, 0).unwrap());
+            for z in 0..32 {
+                for x in 0..32 {
+                    if w.cell(x, z).feature == Feature::Shell {
+                        w.x = x * 1000 + 500;
+                        w.z = z * 1000 + 500;
+                        assert_eq!(w.pickup(), Pickup::Collected);
+                    }
+                }
+            }
+            w.x = 13500;
+            w.z = 14250;
+            w.facing = (0, -1);
+            assert_eq!(w.sell_bundle(1), 1);
+        }
+        assert!(s.restore(id, &w.save_hex()));
+        let initial = s.snapshot(id);
+        for item in 0..4 {
+            assert_eq!(s.improvement_preview(id, item), Some(1));
+        }
+        assert_eq!(s.snapshot(id), initial);
+        let old = s.prepare_geometry(id).unwrap();
+        assert_eq!(s.purchase_improvement(id, 7), Some(0));
+        assert_eq!(s.refresh_geometry(id), Some((old, 0)));
+        // Moving away invalidates a previously actionable quote.
+        assert!(s.step(id, 100, 0, true));
+        for _ in 0..20 {
+            assert!(s.step(id, 100, 0, true));
+        }
+        assert_eq!(s.purchase_improvement(id, 0), Some(2));
+        assert!(s.restore(id, &w.save_hex()));
+        for item in 0..4 {
+            assert_eq!(s.purchase_improvement(id, item), Some(1));
+            assert_eq!(driftwillow_world::improvements::purchase(&mut w, item), 1);
+            assert_eq!(s.purchase_improvement(id, item), Some(3));
+        }
+        assert_eq!(s.snapshot(id), Some(w.save_hex()));
+        assert_eq!(s.landscape_state(id), Some(257));
+        assert_eq!(s.toggle_landscape(id), Some(1));
+        assert_eq!(s.select_landscape_material(id, 3), Some(true));
+        assert_eq!(s.landscape_state(id).unwrap() & 0xffff, 771);
+        assert_eq!(s.select_landscape_material(id, 4), Some(false));
+        assert_eq!(s.toggle_landscape(id), Some(2));
+        assert_eq!(s.landscape_state(id).unwrap() & 0xffff, 769);
+        assert_eq!(s.snapshot(other), other_before);
+    }
     #[test]
     fn independent_sessions_follow_the_same_authoritative_fixed_ticks() {
         let mut s = Sessions::default();

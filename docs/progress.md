@@ -876,3 +876,9 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 
 - Recognize the dotted Android 37.0 SDK platform package (while retaining explicit API36 fallback), select minor-level zero for API37, and retain exact NDK/Gradle and both ABI checks. Android 30+ layout honors system bar and display cutout insets; real authoritative bite hint now prompts the player to interact at the right moment.
 - All local Rust/coverage, C/Swift/Kotlin/GLES, Node and both browser paths passed. Hosted Android APK assembly for the exact candidate remains the final verification step; no device or release claim.
+
+## v0.162.0 — shared island improvement and landscape transactions
+
+- Desktop and native session quotes now share one catalog, price list, and authoritative transaction dispatcher. Read-only quotes cannot spend coins or stamps; every purchase revalidates the live counter, funds, and ownership.
+- The mobile engine exposes landscape authorization, active mode, material, and target preview; switching modes cancels any owned net gesture and never changes another session. Real earned-shell fixtures cover valid purchases, stale quotes, repeat rejection, and unchanged geometry on an invalid selection.
+- All seven local coverage gates, Rust tests, native host bridges, GLES, and both browser suites verified. v0.161 also passed exact hosted Android APK assembly (run 53208258627, actual SDK API 37 platforms;android-37.0, NDK 30.0.16248370, both ABIs; APK SHA256 5b170eb03d7dd9aa27b2645a5c0cb124f585732ce45fc160176508e6b1646a35). Physical devices remain untested.

@@ -15,6 +15,7 @@ pub mod fishing;
 pub mod fruit;
 pub mod furniture;
 pub mod garden;
+pub mod improvements;
 pub mod insects;
 pub mod orchard;
 pub mod paths;

@@ -7,18 +7,31 @@ pub enum Item {
     Shell = 1,
     Twig = 2,
     Rod = 3,
+    Fish = 4,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Pockets {
     shells: u16,
     twigs: u16,
     rod: bool,
+    fish: u16,
 }
 impl Pockets {
     /// The loader validates all collected tiles. The 180-cell sand annulus
     /// plus five starter twigs occupy at most 19 compact stacks.
-    pub(super) fn from_validated_harvest(shells: u16, twigs: u16, rod: bool) -> Self {
-        Self { shells, twigs, rod }
+    pub(super) fn from_validated_harvest(
+        shells: u16,
+        twigs: u16,
+        rod: bool,
+        fish: u16,
+    ) -> Option<Self> {
+        let p = Self {
+            shells,
+            twigs,
+            rod,
+            fish,
+        };
+        (p.used() <= SLOTS).then_some(p)
     }
     pub fn count(&self) -> u16 {
         self.shells
@@ -27,7 +40,16 @@ impl Pockets {
         self.twigs
     }
     pub fn total(&self) -> u16 {
-        self.shells + self.twigs + u16::from(self.rod)
+        self.shells + self.twigs + u16::from(self.rod) + self.fish
+    }
+    pub fn fish(&self) -> u16 {
+        self.fish
+    }
+    fn used(&self) -> usize {
+        usize::from(self.shells.div_ceil(STACK_LIMIT))
+            + usize::from(self.twigs.div_ceil(STACK_LIMIT))
+            + usize::from(self.rod)
+            + usize::from(self.fish)
     }
     pub fn has_rod(&self) -> bool {
         self.rod
@@ -60,10 +82,15 @@ impl Pockets {
                     .saturating_sub(twig_index as u16 * STACK_LIMIT)
                     .min(STACK_LIMIT),
             ))
-        } else if self.rod && twig_index == self.twigs.div_ceil(STACK_LIMIT) as usize {
-            Some((Item::Rod, 1))
         } else {
-            None
+            let after_twigs = twig_index - usize::from(self.twigs.div_ceil(STACK_LIMIT));
+            if self.rod && after_twigs == 0 {
+                Some((Item::Rod, 1))
+            } else if after_twigs - usize::from(self.rod) < usize::from(self.fish) {
+                Some((Item::Fish, 1))
+            } else {
+                None
+            }
         }
     }
     pub fn insert_shells(&mut self, count: u16) -> bool {
@@ -74,6 +101,13 @@ impl Pockets {
             Item::Shell => (self.shells, self.twigs),
             Item::Twig => (self.twigs, self.shells),
             Item::Rod => return false,
+            Item::Fish => {
+                if usize::from(count) + self.used() > SLOTS {
+                    return false;
+                }
+                self.fish += count;
+                return true;
+            }
         };
         let Some(next) = base.checked_add(count) else {
             return false;
@@ -81,6 +115,7 @@ impl Pockets {
         if usize::from(next.div_ceil(STACK_LIMIT))
             + usize::from(other.div_ceil(STACK_LIMIT))
             + usize::from(self.rod)
+            + usize::from(self.fish)
             > SLOTS
         {
             return false;
@@ -138,5 +173,18 @@ mod tests {
         assert!(p.has_rod());
         assert!(p.insert(Item::Shell, 190));
         assert!(!p.insert(Item::Shell, 1));
+    }
+    #[test]
+    fn fish_take_single_slots_and_do_not_overfill() {
+        let mut p = Pockets::default();
+        assert!(p.insert(Item::Fish, 2));
+        assert_eq!(p.fish(), 2);
+        assert_eq!(p.slot(0), Some((Item::Fish, 1)));
+        assert_eq!(p.slot(1), Some((Item::Fish, 1)));
+        assert_eq!(p.slot(2), None);
+        assert!(p.insert(Item::Shell, 180));
+        assert!(!p.insert(Item::Fish, 1));
+        assert!(!p.insert(Item::Twig, 1));
+        assert_eq!(p.total(), 182);
     }
 }

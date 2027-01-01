@@ -13,7 +13,7 @@ export async function start(root) {
   const {instance}=await WebAssembly.instantiate(await response.arrayBuffer());
   const world=instance.exports;
   world.reset(42);
-  const ready=root.querySelector('#ready'),shells=root.querySelector('#shells'),twigs=root.querySelector('#twigs'),message=root.querySelector('#message');
+  const ready=root.querySelector('#ready'),shells=root.querySelector('#shells'),twigs=root.querySelector('#twigs'),fishCount=root.querySelector('#fish-count'),message=root.querySelector('#message');
   const saveButton=root.querySelector('#save');
   let saveAllowed=true,lastX=world.x(),lastZ=world.z(),lastCollected=world.collected_count(),lastFx=world.facing_x(),lastFz=world.facing_z();
   try {
@@ -23,7 +23,7 @@ export async function start(root) {
       message.textContent='Your old island save is damaged. It has not been overwritten.';
     }else if(stored!==null){message.textContent='Welcome back to your island.';}
   }catch{saveAllowed=false;message.textContent='Local storage is unavailable. You can still explore.';}
-  shells.textContent=String(world.shells());twigs.textContent=String(world.twigs());
+  shells.textContent=String(world.shells());twigs.textContent=String(world.twigs());fishCount.textContent=String(world.fish_count());
   lastX=world.x();lastZ=world.z();lastCollected=world.collected_count();lastFx=world.facing_x();lastFz=world.facing_z();
   function persist(explicit=false){
     if(!explicit&&!saveAllowed)return;
@@ -55,14 +55,14 @@ export async function start(root) {
     let used=0;
     for(let i=0;i<world.pocket_slots();i++){
       const count=world.pocket_stack(i),kind=world.pocket_kind(i),slot=document.createElement('li');
-      const label=kind===3?'twig rod':kind===2?'twig':'shell';
+      const label=kind===4?'silverfin':kind===3?'twig rod':kind===2?'twig':'shell';
       slot.className='pocket-slot';
-      slot.textContent=count?(kind===3?'⌇ ':kind===2?'⌁ ':'◒ ')+count:'·';
+      slot.textContent=count?(kind===4?'≋ ':kind===3?'⌇ ':kind===2?'⌁ ':'◒ ')+count:'·';
       slot.setAttribute('aria-label',count?('Slot '+(i+1)+': '+count+(' '+label+(count===1?'':'s'))):'Slot '+(i+1)+': empty');
       if(count){slot.classList.add('occupied');used++;}
       pocketsGrid.append(slot);
     }
-    root.querySelector('#pocket-total').textContent=used+' / '+world.pocket_slots()+' slots · '+world.shells()+(world.shells()===1?' shell':' shells')+(world.twigs()?' · '+world.twigs()+(world.twigs()===1?' twig':' twigs'):'')+(world.has_rod()?' · Twig rod':'');
+    root.querySelector('#pocket-total').textContent=used+' / '+world.pocket_slots()+' slots · '+world.shells()+(world.shells()===1?' shell':' shells')+(world.twigs()?' · '+world.twigs()+(world.twigs()===1?' twig':' twigs'):'')+(world.has_rod()?' · Twig rod':'')+(world.fish_count()?' · '+world.fish_count()+' silverfin':'');
   }
   function togglePockets(){
     if(paused)return;
@@ -92,10 +92,10 @@ export async function start(root) {
   function refreshRod(){rodButton.hidden=!world.has_rod();rodButton.textContent=world.equipped()?'Stow rod':'Equip rod';rodButton.setAttribute('aria-pressed',String(!!world.equipped()));}
   function toggleRod(){if(paused||pockets.open)return;const result=world.toggle_rod();refreshRod();message.textContent=['Make a twig rod first.','Rod equipped. Face the sea from the shore.','Rod stowed.'][result];lastFishing=world.fishing_status();viewportRevision++;}
   rodButton.addEventListener('click',toggleRod);refreshRod();
-  function fish(){const result=world.fish_action();message.textContent=['Equip a rod first.','Stand on the beach and face open water.','Cast out. Watch for a bite.','Too early! Try another cast.','You reeled in a fish and released it.'][result];lastFishing=world.fishing_status();viewportRevision++;}
+  function fish(){const result=world.fish_action();message.textContent=['Equip a rod first.','Stand on the beach and face open water.','Cast out. Watch for a bite.','Too early! Try another cast.','You caught a coastal silverfin!','Your pockets are full. The fish was released.'][result];fishCount.textContent=String(world.fish_count());if(result===4)persist();lastFishing=world.fishing_status();viewportRevision++;}
 
   function interact(){if(paused||pockets.open)return;if(world.equipped()){fish();return;}const result=world.interact();craftButton.hidden=result!==4;message.textContent=['Nothing close enough yet.','A shell! Use Pick up to collect it.','A sturdy coastal tree.','A smooth weathered stone.','Here is your workbench. Five twigs make a fishing rod.','A fallen twig. Pick it up for later.'][result];}
-  function pickup(){if(paused||pockets.open)return;const result=world.pickup();message.textContent=result===1?'A pretty shell! You tucked it safely away.':result===2?'Your pockets are full.':result===3?'A fallen twig! You tucked it away.':'There is nothing loose within reach.';shells.textContent=String(world.shells());twigs.textContent=String(world.twigs());if(result===1||result===3)persist();}
+  function pickup(){if(paused||pockets.open)return;const result=world.pickup();message.textContent=result===1?'A pretty shell! You tucked it safely away.':result===2?'Your pockets are full.':result===3?'A fallen twig! You tucked it away.':'There is nothing loose within reach.';shells.textContent=String(world.shells());twigs.textContent=String(world.twigs());fishCount.textContent=String(world.fish_count());if(result===1||result===3)persist();}
   addEventListener('keydown',e=>{
     const key=e.key.toLowerCase();
     if(key==='escape'&&!e.repeat){e.preventDefault();if(pockets.open)pockets.close();else setPaused(!paused);return;}
@@ -119,7 +119,7 @@ export async function start(root) {
     if(paused||pockets.open)return;
     const result=world.craft_rod();
     message.textContent=['','Your twig rod is ready!','You already have a twig rod.','You need five twigs.','Face the cottage workbench to craft.'][result];
-    twigs.textContent=String(world.twigs());refreshRod();if(result===1)persist();
+    twigs.textContent=String(world.twigs());fishCount.textContent=String(world.fish_count());refreshRod();if(result===1)persist();
     if(result===4)craftButton.hidden=true;
   });
 

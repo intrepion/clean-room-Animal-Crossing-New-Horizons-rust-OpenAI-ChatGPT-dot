@@ -1,4 +1,4 @@
-//! Fixed-step fishing state. In this checkpoint, landed fish are released.
+//! Fixed-step fishing state with inventory-safe catches.
 use super::{Ground, TILE, World, mix};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Fishing {
@@ -24,6 +24,7 @@ pub enum FishAction {
     Cast = 2,
     Early = 3,
     Landed = 4,
+    FullReleased = 5,
 }
 impl Fishing {
     pub fn status(self) -> u32 {
@@ -68,7 +69,11 @@ impl World {
             }
             Fishing::Bite { .. } => {
                 self.fishing = Fishing::Idle;
-                FishAction::Landed
+                if self.pockets.insert(super::pockets::Item::Fish, 1) {
+                    FishAction::Landed
+                } else {
+                    FishAction::FullReleased
+                }
             }
             Fishing::Idle | Fishing::Missed => {
                 if self
@@ -171,5 +176,20 @@ mod tests {
         w.x = 16500;
         w.z = 16500;
         assert_eq!(w.fish_action(), FishAction::NoWater);
+    }
+    #[test]
+    fn full_pockets_release_catch_without_overflow() {
+        let mut w = coast();
+        assert!(w.pockets.insert(super::super::pockets::Item::Fish, 19));
+        w.toggle_rod();
+        assert_eq!(w.fish_action(), FishAction::Cast);
+        for _ in 0..200 {
+            if w.fishing().status() == 2 {
+                break;
+            }
+            w.step(0, 0, false);
+        }
+        assert_eq!(w.fish_action(), FishAction::FullReleased);
+        assert_eq!(w.pockets.fish(), 19);
     }
 }

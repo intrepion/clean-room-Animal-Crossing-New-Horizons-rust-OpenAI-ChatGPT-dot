@@ -34,7 +34,7 @@ test('local save survives reload, and a corrupt save is preserved',async({page})
  await expect(page.locator('#message')).toHaveText('Island saved on this device.');
  const key='driftwillow:island:v1';
  const saved=await page.evaluate(k=>localStorage.getItem(k),key);
- expect(saved).toMatch(/^[0-9a-f]{318}$/);
+ expect(saved).toMatch(/^[0-9a-f]{322}$/);
  await page.reload();await expect(page.locator('#message')).toHaveText('Welcome back to your island.');
  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe(saved);
  await page.evaluate(k=>localStorage.setItem(k,'damaged'),key);
@@ -42,7 +42,7 @@ test('local save survives reload, and a corrupt save is preserved',async({page})
  await page.keyboard.down('d');await page.waitForTimeout(1100);await page.keyboard.up('d');
  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe('damaged');
  await page.getByRole('button',{name:'Replace damaged save'}).click();
- expect(await page.evaluate(k=>localStorage.getItem(k),key)).toMatch(/^[0-9a-f]{318}$/);
+ expect(await page.evaluate(k=>localStorage.getItem(k),key)).toMatch(/^[0-9a-f]{322}$/);
 });
 test('service worker caches the exact app and reloads offline with saved state',async({page,context})=>{
  await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
@@ -184,7 +184,7 @@ test('craft twig rod at cottage workbench, consume five twigs once, and persist 
  await page.keyboard.press('i');await expect(page.locator('.occupied')).toHaveAttribute('aria-label','Slot 1: 1 twig rod');
 });
 
-test('equip crafted rod at shore, observe bite, reel and release',async({page})=>{
+test('equip crafted rod at shore, observe bite, retain fish and restore',async({page})=>{
  const save=await atShoreWithRod();
  await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
  await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
@@ -192,6 +192,7 @@ test('equip crafted rod at shore, observe bite, reel and release',async({page})=
  await expect(page.getByRole('button',{name:'Stow rod'})).toBeVisible();
  await page.keyboard.press('e');await expect(page.locator('#message')).toHaveText('Cast out. Watch for a bite.');
  await expect(page.locator('#message')).toHaveText('A bite! Reel in now.');
- await page.keyboard.press('e');await expect(page.locator('#message')).toHaveText('You reeled in a fish and released it.');
- await page.keyboard.press('r');await expect(page.getByRole('button',{name:'Equip rod'})).toBeVisible();
+ await page.keyboard.press('e');await expect(page.locator('#message')).toHaveText('You caught a coastal silverfin!');
+ await expect(page.locator('#fish-count')).toHaveText('1');await page.keyboard.press('r');await expect(page.getByRole('button',{name:'Equip rod'})).toBeVisible();
+ await page.reload();await expect(page.locator('#fish-count')).toHaveText('1');await page.keyboard.press('i');await expect(page.locator('.occupied')).toHaveCount(2);await expect(page.getByLabel('Slot 2: 1 silverfin')).toBeVisible();
 });

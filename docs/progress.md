@@ -84,3 +84,10 @@ WASM size: 20130 bytes
 - Select/stow crafted rod with R/button. E/A casts from a sandy shore toward sea, seeded fixed-step bite delay, visible bobber and bite indicator, early/timed/late reel, and movement cancellation. Pause freezes the fishing countdown. Current practice catches release the fish; equipment and active cast are session-only.
 - Real browser fixture crafts the rod and walks to a reachable beach with Rust movement before casting, observing the bite, and reeling.
 - 29 Rust, 10 Node, and 14 browser tests each root/Pages; both Rust components 100% line and branch coverage.
+
+## v0.14.0 — retained coastal fish (14/1024)
+
+- Successful timed reels retain an original coastal silverfin in one separate pocket slot per fish; full pockets safely release the catch. Materials still stack separately. Count and pocket display update immediately.
+- DW04 (161 bytes) records verified fish count with rod requirement and total slot capacity; all three earlier snapshot versions load, corrupt/fuller-than-capacity records reject atomically. Cast remains session-only.
+- 32 Rust, 10 Node, and 14 browser tests each root/Pages. Both Rust components hold 100% line/branch coverage. Browser verifies a retained fish and rod after reload.
+- Next: collection/creature variety, earned island currency, and richer environmental art and terrain.

@@ -38,6 +38,22 @@ pub extern "C" fn room_fz() -> i32 {
     WORLD.with(|w| w.borrow().room().map_or(0, |r| r.facing.1))
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn cottage_expanded() -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().cottage_expanded()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn buy_cottage_expansion() -> u32 {
+    WORLD.with(|w| w.borrow_mut().buy_cottage_expansion())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn room_width() -> i32 {
+    WORLD.with(|w| w.borrow().room_size().0)
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn room_depth() -> i32 {
+    WORLD.with(|w| w.borrow().room_size().1)
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn cottage_layout() -> u32 {
     WORLD.with(|w| u32::from(w.borrow().cottage_layout()))
 }
@@ -652,7 +668,7 @@ use driftwillow_world::save::{
     OLD_LEN, SAVE_LEN, V3_LEN, V4_LEN, V5_LEN, V6_LEN, V7_LEN, V8_LEN, V9_LEN, V10_LEN, V11_LEN,
     V12_LEN, V13_LEN, V14_LEN, V15_LEN, V16_LEN, V17_LEN, V18_LEN, V19_LEN, V20_LEN, V21_LEN,
     V22_LEN, V23_LEN, V24_LEN, V25_LEN, V26_LEN, V27_LEN, V28_LEN, V29_LEN, V30_LEN, V31_LEN,
-    V32_LEN, V33_LEN, V34_LEN, V35_LEN,
+    V32_LEN, V33_LEN, V34_LEN, V35_LEN, V36_LEN,
 };
 thread_local! { static SNAPSHOT: RefCell<[u8; SAVE_LEN]> = const { RefCell::new([0; SAVE_LEN]) }; static SNAPSHOT_LEN: std::cell::Cell<usize> = const { std::cell::Cell::new(SAVE_LEN) }; }
 #[unsafe(no_mangle)]
@@ -677,6 +693,7 @@ pub extern "C" fn save_byte(index: u32) -> i32 {
 pub extern "C" fn restore_prepare(len: u32) -> u32 {
     let n = len as usize;
     if n != SAVE_LEN
+        && n != V36_LEN
         && n != V35_LEN
         && n != V34_LEN
         && n != V33_LEN
@@ -916,6 +933,7 @@ mod tests {
         assert_eq!(restore_prepare(V33_LEN as u32), 1);
         assert_eq!(restore_prepare(V34_LEN as u32), 1);
         assert_eq!(restore_prepare(V35_LEN as u32), 1);
+        assert_eq!(restore_prepare(V36_LEN as u32), 1);
         assert_eq!(moonstripe_count(), 0);
         assert_eq!(moonstripe_caught(), 0);
         assert_eq!(sell_moonstripe(), 3);
@@ -1105,6 +1123,10 @@ mod tests {
         assert_eq!(room_furniture(5, 0), 2);
         assert_eq!(room_furniture(3, 3), 0);
         assert_eq!(cottage_layout(), 0);
+        assert_eq!(cottage_expanded(), 0);
+        assert_eq!(buy_cottage_expansion(), 2);
+        assert_eq!(room_width(), 6);
+        assert_eq!(room_depth(), 5);
         assert_eq!(arrange_cottage(1), 1);
         assert_eq!(cottage_layout(), 1);
         assert_eq!(room_furniture(1, 0), 1);

@@ -260,3 +260,13 @@ export async function atPlacedBench(){
  if(!restoreSnapshot(w,await atBenchSite())||w.place_bench()!==1)throw Error('bench placement');
  return encodeSnapshot(w);
 }
+
+export async function atExpansionCounter(){
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ if(!restoreSnapshot(w,await atLandscapeCounter()))throw Error('expansion funds');
+ walkTo(w,16,29,false);w.step(0,100,0);w.toggle_rod();
+ for(let i=0;i<2;i++){if(w.fish_action()!==2)throw Error('expansion cast');for(let t=0;t<300&&w.fishing_status()!==2;t++)w.step(0,0,0);if(w.fish_action()!==4)throw Error('expansion catch');}
+ w.toggle_rod();walkTo(w,13,14,false);w.step(0,-100,0);
+ if(w.sell_fish()!==1||w.sell_fish()!==1||Number(w.balance())!==580)throw Error('expansion funds total');
+ return encodeSnapshot(w);
+}

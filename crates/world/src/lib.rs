@@ -102,6 +102,7 @@ pub struct World {
     fossil_donated: bool,
     room: Option<room::Room>,
     cottage_layout: u8,
+    cottage_expanded: bool,
     fishing: fishing::Fishing,
     fish_caught: u32,
     fish_donations: u8,
@@ -171,6 +172,7 @@ impl World {
             fossil_donated: false,
             room: None,
             cottage_layout: 0,
+            cottage_expanded: false,
             fishing: fishing::Fishing::Idle,
             fish_caught: 0,
             fish_donations: 0,
@@ -355,8 +357,9 @@ impl World {
         let floor = integer_sqrt(square);
         let norm = (floor + u32::from(floor * floor < square)).max(100) as i32;
         let (dx, dz) = (dx * speed / norm, dz * speed / norm);
+        let room_layout = self.room_layout();
         if let Some(room) = self.room.as_mut() {
-            room.walk(dx, dz, facing, self.cottage_layout);
+            room.walk(dx, dz, facing, room_layout);
             return;
         }
         self.facing = facing;

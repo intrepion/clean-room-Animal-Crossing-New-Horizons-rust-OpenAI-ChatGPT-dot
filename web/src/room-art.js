@@ -1,30 +1,31 @@
 // Original starter-cottage cutaway art. All coordinates descend from the Rust room grid.
 export function drawRoom(ctx,width,height,world,drawPlayer){
- const u=Math.min(width/8.2,height/5.7),depth=.64;
- const left=width/2-3*u,top=height*.79-5*u*depth;
+ const rw=world.room_width(),rd=world.room_depth(),cx=rw/2,wx=cx-3,dz=rd-5;
+ const depth=.64,u=Math.min(width/(rw+2.2),height/(rd*depth+2.5));
+ const left=width/2-cx*u,top=height*.79-rd*u*depth;
  const pt=(x,z,y=0)=>[left+x*u,top+z*u*depth-y*u];
  const rect=(x,z,w,d,color)=>{const [a,b]=pt(x,z);ctx.fillStyle=color;ctx.fillRect(a,b,w*u,d*u*depth);};
  const poly=(coords,color)=>{ctx.fillStyle=color;ctx.beginPath();coords.forEach(([x,z,y],i)=>{const [a,b]=pt(x,z,y);if(i===0)ctx.moveTo(a,b);else ctx.lineTo(a,b);});ctx.closePath();ctx.fill();};
  const wall=(x,y,w,h,color)=>{const [a,b]=pt(x,0,y+h);ctx.fillStyle=color;ctx.fillRect(a,b,w*u,h*u);};
  ctx.fillStyle='#354b43';ctx.fillRect(0,0,width,height);
  // Floorboards, wallpaper, wainscot, and warm painted trim.
- wall(0,0,6,1.58,'#f4e1b9');wall(0,0,6,.45,'#83a39a');wall(0,.45,6,.055,'#527b72');wall(0,1.5,6,.08,'#d0986c');
- for(let z=0;z<5;z++)for(let x=0;x<6;x++){rect(x,z,1,1,((x+z)%2?'#d2a677':'#e1bb86'));rect(x,z+.96,1,.035,'#b88b63');rect(x+.98,z,.015,1,'#b88b63');}
- poly([[0,0,0],[0,5,0],[0,5,.35],[0,0,1.58]],'#78968c');
- poly([[6,0,0],[6,5,0],[6,5,.35],[6,0,1.58]],'#78968c');
+ wall(0,0,rw,1.58,'#f4e1b9');wall(0,0,rw,.45,'#83a39a');wall(0,.45,rw,.055,'#527b72');wall(0,1.5,rw,.08,'#d0986c');
+ for(let z=0;z<rd;z++)for(let x=0;x<rw;x++){rect(x,z,1,1,((x+z)%2?'#d2a677':'#e1bb86'));rect(x,z+.96,1,.035,'#b88b63');rect(x+.98,z,.015,1,'#b88b63');}
+ poly([[0,0,0],[0,rd,0],[0,rd,.35],[0,0,1.58]],'#78968c');
+ poly([[rw,0,0],[rw,rd,0],[rw,rd,.35],[rw,0,1.58]],'#78968c');
  // A window to the coastal horizon, framed by linen drapes.
- wall(2.15,.58,1.7,.76,'#997657');wall(2.22,.65,1.56,.62,'#91c8cc');
- wall(2.95,.65,.1,.62,'#e7d7a6');wall(2.22,.92,1.56,.07,'#e7d7a6');
- wall(2.12,.59,.21,.8,'#df9c83');wall(3.67,.59,.21,.8,'#df9c83');
- wall(2.08,.55,1.84,.055,'#795e4d');
+ wall(wx+2.15,.58,1.7,.76,'#997657');wall(wx+2.22,.65,1.56,.62,'#91c8cc');
+ wall(wx+2.95,.65,.1,.62,'#e7d7a6');wall(wx+2.22,.92,1.56,.07,'#e7d7a6');
+ wall(wx+2.12,.59,.21,.8,'#df9c83');wall(wx+3.67,.59,.21,.8,'#df9c83');
+ wall(wx+2.08,.55,1.84,.055,'#795e4d');
  // Woven rug and the marked exit threshold.
- rect(1.4,1.6,3.2,2.15,'#9bada1');rect(1.52,1.72,2.96,1.91,'#d8dfbb');
- for(let n=0;n<6;n++)rect(1.68+n*.45,1.9,.13,1.55,'#afbfaa');
- rect(2.5,4.45,1,.55,'#b77d56');rect(2.6,4.54,.8,.35,'#f2dcaa');
- ctx.fillStyle='#715b41';ctx.font='bold '+Math.max(10,u*.16)+'px system-ui';ctx.textAlign='center';ctx.fillText('EXIT',...pt(3,4.83));ctx.textAlign='start';
+ rect(wx+1.4,1.6,3.2,2.15,'#9bada1');rect(wx+1.52,1.72,2.96,1.91,'#d8dfbb');
+ for(let n=0;n<6;n++)rect(wx+1.68+n*.45,1.9,.13,1.55,'#afbfaa');
+ rect(wx+2.5,dz+4.45,1,.55,'#b77d56');rect(wx+2.6,dz+4.54,.8,.35,'#f2dcaa');
+ ctx.fillStyle='#715b41';ctx.font='bold '+Math.max(10,u*.16)+'px system-ui';ctx.textAlign='center';ctx.fillText('EXIT',...pt(cx,dz+4.83));ctx.textAlign='start';
  // Draw only the furniture anchors described by the shared collision grid.
  const donated=world.collection_mask();
- for(let x=0;x<6;x++){
+ for(let x=0;x<rw;x++){
   const kind=world.room_furniture(x,0);
   if(kind===1){
    poly([[x+.06,.04,0],[x+.96,.04,0],[x+.96,1.96,0],[x+.06,1.96,0]],'#725842');

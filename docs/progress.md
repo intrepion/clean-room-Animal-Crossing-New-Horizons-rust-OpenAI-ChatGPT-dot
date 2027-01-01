@@ -429,3 +429,8 @@ WASM size: 20130 bytes
 
 - Walk into the front of a cedar bench with hands free to sit. Continued movement toward the bench keeps the resting pose; move away or interact to stand, and tool changes also stand safely. The shared world preserves a collision-safe standing anchor, so reload never traps the player. Both original renderers display the resting avatar.
 - No save format change. All 156 Rust, 41 Node, and 94 browser checks per path passed; world coverage 6,611/6,611 lines and 1,476/1,476 branches; WASM 1,380/1,380 and 82/82.
+
+## v0.78.0 — earn a larger cottage
+
+- Pay 500 earned island coins once at the cottage counter to expand the actual walkable room from 6 × 5 to 8 × 7 tiles. The doorway, floor, wallpaper, furniture positions, collision boundaries, and two arrangements use the new dimensions. The upgraded room and exact interior position survive reload without a second debit.
+- DW37 records expansion ownership and validates combined purchases against earned currency; genuine DW36 indoor snapshots retain their original dimensions and position. A 3D test also verifies seated actor updates without rebuilding static terrain. All 158 Rust, 42 Node, and 96 browser checks per path passed; world coverage 6,709/6,709 lines, 1,494/1,494 branches; WASM 1,402/1,402 and 84/84.

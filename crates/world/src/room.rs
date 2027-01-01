@@ -2,6 +2,7 @@
 use super::{Action, TILE, World};
 pub const WIDTH: i32 = 6;
 pub const DEPTH: i32 = 5;
+pub const EXPANSION_COST: u64 = 500;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Room {
     pub x: i32,
@@ -11,8 +12,9 @@ pub struct Room {
 }
 impl Room {
     pub(super) fn from_saved(x: i32, z: i32, facing: (i32, i32), layout: u8) -> Option<Self> {
-        if !(180..=WIDTH * TILE - 180).contains(&x)
-            || !(180..=DEPTH * TILE - 180).contains(&z)
+        let (width, depth) = Self::size(layout);
+        if !(180..=width * TILE - 180).contains(&x)
+            || !(180..=depth * TILE - 180).contains(&z)
             || !Self::passable(x, z, layout)
             || !(-1..=1).contains(&facing.0)
             || !(-1..=1).contains(&facing.1)
@@ -27,36 +29,40 @@ impl Room {
             resting: false,
         })
     }
-    fn new() -> Self {
+    fn new(layout: u8) -> Self {
+        let (width, depth) = Self::size(layout);
         Self {
-            x: 3000,
-            z: 4250,
+            x: width * TILE / 2,
+            z: depth * TILE - 750,
             facing: (0, -1),
             resting: false,
         }
     }
+    pub fn size(layout: u8) -> (i32, i32) {
+        if layout >= 2 { (8, 7) } else { (WIDTH, DEPTH) }
+    }
     /// Furniture IDs are shared by collision and platform rendering.
     pub fn furniture(x: i32, z: i32, layout: u8) -> u32 {
-        if layout == 1 {
-            return match (x, z) {
-                (1, 0) | (1, 1) => 1,
-                (4, 0) | (4, 1) => 2,
-                _ => 0,
-            };
+        let (width, _) = Self::size(layout);
+        let offset = i32::from(layout & 1);
+        if (0..2).contains(&z) {
+            if x == offset {
+                return 1;
+            }
+            if x == width - 1 - offset {
+                return 2;
+            }
         }
-        match (x, z) {
-            (0, 0) | (0, 1) => 1, // bed
-            (5, 0) | (5, 1) => 2, // shelves
-            _ => 0,
-        }
+        0
     }
     fn passable(x: i32, z: i32, layout: u8) -> bool {
+        let (width, depth) = Self::size(layout);
         [-180, 180].into_iter().all(|dx| {
             [-180, 180].into_iter().all(|dz| {
                 let tx = (x + dx).div_euclid(TILE);
                 let tz = (z + dz).div_euclid(TILE);
-                (0..WIDTH).contains(&tx)
-                    && (0..DEPTH).contains(&tz)
+                (0..width).contains(&tx)
+                    && (0..depth).contains(&tz)
                     && Self::furniture(tx, tz, layout) == 0
             })
         })
@@ -71,16 +77,40 @@ impl Room {
             self.z += dz;
         }
     }
-    pub fn at_door(self) -> bool {
-        (2500..3500).contains(&self.x) && self.z >= 4000
+    pub fn at_door(self, layout: u8) -> bool {
+        let (width, depth) = Self::size(layout);
+        let center = width * TILE / 2;
+        (center - 500..center + 500).contains(&self.x) && self.z >= (depth - 1) * TILE
     }
 }
 impl World {
+    pub fn cottage_expanded(&self) -> bool {
+        self.cottage_expanded
+    }
+    pub fn room_layout(&self) -> u8 {
+        self.cottage_layout + 2 * u8::from(self.cottage_expanded)
+    }
+    pub fn room_size(&self) -> (i32, i32) {
+        Room::size(self.room_layout())
+    }
+    pub fn buy_cottage_expansion(&mut self) -> u32 {
+        if self.interact() != Action::House {
+            return 2;
+        }
+        if self.cottage_expanded {
+            return 3;
+        }
+        if self.balance() < EXPANSION_COST {
+            return 4;
+        }
+        self.cottage_expanded = true;
+        1
+    }
     pub fn cottage_layout(&self) -> u8 {
         self.cottage_layout
     }
     pub fn cottage_furniture(&self, x: i32, z: i32) -> u32 {
-        Room::furniture(x, z, self.cottage_layout)
+        Room::furniture(x, z, self.room_layout())
     }
     /// Swap to another curated furniture arrangement only if indoors and the player fits.
     pub fn arrange_cottage(&mut self, layout: u32) -> u32 {
@@ -90,7 +120,13 @@ impl World {
         if layout > 1 {
             return 2;
         }
-        if room.resting || !Room::passable(room.x, room.z, layout as u8) {
+        if room.resting
+            || !Room::passable(
+                room.x,
+                room.z,
+                layout as u8 + 2 * u8::from(self.cottage_expanded),
+            )
+        {
             return 3;
         }
         self.cottage_layout = layout as u8;
@@ -100,6 +136,7 @@ impl World {
     /// stays on a safe floor tile, so standing and saving never trap the player.
     pub fn use_furniture(&mut self) -> u32 {
         let has_collection = self.collection_mask() != 0;
+        let layout = self.room_layout();
         let Some(room) = self.room.as_mut() else {
             return 0;
         };
@@ -109,7 +146,7 @@ impl World {
         }
         let x = (room.x + room.facing.0 * 750).div_euclid(TILE);
         let z = (room.z + room.facing.1 * 750).div_euclid(TILE);
-        match Room::furniture(x, z, self.cottage_layout) {
+        match Room::furniture(x, z, layout) {
             1 => {
                 room.resting = true;
                 1
@@ -139,11 +176,14 @@ impl World {
         {
             return false;
         }
-        self.room = Some(Room::new());
+        self.room = Some(Room::new(self.room_layout()));
         true
     }
     pub fn leave_cottage(&mut self) -> bool {
-        if !self.room.is_some_and(Room::at_door) {
+        if !self
+            .room
+            .is_some_and(|room| room.at_door(self.room_layout()))
+        {
             return false;
         }
         self.room = None;
@@ -221,7 +261,7 @@ mod tests {
         assert!(w.room().unwrap().z <= 4820);
         for _ in 0..80 {
             w.step(-100, 0, true);
-            if w.room().unwrap().at_door() {
+            if w.room().unwrap().at_door(0) {
                 break;
             }
         }
@@ -249,7 +289,7 @@ mod tests {
         });
         assert_eq!(w.arrange_cottage(1), 3);
         assert_eq!(w.cottage_layout(), 0);
-        w.room = Some(Room::new());
+        w.room = Some(Room::new(0));
         assert_eq!(w.arrange_cottage(1), 1);
         assert_eq!(w.cottage_furniture(0, 0), 0);
         assert_eq!(w.cottage_furniture(1, 1), 1);
@@ -297,5 +337,36 @@ mod tests {
             resting: false,
         });
         assert_eq!(w.use_furniture(), 3);
+    }
+    #[test]
+    fn cottage_expansion_purchases_actual_floor_space_and_preserves_it() {
+        let mut w = World::new(42);
+        assert_eq!(w.buy_cottage_expansion(), 2);
+        assert_eq!(w.room_size(), (6, 5));
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        assert_eq!(w.buy_cottage_expansion(), 4);
+        w.sold_shells = 13;
+        w.shells_gathered = 13;
+        assert_eq!(w.buy_cottage_expansion(), 1);
+        assert!(w.cottage_expanded());
+        assert_eq!(w.balance(), 20);
+        assert_eq!(w.buy_cottage_expansion(), 3);
+        assert_eq!(w.room_size(), (8, 7));
+        assert!(w.enter_cottage());
+        assert_eq!((w.room().unwrap().x, w.room().unwrap().z), (4000, 6250));
+        assert!(w.leave_cottage());
+        assert!(w.enter_cottage());
+        for _ in 0..55 {
+            w.step(100, 0, false);
+        }
+        assert!(w.room().unwrap().x > 6000);
+        assert!(!w.leave_cottage());
+        let copy = World::load(&w.save()).unwrap();
+        assert_eq!(copy, w);
+        assert_eq!(w.cottage_furniture(7, 0), 2);
+        assert_eq!(w.arrange_cottage(1), 1);
+        assert_eq!(w.cottage_furniture(6, 0), 2);
     }
 }

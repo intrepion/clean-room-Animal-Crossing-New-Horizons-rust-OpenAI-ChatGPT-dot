@@ -1,7 +1,8 @@
 //! Fixed-size, versioned local snapshots, independent of platform storage.
 use super::{Feature, SIZE, TILE, World};
 
-const HEADER: [u8; 4] = *b"DW36";
+const HEADER: [u8; 4] = *b"DW37";
+const V36: [u8; 4] = *b"DW36";
 const V35: [u8; 4] = *b"DW35";
 const V34: [u8; 4] = *b"DW34";
 const V33: [u8; 4] = *b"DW33";
@@ -72,7 +73,8 @@ pub const V32_LEN: usize = V31_LEN + 4;
 pub const V33_LEN: usize = V32_LEN + 1 + BIT_BYTES;
 pub const V34_LEN: usize = V33_LEN + BIT_BYTES;
 pub const V35_LEN: usize = V34_LEN + 2;
-pub const SAVE_LEN: usize = V35_LEN + 1;
+pub const V36_LEN: usize = V35_LEN + 1;
+pub const SAVE_LEN: usize = V36_LEN + 1;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {
     Length,
@@ -227,6 +229,7 @@ impl World {
         }
         out[V34_LEN - 4..V34_LEN - 2].copy_from_slice(&self.bench_location.to_le_bytes());
         out[V35_LEN - 4] = self.bench_orientation;
+        out[V36_LEN - 4] = u8::from(self.cottage_expanded);
         let hash = checksum(&out[..SAVE_LEN - 4]);
         out[SAVE_LEN - 4..].copy_from_slice(&hash.to_le_bytes());
         out
@@ -234,6 +237,7 @@ impl World {
     pub fn load(bytes: &[u8]) -> Result<Self, SaveError> {
         let len = bytes.len();
         if len != SAVE_LEN
+            && len != V36_LEN
             && len != V35_LEN
             && len != V34_LEN
             && len != V33_LEN
@@ -306,6 +310,7 @@ impl World {
             || (len == V18_LEN && bytes[..4] != V18)
             || (len == V34_LEN && bytes[..4] != V34)
             || (len == V35_LEN && bytes[..4] != V35)
+            || (len == V36_LEN && bytes[..4] != V36)
             || (len == SAVE_LEN && bytes[..4] != HEADER)
         {
             return Err(SaveError::Version);
@@ -778,6 +783,13 @@ impl World {
             (fruit, fossils, insects, moths, potted),
         )
         .ok_or(SaveError::Fish)?;
+        if len == SAVE_LEN {
+            w.cottage_expanded = match bytes[V36_LEN - 4] {
+                0 => false,
+                1 => true,
+                _ => return Err(SaveError::Room),
+            };
+        }
         if len >= V12_LEN {
             w.cottage_layout = bytes[V11_LEN - 4];
             if w.cottage_layout > 1 {
@@ -796,7 +808,7 @@ impl World {
                                 i32::from(bytes[V10_LEN + 5] as i8),
                                 i32::from(bytes[V10_LEN + 6] as i8),
                             ),
-                            w.cottage_layout,
+                            w.room_layout(),
                         )
                         .ok_or(SaveError::Room)?,
                     );
@@ -860,12 +872,15 @@ impl World {
                 }
             }
         }
-        if len == SAVE_LEN {
+        if len >= V36_LEN {
             let orientation = bytes[V35_LEN - 4];
             if orientation > 3 || (orientation != 0 && w.bench_location == 0) {
                 return Err(SaveError::Furniture);
             }
             w.bench_orientation = orientation;
+        }
+        if w.gross_earnings() < w.purchase_total() {
+            return Err(SaveError::Room);
         }
         Ok(w)
     }
@@ -897,7 +912,7 @@ mod tests {
     #[test]
     fn invalid_snapshots_are_rejected() {
         let valid = World::new(42).save();
-        assert_eq!(World::load(&valid[..SAVE_LEN - 4]), Err(SaveError::Length));
+        assert_eq!(World::load(&valid[..SAVE_LEN - 5]), Err(SaveError::Length));
         let mut b = valid;
         b[0] = 0;
         assert_eq!(World::load(&b), Err(SaveError::Version));
@@ -2101,5 +2116,23 @@ mod tests {
         bad[V35_LEN - 4] = 1;
         resign(&mut bad);
         assert_eq!(World::load(&bad), Err(SaveError::Furniture));
+    }
+    #[test]
+    fn cottage_expansion_save_migrates_and_rejects_unfunded_construction() {
+        let w = World::new(42);
+        let mut old = w.save()[..V36_LEN].to_vec();
+        old[..4].copy_from_slice(&V36);
+        resign(&mut old);
+        assert_eq!(World::load(&old), Ok(w.clone()));
+        old[0] = 0;
+        resign(&mut old);
+        assert_eq!(World::load(&old), Err(SaveError::Version));
+        let mut bad = w.save();
+        bad[V36_LEN - 4] = 2;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Room));
+        bad[V36_LEN - 4] = 1;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Room));
     }
 }

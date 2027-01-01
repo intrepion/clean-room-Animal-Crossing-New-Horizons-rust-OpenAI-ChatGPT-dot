@@ -7,12 +7,12 @@ impl World {
             if room.resting {
                 return 14;
             }
-            if room.at_door() {
+            if room.at_door(self.room_layout()) {
                 return 12;
             }
             let x = (room.x + room.facing.0 * 750).div_euclid(TILE);
             let z = (room.z + room.facing.1 * 750).div_euclid(TILE);
-            return match Room::furniture(x, z, self.cottage_layout()) {
+            return match Room::furniture(x, z, self.room_layout()) {
                 1 => 13,
                 2 => {
                     if self.collection_mask() != 0 {

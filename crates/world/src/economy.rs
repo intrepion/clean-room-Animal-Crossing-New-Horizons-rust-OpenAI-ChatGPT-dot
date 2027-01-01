@@ -35,18 +35,13 @@ impl World {
             + u64::from(self.insects_sold) * INSECT_VALUE
             + u64::from(self.moths_sold) * MOTH_VALUE
     }
+    pub(super) fn purchase_total(&self) -> u64 {
+        u64::from(self.path_permit) * super::paths::PATH_PERMIT_COST
+            + u64::from(self.bench_location != 0) * super::furniture::BENCH_COST
+            + u64::from(self.cottage_expanded) * super::room::EXPANSION_COST
+    }
     pub fn balance(&self) -> u64 {
-        self.gross_earnings()
-            .saturating_sub(if self.path_permit {
-                super::paths::PATH_PERMIT_COST
-            } else {
-                0
-            })
-            .saturating_sub(if self.bench_location != 0 {
-                super::furniture::BENCH_COST
-            } else {
-                0
-            })
+        self.gross_earnings().saturating_sub(self.purchase_total())
     }
     fn sale_counts(&self) -> [u16; 8] {
         [

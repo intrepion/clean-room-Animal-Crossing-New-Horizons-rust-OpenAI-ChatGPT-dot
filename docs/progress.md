@@ -757,3 +757,8 @@ WASM size: 20130 bytes
 
 - Six original recipes (rod, can, shovel, net, axe, and lantern) share the exact Rust transaction and feedback encoding with the existing WASM client, including material and capacity checks, already-owned, unavailable, and invalid-recipe results.
 - Real workbench recipes are crafted once, exact inventory changes are checked, previews are non-mutating, and rejected/duplicate attempts leave the world unchanged. 253 default Rust tests (258 with RPC/executable), 68 Node, and 128 browser cases per path; six coverage gates 100% (world9128/9128, WASM1780/1780, mobile1191/1191 lines and82/82 branches). C static/dynamic, Swift6, and Kotlin JNI host tests pass.
+
+## v0.143.0 — shared original native scene component
+
+- Extracted existing tested terrain meshes, avatars, cottage, projection, clock visuals, and pure movement helpers into the small internal scene crate. The raw-wgpu desktop client reexports the same interface, while future native mobile renderers can reuse it without wgpu/winit or OS dependencies.
+- All 253 default Rust tests (258 with RPC/executable), 68 Node, and 128 browser cases per path pass. Seven component gates remain 100%, including new scene 793/793 lines and 54/54 branches, desktop 2355/2355 lines and 146/146 branches. Native desktop feature checks and real offscreen render readback pass. No new third-party dependencies or physical device claims.

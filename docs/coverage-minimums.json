@@ -22,5 +22,9 @@
   "mobile": {
     "lines": 100,
     "branches": 100
+  },
+  "scene": {
+    "lines": 100,
+    "branches": 100
   }
 }

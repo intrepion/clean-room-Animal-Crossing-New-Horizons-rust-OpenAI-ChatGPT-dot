@@ -8,6 +8,7 @@ rust-version.workspace = true
 default = []
 native = ["dep:wgpu","dep:winit","dep:pollster","dep:time","dep:gilrs"]
 [dependencies]
+driftwillow-scene = { path = "../scene" }
 driftwillow-world = { path = "../world" }
 wgpu = {version="=31.0.1",default-features=false,features=["std","wgsl","dx12","metal","vulkan","gles"],optional=true}
 winit = {version="=0.30.13",default-features=false,features=["rwh_06","x11","wayland","wayland-dlopen"],optional=true}

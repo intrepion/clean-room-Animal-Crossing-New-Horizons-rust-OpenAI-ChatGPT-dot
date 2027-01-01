@@ -59,6 +59,7 @@ pub struct World {
     pub pockets: pockets::Pockets,
     rod_equipped: bool,
     fishing: fishing::Fishing,
+    fish_caught: u32,
     seed: u32,
     harvested: [bool; (SIZE * SIZE) as usize],
 }
@@ -72,9 +73,13 @@ impl World {
             pockets: pockets::Pockets::default(),
             rod_equipped: false,
             fishing: fishing::Fishing::Idle,
+            fish_caught: 0,
             seed,
             harvested: [false; (SIZE * SIZE) as usize],
         }
+    }
+    pub fn fish_caught(&self) -> u32 {
+        self.fish_caught
     }
     pub fn shells(&self) -> u32 {
         u32::from(self.pockets.count())

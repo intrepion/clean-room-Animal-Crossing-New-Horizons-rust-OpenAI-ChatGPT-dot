@@ -1,14 +1,16 @@
 //! Fixed-size, versioned local snapshots, independent of platform storage.
 use super::{Feature, SIZE, TILE, World};
 
-const HEADER: [u8; 4] = *b"DW04";
+const HEADER: [u8; 4] = *b"DW05";
+const V4: [u8; 4] = *b"DW04";
 const V3: [u8; 4] = *b"DW03";
 const V2: [u8; 4] = *b"DW02";
 const LEGACY: [u8; 4] = *b"DW01";
 const BIT_BYTES: usize = (SIZE * SIZE) as usize / 8;
 pub const OLD_LEN: usize = 26 + BIT_BYTES + 4;
 pub const V3_LEN: usize = OLD_LEN + 1;
-pub const SAVE_LEN: usize = V3_LEN + 2;
+pub const V4_LEN: usize = V3_LEN + 2;
+pub const SAVE_LEN: usize = V4_LEN + 4;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {
     Length,
@@ -19,6 +21,7 @@ pub enum SaveError {
     Harvest,
     Tool,
     Fish,
+    Journal,
 }
 fn checksum(bytes: &[u8]) -> u32 {
     bytes.iter().fold(2166136261u32, |h, &b| {
@@ -42,18 +45,20 @@ impl World {
         }
         out[OLD_LEN - 4] = u8::from(self.has_rod());
         out[OLD_LEN - 3..OLD_LEN - 1].copy_from_slice(&self.pockets.fish().to_le_bytes());
+        out[V4_LEN - 4..V4_LEN].copy_from_slice(&self.fish_caught.to_le_bytes());
         let hash = checksum(&out[..SAVE_LEN - 4]);
         out[SAVE_LEN - 4..].copy_from_slice(&hash.to_le_bytes());
         out
     }
     pub fn load(bytes: &[u8]) -> Result<Self, SaveError> {
         let len = bytes.len();
-        if len != SAVE_LEN && len != V3_LEN && len != OLD_LEN {
+        if len != SAVE_LEN && len != V4_LEN && len != V3_LEN && len != OLD_LEN {
             return Err(SaveError::Length);
         }
         let legacy = bytes[..4] == LEGACY;
         if (len == OLD_LEN && !legacy && bytes[..4] != V2)
             || (len == V3_LEN && bytes[..4] != V3)
+            || (len == V4_LEN && bytes[..4] != V4)
             || (len == SAVE_LEN && bytes[..4] != HEADER)
         {
             return Err(SaveError::Version);
@@ -71,7 +76,7 @@ impl World {
         } else {
             false
         };
-        let fish = if len == SAVE_LEN {
+        let fish = if len >= V4_LEN {
             u16::from_le_bytes(bytes[OLD_LEN - 3..OLD_LEN - 1].try_into().unwrap())
         } else {
             0
@@ -79,7 +84,16 @@ impl World {
         if fish > 0 && !rod {
             return Err(SaveError::Fish);
         }
+        let catches = if len == SAVE_LEN {
+            at(V4_LEN - 4)
+        } else {
+            u32::from(fish)
+        };
+        if catches < u32::from(fish) || (catches > 0 && !rod) {
+            return Err(SaveError::Journal);
+        }
         let mut w = Self::new(at(4));
+        w.fish_caught = catches;
         w.x = at(8) as i32;
         w.z = at(12) as i32;
         if !(0..SIZE * TILE).contains(&w.x)
@@ -245,10 +259,47 @@ mod tests {
         w.facing = (0, -1);
         assert_eq!(w.craft_rod(), super::super::crafting::Craft::Built);
         assert!(w.pockets.insert(super::super::pockets::Item::Fish, 19));
+        w.fish_caught = 19;
         assert_eq!(World::load(&w.save()), Ok(w.clone()));
         let mut bad = w.save();
         bad[OLD_LEN - 3] = 20;
+        bad[V4_LEN - 4..V4_LEN].copy_from_slice(&20u32.to_le_bytes());
         resign(&mut bad);
         assert_eq!(World::load(&bad), Err(SaveError::Fish));
+    }
+    #[test]
+    fn journal_migration_and_validation() {
+        let mut w = World::new(42);
+        let mut old = w.save()[..V4_LEN].to_vec();
+        old[..4].copy_from_slice(&V4);
+        resign(&mut old);
+        assert_eq!(World::load(&old), Ok(w.clone()));
+        old[0] = 0;
+        resign(&mut old);
+        assert_eq!(World::load(&old), Err(SaveError::Version));
+        let mut bad = w.save();
+        bad[V4_LEN - 4] = 1;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Journal));
+        for (x, z) in [(14, 16), (18, 16), (16, 14), (16, 18), (15, 15)] {
+            w.x = x * TILE + 500;
+            w.z = z * TILE + 500;
+            w.pickup();
+        }
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        w.craft_rod();
+        assert!(w.pockets.insert(super::super::pockets::Item::Fish, 1));
+        w.fish_caught = 3;
+        assert_eq!(World::load(&w.save()), Ok(w.clone()));
+        let mut bad = w.save();
+        bad[V4_LEN - 4..V4_LEN].fill(0);
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Journal));
+        let mut old = w.save()[..V4_LEN].to_vec();
+        old[..4].copy_from_slice(&V4);
+        resign(&mut old);
+        assert_eq!(World::load(&old).unwrap().fish_caught(), 1);
     }
 }

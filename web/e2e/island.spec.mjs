@@ -34,7 +34,7 @@ test('local save survives reload, and a corrupt save is preserved',async({page})
  await expect(page.locator('#message')).toHaveText('Island saved on this device.');
  const key='driftwillow:island:v1';
  const saved=await page.evaluate(k=>localStorage.getItem(k),key);
- expect(saved).toMatch(/^[0-9a-f]{322}$/);
+ expect(saved).toMatch(/^[0-9a-f]{330}$/);
  await page.reload();await expect(page.locator('#message')).toHaveText('Welcome back to your island.');
  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe(saved);
  await page.evaluate(k=>localStorage.setItem(k,'damaged'),key);
@@ -42,7 +42,7 @@ test('local save survives reload, and a corrupt save is preserved',async({page})
  await page.keyboard.down('d');await page.waitForTimeout(1100);await page.keyboard.up('d');
  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe('damaged');
  await page.getByRole('button',{name:'Replace damaged save'}).click();
- expect(await page.evaluate(k=>localStorage.getItem(k),key)).toMatch(/^[0-9a-f]{322}$/);
+ expect(await page.evaluate(k=>localStorage.getItem(k),key)).toMatch(/^[0-9a-f]{330}$/);
 });
 test('service worker caches the exact app and reloads offline with saved state',async({page,context})=>{
  await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
@@ -194,7 +194,8 @@ test('equip crafted rod at shore, observe bite, retain fish and restore',async({
  await expect(page.locator('#message')).toHaveText('A bite! Reel in now.');
  await page.keyboard.press('e');await expect(page.locator('#message')).toHaveText('You caught a coastal silverfin!');
  await expect(page.locator('#fish-count')).toHaveText('1');await page.keyboard.press('r');await expect(page.getByRole('button',{name:'Equip rod'})).toBeVisible();
- await page.reload();await expect(page.locator('#fish-count')).toHaveText('1');await page.keyboard.press('i');await expect(page.locator('.occupied')).toHaveCount(2);await expect(page.getByLabel('Slot 2: 1 silverfin')).toBeVisible();
+ await page.reload();await expect(page.locator('#fish-count')).toHaveText('1');await page.keyboard.press('i');await expect(page.locator('.occupied')).toHaveCount(2);await expect(page.getByLabel('Slot 2: 1 silverfin')).toBeVisible();await page.keyboard.press('Escape');
+ await page.keyboard.press('j');await expect(page.locator('#journal-name')).toHaveText('Coastal silverfin');await expect(page.locator('#journal-count')).toHaveText('Caught: 1 · In pockets: 1');await expect(page.locator('#journal-art')).toBeVisible();
 });
 test('island clock uses browser local time across midnight',async({page})=>{
  await page.clock.install({time:new Date(2027,5,30,23,59,58)});
@@ -234,4 +235,13 @@ test('simulated island weather changes deterministically across forecast interva
  }
  expect(seen.size).toBeGreaterThan(1);expect([...seen]).not.toContain('Rain');
  const state=await label.textContent();await page.reload();await expect(label).toHaveText(state);
+});
+
+test('undiscovered journal entry hides original fish art and pauses controls',async({page})=>{
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('j');const dialog=page.getByRole('dialog',{name:'Nature journal'});
+ await expect(dialog).toBeVisible();await expect(page.locator('#journal-total')).toHaveText('0 / 1 species discovered');await expect(page.locator('#journal-art')).not.toBeVisible();
+ await page.keyboard.down('d');await page.waitForTimeout(200);await page.keyboard.up('d');
+ await page.keyboard.press('Escape');await page.getByRole('button',{name:'Save island'}).click();
+ expect((await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'))).slice(16,32)).toBe('7440000074400000');
 });

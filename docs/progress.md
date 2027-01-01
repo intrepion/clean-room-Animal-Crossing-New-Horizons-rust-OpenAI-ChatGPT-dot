@@ -117,3 +117,9 @@ WASM size: 20130 bytes
 
 - Original deterministic three-hour weather schedule by island seed and local civil date; clear, cloudy, rainy, and winter snowfall conditions. Weather is simulated rather than fetched. A distinct weather label, atmospheric colors, and sparse precipitation marks are independent of HUD and use the existing dirty-frame gate.
 - Weather remains identical within an interval and after reload; browser advances across intervals. 35 Rust, 15 Node, and 18 browser checks per root/Pages; both Rust components 100% line and branch coverage.
+
+## v0.20.0 — first permanent wildlife journal (20/1024)
+
+- Nature journal (J or button) reveals the original silverfin entry and fish illustration on discovery; lifetime successful reels count even if pockets are too full to retain the fish. Modal pauses movement, hidden art remains hidden until discovery.
+- DW05 persists lifetime catch count independent of current pockets; prior DW04 counts migrate conservatively from retained fish, and invalid history is rejected atomically.
+- 36 Rust, 15 Node, and 19 browser checks per root/Pages. Both Rust components maintain 100% line and branch coverage, and the actual fishing-to-reload route verifies the unlocked journal.

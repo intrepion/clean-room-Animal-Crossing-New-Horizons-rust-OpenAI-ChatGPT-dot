@@ -57,6 +57,23 @@ export async function start(root) {
   mapButton.addEventListener('click',toggleMap);mapUpdate();
 
   const pockets=root.querySelector('#pockets'),pocketsButton=root.querySelector('#open-pockets'),pocketsGrid=root.querySelector('#pocket-grid');
+  const journal=root.querySelector('#journal'),journalButton=root.querySelector('#open-journal');
+  const anyModal=()=>pockets.open||journal.open;
+  function showJournal(){
+    if(paused||pockets.open)return;
+    if(journal.open){journal.close();return;}
+    clearInput();const caught=world.fish_caught();
+    root.querySelector('#journal-total').textContent=(caught?'1':'0')+' / 1 species discovered';
+    root.querySelector('#journal-name').textContent=caught?'Coastal silverfin':'Unidentified coastal fish';
+    root.querySelector('#journal-description').textContent=caught?'A small, quick fish with silver-blue scales. Found in the waters around Driftwillow.':'Try a twig rod at the sandy shoreline after you build one.';
+    root.querySelector('#journal-count').textContent=caught?'Caught: '+caught+' · In pockets: '+world.fish_count():'Not yet discovered';
+    root.querySelector('#journal-art').toggleAttribute('hidden',!caught);
+    journal.showModal();flush();
+  }
+  journalButton.addEventListener('click',showJournal);
+  journal.querySelector('button').addEventListener('click',()=>journal.close());
+  journal.addEventListener('close',()=>{clearInput();previous=performance.now();if(!paused)journalButton.focus();});
+
   function drawPockets(){
     pocketsGrid.replaceChildren();
     let used=0;
@@ -72,7 +89,7 @@ export async function start(root) {
     root.querySelector('#pocket-total').textContent=used+' / '+world.pocket_slots()+' slots · '+world.shells()+(world.shells()===1?' shell':' shells')+(world.twigs()?' · '+world.twigs()+(world.twigs()===1?' twig':' twigs'):'')+(world.has_rod()?' · Twig rod':'')+(world.fish_count()?' · '+world.fish_count()+' silverfin':'');
   }
   function togglePockets(){
-    if(paused)return;
+    if(paused||journal.open)return;
     if(pockets.open){pockets.close();return;}
     clearInput();drawPockets();pockets.showModal();flush();
   }
@@ -82,7 +99,7 @@ export async function start(root) {
   const clearInput=()=>{keys.clear();pointers.clear();gate.reset();lastAction=false;lastCamera=false;lastPickup=false;lastPocket=false;acc=0;};
   function setPaused(value){
     if(paused===value)return;
-    paused=value;if(value&&pockets.open)pockets.close();clearInput();previous=performance.now();
+    paused=value;if(value&&pockets.open)pockets.close();if(value&&journal.open)journal.close();clearInput();previous=performance.now();
     pauseScreen.hidden=!paused;pauseButton.textContent=paused?'Resume':'Pause';
     pauseButton.setAttribute('aria-pressed',String(paused));
     if(paused){pauseScreen.querySelector('button').focus();flush();}
@@ -97,33 +114,34 @@ export async function start(root) {
   new ResizeObserver(resize).observe(canvas);resize();
   const craftButton=root.querySelector('#craft'),rodButton=root.querySelector('#rod');
   function refreshRod(){rodButton.hidden=!world.has_rod();rodButton.textContent=world.equipped()?'Stow rod':'Equip rod';rodButton.setAttribute('aria-pressed',String(!!world.equipped()));}
-  function toggleRod(){if(paused||pockets.open)return;const result=world.toggle_rod();refreshRod();message.textContent=['Make a twig rod first.','Rod equipped. Face the sea from the shore.','Rod stowed.'][result];lastFishing=world.fishing_status();viewportRevision++;}
+  function toggleRod(){if(paused||anyModal())return;const result=world.toggle_rod();refreshRod();message.textContent=['Make a twig rod first.','Rod equipped. Face the sea from the shore.','Rod stowed.'][result];lastFishing=world.fishing_status();viewportRevision++;}
   rodButton.addEventListener('click',toggleRod);refreshRod();
-  function fish(){const result=world.fish_action();message.textContent=['Equip a rod first.','Stand on the beach and face open water.','Cast out. Watch for a bite.','Too early! Try another cast.','You caught a coastal silverfin!','Your pockets are full. The fish was released.'][result];fishCount.textContent=String(world.fish_count());if(result===4)persist();lastFishing=world.fishing_status();viewportRevision++;}
+  function fish(){const result=world.fish_action();message.textContent=['Equip a rod first.','Stand on the beach and face open water.','Cast out. Watch for a bite.','Too early! Try another cast.','You caught a coastal silverfin!','Your pockets are full. The fish was released.'][result];fishCount.textContent=String(world.fish_count());if(result===4||result===5)persist();lastFishing=world.fishing_status();viewportRevision++;}
 
-  function interact(){if(paused||pockets.open)return;if(world.equipped()){fish();return;}const result=world.interact();craftButton.hidden=result!==4;message.textContent=['Nothing close enough yet.','A shell! Use Pick up to collect it.','A sturdy coastal tree.','A smooth weathered stone.','Here is your workbench. Five twigs make a fishing rod.','A fallen twig. Pick it up for later.'][result];}
-  function pickup(){if(paused||pockets.open)return;const result=world.pickup();message.textContent=result===1?'A pretty shell! You tucked it safely away.':result===2?'Your pockets are full.':result===3?'A fallen twig! You tucked it away.':'There is nothing loose within reach.';shells.textContent=String(world.shells());twigs.textContent=String(world.twigs());fishCount.textContent=String(world.fish_count());if(result===1||result===3)persist();}
+  function interact(){if(paused||anyModal())return;if(world.equipped()){fish();return;}const result=world.interact();craftButton.hidden=result!==4;message.textContent=['Nothing close enough yet.','A shell! Use Pick up to collect it.','A sturdy coastal tree.','A smooth weathered stone.','Here is your workbench. Five twigs make a fishing rod.','A fallen twig. Pick it up for later.'][result];}
+  function pickup(){if(paused||anyModal())return;const result=world.pickup();message.textContent=result===1?'A pretty shell! You tucked it safely away.':result===2?'Your pockets are full.':result===3?'A fallen twig! You tucked it away.':'There is nothing loose within reach.';shells.textContent=String(world.shells());twigs.textContent=String(world.twigs());fishCount.textContent=String(world.fish_count());if(result===1||result===3)persist();}
   addEventListener('keydown',e=>{
     const key=e.key.toLowerCase();
-    if(key==='escape'&&!e.repeat){e.preventDefault();if(pockets.open)pockets.close();else setPaused(!paused);return;}
+    if(key==='escape'&&!e.repeat){e.preventDefault();if(pockets.open)pockets.close();else if(journal.open)journal.close();else setPaused(!paused);return;}
+    if(key==='j'&&!e.repeat){e.preventDefault();showJournal();return;}
     if(key==='i'&&!e.repeat){e.preventDefault();togglePockets();return;}
     if(key==='r'&&!e.repeat){e.preventDefault();toggleRod();return;}
-    if(key==='m'&&!e.repeat){e.preventDefault();if(!paused&&!pockets.open)toggleMap();return;}
+    if(key==='m'&&!e.repeat){e.preventDefault();if(!paused&&!anyModal())toggleMap();return;}
     if(!['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright','shift','e','c','f'].includes(key))return;
-    e.preventDefault();if(paused||pockets.open||e.repeat&&!keys.has(key))return;
+    e.preventDefault();if(paused||anyModal()||e.repeat&&!keys.has(key))return;
     keys.add(key);if(key==='e'&&!e.repeat)interact();if(key==='c'&&!e.repeat)cycleCamera();if(key==='f'&&!e.repeat)pickup();
   });
   addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
   addEventListener('blur',()=>setPaused(true));
   document.addEventListener('visibilitychange',()=>{if(document.hidden)setPaused(true);});
   root.querySelectorAll('[data-dir]').forEach(button=>{
-    button.addEventListener('pointerdown',e=>{if(paused||pockets.open)return;button.setPointerCapture(e.pointerId);pointers.set(e.pointerId,button.dataset.dir.split(',').map(Number));});
+    button.addEventListener('pointerdown',e=>{if(paused||anyModal())return;button.setPointerCapture(e.pointerId);pointers.set(e.pointerId,button.dataset.dir.split(',').map(Number));});
     for(const name of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(name,e=>pointers.delete(e.pointerId));
   });
   root.querySelector('#action').addEventListener('click',interact);
   root.querySelector('#pickup').addEventListener('click',pickup);
   craftButton.addEventListener('click',()=>{
-    if(paused||pockets.open)return;
+    if(paused||anyModal())return;
     const result=world.craft_rod();
     message.textContent=['','Your twig rod is ready!','You already have a twig rod.','You need five twigs.','Face the cottage workbench to craft.'][result];
     twigs.textContent=String(world.twigs());fishCount.textContent=String(world.fish_count());refreshRod();if(result===1)persist();
@@ -259,7 +277,7 @@ export async function start(root) {
     const gamepad=gate.read(Array.from(navigator.getGamepads?.()||[]).find(Boolean));
     if(gamepad?.buttons[2]?.pressed&&!lastPocket){togglePockets();lastPocket=true;render(false);requestAnimationFrame(frame);return;}
     lastPocket=!!gamepad?.buttons[2]?.pressed;
-    if(pockets.open){acc=0;render(false);requestAnimationFrame(frame);return;}
+    if(anyModal()){acc=0;render(false);requestAnimationFrame(frame);return;}
     acc+=elapsed;
     const touch=[...pointers.values()].reduce((a,b)=>[a[0]+b[0],a[1]+b[1]],[0,0]);
     const [dx,dz,run]=inputVector(keys,touch,gamepad);

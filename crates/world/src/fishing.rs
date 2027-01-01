@@ -69,6 +69,7 @@ impl World {
             }
             Fishing::Bite { .. } => {
                 self.fishing = Fishing::Idle;
+                self.fish_caught = self.fish_caught.saturating_add(1);
                 if self.pockets.insert(super::pockets::Item::Fish, 1) {
                     FishAction::Landed
                 } else {
@@ -154,6 +155,7 @@ mod tests {
         }
         assert_eq!(w.fishing().status(), 2);
         assert_eq!(w.fish_action(), FishAction::Landed);
+        assert_eq!(w.fish_caught(), 1);
         assert_eq!(w.fish_action(), FishAction::Cast);
         for _ in 0..200 {
             w.step(0, 0, false);
@@ -190,6 +192,7 @@ mod tests {
             w.step(0, 0, false);
         }
         assert_eq!(w.fish_action(), FishAction::FullReleased);
+        assert_eq!(w.fish_caught(), 1);
         assert_eq!(w.pockets.fish(), 19);
     }
 }

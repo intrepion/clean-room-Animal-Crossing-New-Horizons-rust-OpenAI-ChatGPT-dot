@@ -174,6 +174,14 @@ fn craft_code(result: Craft) -> u32 {
     }
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn active_tool() -> u32 {
+    WORLD.with(|w| w.borrow().active_tool())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn cycle_tool(direction: i32) -> u32 {
+    WORLD.with(|w| w.borrow_mut().cycle_tool(direction))
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn can_preview() -> u32 {
     WORLD.with(|w| craft_code(w.borrow().can_preview()))
 }
@@ -822,5 +830,23 @@ mod tests {
         assert_eq!(toggle_can(), 1);
         assert_eq!(can_equipped(), 1);
         assert_eq!(water_zone(), 0);
+    }
+
+    #[test]
+    fn tool_cycle_bridge() {
+        reset(42);
+        assert_eq!(active_tool(), 0);
+        assert_eq!(cycle_tool(1), 0);
+        WORLD.with(|w| {
+            let mut w = w.borrow_mut();
+            w.x = 13500;
+            w.z = 14250;
+            w.facing = (0, -1);
+            w.pockets.insert(driftwillow_world::pockets::Item::Twig, 3);
+        });
+        craft_can();
+        assert_eq!(cycle_tool(1), 2);
+        assert_eq!(active_tool(), 2);
+        assert_eq!(cycle_tool(-1), 0);
     }
 }

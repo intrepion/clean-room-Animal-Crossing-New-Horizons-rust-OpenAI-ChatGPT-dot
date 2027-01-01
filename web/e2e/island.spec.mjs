@@ -543,3 +543,22 @@ test('garden hint tells players how to plant, water, and wait',async({page})=>{
  await expect(page.locator('#context-hint')).toContainText('Water seedling');await page.keyboard.press('e');
  await expect(page.locator('#context-hint')).toContainText('Wait until 05:00');
 });
+
+test('keyboard and standard controller d-pad cycle owned tools once per fresh press',async({page})=>{
+ const save=await atCanGarden();
+ await page.addInitScript(value=>{
+  if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);
+  window.__dwPad=new Array(16).fill(false);
+  Object.defineProperty(navigator,'getGamepads',{value:()=>[{id:'test standard gamepad',index:0,axes:[0,0,0,0],buttons:window.__dwPad.map(pressed=>({pressed}))}]});
+ },save);
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('q');await expect(page.locator('#cycle-tool')).toContainText('Watering can');
+ await page.keyboard.press('q');await expect(page.locator('#cycle-tool')).toContainText('Hands');
+ await page.waitForTimeout(100);
+ await page.evaluate(()=>window.__dwPad[15]=true);await expect(page.locator('#cycle-tool')).toContainText('Watering can');
+ await page.waitForTimeout(120);await expect(page.locator('#cycle-tool')).toContainText('Watering can');
+ await page.evaluate(()=>window.dispatchEvent(new Event('blur')));await page.getByRole('button',{name:'Resume island'}).click();
+ await page.waitForTimeout(100);await expect(page.locator('#cycle-tool')).toContainText('Watering can');
+ await page.evaluate(()=>window.__dwPad[15]=false);await page.waitForTimeout(100);
+ await page.evaluate(()=>window.__dwPad[14]=true);await expect(page.locator('#cycle-tool')).toContainText('Hands');
+});

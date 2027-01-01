@@ -2,7 +2,7 @@ import {SAVE_KEY,encodeSnapshot,restoreSnapshot,validateSnapshot} from './save.j
 import {VIEWS,nextView,viewUnit,project,follow} from './camera.js';
 export {project} from './camera.js';
 // Original procedural art; all world rules are in Rust.
-import {InputGate,inputVector} from './input.js';
+import {InputGate,ToolCycleGate,inputVector} from './input.js';
 import {makeMap} from './map.js';
 import {FrameGate} from './frame-gate.js';
 import {updateClock} from './calendar.js';
@@ -60,7 +60,7 @@ export async function start(root) {
   ready.textContent='Island ready';
   const keys=new Set(); const pointers=new Map(); let cx=world.x()/1000,cz=world.z()/1000,previous=performance.now(),acc=0,lastAction=false,phase=0,moving=false;
   let width=1,height=1,viewportRevision=0,viewIndex=0,lastCamera=false,lastPickup=false,lastPocket=false,paused=false,lastFishing=0;
-  const gate=new InputGate(),frameGate=new FrameGate();
+  const gate=new InputGate(),toolGate=new ToolCycleGate(),frameGate=new FrameGate();
   const pauseButton=root.querySelector('#pause'),pauseScreen=root.querySelector('#pause-screen');
   const notesPanel=root.querySelector('#notes-panel'),notesToggle=root.querySelector('#notes-toggle');
   function collapseNotes(collapsed){
@@ -169,7 +169,7 @@ export async function start(root) {
   pocketsButton.addEventListener('click',togglePockets);
   pockets.addEventListener('close',()=>{clearInput();previous=performance.now();if(!paused)pocketsButton.focus();});
   pockets.querySelector('button').addEventListener('click',()=>pockets.close());
-  const clearInput=()=>{keys.clear();pointers.clear();gate.reset();lastAction=false;lastCamera=false;lastPickup=false;lastPocket=false;acc=0;};
+  const clearInput=()=>{keys.clear();pointers.clear();gate.reset();toolGate.reset();lastAction=false;lastCamera=false;lastPickup=false;lastPocket=false;acc=0;};
   function setPaused(value){
     if(paused===value)return;
     paused=value;if(value&&pockets.open)pockets.close();if(value&&journal.open)journal.close();if(value&&backup.open)closeBackup();if(value&&conversation.open)closeConversation();clearInput();previous=performance.now();
@@ -185,7 +185,7 @@ export async function start(root) {
   cameraButton.addEventListener('click',cycleCamera);
   function resize(){const box=canvas.getBoundingClientRect(),ratio=Math.min(devicePixelRatio||1,2);width=box.width;height=box.height;canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);viewportRevision++;}
   new ResizeObserver(resize).observe(canvas);resize();
-  const craftButton=root.querySelector('#craft'),rodButton=root.querySelector('#rod'),sellOptions=root.querySelector('#sell-options'),enterButton=root.querySelector('#enter-cottage'),actionButton=root.querySelector('#action'),sceneLabel=root.querySelector('#scene-label'),arrangeButton=root.querySelector('#arrange-cottage'),recipeStatus=root.querySelector('#recipe-status'),canCraft=root.querySelector('#craft-can'),canRecipe=root.querySelector('#can-recipe-status'),canButton=root.querySelector('#can');
+  const craftButton=root.querySelector('#craft'),rodButton=root.querySelector('#rod'),sellOptions=root.querySelector('#sell-options'),enterButton=root.querySelector('#enter-cottage'),actionButton=root.querySelector('#action'),sceneLabel=root.querySelector('#scene-label'),arrangeButton=root.querySelector('#arrange-cottage'),recipeStatus=root.querySelector('#recipe-status'),canCraft=root.querySelector('#craft-can'),canRecipe=root.querySelector('#can-recipe-status'),canButton=root.querySelector('#can'),cycleButton=root.querySelector('#cycle-tool');
   function refreshRecipe(){recipeStatus.hidden=craftButton.hidden;canCraft.hidden=craftButton.hidden;canRecipe.hidden=craftButton.hidden;if(!craftButton.hidden){canRecipe.textContent=['','Watering can recipe: ready · 3 twigs','Watering can recipe: already owned','Watering can recipe: '+world.twigs()+' / 3 twigs','Watering can recipe: return to the workbench','Watering can recipe: make room in your pockets'][world.can_preview()];recipeStatus.textContent=['','Rod recipe: ready · 5 twigs','Rod recipe: already owned','Rod recipe: '+world.twigs()+' / 5 twigs','Rod recipe: return to the workbench','Rod recipe: make room in your pockets'][world.rod_preview()];}}
   function refreshArrangement(){arrangeButton.hidden=!world.inside();arrangeButton.textContent=world.cottage_layout()?'Furniture: Framed window':'Furniture: By the walls';}
   arrangeButton.addEventListener('click',()=>{if(paused||anyModal())return;const result=world.arrange_cottage(1-world.cottage_layout());if(result===1){refreshArrangement();viewportRevision++;persist();message.textContent='Furniture rearranged.';}else message.textContent='Step clear of the new furniture first.';});
@@ -198,9 +198,11 @@ export async function start(root) {
   }
   function enterCottage(){if(paused||anyModal())return;if(world.enter_cottage()){syncScene();persist();message.textContent='Welcome home! Walk around, or return to the marked door to leave.';}else{enterButton.hidden=true;message.textContent='Face the cottage with your rod stowed to enter.';}}
   enterButton.addEventListener('click',enterCottage);
-  function refreshRod(){canButton.hidden=!!world.inside()||!world.has_can();canButton.textContent=world.can_equipped()?'Stow watering can':'Equip watering can';canButton.setAttribute('aria-pressed',String(!!world.can_equipped()));rodButton.hidden=!!world.inside()||!world.has_rod();rodButton.textContent=world.equipped()?'Stow rod':'Equip rod';rodButton.setAttribute('aria-pressed',String(!!world.equipped()));}
+  function refreshRod(){cycleButton.hidden=!!world.inside()||(!world.has_rod()&&!world.has_can());cycleButton.textContent=['Hands','Twig rod','Watering can'][world.active_tool()]+' · Next tool (Q)';canButton.hidden=!!world.inside()||!world.has_can();canButton.textContent=world.can_equipped()?'Stow watering can':'Equip watering can';canButton.setAttribute('aria-pressed',String(!!world.can_equipped()));rodButton.hidden=!!world.inside()||!world.has_rod();rodButton.textContent=world.equipped()?'Stow rod':'Equip rod';rodButton.setAttribute('aria-pressed',String(!!world.equipped()));}
   function toggleRod(){if(paused||anyModal()||world.inside())return;const result=world.toggle_rod();refreshRod();message.textContent=['Make a twig rod first.','Rod equipped. Face the sea from the shore.','Rod stowed.'][result];lastFishing=world.fishing_status();viewportRevision++;}
   function toggleCan(){if(paused||anyModal()||world.inside())return;const result=world.toggle_can();refreshRod();lastFishing=world.fishing_status();message.textContent=['Craft a watering can first.','Watering can equipped. Face a garden bed and interact.','Watering can stowed.'][result];viewportRevision++;}
+  function cycleTool(direction){if(paused||anyModal()||world.inside())return;const result=world.cycle_tool(direction);refreshRod();lastFishing=world.fishing_status();message.textContent=['Both tools stowed.','Twig rod equipped.','Watering can equipped.'][result];viewportRevision++;}
+  cycleButton.addEventListener('click',()=>cycleTool(1));
   canButton.addEventListener('click',toggleCan);
   rodButton.addEventListener('click',toggleRod);refreshRod();if(world.inside()){syncScene();message.textContent='Welcome back to your cottage.';}
   function fish(){const result=world.fish_action();message.textContent=['Equip a rod first.','Stand on the beach and face open water.','Cast out. Watch for a bite.','Too early! Try another cast.','You caught a coastal silverfin!','Your pockets are full. The fish was released.','You caught a moonstripe!'][result];fishCount.textContent=String(world.fish_count()+world.moonstripe_count());if(result>=4)persist();lastFishing=world.fishing_status();viewportRevision++;}
@@ -213,6 +215,7 @@ export async function start(root) {
     if(key==='h'&&!e.repeat){e.preventDefault();if(!paused&&!anyModal())collapseNotes(notesPanel.dataset.collapsed!=='true');return;}
     if(key==='j'&&!e.repeat){e.preventDefault();showJournal();return;}
     if(key==='i'&&!e.repeat){e.preventDefault();togglePockets();return;}
+    if(key==='q'&&!e.repeat){e.preventDefault();cycleTool(1);return;}
     if(key==='t'&&!e.repeat){e.preventDefault();toggleCan();return;}
     if(key==='r'&&!e.repeat){e.preventDefault();toggleRod();return;}
     if(key==='m'&&!e.repeat){e.preventDefault();if(!paused&&!anyModal())toggleMap();return;}
@@ -418,6 +421,7 @@ export async function start(root) {
     if(gamepad?.buttons[2]?.pressed&&!lastPocket){togglePockets();lastPocket=true;render(false);requestAnimationFrame(frame);return;}
     lastPocket=!!gamepad?.buttons[2]?.pressed;
     if(anyModal()){acc=0;render(false);requestAnimationFrame(frame);return;}
+    const toolDirection=toolGate.read(gamepad);if(toolDirection)cycleTool(toolDirection);
     acc+=elapsed;
     const touch=[...pointers.values()].reduce((a,b)=>[a[0]+b[0],a[1]+b[1]],[0,0]);
     const [dx,dz,run]=inputVector(keys,touch,gamepad);

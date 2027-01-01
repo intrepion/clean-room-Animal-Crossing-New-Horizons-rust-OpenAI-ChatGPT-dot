@@ -234,3 +234,8 @@ WASM size: 20130 bytes
 
 - Shared read-only Rust hints follow the actual faced tile, tool, catch, garden, and cottage state. A compact HUD tells players which action is applicable, from shaking trees and harvesting flowers to rest, leave, cast, reel, and water. Stale recipe and sale options are dismissed when the player walks away or equips a tool, without mutating the simulation.
 - 82 Rust, 17 Node, and 42 browser checks per root/Pages passed; 100% Rust line and branch coverage (world 2,782/2,782 and 598/598; WASM 802/802 and 40/40). Browser verifies leaving the workbench hides unavailable controls and garden prompts progress from plant to water to wait.
+
+## v0.40.0 — cycle tools with keyboard, touch, or controller (40/1024)
+
+- Empty hands, rod, and watering can form a shared deterministic cycling ring that skips unavailable items. Q and the visible Next tool button cycle forward; standard gamepad d-pad left/right cycle backward/forward. Switching cancels a cast, holding a control does not retrigger, and focus loss requires a fresh neutral controller observation.
+- 84 Rust, 18 Node, and 43 browser checks per root/Pages passed; 100% Rust line and branch coverage (world 2,834/2,834 and 608/608; WASM 827/827 and 40/40). A synthetic standard-gamepad browser fixture verifies fresh presses, held controls, focus loss, and neutral rearming; no physical controller was claimed.

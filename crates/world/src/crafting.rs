@@ -64,6 +64,36 @@ impl World {
             Err(status) => status,
         }
     }
+    /// Stable control codes: 0 hands, 1 rod, 2 watering can.
+    pub fn active_tool(&self) -> u32 {
+        if self.equipped() {
+            1
+        } else if self.can_equipped() {
+            2
+        } else {
+            0
+        }
+    }
+    /// Cycle through owned tools (including empty hands), with wraparound.
+    /// An indoor or neutral request never changes the current equipment.
+    pub fn cycle_tool(&mut self, direction: i32) -> u32 {
+        let current = self.active_tool();
+        if direction == 0 || self.room().is_some() {
+            return current;
+        }
+        let available = [true, self.has_rod(), self.has_can()];
+        let mut next = current as i32;
+        for _ in 0..3 {
+            next = (next + direction.signum()).rem_euclid(3);
+            if available[next as usize] {
+                break;
+            }
+        }
+        self.rod_equipped = next == 1;
+        self.can_equipped = next == 2;
+        self.fishing = super::fishing::Fishing::Idle;
+        next as u32
+    }
 }
 #[cfg(test)]
 mod tests {
@@ -128,5 +158,35 @@ mod tests {
         assert_eq!(w.craft_can(), Craft::Built);
         assert_eq!(w.pockets.twigs(), 1);
         assert_eq!(w.craft_can(), Craft::AlreadyOwned);
+    }
+
+    #[test]
+    fn tool_cycle_skips_missing_items_wraps_and_cancels_cast() {
+        let mut w = World::new(42);
+        assert_eq!(w.cycle_tool(1), 0);
+        assert_eq!(w.cycle_tool(0), 0);
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        w.pockets.insert(crate::pockets::Item::Twig, 8);
+        w.craft_can();
+        assert_eq!(w.cycle_tool(1), 2);
+        assert_eq!(w.cycle_tool(1), 0);
+        w.craft_rod();
+        assert_eq!(w.cycle_tool(1), 1);
+        w.fishing = crate::fishing::Fishing::Waiting {
+            x: 0,
+            z: 0,
+            bite: 10,
+            species: crate::pockets::Item::Fish,
+        };
+        assert_eq!(w.cycle_tool(1), 2);
+        assert_eq!(w.fishing(), crate::fishing::Fishing::Idle);
+        assert_eq!(w.cycle_tool(1), 0);
+        assert_eq!(w.cycle_tool(-1), 2);
+        assert_eq!(w.cycle_tool(-1), 1);
+        assert_eq!(w.cycle_tool(-1), 0);
+        assert!(w.enter_cottage());
+        assert_eq!(w.cycle_tool(1), 0);
     }
 }

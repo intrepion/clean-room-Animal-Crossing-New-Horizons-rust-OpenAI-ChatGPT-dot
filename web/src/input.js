@@ -24,3 +24,14 @@ export class InputGate {
   return gamepad;
  }
 }
+
+// Standard gamepad d-pad left/right, one action per fresh press.
+export class ToolCycleGate {
+ #previous=0;
+ reset(){this.#previous=0;}
+ read(gamepad){
+  const mask=(gamepad?.buttons?.[14]?.pressed?1:0)|(gamepad?.buttons?.[15]?.pressed?2:0);
+  const fresh=mask&~this.#previous;this.#previous=mask;
+  return mask===3?0:fresh===1?-1:fresh===2?1:0;
+ }
+}

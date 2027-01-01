@@ -157,3 +157,12 @@ test('staged backup validation never changes live state and invalid imports rema
  assert.equal(validateSnapshot(w,'00'),false);assert.equal(w.x(),moved);
  assert.equal(restoreSnapshot(w,old),true);assert.equal(w.x(),16500);
 });
+
+test('controller tool cycling is edge triggered, accepts either direction, and ignores both buttons',async()=>{
+ const {ToolCycleGate}=await import('../src/input.js');
+ const gate=new ToolCycleGate(),pad=(left,right)=>({buttons:Array.from({length:16},(_,i)=>({pressed:i===14?left:i===15?right:false}))});
+ assert.equal(gate.read(pad(false,true)),1);assert.equal(gate.read(pad(false,true)),0);
+ assert.equal(gate.read(pad(true,true)),0);assert.equal(gate.read(pad(true,false)),0);
+ assert.equal(gate.read(null),0);assert.equal(gate.read(pad(true,false)),-1);
+ gate.reset();assert.equal(gate.read(pad(false,true)),1);
+});

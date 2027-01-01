@@ -14,6 +14,7 @@ pub struct Hud {
     pub hint: u32,
     pub view: View,
     pub inside: bool,
+    pub path: u8,
     pub paused: bool,
     pub dirty: bool,
     pub pocket: Option<PocketPanel>,
@@ -32,6 +33,11 @@ impl Hud {
             hint: world.context_hint(),
             view,
             inside: world.room().is_some(),
+            path: if world.path_mode() {
+                world.path_material()
+            } else {
+                0
+            },
             paused,
             dirty,
             pocket: None,
@@ -69,6 +75,9 @@ impl Hud {
                 13 => "E REST",
                 14 => "E STAND",
                 8..=10 | 20 => "E TEND",
+                38 | 39 | 41 => "E EDIT PATH  1/2/3 STYLE",
+                40 => "PATH BLOCKED",
+                29 => "E FILL HOLE",
                 42 => "E ROTATE BENCH",
                 43 => "E STAND",
                 53 => "E SWITCH LIGHT",
@@ -83,7 +92,17 @@ impl Hud {
                 self.minute % 60,
                 self.balance
             ),
-            format!("POCKET {}/{}  {view}", self.pockets, self.capacity),
+            format!(
+                "POCKET {}/{}  {view}{}",
+                self.pockets,
+                self.capacity,
+                match self.path {
+                    1 => "  EARTH",
+                    2 => "  STONE",
+                    3 => "  BOARDWALK",
+                    _ => "",
+                }
+            ),
             format!("{action}  {save}  I POCKETS  J JOURNAL"),
         ]
     }
@@ -233,11 +252,29 @@ mod tests {
         h = Hud::new(&world, time, View::Island, false, false);
         assert_eq!(h.lines()[1], "POCKET 2/20  ISLAND");
         for hint in [
-            0, 1, 2, 6, 8, 12, 13, 14, 15, 17, 18, 19, 20, 25, 30, 42, 43, 49, 53,
+            0, 1, 2, 6, 8, 12, 13, 14, 15, 17, 18, 19, 20, 25, 30, 29, 38, 40, 42, 43, 49, 53,
         ] {
             h.hint = hint;
             assert!(h.lines()[2].ends_with("SAVED  I POCKETS  J JOURNAL"));
         }
+        for style in 1..=3 {
+            h.path = style;
+            assert!(h.lines()[1].len() > 20);
+        }
+        let mut land =
+            World::load_hex(include_str!("../../../web/tests/fixtures/dw33-earth.hex").trim())
+                .unwrap();
+        land.x = 16500;
+        land.z = 16500;
+        land.facing = (0, -1);
+        assert_eq!(land.toggle_path_mode(), 1);
+        assert!(land.select_path_material(3));
+        let status = Hud::new(&land, time, View::Island, false, true);
+        assert_eq!(status.path, 3);
+        assert!(status.lines()[1].ends_with("BOARDWALK"));
+        assert_eq!(land.path_action(), 4);
+        assert_eq!(land.path_style(16, 15), 3);
+        h.path = 0;
         h.inside = true;
         assert!(h.lines()[1].ends_with("COTTAGE"));
         h.inside = false;

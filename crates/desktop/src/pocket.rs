@@ -43,7 +43,15 @@ impl PocketPanel {
             }
             lines.push(line);
         }
-        lines.push(format!("TOOL {}  ENTER EQUIP/STOW", tool_name(self.tool)));
+        let action = match self.slots[self.cursor].map(|(item, _)| item) {
+            Some(Item::Bench | Item::Lantern) => "ENTER PLACE",
+            Some(Item::PottedSapling | Item::Sunpear | Item::DawnBell) => "ENTER PLANT",
+            Some(Item::Rod | Item::WateringCan | Item::Shovel | Item::Net | Item::Axe) => {
+                "ENTER EQUIP/STOW"
+            }
+            _ => "SELECT A USABLE ITEM",
+        };
+        lines.push(format!("TOOL {}  {action}", tool_name(self.tool)));
         lines.push("ARROWS SELECT   F5 SAVE".into());
         lines
     }
@@ -55,6 +63,11 @@ impl PocketPanel {
             Some(Item::Shovel) => world.toggle_shovel() != 0,
             Some(Item::Net) => world.toggle_net() != 0,
             Some(Item::Axe) => world.toggle_axe() != 0,
+            Some(Item::Bench) => world.place_bench() == 1,
+            Some(Item::Lantern) => world.place_lantern() == 1,
+            Some(Item::Sunpear) => world.plant_fruit() == 1,
+            Some(Item::DawnBell) => world.plant_flower() == 1,
+            Some(Item::PottedSapling) => world.replant_sapling() == 1,
             _ => false,
         }
     }
@@ -154,6 +167,12 @@ mod tests {
             let slot = (0..20)
                 .find(|i| w.pockets.slot(*i).is_some_and(|(kind, _)| kind == item))
                 .unwrap();
+            assert!(
+                PocketPanel::new(&w, slot)
+                    .lines()
+                    .iter()
+                    .any(|s| s.contains("ENTER EQUIP/STOW"))
+            );
             assert!(PocketPanel::activate(&mut w, slot));
             assert_eq!(w.active_tool(), code);
             assert!(PocketPanel::activate(&mut w, slot));
@@ -175,5 +194,67 @@ mod tests {
         assert_eq!(expanded.cursor, 29);
         assert_eq!(expanded.moved(1), 0);
         assert_eq!(expanded.lines().len(), 9);
+    }
+    #[test]
+    fn place_saved_furniture_and_replant_without_duplicate_items() {
+        for (fixture, item) in [
+            (
+                include_str!("../../../web/tests/fixtures/dw35-placed-bench.hex"),
+                Item::Bench,
+            ),
+            (
+                include_str!("../../../web/tests/fixtures/dw50-lantern.hex"),
+                Item::Lantern,
+            ),
+        ] {
+            let mut w = World::load_hex(fixture.trim()).unwrap();
+            assert!(!matches!(
+                w.pickup(),
+                driftwillow_world::Pickup::Nothing | driftwillow_world::Pickup::Full
+            ));
+            let slot = (0..w.pockets.capacity())
+                .find(|i| w.pockets.slot(*i).is_some_and(|(kind, _)| kind == item))
+                .unwrap();
+            assert!(
+                PocketPanel::new(&w, slot)
+                    .lines()
+                    .iter()
+                    .any(|s| s.contains("ENTER PLACE"))
+            );
+            assert!(PocketPanel::activate(&mut w, slot));
+            assert!(
+                !(0..w.pockets.capacity())
+                    .any(|i| w.pockets.slot(i).is_some_and(|(kind, _)| kind == item))
+            );
+            assert_eq!(World::load_hex(&w.save_hex()).unwrap(), w);
+        }
+        let mut potted =
+            World::load_hex(include_str!("../../../web/tests/fixtures/dw30-potted.hex").trim())
+                .unwrap();
+        let slot = (0..potted.pockets.capacity())
+            .find(|i| {
+                potted
+                    .pockets
+                    .slot(*i)
+                    .is_some_and(|(kind, _)| kind == Item::PottedSapling)
+            })
+            .unwrap();
+        assert!(
+            PocketPanel::new(&potted, slot)
+                .lines()
+                .iter()
+                .any(|s| s.contains("ENTER PLANT"))
+        );
+        assert!(PocketPanel::activate(&mut potted, slot));
+        assert_eq!(potted.potted_stage(), 0);
+        let mut w = World::new(42);
+        assert!(w.pockets.insert(Item::Sunpear, 1));
+        assert!(w.pockets.insert(Item::DawnBell, 1));
+        for item in [Item::Sunpear, Item::DawnBell] {
+            let slot = (0..w.pockets.capacity())
+                .find(|i| w.pockets.slot(*i).is_some_and(|(kind, _)| kind == item))
+                .unwrap();
+            assert!(!PocketPanel::activate(&mut w, slot));
+        }
     }
 }

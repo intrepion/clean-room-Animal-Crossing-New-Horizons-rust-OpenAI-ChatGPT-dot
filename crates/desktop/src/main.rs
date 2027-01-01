@@ -882,6 +882,7 @@ impl ApplicationHandler for App {
                         KeyCode::ArrowDown => self.pocket = Some(panel.moved(5)),
                         KeyCode::Enter => {
                             if PocketPanel::activate(&mut self.world, cursor) {
+                                g.rebuild(&self.world);
                                 self.dirty = true;
                                 self.close_armed = false;
                             }
@@ -968,6 +969,25 @@ impl ApplicationHandler for App {
                         self.world.cycle_tool(1);
                         self.dirty = true;
                     }
+                    KeyCode::KeyP if pressed && !key.repeat => {
+                        if self.world.toggle_path_mode() != 0 {
+                            self.dirty = true;
+                            self.close_armed = false;
+                        }
+                    }
+                    KeyCode::Digit1 | KeyCode::Digit2 | KeyCode::Digit3
+                        if pressed && !key.repeat =>
+                    {
+                        let style = match code {
+                            KeyCode::Digit1 => 1,
+                            KeyCode::Digit2 => 2,
+                            _ => 3,
+                        };
+                        if self.world.select_path_material(style) {
+                            self.dirty = true;
+                            self.close_armed = false;
+                        }
+                    }
                     KeyCode::KeyR | KeyCode::KeyV | KeyCode::KeyO
                         if pressed && !key.repeat && self.world.room().is_some() =>
                     {
@@ -1001,6 +1021,9 @@ impl ApplicationHandler for App {
                     }
                     KeyCode::KeyE if pressed && !key.repeat => {
                         let changed = match self.world.context_hint() {
+                            38 | 39 | 41 => matches!(self.world.path_action(), 1 | 2 | 4),
+                            29 => self.world.kick_hole(),
+
                             15 | 33 => {
                                 self.journal = Some((0, true));
                                 self.motion = Motion::default();

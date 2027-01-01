@@ -956,3 +956,9 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 
 - The expanded cottage's actual storage chest now opens the native SwiftUI material list with held/stored quantities and 100-item occupancy. Choose deposit/withdraw, review a bounded quantity, and explicitly transfer; Rust rejects changed or unavailable selections.
 - Pure Swift model and actual stored-shell fixture verify real withdrawal, stale rejection, and exact restore. All local hosts, coverage, GLES, and both browser paths passed. Prior Android chest candidate passed exact hosted SDK assembly; hosted iPhoneOS ARM64 compilation verifies this candidate before tally.
+
+## v0.176.0 — reviewed portable island backup core
+
+- Read-only inspection validates a bounded portable snapshot independently of any live island and reports canonical size, gameplay day, coins, position, and pocket capacity. Restore requires the exact previously reviewed current snapshot, rejecting malformed candidates or stale baselines without changing the island.
+- Genuine older saves migrate through the shared loader, and a successful restore clears transient gesture, input, and geometry state. Independent session, malformed/oversized input, stale baseline, exact restore, and geometry invalidation tests passed.
+- Prior iOS chest candidate passed exact hosted native compilation; all local Rust, C/Swift/Kotlin, GLES, both browser paths, and seven coverage gates passed. No physical phone claim.

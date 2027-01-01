@@ -75,6 +75,24 @@ impl Frame {
         }
     }
 }
+/// Bounded inspection of a proposed portable save, independent of all live sessions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BackupReview {
+    pub frame: Frame,
+    pub gameplay_day: u32,
+    pub canonical_bytes: usize,
+}
+pub fn inspect_backup(snapshot: &str) -> Option<BackupReview> {
+    if snapshot.is_empty() || snapshot.len() > 8192 {
+        return None;
+    }
+    let w = World::load_hex(snapshot).ok()?;
+    Some(BackupReview {
+        frame: Frame::of(&w),
+        gameplay_day: w.daily_key(),
+        canonical_bytes: w.save_hex().len(),
+    })
+}
 /// Explicit local civil observation; daily_key is the authoritative, forward-only game day.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ClockFrame {
@@ -605,6 +623,29 @@ impl Sessions {
     pub fn snapshot(&self, id: Handle) -> Option<String> {
         self.world(id).map(World::save_hex)
     }
+    /// Restore only the exact proposed save and exact current baseline reviewed by the player.
+    /// 1 restored, 2 invalid input, 3 current island changed, 0 unknown handle.
+    pub fn restore_reviewed(&mut self, id: Handle, proposed: &str, expected: &str) -> u32 {
+        let Some(i) = self.index(id) else {
+            return 0;
+        };
+        if proposed.is_empty()
+            || proposed.len() > 8192
+            || expected.is_empty()
+            || expected.len() > 8192
+        {
+            return 2;
+        }
+        let Ok(loaded) = World::load_hex(proposed) else {
+            return 2;
+        };
+        let slot = self.slots[i].as_mut().expect("validated session index");
+        if slot.world.save_hex() != expected {
+            return 3;
+        }
+        Self::apply_restore(slot, loaded);
+        1
+    }
     pub fn restore(&mut self, id: Handle, snapshot: &str) -> bool {
         let Some(i) = self.index(id) else {
             return false;
@@ -613,6 +654,10 @@ impl Sessions {
             return false;
         };
         let slot = self.slots[i].as_mut().expect("validated session index");
+        Self::apply_restore(slot, loaded);
+        true
+    }
+    fn apply_restore(slot: &mut Slot, loaded: World) {
         *slot.world = loaded;
         slot.held_net = None;
         slot.geometry = None;
@@ -620,12 +665,48 @@ impl Sessions {
         slot.driver.reset();
         slot.buttons.reset();
         slot.controller_net = None;
-        true
     }
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn portable_backup_review_is_read_only_and_rejects_changed_live_baseline() {
+        let mut s = Sessions::default();
+        let id = s.create(42).unwrap();
+        let other = s.create(7).unwrap();
+        let before = s.snapshot(id).unwrap();
+        let untouched = s.snapshot(other);
+        let proposed = include_str!("../../../web/tests/fixtures/v0.22-sold-retained.hex").trim();
+        assert_eq!(inspect_backup(""), None);
+        assert_eq!(inspect_backup("broken"), None);
+        assert_eq!(inspect_backup(&"0".repeat(8193)), None);
+        let review = inspect_backup(proposed).unwrap();
+        assert_eq!(review.frame.coins, 40);
+        assert_eq!(review.canonical_bytes, 5564);
+        assert_eq!(s.snapshot(id).as_deref(), Some(before.as_str()));
+        assert_eq!(s.restore_reviewed(0, proposed, &before), 0);
+        assert_eq!(s.restore_reviewed(id, "", &before), 2);
+        assert_eq!(s.restore_reviewed(id, &"0".repeat(8193), &before), 2);
+        assert_eq!(s.restore_reviewed(id, proposed, ""), 2);
+        assert_eq!(s.restore_reviewed(id, proposed, &"0".repeat(8193)), 2);
+        assert_eq!(s.restore_reviewed(id, "broken", &before), 2);
+        assert!(s.step(id, 100, 0, false));
+        let newer = s.snapshot(id).unwrap();
+        assert_ne!(newer, before);
+        assert_eq!(s.restore_reviewed(id, proposed, &before), 3);
+        assert_eq!(s.snapshot(id).as_deref(), Some(newer.as_str()));
+        let mesh = s.prepare_geometry(id).unwrap();
+        assert_eq!(s.restore_reviewed(id, proposed, &newer), 1);
+        assert_eq!(s.frame(id), Some(review.frame));
+        assert_eq!(s.geometry_bytes(id, mesh.token, 1), None);
+        assert_eq!(s.snapshot(other), untouched);
+        let current = s.snapshot(id).unwrap();
+        assert_eq!(current.len(), review.canonical_bytes);
+        assert_eq!(s.restore_reviewed(id, &before, &newer), 3);
+        assert_eq!(s.restore_reviewed(id, &before, &current), 1);
+        assert_eq!(s.snapshot(id).as_deref(), Some(before.as_str()));
+    }
     #[test]
     fn native_chest_sessions_use_current_review_without_copying_game_rules() {
         let mut s = Sessions::default();

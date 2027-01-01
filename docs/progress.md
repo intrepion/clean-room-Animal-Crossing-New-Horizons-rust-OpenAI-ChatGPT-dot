@@ -30,3 +30,9 @@ WASM size: 20130 bytes
 - Independent cylindrical ground projection, fixed pitch presets (island, vista, and overhead), frame-rate independent following, perspective depth scale, portrait-size framing, and horizon clipping to avoid folded far rows. Camera changes never modify player coordinates.
 - C, camera button, or controller Y cycles the views. Original canvas art remains a prototype; this is not a measured exact scale or final true 3D match.
 - Camera geometry and all three views tested, 12 Rust, 5 Node, and 5 browser tests per root/Pages; both Rust components maintain 100% line and branch coverage.
+
+## v0.5.0 — safe pause and fresh input (5/1024)
+
+- Escape and on-screen pause, focus/visibility-loss auto-pause, explicit resume, held-key release and no repeat resurrection, neutral-controller gating after connection/focus loss, and single-source directional precedence.
+- Autosave flush only when dirty; paused simulation cannot advance or collect items.
+- Actual browser focus-loss event and synthetic held-key regression; 12 Rust, 6 Node, and 6 browser tests each root/Pages. Rust components maintain 100% line and branch coverage.

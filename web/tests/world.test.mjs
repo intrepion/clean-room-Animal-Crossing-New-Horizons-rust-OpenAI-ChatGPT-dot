@@ -49,3 +49,16 @@ test('camera modes, portrait geometry, and time-correct follow',async()=>{
  assert.equal(follow(0,10,-10),0);
  assert.notDeepEqual(project(7,8,0,5,5,1000,700,VIEWS[0]),project(7,8,0,5,5,1000,700,VIEWS[1]));
 });
+test('input source arbitration and controller reconnect require neutral',async()=>{
+ const {InputGate,inputVector}=await import('../src/input.js');
+ const held={id:'test',index:0,axes:[.9,0],buttons:[{pressed:true}]};
+ const released={...held,axes:[0,0],buttons:[{pressed:false}]};
+ const gate=new InputGate();assert.equal(gate.read(held),null);
+ assert.equal(gate.read(released),null);assert.equal(gate.read(held),held);
+ gate.reset();assert.equal(gate.read(held),null);gate.read(released);
+ assert.equal(gate.read({...held,index:1}),null);assert.equal(gate.read(null),null);
+ assert.deepEqual(inputVector(new Set(['a','d']),[100,0],held),[0,0,false]);
+ assert.deepEqual(inputVector(new Set(['w']),[100,0],held),[0,-100,false]);
+ assert.deepEqual(inputVector(new Set(),[200,-200],held),[100,-100,false]);
+ assert.deepEqual(inputVector(new Set(),[0,0],{axes:[Infinity,NaN]}),[0,0,false]);
+});

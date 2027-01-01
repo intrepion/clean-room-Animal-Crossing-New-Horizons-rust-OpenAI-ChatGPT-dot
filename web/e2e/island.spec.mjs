@@ -70,3 +70,24 @@ test('three camera modes change the canvas and leave saved world position unchan
  const saved=await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'));
  expect(saved.slice(16,32)).toBe('7440000074400000');
 });
+test('focus loss pauses, clears held keys, and needs fresh input after resume',async({page})=>{
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ const key='driftwillow:island:v1';
+ const save=()=>page.evaluate(k=>localStorage.getItem(k),key);
+ await page.keyboard.down('d');await page.waitForTimeout(240);
+ await page.evaluate(()=>window.dispatchEvent(new Event('blur')));
+ const resume=page.getByRole('button',{name:'Resume island'});
+ await expect(resume).toBeVisible();
+ const paused=await save();
+ await page.waitForTimeout(300);expect(await save()).toBe(paused);
+ await resume.click();await expect(resume).not.toBeVisible();
+ await page.keyboard.down('d');await page.waitForTimeout(250);
+ await page.keyboard.up('d');
+ await page.getByRole('button',{name:'Save island'}).click();
+ expect((await save()).slice(16,32)).toBe(paused.slice(16,32));
+ await page.keyboard.down('d');await page.waitForTimeout(300);await page.keyboard.up('d');
+ await page.getByRole('button',{name:'Save island'}).click();
+ expect((await save()).slice(16,32)).not.toBe(paused.slice(16,32));
+ await page.keyboard.press('Escape');await expect(resume).toBeVisible();
+ await page.keyboard.press('Escape');await expect(resume).not.toBeVisible();
+});

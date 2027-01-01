@@ -2,12 +2,8 @@ import {SAVE_KEY,encodeSnapshot,restoreSnapshot} from './save.js';
 import {VIEWS,nextView,viewUnit,project,follow} from './camera.js';
 export {project} from './camera.js';
 // Original procedural art; all world rules are in Rust.
-export function inputVector(keys, touch, gamepad) {
-  const dx=(keys.has('d')||keys.has('arrowright')?100:0)-(keys.has('a')||keys.has('arrowleft')?100:0);
-  const dz=(keys.has('s')||keys.has('arrowdown')?100:0)-(keys.has('w')||keys.has('arrowup')?100:0);
-  const axis=n=>Math.abs(n ?? 0)>.15?Math.round(n*100):0;
-  return [dx||touch[0]||axis(gamepad?.axes[0]),dz||touch[1]||axis(gamepad?.axes[1]),keys.has('shift')||!!gamepad?.buttons[1]?.pressed];
-}
+import {InputGate,inputVector} from './input.js';
+export {inputVector} from './input.js';
 export async function start(root) {
   const canvas=root.querySelector('canvas'),ctx=canvas.getContext('2d',{alpha:false});
   const response=await fetch(root.dataset.base+root.dataset.wasm);
@@ -37,23 +33,44 @@ export async function start(root) {
       if(explicit)message.textContent='Island saved on this device.';
     }catch{message.textContent='Island could not be saved. Local storage may be full or disabled.';}
   }
+  const flush=()=>{if(world.x()!==lastX||world.z()!==lastZ||world.shells()!==lastShells)persist();};
   saveButton.addEventListener('click',()=>persist(true));
-  setInterval(()=>{if(world.x()!==lastX||world.z()!==lastZ||world.shells()!==lastShells)persist();},1000);
-  addEventListener('pagehide',()=>{if(world.x()!==lastX||world.z()!==lastZ||world.shells()!==lastShells)persist();});
+  setInterval(flush,1000);
+  addEventListener('pagehide',flush);
   ready.textContent='Island ready';
   const keys=new Set(); const pointers=new Map(); let cx=world.x()/1000,cz=world.z()/1000,previous=performance.now(),acc=0,lastAction=false,face=1,phase=0;
-  let width=1,height=1,viewIndex=0,lastCamera=false;
+  let width=1,height=1,viewIndex=0,lastCamera=false,paused=false;
+  const gate=new InputGate();
+  const pauseButton=root.querySelector('#pause'),pauseScreen=root.querySelector('#pause-screen');
+  const clearInput=()=>{keys.clear();pointers.clear();gate.reset();lastAction=false;lastCamera=false;acc=0;};
+  function setPaused(value){
+    if(paused===value)return;
+    paused=value;clearInput();previous=performance.now();
+    pauseScreen.hidden=!paused;pauseButton.textContent=paused?'Resume':'Pause';
+    pauseButton.setAttribute('aria-pressed',String(paused));
+    if(paused){pauseScreen.querySelector('button').focus();flush();}
+    else{pauseButton.focus();root.querySelector('#ready').textContent='Island ready';}
+  }
+  pauseButton.addEventListener('click',()=>setPaused(!paused));
+  pauseScreen.querySelector('button').addEventListener('click',()=>setPaused(false));
   const cameraButton=root.querySelector('#camera');
   function cycleCamera(){viewIndex=nextView(viewIndex);cameraButton.textContent='View: '+VIEWS[viewIndex].label;cameraButton.setAttribute('aria-label','Change camera view, current '+VIEWS[viewIndex].label);}
   cameraButton.addEventListener('click',cycleCamera);
   function resize(){const box=canvas.getBoundingClientRect(),ratio=Math.min(devicePixelRatio||1,2);width=box.width;height=box.height;canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);}
   new ResizeObserver(resize).observe(canvas);resize();
-  function interact(){const result=world.interact();message.textContent=['Nothing close enough yet.','A pretty shell! You tucked it safely away.','A sturdy coastal tree.','A smooth weathered stone.','Your little cottage awaits.'][result];shells.textContent=String(world.shells());if(result===1)persist();}
-  addEventListener('keydown',e=>{const key=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright','shift','e','c'].includes(key)) {e.preventDefault();keys.add(key);if(key==='e'&&!e.repeat)interact();if(key==='c'&&!e.repeat)cycleCamera();}});
+  function interact(){if(paused)return;const result=world.interact();message.textContent=['Nothing close enough yet.','A pretty shell! You tucked it safely away.','A sturdy coastal tree.','A smooth weathered stone.','Your little cottage awaits.'][result];shells.textContent=String(world.shells());if(result===1)persist();}
+  addEventListener('keydown',e=>{
+    const key=e.key.toLowerCase();
+    if(key==='escape'&&!e.repeat){e.preventDefault();setPaused(!paused);return;}
+    if(!['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright','shift','e','c'].includes(key))return;
+    e.preventDefault();if(paused||e.repeat&&!keys.has(key))return;
+    keys.add(key);if(key==='e'&&!e.repeat)interact();if(key==='c'&&!e.repeat)cycleCamera();
+  });
   addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
-  addEventListener('blur',()=>{keys.clear();pointers.clear();});
+  addEventListener('blur',()=>setPaused(true));
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)setPaused(true);});
   root.querySelectorAll('[data-dir]').forEach(button=>{
-    button.addEventListener('pointerdown',e=>{button.setPointerCapture(e.pointerId);pointers.set(e.pointerId,button.dataset.dir.split(',').map(Number));});
+    button.addEventListener('pointerdown',e=>{if(paused)return;button.setPointerCapture(e.pointerId);pointers.set(e.pointerId,button.dataset.dir.split(',').map(Number));});
     for(const name of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(name,e=>pointers.delete(e.pointerId));
   });
   root.querySelector('#action').addEventListener('click',interact);
@@ -117,8 +134,10 @@ export async function start(root) {
     }
   }
   function frame(now){
-    const elapsed=Math.min(100,now-previous);acc+=elapsed;previous=now;
-    const gamepad=Array.from(navigator.getGamepads?.()||[]).find(Boolean);
+    const elapsed=Math.max(0,Math.min(100,now-previous));previous=now;
+    if(paused){draw(false);requestAnimationFrame(frame);return;}
+    acc+=elapsed;
+    const gamepad=gate.read(Array.from(navigator.getGamepads?.()||[]).find(Boolean));
     const touch=[...pointers.values()].reduce((a,b)=>[a[0]+b[0],a[1]+b[1]],[0,0]);
     const [dx,dz,run]=inputVector(keys,touch,gamepad);
     if(dx)face=Math.sign(dx);

@@ -244,6 +244,7 @@ pub extern "C" fn pickup() -> u32 {
         Pickup::CollectedFruit => 5,
         Pickup::CollectedBench => 6,
         Pickup::CollectedStone => 7,
+        Pickup::CollectedWood => 8,
     })
 }
 #[unsafe(no_mangle)]
@@ -347,6 +348,42 @@ pub extern "C" fn cancel_net_aim() {
 #[unsafe(no_mangle)]
 pub extern "C" fn release_net_aim() -> u32 {
     WORLD.with(|w| w.borrow_mut().release_net_aim())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn axe_preview() -> u32 {
+    WORLD.with(|w| craft_code(w.borrow().axe_preview()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn craft_axe() -> u32 {
+    WORLD.with(|w| craft_code(w.borrow_mut().craft_axe()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn has_axe() -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().has_axe()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn axe_equipped() -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().axe_equipped()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn toggle_axe() -> u32 {
+    WORLD.with(|w| w.borrow_mut().toggle_axe())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn wood_action() -> u32 {
+    WORLD.with(|w| w.borrow_mut().wood_action())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn wood_count() -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().pockets.wood()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn wood_drop(x: i32, z: i32) -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().wood_drop(x, z)))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn wood_gathered() -> u32 {
+    WORLD.with(|w| w.borrow().wood_gathered())
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn net_preview() -> u32 {
@@ -765,7 +802,7 @@ use driftwillow_world::save::{
     V12_LEN, V13_LEN, V14_LEN, V15_LEN, V16_LEN, V17_LEN, V18_LEN, V19_LEN, V20_LEN, V21_LEN,
     V22_LEN, V23_LEN, V24_LEN, V25_LEN, V26_LEN, V27_LEN, V28_LEN, V29_LEN, V30_LEN, V31_LEN,
     V32_LEN, V33_LEN, V34_LEN, V35_LEN, V36_LEN, V37_LEN, V38_LEN, V39_LEN, V40_LEN, V41_LEN,
-    V42_LEN, V43_LEN, V44_LEN, V45_LEN, V46_LEN,
+    V42_LEN, V43_LEN, V44_LEN, V45_LEN, V46_LEN, V47_LEN,
 };
 thread_local! { static SNAPSHOT: RefCell<[u8; SAVE_LEN]> = const { RefCell::new([0; SAVE_LEN]) }; static SNAPSHOT_LEN: std::cell::Cell<usize> = const { std::cell::Cell::new(SAVE_LEN) }; }
 #[unsafe(no_mangle)]
@@ -790,6 +827,7 @@ pub extern "C" fn save_byte(index: u32) -> i32 {
 pub extern "C" fn restore_prepare(len: u32) -> u32 {
     let n = len as usize;
     if n != SAVE_LEN
+        && n != V47_LEN
         && n != V46_LEN
         && n != V45_LEN
         && n != V44_LEN
@@ -1051,6 +1089,7 @@ mod tests {
         assert_eq!(restore_prepare(V44_LEN as u32), 1);
         assert_eq!(restore_prepare(V45_LEN as u32), 1);
         assert_eq!(restore_prepare(V46_LEN as u32), 1);
+        assert_eq!(restore_prepare(V47_LEN as u32), 1);
         assert_eq!(moonstripe_count(), 0);
         assert_eq!(moonstripe_caught(), 0);
         assert_eq!(sell_moonstripe(), 3);
@@ -1147,6 +1186,58 @@ mod tests {
         assert_eq!(dig_action(), 10);
         assert_eq!(pickup(), 7);
         assert_eq!(stone_count(), 1);
+    }
+    #[test]
+    fn axe_wood_pickup_bridge() {
+        reset(42);
+        WORLD.with(|w| {
+            let mut w = w.borrow_mut();
+            for (x, z) in [(14, 16), (18, 16), (16, 14), (16, 18)] {
+                w.x = x * 1000 + 500;
+                w.z = z * 1000 + 500;
+                assert_eq!(w.pickup(), Pickup::CollectedTwig);
+            }
+            w.x = 13500;
+            w.z = 14250;
+            w.facing = (0, -1);
+            assert_eq!(w.craft_shovel(), Craft::Built);
+            w.toggle_shovel();
+            w.refresh_day(driftwillow_world::calendar::CivilTime::new(2027, 1, 1, 5, 0).unwrap());
+            let (x, z) = (2..30)
+                .flat_map(|z| (2..30).map(move |x| (x, z)))
+                .find(|&(x, z)| {
+                    w.cell(x, z).feature == driftwillow_world::Feature::Stone
+                        && w.cell(x, z + 1).feature == driftwillow_world::Feature::Empty
+                })
+                .unwrap();
+            w.x = x * 1000 + 500;
+            w.z = z * 1000 + 1250;
+            w.facing = (0, -1);
+            for _ in 0..2 {
+                assert_eq!(w.dig_action(), 10);
+                assert_eq!(w.pickup(), Pickup::CollectedStone);
+            }
+            w.toggle_shovel();
+            w.x = 13500;
+            w.z = 14250;
+            w.facing = (0, -1);
+            assert!(w.pockets.insert(driftwillow_world::pockets::Item::Twig, 3));
+            assert_eq!(w.craft_axe(), Craft::Built);
+            w.toggle_axe();
+            let (x, z) = (2..30)
+                .flat_map(|z| (2..30).map(move |x| (x, z)))
+                .find(|&(x, z)| {
+                    w.cell(x, z).feature == driftwillow_world::Feature::Tree
+                        && w.cell(x, z + 1).feature == driftwillow_world::Feature::Empty
+                })
+                .unwrap();
+            w.x = x * 1000 + 500;
+            w.z = z * 1000 + 1250;
+            w.facing = (0, -1);
+        });
+        assert_eq!(wood_action(), 1);
+        assert_eq!(pickup(), 8);
+        assert_eq!(wood_count(), 1);
     }
     #[test]
     fn fishing_bridge() {
@@ -1567,6 +1658,15 @@ mod tests {
     fn net_bridge() {
         reset(42);
         assert_eq!(net_preview(), 4);
+        assert_eq!(axe_preview(), 4);
+        assert_eq!(craft_axe(), 4);
+        assert_eq!(has_axe(), 0);
+        assert_eq!(axe_equipped(), 0);
+        assert_eq!(toggle_axe(), 0);
+        assert_eq!(wood_action(), 0);
+        assert_eq!(wood_count(), 0);
+        assert_eq!(wood_drop(0, 0), 0);
+        assert_eq!(wood_gathered(), 0);
         assert_eq!(has_net(), 0);
         assert_eq!(net_equipped(), 0);
         assert_eq!(insect_at(0, 0), 0);

@@ -33,6 +33,7 @@ impl World {
         self.can_equipped = false;
         self.shovel_equipped = false;
         self.net_equipped = false;
+        self.axe_equipped = false;
         self.net_aiming = false;
         self.fishing = super::fishing::Fishing::Idle;
         if self.path_mode { 1 } else { 2 }

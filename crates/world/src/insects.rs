@@ -11,6 +11,7 @@ impl World {
         }
         self.stand_bench();
         self.net_equipped = !self.net_equipped;
+        self.axe_equipped = false;
         self.path_mode = false;
         self.net_aiming = false;
         self.rod_equipped = false;

@@ -38,6 +38,14 @@ impl World {
                 _ => 40,
             };
         }
+        if self.axe_equipped() {
+            return match self.wood_preview() {
+                1 => 49,
+                2 => 50,
+                3 => 51,
+                _ => 52,
+            };
+        }
         if self.net_equipped() {
             return match self.insect_kind(x, z) {
                 1 => 30,

@@ -343,3 +343,18 @@ export async function atStoneCounter(){
  if(!restoreSnapshot(w,await atRockSite()))throw Error('stone counter');w.clock_set(2027,1,1,5,0);w.refresh_day();w.toggle_shovel();
  for(let i=0;i<2;i++){if(w.dig_action()!==10||w.pickup()!==7)throw Error('stone harvest');}w.toggle_shovel();walkTo(w,13,14,false);w.step(0,-100,0);if(w.interact()!==4)throw Error('stone counter approach');return encodeSnapshot(w);
 }
+
+export async function atAxeWorkbench(){
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ if(!restoreSnapshot(w,await atStoneCounter()))throw Error('axe stone fixture');w.clock_set(2027,1,1,5,0);w.refresh_day();
+ // Retain the fifth starter twig, then gather two renewable branches on distinct tree sites.
+ const trees=[];for(let z=1;z<31;z++)for(let x=1;x<31;x++)if(Math.floor(w.cell(x,z)/8)===1&&w.fruit_status(x,z)===0)for(const [dx,dz]of[[1,0],[-1,0],[0,1],[0,-1]]){const c=w.cell(x-dx,z-dz);if(c%8&&![1,2,4,8,9].includes(Math.floor(c/8)))trees.push([x-dx,z-dz,dx,dz]);}
+ for(const [x,z,dx,dz]of trees){if(w.twigs()>=3)break;const start=encodeSnapshot(w);try{walkTo(w,x,z,false);w.step(dx*100,dz*100,0);if(w.shake_tree()===1&&w.pickup()===3)continue;}catch{}restoreSnapshot(w,start);}
+ if(w.twigs()<3)throw Error('axe twig materials');walkTo(w,13,14,false);w.step(0,-100,0);if(w.axe_preview()!==1)throw Error('axe recipe');return encodeSnapshot(w);
+}
+export async function atWoodSite(){
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ if(!restoreSnapshot(w,await atAxeWorkbench())||w.craft_axe()!==1)throw Error('axe craft');
+ const current=encodeSnapshot(w);if(!restoreSnapshot(w,await atTree(false)))throw Error('wood tree');const [x,z,dx,dz]=[Math.floor(w.x()/1000),Math.floor(w.z()/1000),w.facing_x(),w.facing_z()];if(!restoreSnapshot(w,current))throw Error('axe restore');
+ w.clock_set(2027,1,1,5,0);w.refresh_day();walkTo(w,x,z,false);w.step(dx*100,dz*100,0);w.toggle_axe();if(w.wood_action()!==1)throw Error('wood strike');w.toggle_axe();return encodeSnapshot(w);
+}

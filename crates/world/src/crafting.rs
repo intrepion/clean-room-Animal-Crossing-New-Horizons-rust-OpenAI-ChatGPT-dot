@@ -4,6 +4,8 @@ pub const ROD_COST: u16 = 5;
 pub const CAN_COST: u16 = 3;
 pub const SHOVEL_COST: u16 = 4;
 pub const NET_COST: u16 = 5;
+pub const AXE_TWIG_COST: u16 = 3;
+pub const AXE_STONE_COST: u16 = 2;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Craft {
     Built,
@@ -124,6 +126,38 @@ impl World {
             Err(s) => s,
         }
     }
+    pub fn has_axe(&self) -> bool {
+        self.pockets.has_axe()
+    }
+    pub fn axe_preview(&self) -> Craft {
+        if self.has_axe() {
+            return Craft::AlreadyOwned;
+        }
+        if self.interact() != super::Action::House {
+            return Craft::NotAtWorkbench;
+        }
+        if self.pockets.twigs() < AXE_TWIG_COST || self.pockets.stones() < AXE_STONE_COST {
+            return Craft::MissingMaterials;
+        }
+        if self
+            .pockets
+            .axe_proposal(AXE_TWIG_COST, AXE_STONE_COST)
+            .is_none()
+        {
+            return Craft::PocketsFull;
+        }
+        Craft::Built
+    }
+    pub fn craft_axe(&mut self) -> Craft {
+        let status = self.axe_preview();
+        if status == Craft::Built {
+            self.pockets = self
+                .pockets
+                .axe_proposal(AXE_TWIG_COST, AXE_STONE_COST)
+                .expect("validated recipe");
+        }
+        status
+    }
     /// Stable control codes: 0 hands, 1 rod, 2 watering can, 3 shovel, 4 net.
     pub fn active_tool(&self) -> u32 {
         if self.equipped() {
@@ -134,6 +168,8 @@ impl World {
             3
         } else if self.net_equipped() {
             4
+        } else if self.axe_equipped() {
+            5
         } else {
             0
         }
@@ -151,10 +187,11 @@ impl World {
             self.has_can(),
             self.has_shovel(),
             self.has_net(),
+            self.has_axe(),
         ];
         let mut next = current as i32;
-        for _ in 0..5 {
-            next = (next + direction.signum()).rem_euclid(5);
+        for _ in 0..6 {
+            next = (next + direction.signum()).rem_euclid(6);
             if available[next as usize] {
                 break;
             }
@@ -165,6 +202,7 @@ impl World {
         self.can_equipped = next == 2;
         self.shovel_equipped = next == 3;
         self.net_equipped = next == 4;
+        self.axe_equipped = next == 5;
         self.net_aiming = false;
         self.fishing = super::fishing::Fishing::Idle;
         next as u32

@@ -484,3 +484,8 @@ WASM size: 20130 bytes
 
 - Collected stones now sell for 25 island coins, either separately or in a reviewed mixed sale. The expanded cottage can store stacks of stone within the shared 100-item budget. Stored or already sold stones cannot be sold twice.
 - DW47 records sold and stored stones; load checks the exact harvest balance and migrates a genuine DW46 stone snapshot. All 181 Rust, 52 Node, and 107 browser checks per path passed; world coverage 8,074/8,074 lines and 1,798/1,798 branches; WASM 1,572/1,572 and 108/108.
+
+## v0.89.0 — craft a stone axe and harvest renewable timber
+
+- Turn three real twigs and two harvested stones into a stone axe at the cottage workbench. The axe has a real pocket slot, a distinct held model, keyboard V and normal tool cycling. Strike a mature tree to release wood; pick up each loose piece, up to three per tree per forward island day. The starter axe does not fell trees, and full pockets leave drops intact.
+- DW48 validates the axe recipe's consumed stone/twig provenance and three compact wood-state bitplanes. Genuine DW47 stone sale history migrates. All 185 Rust, 53 Node, and 109 browser checks per path passed; world coverage 8,436/8,436 lines and 1,888/1,888 branches; WASM 1,670/1,670 and 114/114.

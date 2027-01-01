@@ -20,6 +20,8 @@ pub enum Item {
     PottedSapling = 14,
     Bench = 15,
     Stone = 16,
+    Axe = 17,
+    Wood = 18,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Pockets {
@@ -39,6 +41,8 @@ pub struct Pockets {
     potted_stage: u8,
     bench: bool,
     stones: u16,
+    axe: bool,
+    wood: u16,
 }
 impl Pockets {
     /// The loader validates all collected tiles. The 180-cell sand annulus
@@ -46,11 +50,11 @@ impl Pockets {
     pub(super) fn from_validated_harvest(
         shells: u16,
         twigs: u16,
-        tools: (bool, bool, bool, bool),
+        tools: (bool, bool, bool, bool, bool),
         fish: u16,
         moonstripe: u16,
         flowers: u16,
-        fruit_fossils_insects: (u16, u16, u16, u16, u8, u16),
+        fruit_fossils_insects: (u16, u16, u16, u16, u8, u16, u16),
     ) -> Option<Self> {
         let p = Self {
             shells,
@@ -69,6 +73,8 @@ impl Pockets {
             potted_stage: fruit_fossils_insects.4,
             bench: false,
             stones: fruit_fossils_insects.5,
+            axe: tools.4,
+            wood: fruit_fossils_insects.6,
         };
         (p.used() <= SLOTS).then_some(p)
     }
@@ -95,6 +101,24 @@ impl Pockets {
             + u16::from(self.potted_stage != 0)
             + u16::from(self.bench)
             + self.stones
+            + self.wood
+            + u16::from(self.axe)
+    }
+    pub fn wood(&self) -> u16 {
+        self.wood
+    }
+    pub fn has_axe(&self) -> bool {
+        self.axe
+    }
+    pub(super) fn axe_proposal(&self, twigs: u16, stones: u16) -> Option<Self> {
+        if self.axe {
+            return None;
+        }
+        let mut p = *self;
+        p.twigs = p.twigs.checked_sub(twigs)?;
+        p.stones = p.stones.checked_sub(stones)?;
+        p.axe = true;
+        (p.used() <= SLOTS).then_some(p)
     }
     pub fn stones(&self) -> u16 {
         self.stones
@@ -134,6 +158,8 @@ impl Pockets {
             + usize::from(self.potted_stage != 0)
             + usize::from(self.bench)
             + usize::from(self.stones.div_ceil(STACK_LIMIT))
+            + usize::from(self.wood.div_ceil(STACK_LIMIT))
+            + usize::from(self.axe)
     }
     pub(super) fn store_bench(&mut self) -> bool {
         if self.bench || self.used() >= SLOTS {
@@ -219,13 +245,24 @@ impl Pockets {
             return Some((Item::Bench, 1));
         }
         let stone_slots = usize::from(self.stones.div_ceil(STACK_LIMIT));
-        let stone_end = self.used() - usize::from(self.bench);
+        let wood_end = self.used() - usize::from(self.bench);
+        let wood_start = wood_end - usize::from(self.wood.div_ceil(STACK_LIMIT));
+        if (wood_start..wood_end).contains(&index) {
+            return Some((
+                Item::Wood,
+                (self.wood - (index - wood_start) as u16 * STACK_LIMIT).min(STACK_LIMIT),
+            ));
+        }
+        let stone_end = wood_start;
         let stone_start = stone_end - stone_slots;
         if (stone_start..stone_end).contains(&index) {
             return Some((
                 Item::Stone,
                 (self.stones - (index - stone_start) as u16 * STACK_LIMIT).min(STACK_LIMIT),
             ));
+        }
+        if self.axe && index == stone_start - 1 {
+            return Some((Item::Axe, 1));
         }
         let shells = self.shells.div_ceil(STACK_LIMIT) as usize;
         if index < shells {
@@ -383,6 +420,7 @@ impl Pockets {
             Item::Shell => &mut proposed.shells,
             Item::Twig => &mut proposed.twigs,
             Item::Stone => &mut proposed.stones,
+            Item::Wood => &mut proposed.wood,
             Item::Fish => &mut proposed.fish,
             Item::Moonstripe => &mut proposed.moonstripe,
             Item::DawnBell => &mut proposed.flowers,
@@ -395,7 +433,8 @@ impl Pockets {
             | Item::Shovel
             | Item::Net
             | Item::PottedSapling
-            | Item::Bench => {
+            | Item::Bench
+            | Item::Axe => {
                 return false;
             }
         };

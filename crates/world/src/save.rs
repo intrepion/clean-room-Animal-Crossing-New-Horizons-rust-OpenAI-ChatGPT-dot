@@ -1,7 +1,8 @@
 //! Fixed-size, versioned local snapshots, independent of platform storage.
 use super::{Feature, SIZE, TILE, World};
 
-const HEADER: [u8; 4] = *b"DW47";
+const HEADER: [u8; 4] = *b"DW48";
+const V47: [u8; 4] = *b"DW47";
 const V46: [u8; 4] = *b"DW46";
 const V45: [u8; 4] = *b"DW45";
 const V44: [u8; 4] = *b"DW44";
@@ -94,7 +95,8 @@ pub const V43_LEN: usize = V42_LEN + 4;
 pub const V44_LEN: usize = V43_LEN + 12;
 pub const V45_LEN: usize = V44_LEN + 5;
 pub const V46_LEN: usize = V45_LEN + 4 + BIT_BYTES * 3;
-pub const SAVE_LEN: usize = V46_LEN + 6;
+pub const V47_LEN: usize = V46_LEN + 6;
+pub const SAVE_LEN: usize = V47_LEN + 5 + BIT_BYTES * 3;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {
     Length,
@@ -123,6 +125,7 @@ pub enum SaveError {
     Storage,
     Errand,
     Rock,
+    Wood,
 }
 fn checksum(bytes: &[u8]) -> u32 {
     bytes.iter().fold(2166136261u32, |h, &b| {
@@ -279,6 +282,15 @@ impl World {
         }
         out[V46_LEN - 4..V46_LEN].copy_from_slice(&self.stones_sold.to_le_bytes());
         out[V46_LEN..V46_LEN + 2].copy_from_slice(&self.home_storage[9].to_le_bytes());
+        out[V47_LEN - 4] = u8::from(self.has_axe());
+        out[V47_LEN - 3..V47_LEN + 1].copy_from_slice(&self.wood_gathered.to_le_bytes());
+        for (i, &state) in self.wood_states.iter().enumerate() {
+            for plane in 0..3 {
+                if state & (1 << plane) != 0 {
+                    out[V47_LEN + 1 + plane * BIT_BYTES + i / 8] |= 1 << (i % 8);
+                }
+            }
+        }
         let hash = checksum(&out[..SAVE_LEN - 4]);
         out[SAVE_LEN - 4..].copy_from_slice(&hash.to_le_bytes());
         out
@@ -286,6 +298,7 @@ impl World {
     pub fn load(bytes: &[u8]) -> Result<Self, SaveError> {
         let len = bytes.len();
         if len != SAVE_LEN
+            && len != V47_LEN
             && len != V46_LEN
             && len != V45_LEN
             && len != V44_LEN
@@ -380,6 +393,7 @@ impl World {
             || (len == V44_LEN && bytes[..4] != V44)
             || (len == V45_LEN && bytes[..4] != V45)
             || (len == V46_LEN && bytes[..4] != V46)
+            || (len == V47_LEN && bytes[..4] != V47)
             || (len == SAVE_LEN && bytes[..4] != HEADER)
         {
             return Err(SaveError::Version);
@@ -864,7 +878,7 @@ impl World {
                 .ok_or(SaveError::Insect)?,
         )
         .map_err(|_| SaveError::Insect)?;
-        if len == SAVE_LEN {
+        if len >= V47_LEN {
             w.stones_sold = at(V46_LEN - 4);
             w.home_storage[9] = u16::from_le_bytes([bytes[V46_LEN], bytes[V46_LEN + 1]]);
         }
@@ -937,20 +951,64 @@ impl World {
                 return Err(SaveError::Rock);
             }
         }
+        let axe = if len == SAVE_LEN {
+            match bytes[V47_LEN - 4] {
+                0 => false,
+                1 => true,
+                _ => return Err(SaveError::Tool),
+            }
+        } else {
+            false
+        };
+        if axe {
+            twigs = twigs
+                .checked_sub(super::crafting::AXE_TWIG_COST)
+                .ok_or(SaveError::Tool)?;
+        }
+        if len == SAVE_LEN {
+            w.wood_gathered = at(V47_LEN - 3);
+            let mut today = 0u32;
+            for i in 0..w.wood_states.len() {
+                let mut state = 0u8;
+                for plane in 0..3 {
+                    state |=
+                        ((bytes[V47_LEN + 1 + plane * BIT_BYTES + i / 8] >> (i % 8)) & 1) << plane;
+                }
+                if state != 0 {
+                    if state & 3 == 0
+                        || w.daily_key == 0
+                        || !axe
+                        || w.cell(i as i32 % SIZE, i as i32 / SIZE).feature != Feature::Tree
+                    {
+                        return Err(SaveError::Wood);
+                    }
+                    today += u32::from(state & 3) - u32::from(state & 4 != 0);
+                    w.wood_states[i] = state;
+                }
+            }
+            if today > w.wood_gathered || (w.wood_gathered != 0 && !axe) {
+                return Err(SaveError::Wood);
+            }
+        }
+        let wood = u16::try_from(w.wood_gathered).map_err(|_| SaveError::Wood)?;
         let stones = u16::try_from(
             u64::from(w.stones_gathered)
-                .checked_sub(u64::from(w.stones_sold) + u64::from(w.home_storage[9]))
+                .checked_sub(
+                    u64::from(w.stones_sold)
+                        + u64::from(w.home_storage[9])
+                        + u64::from(axe) * u64::from(super::crafting::AXE_STONE_COST),
+                )
                 .ok_or(SaveError::Rock)?,
         )
         .map_err(|_| SaveError::Rock)?;
         w.pockets = super::pockets::Pockets::from_validated_harvest(
             shells,
             twigs,
-            (rod, can, shovel, net),
+            (rod, can, shovel, net, axe),
             fish,
             moonstripe,
             flowers,
-            (fruit, fossils, insects, moths, potted, stones),
+            (fruit, fossils, insects, moths, potted, stones, wood),
         )
         .ok_or(SaveError::Fish)?;
         if len >= V37_LEN {
@@ -2665,5 +2723,52 @@ mod tests {
         bad[V46_LEN..V46_LEN + 2].copy_from_slice(&1u16.to_le_bytes());
         resign(&mut bad);
         assert_eq!(World::load(&bad), Err(SaveError::Rock));
+    }
+    #[test]
+    fn wood_snapshot_migration_and_forgery() {
+        let w = World::new(42);
+        let mut old = w.save()[..V47_LEN].to_vec();
+        old[..4].copy_from_slice(&V47);
+        resign(&mut old);
+        assert_eq!(World::load(&old), Ok(w.clone()));
+        old[0] = 0;
+        resign(&mut old);
+        assert_eq!(World::load(&old), Err(SaveError::Version));
+        let mut bad = w.save();
+        bad[V47_LEN - 4] = 2;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Tool));
+        bad[V47_LEN - 4] = 1;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Tool));
+        let w = crate::wood::tests::with_axe();
+        let i = (0..SIZE * SIZE)
+            .find(|&i| w.cell(i % SIZE, i / SIZE).feature == Feature::Tree)
+            .unwrap() as usize;
+        let mut bad = w.save();
+        bad[V47_LEN + 1 + 2 * BIT_BYTES + i / 8] |= 1 << (i % 8);
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Wood));
+        bad = w.save();
+        bad[V47_LEN + 1 + i / 8] |= 1 << (i % 8);
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Wood));
+        bad = w.save();
+        bad[V47_LEN + 1] |= 1;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Wood));
+        bad = w.save();
+        bad[V47_LEN - 3..V47_LEN + 1].copy_from_slice(&u32::MAX.to_le_bytes());
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Wood));
+        let mut w = World::new(42);
+        w.wood_states[i] = 5;
+        assert_eq!(World::load(&w.save()), Err(SaveError::Wood));
+        w.refresh_day(crate::calendar::CivilTime::new(2027, 1, 1, 5, 0).unwrap());
+        w.wood_states[i] = 5;
+        assert_eq!(World::load(&w.save()), Err(SaveError::Wood));
+        w.wood_states[i] = 0;
+        w.wood_gathered = 1;
+        assert_eq!(World::load(&w.save()), Err(SaveError::Wood));
     }
 }

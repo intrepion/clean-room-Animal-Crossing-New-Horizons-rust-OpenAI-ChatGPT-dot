@@ -200,6 +200,7 @@ impl World {
             || self.can_equipped()
             || self.shovel_equipped()
             || self.net_equipped()
+            || self.axe_equipped()
             || self.path_mode()
             || self.interact() != Action::House
         {

@@ -25,6 +25,7 @@ pub mod save;
 pub mod storage;
 pub mod tree;
 pub mod weather;
+pub mod wood;
 use pockets::Item;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -62,6 +63,7 @@ pub enum Pickup {
     CollectedFruit,
     CollectedBench,
     CollectedStone,
+    CollectedWood,
     Full,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -87,6 +89,7 @@ pub struct World {
     can_equipped: bool,
     shovel_equipped: bool,
     net_equipped: bool,
+    axe_equipped: bool,
     net_aiming: bool,
     insect_captured: [bool; (SIZE * SIZE) as usize],
     insect_fled: [bool; (SIZE * SIZE) as usize],
@@ -102,6 +105,8 @@ pub struct World {
     holes: [bool; (SIZE * SIZE) as usize],
     excavated: [bool; (SIZE * SIZE) as usize],
     rock_states: [u8; (SIZE * SIZE) as usize],
+    wood_states: [u8; (SIZE * SIZE) as usize],
+    wood_gathered: u32,
     stones_gathered: u32,
     stones_sold: u32,
     fossils_gathered: u32,
@@ -171,6 +176,7 @@ impl World {
             can_equipped: false,
             shovel_equipped: false,
             net_equipped: false,
+            axe_equipped: false,
             net_aiming: false,
             insect_captured: [false; (SIZE * SIZE) as usize],
             insect_fled: [false; (SIZE * SIZE) as usize],
@@ -186,6 +192,8 @@ impl World {
             holes: [false; (SIZE * SIZE) as usize],
             excavated: [false; (SIZE * SIZE) as usize],
             rock_states: [0; (SIZE * SIZE) as usize],
+            wood_states: [0; (SIZE * SIZE) as usize],
+            wood_gathered: 0,
             stones_gathered: 0,
             stones_sold: 0,
             fossils_gathered: 0,
@@ -274,6 +282,7 @@ impl World {
         self.holes.fill(false);
         self.excavated.fill(false);
         self.rock_states.fill(0);
+        self.wood_states.fill(0);
         self.insect_captured.fill(false);
         self.insect_fled.fill(false);
         self.insect_fled_count = 0;
@@ -444,6 +453,9 @@ impl World {
             return result;
         }
         if let Some(result) = self.collect_tree_branch() {
+            return result;
+        }
+        if let Some(result) = self.pickup_wood() {
             return result;
         }
         if let Some(result) = self.pickup_rock() {

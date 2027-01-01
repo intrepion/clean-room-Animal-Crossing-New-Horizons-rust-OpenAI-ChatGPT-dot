@@ -35,7 +35,7 @@ test('local save survives reload, and a corrupt save is preserved',async({page})
  await expect(page.locator('#message')).toHaveText('Island saved on this device.');
  const key='driftwillow:island:v1';
  const saved=await page.evaluate(k=>localStorage.getItem(k),key);
- expect(saved).toMatch(/^[0-9a-f]{3124}$/);
+ expect(saved).toMatch(/^[0-9a-f]{3134}$/);
  await page.reload();await expect(page.locator('#message')).toHaveText('Welcome back to your island.');
  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe(saved);
  await page.evaluate(k=>localStorage.setItem(k,'damaged'),key);
@@ -43,7 +43,7 @@ test('local save survives reload, and a corrupt save is preserved',async({page})
  await page.keyboard.down('d');await page.waitForTimeout(1100);await page.keyboard.up('d');
  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe('damaged');
  await page.getByRole('button',{name:'Replace damaged save'}).click();
- expect(await page.evaluate(k=>localStorage.getItem(k),key)).toMatch(/^[0-9a-f]{3124}$/);
+ expect(await page.evaluate(k=>localStorage.getItem(k),key)).toMatch(/^[0-9a-f]{3134}$/);
 });
 test('service worker caches the exact app and reloads offline with saved state',async({page,context})=>{
  await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
@@ -294,7 +294,7 @@ test('portable backup downloads, validates malformed input, and requires explici
  const dialog=page.getByRole('dialog',{name:'Island backup'});await expect(dialog).toBeVisible();
  const downloaded=page.waitForEvent('download');await page.getByRole('button',{name:'Download island'}).click();const file=await downloaded;
  const raw=await readFile(await file.path());
- expect(file.suggestedFilename()).toBe('driftwillow-island.driftwillow');expect(raw.toString().trim()).toMatch(/^[0-9a-f]{3124}$/);
+ expect(file.suggestedFilename()).toBe('driftwillow-island.driftwillow');expect(raw.toString().trim()).toMatch(/^[0-9a-f]{3134}$/);
  await page.locator('#backup-input').setInputFiles({name:'bad.driftwillow',mimeType:'text/plain',buffer:Buffer.from('damaged')});
  await expect(page.locator('#backup-status')).toContainText('Invalid backup');await expect(page.getByRole('button',{name:'Replace current island'})).toBeDisabled();
  await page.getByRole('button',{name:'Close backup'}).click();
@@ -918,4 +918,22 @@ test('amber lantern moth sells for 210 coins independently of cedarwings',async(
  await page.keyboard.press('e');await page.getByRole('button',{name:'Sell cedarwing · 140'}).click();await expect(page.locator('#balance')).toHaveText('0');
  await page.getByRole('button',{name:'Sell amber moth · 210'}).click();await expect(page.locator('#balance')).toHaveText('210');
  await page.reload();await expect(page.locator('#balance')).toHaveText('210');
+});
+
+test('amber lantern moth donation is independent of the cedarwing exhibit',async({page})=>{
+ const save=await atAmbermoth(true);
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.setFixedTime(new Date(2027,6,1,12,0));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('e');await page.getByRole('button',{name:'Donate amber moth'}).click();await expect(page.locator('#message')).toContainText('now in the island collection');
+ await page.getByRole('button',{name:'Donate amber moth'}).click();await expect(page.locator('#message')).toContainText('already in the collection');
+ await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await expect(page.locator('#balance')).toHaveText('0');
+ await page.keyboard.press('j');await expect(page.locator('#moth-exhibit')).toHaveText('Island collection: on display');await expect(page.locator('#insect-exhibit')).toHaveText('Island collection: not donated');
+});
+test('amber moth release preserves its discovery without granting currency',async({page})=>{
+ const save=await atAmbermoth(true);
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.setFixedTime(new Date(2027,6,1,12,0));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('i');await page.getByRole('button',{name:'Release amber moth'}).click();await expect(page.locator('#release-insect-status')).toHaveText('Released! Your journal is unchanged.');
+ await page.keyboard.press('Escape');await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('j');
+ await expect(page.locator('#field-moth-count')).toHaveText('Collected: 1 · In pockets: 0');await expect(page.locator('#moth-exhibit')).toHaveText('Island collection: not donated');
 });

@@ -349,3 +349,8 @@ WASM size: 20130 bytes
 
 - A second original insect inhabits separate trees April–October. Amber lantern moths have their own catch, one-slot inventory type, hand-drawn journal illustration, distinct 2D/3D wings, and 210-coin sales price. Cedarwing perches and the original daily capture/flee rules remain stable.
 - DW26 adds separate lifetime and sales ledgers and validates captures against their actual species. Genuine DW25 cedarwing saves migrate without inventing moth captures. 127 Rust, 30 Node, and 73 browser checks per root/Pages passed; world coverage 4,818/4,818 lines and 1,044/1,044 branches; WASM 1,134/1,134 and 62/62.
+
+## v0.62.0 — amber moth stewardship and independent exhibits
+
+- Donate one amber moth to the permanent island collection or release it from pockets on grass. The moth has its own persistent exhibit status, sale/release/donation provenance, and pocket actions, independent of cedarwing discoveries. Neither donation nor release generates currency.
+- DW27 migrates a genuine DW26 retained-moth save and conserves all moth counts. 130 Rust, 31 Node, and 75 browser checks per web path passed; world coverage 4,946/4,946 lines and 1,068/1,068 branches; WASM 1,151/1,151 and 64/64.

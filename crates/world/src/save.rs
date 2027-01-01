@@ -1,7 +1,8 @@
 //! Fixed-size, versioned local snapshots, independent of platform storage.
 use super::{Feature, SIZE, TILE, World};
 
-const HEADER: [u8; 4] = *b"DW26";
+const HEADER: [u8; 4] = *b"DW27";
+const V26: [u8; 4] = *b"DW26";
 const V25: [u8; 4] = *b"DW25";
 const V24: [u8; 4] = *b"DW24";
 const V23: [u8; 4] = *b"DW23";
@@ -52,7 +53,8 @@ pub const V22_LEN: usize = V21_LEN + 1;
 pub const V23_LEN: usize = V22_LEN + 9 + BIT_BYTES;
 pub const V24_LEN: usize = V23_LEN + 5;
 pub const V25_LEN: usize = V24_LEN + BIT_BYTES;
-pub const SAVE_LEN: usize = V25_LEN + 8;
+pub const V26_LEN: usize = V25_LEN + 8;
+pub const SAVE_LEN: usize = V26_LEN + 5;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {
     Length,
@@ -168,6 +170,8 @@ impl World {
         }
         out[V25_LEN - 4..V25_LEN].copy_from_slice(&self.moths_caught.to_le_bytes());
         out[V25_LEN..V25_LEN + 4].copy_from_slice(&self.moths_sold.to_le_bytes());
+        out[V26_LEN - 4] = u8::from(self.moth_donated);
+        out[V26_LEN - 3..V26_LEN + 1].copy_from_slice(&self.moths_released.to_le_bytes());
         let hash = checksum(&out[..SAVE_LEN - 4]);
         out[SAVE_LEN - 4..].copy_from_slice(&hash.to_le_bytes());
         out
@@ -175,6 +179,7 @@ impl World {
     pub fn load(bytes: &[u8]) -> Result<Self, SaveError> {
         let len = bytes.len();
         if len != SAVE_LEN
+            && len != V26_LEN
             && len != V25_LEN
             && len != V24_LEN
             && len != V23_LEN
@@ -219,6 +224,7 @@ impl World {
             || (len == V15_LEN && bytes[..4] != V15)
             || (len == V16_LEN && bytes[..4] != V16)
             || (len == V17_LEN && bytes[..4] != V17)
+            || (len == V26_LEN && bytes[..4] != V26)
             || (len == V25_LEN && bytes[..4] != V25)
             || (len == V24_LEN && bytes[..4] != V24)
             || (len == V23_LEN && bytes[..4] != V23)
@@ -535,7 +541,7 @@ impl World {
                 .checked_sub(super::crafting::NET_COST)
                 .ok_or(SaveError::Tool)?;
         }
-        if len == SAVE_LEN {
+        if len >= V26_LEN {
             w.moths_caught = at(V25_LEN - 4);
             w.moths_sold = at(V25_LEN);
         }
@@ -586,9 +592,17 @@ impl World {
                 .ok_or(SaveError::Insect)?,
         )
         .map_err(|_| SaveError::Insect)?;
+        if len == SAVE_LEN {
+            w.moth_donated = match bytes[V26_LEN - 4] {
+                0 => false,
+                1 => true,
+                _ => return Err(SaveError::Insect),
+            };
+            w.moths_released = at(V26_LEN - 3);
+        }
         let moths = u16::try_from(
-            w.moths_caught
-                .checked_sub(w.moths_sold)
+            u64::from(w.moths_caught)
+                .checked_sub(w.moth_disposed())
                 .ok_or(SaveError::Insect)?,
         )
         .map_err(|_| SaveError::Insect)?;
@@ -1565,6 +1579,45 @@ mod tests {
         assert_eq!(World::load(&bad), Err(SaveError::Insect));
         bad = w.save();
         bad[V25_LEN - 4..V25_LEN].copy_from_slice(&u32::MAX.to_le_bytes());
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Insect));
+    }
+    #[test]
+    fn moth_collection_snapshot_preserves_provenance() {
+        let w = World::new(42);
+        let mut old = w.save()[..V26_LEN].to_vec();
+        old[..4].copy_from_slice(&V26);
+        resign(&mut old);
+        assert_eq!(World::load(&old), Ok(w.clone()));
+        old[0] = 0;
+        resign(&mut old);
+        assert_eq!(World::load(&old), Err(SaveError::Version));
+        let mut bad = w.save();
+        bad[V26_LEN - 4] = 2;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Insect));
+        bad = w.save();
+        bad[V26_LEN - 4] = 1;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Insect));
+        let mut w = World::new(42);
+        for (x, z) in [(14, 16), (18, 16), (16, 14), (16, 18), (15, 15)] {
+            w.x = x * TILE + 500;
+            w.z = z * TILE + 500;
+            w.pickup();
+        }
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        w.craft_net();
+        w.refresh_day(crate::calendar::CivilTime::new(2027, 7, 1, 5, 0).unwrap());
+        w.moths_caught = 2;
+        w.pockets.insert(crate::pockets::Item::Ambermoth, 2);
+        assert_eq!(w.donate_moth(), 1);
+        assert_eq!(w.release_moth(), 1);
+        assert_eq!(World::load(&w.save()), Ok(w.clone()));
+        bad = w.save();
+        bad[V26_LEN - 3] = 2;
         resign(&mut bad);
         assert_eq!(World::load(&bad), Err(SaveError::Insect));
     }

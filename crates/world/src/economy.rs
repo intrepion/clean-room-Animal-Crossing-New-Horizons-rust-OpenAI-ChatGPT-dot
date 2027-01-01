@@ -99,6 +99,29 @@ impl World {
         self.insect_donated = true;
         1
     }
+    pub(super) fn moth_disposed(&self) -> u64 {
+        u64::from(self.moths_sold) + u64::from(self.moths_released) + u64::from(self.moth_donated)
+    }
+    pub fn moth_donated(&self) -> bool {
+        self.moth_donated
+    }
+    pub fn donate_moth(&mut self) -> u32 {
+        if self.interact() != Action::House {
+            return 2;
+        }
+        if self.moth_donated {
+            return 4;
+        }
+        if self.pockets.moths() == 0 {
+            return 3;
+        }
+        if self.moth_disposed() >= u64::from(self.moths_caught) {
+            return 5;
+        }
+        self.pockets.remove_moth();
+        self.moth_donated = true;
+        1
+    }
     pub fn sell_moth(&mut self) -> Sale {
         if self.interact() != Action::House {
             return Sale::NotAtCounter;
@@ -106,7 +129,7 @@ impl World {
         if self.pockets.moths() == 0 {
             return Sale::Empty;
         }
-        if self.moths_sold >= self.moths_caught {
+        if self.moth_disposed() >= u64::from(self.moths_caught) {
             return Sale::LedgerFull;
         }
         self.pockets.remove_moth();
@@ -204,6 +227,23 @@ mod tests {
         w.x = 13500;
         w.z = 14250;
         w.facing = (0, -1);
+    }
+    #[test]
+    fn moth_donation_is_independent_and_unique() {
+        let mut w = World::new(42);
+        assert_eq!(w.donate_moth(), 2);
+        counter(&mut w);
+        assert_eq!(w.donate_moth(), 3);
+        w.pockets.insert(Item::Ambermoth, 2);
+        assert_eq!(w.donate_moth(), 5);
+        w.moths_caught = 2;
+        assert_eq!(w.donate_moth(), 1);
+        assert!(w.moth_donated());
+        assert!(!w.insect_donated());
+        assert_eq!(w.donate_moth(), 4);
+        assert_eq!(w.balance(), 0);
+        assert_eq!(w.sell_moth(), Sale::Sold);
+        assert_eq!(w.balance(), 210);
     }
     #[test]
     fn moth_sale_requires_provenance() {

@@ -163,15 +163,16 @@ export async function start(root) {
     }
     root.querySelector('#fossil-exhibit').textContent=world.fossil_donated()?'Island collection: on display':'Island collection: not donated';
     root.querySelector('#insect-exhibit').textContent=world.insect_donated()?'Island collection: on display':'Island collection: not donated';
+    root.querySelector('#moth-exhibit').textContent=world.moth_donated()?'Island collection: on display':'Island collection: not donated';
     journal.showModal();flush();
   }
   journalButton.addEventListener('click',showJournal);
   journal.querySelector('button').addEventListener('click',()=>journal.close());
   journal.addEventListener('close',()=>{clearInput();previous=performance.now();if(!paused)journalButton.focus();});
 
-  const releaseOptions=root.querySelector('#release-options'),releaseStatus=root.querySelector('#release-status'),releaseSilver=root.querySelector('#release-silverfin'),releaseMoon=root.querySelector('#release-moonstripe'),releaseInsect=root.querySelector('#release-insect'),releaseInsectOptions=root.querySelector('#release-insect-options'),releaseInsectStatus=root.querySelector('#release-insect-status');
+  const releaseOptions=root.querySelector('#release-options'),releaseStatus=root.querySelector('#release-status'),releaseSilver=root.querySelector('#release-silverfin'),releaseMoon=root.querySelector('#release-moonstripe'),releaseMoth=root.querySelector('#release-moth'),releaseInsect=root.querySelector('#release-insect'),releaseInsectOptions=root.querySelector('#release-insect-options'),releaseInsectStatus=root.querySelector('#release-insect-status');
   function drawPockets(){
-    pocketsGrid.replaceChildren();releaseInsectOptions.hidden=!world.insect_count();releaseInsect.disabled=!world.insect_count();releaseOptions.hidden=!(world.fish_count()||world.moonstripe_count());releaseSilver.disabled=!world.fish_count();releaseMoon.disabled=!world.moonstripe_count();
+    pocketsGrid.replaceChildren();releaseInsectOptions.hidden=!(world.insect_count()||world.moth_count());releaseInsect.disabled=!world.insect_count();releaseMoth.disabled=!world.moth_count();releaseOptions.hidden=!(world.fish_count()||world.moonstripe_count());releaseSilver.disabled=!world.fish_count();releaseMoon.disabled=!world.moonstripe_count();
     let used=0;
     for(let i=0;i<world.pocket_slots();i++){
       const count=world.pocket_stack(i),kind=world.pocket_kind(i),slot=document.createElement('li');
@@ -189,6 +190,7 @@ export async function start(root) {
     if(pockets.open){pockets.close();return;}
     clearInput();releaseStatus.textContent='';releaseInsectStatus.textContent='';drawPockets();pockets.showModal();flush();
   }
+  releaseMoth.addEventListener('click',()=>{if(!pockets.open||paused)return;const result=world.release_moth(),feedback=['','Released! Your journal is unchanged.','Go outdoors onto grass.','No amber moth in pockets.','The capture ledger is full.'][result];if(result===1){drawPockets();persist();viewportRevision++;message.textContent=feedback;releaseInsectOptions.hidden=false;}releaseInsectStatus.textContent=feedback;});
   releaseInsect.addEventListener('click',()=>{if(!pockets.open||paused)return;const result=world.release_insect(),feedback=['','Released! Your journal is unchanged.','Go outdoors onto grass.','No cedarwing in pockets.','The capture ledger is full.'][result];if(result===1){drawPockets();persist();viewportRevision++;message.textContent=feedback;releaseInsectOptions.hidden=false;}releaseInsectStatus.textContent=feedback;});
   function release(kind){if(!pockets.open||paused)return;const result=world.release_fish(kind);const feedback=['','Released! Your journal is unchanged.','Face the sea from the beach first.','No fish of that species in pockets.','That item cannot be released.'][result];if(result===1){drawPockets();fishCount.textContent=String(world.fish_count()+world.moonstripe_count());persist();viewportRevision++;message.textContent=feedback;if(releaseOptions.hidden){releaseOptions.hidden=false;releaseSilver.disabled=true;releaseMoon.disabled=true;}}releaseStatus.textContent=feedback;}
   releaseSilver.addEventListener('click',()=>release(4));releaseMoon.addEventListener('click',()=>release(5));
@@ -293,6 +295,7 @@ export async function start(root) {
   root.querySelector('#sell-fish').addEventListener('click',()=>sell('fish'));
   root.querySelector('#sell-moonstripe').addEventListener('click',()=>sell('moon'));
   root.querySelector('#sell-flower').addEventListener('click',()=>sell('flower'));
+  root.querySelector('#donate-moth').addEventListener('click',()=>{if(paused||anyModal())return;const result=world.donate_moth();message.textContent=['','Donated! Your amber moth is now in the island collection.','Face the cottage drop-off counter.','You have no amber moth to donate.','This moth is already in the collection.','The donation ledger is full.'][result];if(result===1)persist();});
   root.querySelector('#donate-insect').addEventListener('click',()=>{if(paused||anyModal())return;const result=world.donate_insect();message.textContent=['','Donated! Your cedarwing is now in the island collection.','Face the cottage drop-off counter.','You have no cedarwing to donate.','This beetle is already in the collection.','The donation ledger is full.'][result];if(result===1)persist();});
   root.querySelector('#donate-fossil').addEventListener('click',()=>{if(paused||anyModal())return;const result=world.donate_fossil();message.textContent=['','Donated! Your fossil is now in the island collection.','Face the cottage drop-off counter.','You have no fossil to donate.','This fossil is already in the collection.','The donation ledger is full.'][result];if(result===1)persist();});
   root.querySelector('#sell-moth').addEventListener('click',()=>sell('moth'));

@@ -38,6 +38,25 @@ impl World {
         self.insects_released += 1;
         1
     }
+    pub fn release_moth(&mut self) -> u32 {
+        if self.room().is_some()
+            || self
+                .cell(self.x.div_euclid(TILE), self.z.div_euclid(TILE))
+                .ground
+                != super::Ground::Grass
+        {
+            return 2;
+        }
+        if self.pockets.moths() == 0 {
+            return 3;
+        }
+        if self.moth_disposed() >= u64::from(self.moths_caught) {
+            return 4;
+        }
+        self.pockets.remove_moth();
+        self.moths_released += 1;
+        1
+    }
     pub fn net_aiming(&self) -> bool {
         self.net_aiming
     }
@@ -161,6 +180,28 @@ mod tests {
         w.facing = (0, -1);
         assert_eq!(w.craft_net(), Craft::Built);
         w
+    }
+    #[test]
+    fn moth_release_preserves_discovery_and_needs_grass() {
+        let mut w = net_world();
+        assert_eq!(w.release_moth(), 3);
+        w.pockets.insert(Item::Ambermoth, 1);
+        assert_eq!(w.release_moth(), 4);
+        w.moths_caught = 1;
+        w.refresh_day(CivilTime::new(2027, 7, 1, 5, 0).unwrap());
+        w.x = 16500;
+        w.z = 29500;
+        assert_eq!(w.release_moth(), 2);
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        w.enter_cottage();
+        assert_eq!(w.release_moth(), 2);
+        w.room = None;
+        assert_eq!(w.release_moth(), 1);
+        assert_eq!(w.moths_caught(), 1);
+        assert_eq!(w.balance(), 0);
+        assert_eq!(World::load(&w.save()), Ok(w));
     }
     #[test]
     fn amber_lantern_moth_has_distinct_season_perches_and_capture() {

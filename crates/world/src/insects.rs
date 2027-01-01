@@ -9,6 +9,7 @@ impl World {
         if self.room().is_some() || !self.has_net() {
             return 0;
         }
+        self.stand_bench();
         self.net_equipped = !self.net_equipped;
         self.path_mode = false;
         self.net_aiming = false;

@@ -1,4 +1,5 @@
 // Depth-tested, GPU rasterized rolling-island preview; no third-party engine.
+import {benchSeat} from './bench-art.js';
 import {buildIslandMesh,buildExplorerMesh,buildFishingMesh,rgb} from './scene-3d.js';
 import {viewUnit} from './camera.js';
 import {lightPalette} from './light.js';
@@ -89,8 +90,8 @@ export function createIslandRenderer(canvas){
    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
    const season=world.clock_season(),key=[season,world.gameplay_day(),revision].join(':');
    if(key!==cached){const mesh=buildIslandMesh(world,season);gl.bindBuffer(gl.ARRAY_BUFFER,terrain);gl.bufferData(gl.ARRAY_BUFFER,mesh,gl.STATIC_DRAW);count=mesh.length/6;cached=key;canvas.dataset.geometryUploads=String(++uploads);canvas.dataset.vertices=String(count);}
-   const tool=world.active_tool(),aiming=!!world.net_aiming(),nextActor=tool+(aiming?10:0)+(tool===4&&striking?20:0);
-   if(nextActor!==actorKey){const mesh=buildExplorerMesh(tool,aiming,striking);gl.bindBuffer(gl.ARRAY_BUFFER,explorer);gl.bufferData(gl.ARRAY_BUFFER,mesh,gl.STATIC_DRAW);characterCount=mesh.length/6;actorKey=nextActor;canvas.dataset.actorUploads=String(++actorUploads);}
+   const tool=world.active_tool(),aiming=!!world.net_aiming(),seated=!!world.bench_resting(),nextActor=tool+(aiming?10:0)+(tool===4&&striking?20:0)+(seated?40:0);
+   if(nextActor!==actorKey){const mesh=buildExplorerMesh(tool,aiming,striking,seated);gl.bindBuffer(gl.ARRAY_BUFFER,explorer);gl.bufferData(gl.ARRAY_BUFFER,mesh,gl.STATIC_DRAW);characterCount=mesh.length/6;actorKey=nextActor;canvas.dataset.actorUploads=String(++actorUploads);}
    const status=world.fishing_status(),nextCast=status===1||status===2?[status,world.fishing_x(),world.fishing_z(),world.x(),world.z(),world.facing_x(),world.facing_z()].join(':'):'';
    if(nextCast!==castKey){const mesh=buildFishingMesh(world);gl.bindBuffer(gl.ARRAY_BUFFER,fishing);gl.bufferData(gl.ARRAY_BUFFER,mesh,gl.DYNAMIC_DRAW);castCount=mesh.length/6;castKey=nextCast;canvas.dataset.lineVertices=String(castCount);}
    const phase=world.clock_phase(),weather=world.clock_weather(),atmosphere=islandAtmosphere(phase,weather),sky=rgb(lightPalette(phase).sky[0]).map((v,i)=>v*(1-atmosphere.skyBlend)+atmosphere.fog[i]*atmosphere.skyBlend);gl.viewport(0,0,w,h);gl.clearColor(...sky,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);gl.bindVertexArray(vao);
@@ -98,7 +99,7 @@ export function createIslandRenderer(canvas){
    gl.uniform2f(locations.camera,cx,cz);gl.uniform2f(locations.scale,2*unit*view.distance/width,2*unit*view.distance/height);
    gl.uniform2f(locations.pitch,Math.sin(pitch),Math.cos(pitch));gl.uniform1f(locations.distance,view.distance);gl.uniform1f(locations.ambient,atmosphere.ambient);
    gl.uniform3f(locations.fogColor,...atmosphere.fog);gl.uniform1f(locations.haze,atmosphere.haze);gl.uniform2f(locations.viewport,w,h);gl.uniform1i(locations.weather,weather);canvas.dataset.weather=String(weather);canvas.dataset.ambient=String(atmosphere.ambient);
-   drawBuffer(terrain,count,0,0,0,0,1);drawBuffer(explorer,characterCount,world.x()/1000,0,world.z()/1000,world.facing_x(),world.facing_z(),Math.sin(phaseStride));
+   drawBuffer(terrain,count,0,0,0,0,1);if(seated){const [x,z,fx,fz]=benchSeat(world);drawBuffer(explorer,characterCount,x,.22,z,fx,fz,0);}else drawBuffer(explorer,characterCount,world.x()/1000,0,world.z()/1000,world.facing_x(),world.facing_z(),Math.sin(phaseStride));canvas.dataset.seated=String(seated);
    if(castCount)drawBuffer(fishing,castCount,0,0,0,0,1);
    canvas.dataset.renderer='webgl2';canvas.dataset.drawCalls=castCount?'3':'2';
   },

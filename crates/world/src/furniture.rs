@@ -6,6 +6,27 @@ impl World {
     pub fn bench_location(&self) -> u16 {
         self.bench_location
     }
+    /// Rest is transient; the safe standing anchor remains the saved position.
+    pub fn bench_resting(&self) -> bool {
+        self.bench_resting
+    }
+    pub fn bench_front(&self) -> (i32, i32) {
+        [(0, 1), (-1, 0), (0, -1), (1, 0)][usize::from(self.bench_orientation)]
+    }
+    pub fn stand_bench(&mut self) -> bool {
+        let was = self.bench_resting;
+        self.bench_resting = false;
+        was
+    }
+    pub(super) fn try_sit_bench(&mut self) {
+        if self.active_tool() != 0 || self.path_mode || !self.facing_bench() {
+            return;
+        }
+        let (fx, fz) = self.bench_front();
+        if self.facing == (-fx, -fz) {
+            self.bench_resting = true;
+        }
+    }
     pub fn bench_orientation(&self) -> u8 {
         self.bench_orientation
     }
@@ -186,5 +207,59 @@ mod tests {
         assert_eq!(w.place_bench(), 1);
         assert_eq!(w.bench_orientation(), 1);
         assert_eq!(w.balance(), 0);
+    }
+    #[test]
+    fn walk_into_front_of_bench_sits_and_fresh_movement_stands() {
+        let mut w = World::new(42);
+        w.sold_shells = 5;
+        w.shells_gathered = 5;
+        w.bench_location = (15 * SIZE + 16) as u16 + 2;
+        w.x = 16500;
+        w.z = 16500;
+        w.facing = (0, -1);
+        assert!(!w.stand_bench());
+        w.try_sit_bench();
+        assert!(w.bench_resting());
+        assert_eq!(w.context_hint(), 43);
+        assert_eq!(w.pickup(), Pickup::Nothing);
+        let anchor = (w.x, w.z);
+        w.step(0, -100, false);
+        assert_eq!((w.x, w.z), anchor);
+        w.step(0, 0, false);
+        assert!(w.bench_resting());
+        assert!(!World::load(&w.save()).unwrap().bench_resting());
+        assert!(w.stand_bench());
+        assert!(!w.bench_resting());
+        w.try_sit_bench();
+        w.step(0, 100, false);
+        assert!(!w.bench_resting());
+        w.x = 16500;
+        w.z = 16500;
+        w.facing = (0, -1);
+        for _ in 0..20 {
+            w.step(0, -100, false);
+        }
+        assert!(w.bench_resting());
+        w.stand_bench();
+        w.path_mode = true;
+        w.try_sit_bench();
+        assert!(!w.bench_resting());
+        w.path_mode = false;
+        w.rod_equipped = true;
+        w.try_sit_bench();
+        assert!(!w.bench_resting());
+        w.rod_equipped = false;
+        w.facing = (0, 1);
+        w.try_sit_bench();
+        assert!(!w.bench_resting());
+        w.bench_orientation = 2;
+        w.facing = (0, -1);
+        w.try_sit_bench();
+        assert!(!w.bench_resting());
+        w.x = 16500;
+        w.z = 14250;
+        w.facing = (0, 1);
+        w.try_sit_bench();
+        assert!(w.bench_resting());
     }
 }

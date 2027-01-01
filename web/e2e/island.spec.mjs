@@ -1117,3 +1117,10 @@ test('turn cedar bench through four directions with exact reload and atlas orien
  await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await page.getByRole('button',{name:'Island atlas',exact:true}).click();
  const canvas=page.getByRole('dialog',{name:'Island atlas'}).locator('canvas'),b=await canvas.boundingBox();await canvas.click({position:{x:b.width*16.5/32,y:b.height*15.5/32}});await expect(page.locator('#atlas-detail')).toContainText('Cedar bench facing west');
 });
+
+test('walk into the front of a bench to sit, then stand by walking away',async({page})=>{
+ const save=await atPlacedBench();await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.down('w');await expect(page.locator('#context-hint')).toContainText('Stand up or move away');await page.keyboard.up('w');
+ await expect(page.locator('#message')).toContainText('sit for a moment');await page.keyboard.down('s');await expect(page.locator('#message')).toHaveText('You get back up.');await page.keyboard.up('s');
+});

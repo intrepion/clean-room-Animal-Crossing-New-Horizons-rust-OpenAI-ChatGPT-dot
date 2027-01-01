@@ -9,6 +9,7 @@ impl World {
         if self.room().is_some() || !self.has_shovel() {
             return 0;
         }
+        self.stand_bench();
         self.shovel_equipped = !self.shovel_equipped;
         self.path_mode = false;
         self.rod_equipped = false;

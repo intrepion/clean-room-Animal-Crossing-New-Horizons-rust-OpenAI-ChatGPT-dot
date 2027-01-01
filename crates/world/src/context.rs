@@ -24,6 +24,9 @@ impl World {
                 _ => 16,
             };
         }
+        if self.bench_resting() {
+            return 43;
+        }
         let x = (self.x + self.facing.0 * 750).div_euclid(TILE);
         let z = (self.z + self.facing.1 * 750).div_euclid(TILE);
         if self.path_mode() {

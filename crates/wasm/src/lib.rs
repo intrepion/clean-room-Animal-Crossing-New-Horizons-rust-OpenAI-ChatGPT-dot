@@ -520,6 +520,14 @@ pub extern "C" fn fish_caught() -> u32 {
     WORLD.with(|w| w.borrow().fish_caught())
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn bench_resting() -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().bench_resting()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn stand_bench() -> u32 {
+    WORLD.with(|w| u32::from(w.borrow_mut().stand_bench()))
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn bench_orientation() -> u32 {
     WORLD.with(|w| u32::from(w.borrow().bench_orientation()))
 }
@@ -964,6 +972,8 @@ mod tests {
         assert_eq!(context_hint(), 42);
         assert_eq!(rotate_bench(), 1);
         assert_eq!(bench_orientation(), 1);
+        assert_eq!(bench_resting(), 0);
+        assert_eq!(stand_bench(), 0);
         assert_eq!(pickup(), 6);
         assert_eq!(bench_location(), 1);
     }

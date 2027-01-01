@@ -114,6 +114,7 @@ impl World {
         if self.room.is_some() || !self.has_can() {
             return 0;
         }
+        self.stand_bench();
         self.can_equipped = !self.can_equipped;
         self.path_mode = false;
         self.rod_equipped = false;

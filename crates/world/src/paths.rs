@@ -27,6 +27,7 @@ impl World {
         if self.room().is_some() || !self.path_permit {
             return 0;
         }
+        self.stand_bench();
         self.path_mode = !self.path_mode;
         self.rod_equipped = false;
         self.can_equipped = false;

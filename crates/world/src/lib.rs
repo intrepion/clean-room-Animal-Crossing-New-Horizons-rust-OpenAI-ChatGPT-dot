@@ -122,6 +122,7 @@ pub struct World {
     beds_removed: u32,
     bench_location: u16,
     bench_orientation: u8,
+    bench_resting: bool,
     path_permit: bool,
     path_mode: bool,
     paths: [u8; (SIZE * SIZE) as usize],
@@ -190,6 +191,7 @@ impl World {
             beds_removed: 0,
             bench_location: 0,
             bench_orientation: 0,
+            bench_resting: false,
             path_permit: false,
             path_mode: false,
             paths: [0; (SIZE * SIZE) as usize],
@@ -334,6 +336,13 @@ impl World {
             return;
         }
         let facing = (dx.signum(), dz.signum());
+        if self.bench_resting {
+            let (fx, fz) = self.bench_front();
+            if facing == (-fx, -fz) {
+                return;
+            }
+            self.bench_resting = false;
+        }
         let run = run && !self.net_aiming;
         let speed = if self.net_aiming {
             25
@@ -359,6 +368,9 @@ impl World {
         if self.passable(self.x, nz) {
             self.z = nz;
         }
+        if previous == (self.x, self.z) {
+            self.try_sit_bench();
+        }
         if run && previous != (self.x, self.z) {
             self.scare_insects();
         }
@@ -383,7 +395,7 @@ impl World {
     }
     /// Collect a loose shell in reach. Prefer the nearest item, then tile order.
     pub fn pickup(&mut self) -> Pickup {
-        if self.room.is_some() {
+        if self.room.is_some() || self.bench_resting {
             return Pickup::Nothing;
         }
         if let Some(result) = self.pick_up_bench() {

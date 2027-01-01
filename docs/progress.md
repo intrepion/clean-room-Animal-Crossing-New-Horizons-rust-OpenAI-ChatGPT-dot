@@ -424,3 +424,8 @@ WASM size: 20130 bytes
 
 - Face the cedar bench with empty hands and use Interact to turn it clockwise. Both original renderers use the same precomputed bench geometry, and the atlas identifies its orientation. Rotation survives relocation and reload without a new purchase or collision changes.
 - DW36 adds a bounded orientation byte, rejects invalid and unowned rotations, and migrates a genuine DW35 bench with its original default heading. All 155 Rust, 41 Node, and 93 browser checks per path passed; world coverage 6,519/6,519 lines and 1,458/1,458 branches; WASM 1,370/1,370 and 82/82.
+
+## v0.77.0 — sit on outdoor furniture
+
+- Walk into the front of a cedar bench with hands free to sit. Continued movement toward the bench keeps the resting pose; move away or interact to stand, and tool changes also stand safely. The shared world preserves a collision-safe standing anchor, so reload never traps the player. Both original renderers display the resting avatar.
+- No save format change. All 156 Rust, 41 Node, and 94 browser checks per path passed; world coverage 6,611/6,611 lines and 1,476/1,476 branches; WASM 1,380/1,380 and 82/82.

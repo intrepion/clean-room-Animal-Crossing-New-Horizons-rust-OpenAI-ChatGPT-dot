@@ -116,6 +116,10 @@ public final class IslandSession {
         let code=dw_mobile_craft_recipe(handle,recipe)
         return code==UInt32.max ? nil : code
     }
+    public func camera(view:UInt32,width:UInt32,height:UInt32)->DwMobileCameraV1? {
+        let f=dw_mobile_camera(handle,view,width,height)
+        return f.valid==1 ? f : nil
+    }
     public func snapshot() -> Data? {
         let length = dw_mobile_snapshot(handle, nil, 0)
         guard length > 0, length <= 8192 else { return nil }

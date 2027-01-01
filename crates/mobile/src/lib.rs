@@ -272,6 +272,30 @@ impl Sessions {
     pub fn craft_recipe(&mut self, id: Handle, recipe: u32) -> Option<u32> {
         self.world_mut(id).map(|w| workbench::craft(w, recipe))
     }
+    /// One coherent camera observation, without rebuilding or uploading geometry.
+    pub fn camera(
+        &self,
+        id: Handle,
+        view: u32,
+        width: u32,
+        height: u32,
+    ) -> Option<driftwillow_scene::camera::CameraFrame> {
+        use driftwillow_scene::{View, clock::Visual};
+        let view = match view {
+            0 => View::Island,
+            1 => View::Vista,
+            2 => View::Overhead,
+            _ => return None,
+        };
+        let slot = self.slots.get(self.index(id)?)?.as_ref()?;
+        Some(driftwillow_scene::camera::frame(
+            &slot.world,
+            view,
+            width,
+            height,
+            Visual::at(&slot.world, slot.time),
+        ))
+    }
     pub fn snapshot(&self, id: Handle) -> Option<String> {
         self.world(id).map(World::save_hex)
     }

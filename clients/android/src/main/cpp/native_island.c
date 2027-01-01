@@ -109,6 +109,16 @@ JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_craftRecipe(J
     (void)env;(void)cls;uint32_t code=dw_mobile_craft_recipe((uint64_t)handle,(uint32_t)recipe);
     return code==UINT32_MAX?-1:(jint)code;
 }
+JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_fillCamera(JNIEnv *env,jclass cls,jlong handle,jint view,jint width,jint height,jfloatArray output){
+    (void)cls;if(output==NULL||(*env)->GetArrayLength(env,output)<35||width<0||height<0)return JNI_FALSE;
+    DwMobileCameraV1 f=dw_mobile_camera((uint64_t)handle,(uint32_t)view,(uint32_t)width,(uint32_t)height);
+    if(!f.valid)return JNI_FALSE;
+    jfloat out[35];
+    for(size_t i=0;i<3;i++)out[i]=f.sky[i];
+    for(size_t i=0;i<16;i++){out[3+i]=f.terrain[i];out[19+i]=f.actor[i];}
+    (*env)->SetFloatArrayRegion(env,output,0,35,out);
+    return (*env)->ExceptionCheck(env)?JNI_FALSE:JNI_TRUE;
+}
 JNIEXPORT jbyteArray JNICALL Java_org_intrepion_driftwillow_NativeIsland_snapshot(JNIEnv *env,jclass cls,jlong handle){
     (void)cls;
     size_t length=dw_mobile_snapshot((uint64_t)handle,NULL,0);

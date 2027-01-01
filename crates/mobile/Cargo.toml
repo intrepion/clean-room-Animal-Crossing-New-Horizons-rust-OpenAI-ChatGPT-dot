@@ -9,4 +9,5 @@ rust-version.workspace = true
 crate-type = ["rlib", "staticlib", "cdylib"]
 
 [dependencies]
+driftwillow-scene = { path = "../scene" }
 driftwillow-world = { path = "../world" }

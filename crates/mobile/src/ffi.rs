@@ -252,6 +252,30 @@ pub extern "C" fn dw_mobile_recipe_preview(id: u64, recipe: u32) -> u32 {
 pub extern "C" fn dw_mobile_craft_recipe(id: u64, recipe: u32) -> u32 {
     access(u32::MAX, |s| s.craft_recipe(id, recipe).unwrap_or(u32::MAX))
 }
+/// 35 native floats: sky RGB, terrain uniform 16 floats, actor uniform 16 floats.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct MobileCameraV1 {
+    pub valid: u32,
+    pub sky: [f32; 3],
+    pub terrain: [f32; 16],
+    pub actor: [f32; 16],
+}
+fn uniform_floats(bytes: [u8; 64]) -> [f32; 16] {
+    std::array::from_fn(|i| f32::from_ne_bytes(bytes.as_chunks::<4>().0[i]))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_camera(id: u64, view: u32, width: u32, height: u32) -> MobileCameraV1 {
+    access(MobileCameraV1::default(), |s| {
+        s.camera(id, view, width, height)
+            .map_or_else(MobileCameraV1::default, |f| MobileCameraV1 {
+                valid: 1,
+                sky: f.sky,
+                terrain: uniform_floats(f.terrain),
+                actor: uniform_floats(f.actor),
+            })
+    })
+}
 /// Return required bytes, or zero on an invalid handle. No trailing NUL.
 /// A null output or insufficient capacity returns the required size without writing.
 ///
@@ -411,6 +435,55 @@ mod tests {
             .is_err()
         );
         assert!(lock(&poisoned).is_none());
+    }
+    #[test]
+    fn coherent_camera_matches_shared_scene_and_moves_without_geometry_rebuild() {
+        let _serial = SERIAL.lock().unwrap();
+        let id = dw_mobile_create(42);
+        let mut w = driftwillow_world::World::new(42);
+        let time = driftwillow_world::calendar::CivilTime::default_epoch();
+        for (i, view) in [
+            driftwillow_scene::View::Island,
+            driftwillow_scene::View::Vista,
+            driftwillow_scene::View::Overhead,
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let expected = driftwillow_scene::camera::frame(
+                &w,
+                view,
+                720,
+                1280,
+                driftwillow_scene::clock::Visual::at(&w, time),
+            );
+            let actual = dw_mobile_camera(id, i as u32, 720, 1280);
+            assert_eq!(
+                actual,
+                MobileCameraV1 {
+                    valid: 1,
+                    sky: expected.sky,
+                    terrain: uniform_floats(expected.terrain),
+                    actor: uniform_floats(expected.actor)
+                }
+            );
+        }
+        let prior = dw_mobile_camera(id, 0, 720, 1280);
+        assert_eq!(dw_mobile_step(id, 100, 0, 0), 1);
+        w.step(100, 0, false);
+        let moved = dw_mobile_camera(id, 0, 720, 1280);
+        assert_ne!(prior.actor, moved.actor);
+        let expected = driftwillow_scene::camera::frame(
+            &w,
+            driftwillow_scene::View::Island,
+            720,
+            1280,
+            driftwillow_scene::clock::Visual::at(&w, time),
+        );
+        assert_eq!(moved.actor, uniform_floats(expected.actor));
+        assert_eq!(dw_mobile_camera(id, 3, 720, 1280).valid, 0);
+        assert_eq!(dw_mobile_destroy(id), 1);
+        assert_eq!(dw_mobile_camera(id, 0, 720, 1280).valid, 0);
     }
     #[test]
     fn ffi_bulk_tile_copy_preserves_short_and_invalid_buffers() {

@@ -27,6 +27,7 @@ internal object NativeIsland {
     @JvmStatic external fun activatePocket(handle:Long,index:Int,expected:Int):Int
     @JvmStatic external fun recipePreview(handle:Long,recipe:Int):Int
     @JvmStatic external fun craftRecipe(handle:Long,recipe:Int):Int
+    @JvmStatic external fun fillCamera(handle:Long,view:Int,width:Int,height:Int,output:FloatArray):Boolean
     @JvmStatic external fun snapshot(handle: Long): ByteArray?
     @JvmStatic external fun restore(handle: Long, snapshot: ByteArray): Boolean
 }
@@ -109,6 +110,7 @@ class IslandSession private constructor(private var handle: Long) : AutoCloseabl
     fun activatePocket(index:Int,expected:Int):Int?=NativeIsland.activatePocket(handle,index,expected).takeIf{it>=0}
     fun recipePreview(recipe:Int):Int?=NativeIsland.recipePreview(handle,recipe).takeIf{it>=0}
     fun craftRecipe(recipe:Int):Int?=NativeIsland.craftRecipe(handle,recipe).takeIf{it>=0}
+    fun fillCamera(view:Int,width:Int,height:Int,output:FloatArray):Boolean=NativeIsland.fillCamera(handle,view,width,height,output)
     fun snapshot(): ByteArray? = NativeIsland.snapshot(handle)
 
     fun restore(snapshot: ByteArray): Boolean = NativeIsland.restore(handle, snapshot)

@@ -24,6 +24,8 @@ uint32_t dw_mobile_activate_pocket(uint64_t id,size_t index,uint32_t expected);
 /* Recipe uses stable item ID. Results 0 invalid, 1 built, 2 owned, 3 materials, 4 workbench, 5 full. */
 uint32_t dw_mobile_recipe_preview(uint64_t id,uint32_t recipe);
 uint32_t dw_mobile_craft_recipe(uint64_t id,uint32_t recipe);
+typedef struct DwMobileCameraV1 {uint32_t valid; float sky[3],terrain[16],actor[16];} DwMobileCameraV1;
+DwMobileCameraV1 dw_mobile_camera(uint64_t id,uint32_t view,uint32_t width,uint32_t height);
 uint32_t dw_mobile_abi_version(void);
 DwMobileClockV1 dw_mobile_clock(uint64_t id);
 DwMobileClockV1 dw_mobile_set_clock(uint64_t id,uint32_t year,uint32_t month,uint32_t day,uint32_t hour,uint32_t minute);

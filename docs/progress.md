@@ -769,3 +769,8 @@ WASM size: 20130 bytes
 - 254 default Rust tests (259 with RPC/executable), 68 Node, and 128 browser cases per path; seven component coverage gates remain 100%. Native feature checks and actual offscreen GL readback passed; no mobile GPU or physical-device claims.
 
 Scene coverage: scene lines: 848/848 (100.00%) scene branches: 56/56 (100.00%)
+
+## v0.145.0 — coherent native mobile camera bridge
+
+- Native mobile now calls the same scene crate camera frame as raw-wgpu desktop: sky RGB plus exact 16-float terrain and actor uniforms from one observed shared world, civil time, view, and viewport. Stable C struct, Swift wrapper, and reusable Kotlin/JNI 35-float buffer; invalid handles and invalid views are rejected.
+- Actual host tests compare all three views with the shared scene and confirm real movement changes the actor camera without rebuilding geometry. 255 default Rust tests (260 with RPC/executable), 68 Node, and 128 browser cases per path, seven component gates 100% (mobile1273/1273 lines82/82 branches, scene848/848 lines56/56 branches); C static/dynamic, strict Swift6, Kotlin JNI. No real mobile device or GPU claim.

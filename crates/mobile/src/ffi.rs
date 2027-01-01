@@ -78,6 +78,26 @@ pub extern "C" fn dw_mobile_frame(id: u64) -> MobileFrameV1 {
 pub extern "C" fn dw_mobile_tile(id: u64, x: i32, z: i32) -> u32 {
     access(u32::MAX, |s| s.tile(id, x, z).unwrap_or(u32::MAX))
 }
+/// Return the number of packed outdoor island tiles, or zero for an invalid handle.
+/// Null or insufficient capacity returns the required count without writing.
+///
+/// # Safety
+/// When out is non-null and capacity is sufficient, the caller must supply
+/// writable, correctly aligned space for that many u32 values. No pointer is retained.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dw_mobile_tiles(id: u64, out: *mut u32, capacity: usize) -> usize {
+    let Some(tiles) = access(None, |sessions| sessions.tiles(id)) else {
+        return 0;
+    };
+    let count = tiles.len();
+    if !out.is_null() && capacity >= count {
+        // SAFETY: caller provides aligned writable capacity; source is our stack array.
+        unsafe {
+            std::ptr::copy_nonoverlapping(tiles.as_ptr(), out, count);
+        }
+    }
+    count
+}
 /// Return required bytes, or zero on an invalid handle. No trailing NUL.
 /// A null output or insufficient capacity returns the required size without writing.
 ///
@@ -119,8 +139,10 @@ pub unsafe extern "C" fn dw_mobile_restore(id: u64, input: *const u8, length: us
 #[cfg(test)]
 mod tests {
     use super::*;
+    static SERIAL: Mutex<()> = Mutex::new(());
     #[test]
     fn ffi_returns_bounded_independent_frames_and_portable_saves() {
+        let _serial = SERIAL.lock().unwrap();
         assert_eq!(dw_mobile_abi_version(), 1);
         let a = dw_mobile_create(42);
         let b = dw_mobile_create(7);
@@ -181,5 +203,27 @@ mod tests {
             .is_err()
         );
         assert!(lock(&poisoned).is_none());
+    }
+    #[test]
+    fn ffi_bulk_tile_copy_preserves_short_and_invalid_buffers() {
+        let _serial = SERIAL.lock().unwrap();
+        // This test's own local session is closed before returning.
+        let id = dw_mobile_create(42);
+        assert_ne!(id, 0);
+        let count = super::super::TILE_COUNT;
+        let mut values = vec![u32::MAX; count + 1];
+        // SAFETY: values is correctly aligned with sufficient storage; null only queries size.
+        unsafe {
+            assert_eq!(dw_mobile_tiles(id, std::ptr::null_mut(), 0), count);
+            assert_eq!(dw_mobile_tiles(id, values.as_mut_ptr(), count - 1), count);
+            assert!(values.iter().all(|value| *value == u32::MAX));
+            assert_eq!(dw_mobile_tiles(id, values.as_mut_ptr(), count), count);
+            assert_eq!(values[count], u32::MAX);
+            for (i, value) in values[..count].iter().enumerate() {
+                assert_eq!(*value, dw_mobile_tile(id, (i % 32) as i32, (i / 32) as i32));
+            }
+            assert_eq!(dw_mobile_tiles(0, values.as_mut_ptr(), count), 0);
+        }
+        assert_eq!(dw_mobile_destroy(id), 1);
     }
 }

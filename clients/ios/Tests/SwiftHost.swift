@@ -11,6 +11,13 @@ struct SwiftHost {
         precondition(a.frame.x == 16560 && a.frame.tick == 1)
         precondition(b.frame.tick == 0)
         precondition(a.tile(x: 16, z: 16) != nil && a.tile(x: -1, z: 0) == nil)
+        var tiles = [UInt32](repeating: UInt32.max, count: 1025)
+        precondition(a.fillTiles(&tiles) && tiles[1024] == UInt32.max)
+        for i in 0..<1024 {
+            precondition(a.tile(x:Int32(i%32),z:Int32(i/32)) == tiles[i])
+        }
+        var tooShort = [UInt32](repeating: 55,count: 1023)
+        precondition(!a.fillTiles(&tooShort) && tooShort.allSatisfy { $0==55 })
         guard let snapshot = a.snapshot() else { fatalError("Missing snapshot") }
         precondition(b.restore(snapshot))
         precondition(a.frame.x == b.frame.x && a.frame.tick == b.frame.tick)

@@ -33,6 +33,14 @@ public final class IslandSession {
         return value == UInt32.max ? nil : value
     }
 
+    /// Copy the north-up outdoor terrain into caller-owned reusable storage.
+    public func fillTiles(_ output: inout [UInt32]) -> Bool {
+        guard output.count >= 1024 else { return false }
+        return output.withUnsafeMutableBufferPointer { buffer in
+            dw_mobile_tiles(handle, buffer.baseAddress, buffer.count) == 1024
+        }
+    }
+
     public func snapshot() -> Data? {
         let length = dw_mobile_snapshot(handle, nil, 0)
         guard length > 0, length <= 8192 else { return nil }

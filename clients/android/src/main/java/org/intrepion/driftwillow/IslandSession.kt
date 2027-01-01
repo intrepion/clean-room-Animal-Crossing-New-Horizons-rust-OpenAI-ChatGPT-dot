@@ -9,6 +9,7 @@ internal object NativeIsland {
     @JvmStatic external fun step(handle: Long, dx: Int, dz: Int, run: Boolean): Boolean
     @JvmStatic external fun tile(handle: Long, x: Int, z: Int): Int
     @JvmStatic external fun fillFrame(handle: Long, output: LongArray): Boolean
+    @JvmStatic external fun fillTiles(handle: Long, output: IntArray): Boolean
     @JvmStatic external fun snapshot(handle: Long): ByteArray?
     @JvmStatic external fun restore(handle: Long, snapshot: ByteArray): Boolean
 }
@@ -51,6 +52,9 @@ class IslandSession private constructor(private var handle: Long) : AutoCloseabl
     fun fillFrame(output: LongArray): Boolean = NativeIsland.fillFrame(handle, output)
 
     fun tile(x: Int, z: Int): Int? = NativeIsland.tile(handle, x, z).takeIf { it >= 0 }
+
+    /** North-up outdoor terrain, copied into a reusable caller-owned array. */
+    fun fillTiles(output: IntArray): Boolean = NativeIsland.fillTiles(handle, output)
 
     fun snapshot(): ByteArray? = NativeIsland.snapshot(handle)
 

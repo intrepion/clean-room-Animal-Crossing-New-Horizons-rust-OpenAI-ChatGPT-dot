@@ -17,6 +17,11 @@ fun main() {
             check(a.tile(16, 16) != null && a.tile(-1, 0) == null)
             val tooShort = LongArray(13) { 77 }
             check(!a.fillFrame(tooShort) && tooShort.all { it == 77L })
+            val tiles = IntArray(1025) { -1 }
+            check(a.fillTiles(tiles) && tiles[1024] == -1)
+            for (i in 0 until 1024) check(a.tile(i % 32, i / 32) == tiles[i])
+            val shortTiles = IntArray(1023) { 55 }
+            check(!a.fillTiles(shortTiles) && shortTiles.all { it == 55 })
             val save = checkNotNull(a.snapshot())
             check(b.restore(save))
             check(b.fillFrame(other) && frame.contentEquals(other))

@@ -17,6 +17,8 @@ uint32_t dw_mobile_destroy(uint64_t id);
 uint32_t dw_mobile_step(uint64_t id, int32_t dx, int32_t dz, uint32_t run);
 DwMobileFrameV1 dw_mobile_frame(uint64_t id);
 uint32_t dw_mobile_tile(uint64_t id, int32_t x, int32_t z);
+/* 1024 packed outdoor tiles; capacity in uint32_t elements, null/short queries count. */
+size_t dw_mobile_tiles(uint64_t id, uint32_t *out, size_t capacity);
 /* Returns required bytes, no NUL. NULL or short capacity never writes.
  * Otherwise out must point to writable storage for required bytes. */
 size_t dw_mobile_snapshot(uint64_t id, uint8_t *out, size_t capacity);

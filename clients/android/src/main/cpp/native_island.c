@@ -28,6 +28,16 @@ JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_fillFrame
     (*env)->SetLongArrayRegion(env,output,0,14,fields);
     return (*env)->ExceptionCheck(env)?JNI_FALSE:JNI_TRUE;
 }
+JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_fillTiles(JNIEnv *env,jclass cls,jlong handle,jintArray output){
+    (void)cls;
+    if(output==NULL||(*env)->GetArrayLength(env,output)<1024)return JNI_FALSE;
+    uint32_t packed[1024];
+    if(dw_mobile_tiles((uint64_t)handle,packed,1024)!=1024)return JNI_FALSE;
+    jint values[1024];
+    for(size_t i=0;i<1024;i++)values[i]=(jint)packed[i];
+    (*env)->SetIntArrayRegion(env,output,0,1024,values);
+    return (*env)->ExceptionCheck(env)?JNI_FALSE:JNI_TRUE;
+}
 JNIEXPORT jbyteArray JNICALL Java_org_intrepion_driftwillow_NativeIsland_snapshot(JNIEnv *env,jclass cls,jlong handle){
     (void)cls;
     size_t length=dw_mobile_snapshot((uint64_t)handle,NULL,0);

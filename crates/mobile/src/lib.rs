@@ -3,6 +3,7 @@
 pub mod ffi;
 use driftwillow_world::{SIZE, World};
 pub const MAX_SESSIONS: usize = 8;
+pub const TILE_COUNT: usize = (SIZE * SIZE) as usize;
 pub type Handle = u64;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -127,6 +128,16 @@ impl Sessions {
         let cell = w.cell(x, z);
         Some(cell.ground as u32 | ((cell.feature as u32) << 3))
     }
+    /// A north-up outdoor island map from one world observation, even indoors.
+    pub fn tiles(&self, id: Handle) -> Option<[u32; TILE_COUNT]> {
+        let w = self.world(id)?;
+        Some(std::array::from_fn(|i| {
+            let x = (i % SIZE as usize) as i32;
+            let z = (i / SIZE as usize) as i32;
+            let cell = w.cell(x, z);
+            cell.ground as u32 | ((cell.feature as u32) << 3)
+        }))
+    }
     pub fn step(&mut self, id: Handle, dx: i32, dz: i32, run: bool) -> bool {
         let Some(w) = self.world_mut(id) else {
             return false;
@@ -224,5 +235,22 @@ mod tests {
         assert!(s.close(fresh));
         s.next = u64::MAX;
         assert_eq!(s.create(11), None);
+    }
+    #[test]
+    fn bulk_tiles_are_exact_read_only_and_bounded() {
+        let mut sessions = Sessions::default();
+        let id = sessions.create(42).unwrap();
+        let save = sessions.snapshot(id).unwrap();
+        let tiles = sessions.tiles(id).unwrap();
+        assert_eq!(tiles.len(), TILE_COUNT);
+        for (i, value) in tiles.iter().enumerate() {
+            assert_eq!(
+                Some(*value),
+                sessions.tile(id, (i % SIZE as usize) as i32, (i / SIZE as usize) as i32)
+            );
+        }
+        assert_eq!(sessions.snapshot(id), Some(save));
+        assert!(sessions.close(id));
+        assert_eq!(sessions.tiles(id), None);
     }
 }

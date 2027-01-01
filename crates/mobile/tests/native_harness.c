@@ -13,6 +13,12 @@ int main(void) {
     DwMobileFrameV1 moved = dw_mobile_frame(a);
     assert(moved.x == 16560 && moved.tick == 1);
     assert(dw_mobile_tile(a,16,16) != UINT32_MAX);
+    uint32_t tiles[1025];
+    for (size_t i=0;i<1025;i++) tiles[i]=UINT32_MAX;
+    assert(dw_mobile_tiles(a,NULL,0)==1024);
+    assert(dw_mobile_tiles(a,tiles,1023)==1024 && tiles[0]==UINT32_MAX);
+    assert(dw_mobile_tiles(a,tiles,1024)==1024 && tiles[1024]==UINT32_MAX);
+    for(size_t i=0;i<1024;i++) assert(tiles[i]==dw_mobile_tile(a,(int32_t)(i%32),(int32_t)(i/32)));
     size_t len = dw_mobile_snapshot(a,NULL,0);
     assert(len > 0 && len <= 8192);
     uint8_t *save = malloc(len+1);

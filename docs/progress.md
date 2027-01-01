@@ -91,3 +91,9 @@ WASM size: 20130 bytes
 - DW04 (161 bytes) records verified fish count with rod requirement and total slot capacity; all three earlier snapshot versions load, corrupt/fuller-than-capacity records reject atomically. Cast remains session-only.
 - 32 Rust, 10 Node, and 14 browser tests each root/Pages. Both Rust components hold 100% line/branch coverage. Browser verifies a retained fish and rod after reload.
 - Next: collection/creature variety, earned island currency, and richer environmental art and terrain.
+
+## v0.15.0 — original natural terrain artwork (15/1024)
+
+- Reduced checkerboard contrast, original sparse grass blades and beach texture, and layered foam along real shoreline edges. Ground art is deterministic, while shared movement/collision remains unchanged. Read-only terrain cache uses one KiB and eliminates repeated ground/shore WASM reads.
+- Original browser screenshot reviewed; 32 Rust, 11 Node, and 14 browser tests each root/Pages passed. Both Rust components maintain 100% line and branch coverage.
+- Next: actual calendar/time and environmental variation, creature journal, and island economy. Keep improving original art and camera while adding playable systems.

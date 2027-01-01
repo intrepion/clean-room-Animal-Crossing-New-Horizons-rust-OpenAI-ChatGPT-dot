@@ -5,6 +5,7 @@ export {project} from './camera.js';
 import {InputGate,inputVector} from './input.js';
 import {makeMap} from './map.js';
 import {FrameGate} from './frame-gate.js';
+import {groundColor,tileHash,shoreEdges,groundCache} from './terrain-art.js';
 export {inputVector} from './input.js';
 export async function start(root) {
   const canvas=root.querySelector('canvas'),ctx=canvas.getContext('2d',{alpha:false});
@@ -123,6 +124,7 @@ export async function start(root) {
     if(result===4)craftButton.hidden=true;
   });
 
+  const ground=groundCache(world);
   const p=(x,z,y=0)=>project(x,z,y,cx,cz,width,height,VIEWS[viewIndex]);
   const ellipse=(x,y,rx,ry,color)=>{ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,Math.max(.1,rx),Math.max(.1,ry),0,0,Math.PI*2);ctx.fill();};
   const poly=(points,color)=>{ctx.fillStyle=color;ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();};
@@ -204,12 +206,27 @@ export async function start(root) {
     const grad=ctx.createLinearGradient(0,0,0,height);grad.addColorStop(0,'#b8dedb');grad.addColorStop(.26,'#7bc5c0');grad.addColorStop(1,'#70b5c3');ctx.fillStyle=grad;ctx.fillRect(0,0,width,height);
     const x0=Math.floor(cx)-12,x1=Math.floor(cx)+13,z0=Math.ceil(cz-VIEWS[viewIndex].far),z1=Math.floor(cz)+14;
     for(let z=z0;z<z1;z++)for(let x=x0;x<x1;x++){
-      const n=world.cell(x,z)%8;
+      const n=ground(x,z);
       if(n===0)continue;
-      const parity=(x*13+z*7)&3;
-      const color=n===1?['#e9ce96','#ecd39c','#ead098','#e9d19a'][parity]:['#81b66c','#84b970','#82b76d','#83b86f'][parity];
+      const color=groundColor(n,x,z),hash=tileHash(x,z);
       poly([p(x,z),p(x+1.015,z),p(x+1.015,z+1.015),p(x,z+1.015)],color);
-      if(n===2&&((x*17+z*13)%5===0)){const [a,b,s]=p(x+.3,z+.48);ellipse(a,b,width*.004*s,width*.002*s,'#72a65f');}
+      if(n===2&&hash%4===0){
+        const [a,b,s]=p(x+.18+(hash%53)/100,z+.18+((hash>>>8)%53)/100),u=viewUnit(width,height)*s;
+        ctx.strokeStyle='#6fa15e';ctx.lineWidth=Math.max(.55,u*.018);ctx.lineCap='round';ctx.beginPath();
+        ctx.moveTo(a,b);ctx.lineTo(a-u*.045,b-u*.075);ctx.moveTo(a,b);ctx.lineTo(a+u*.015,b-u*.11);ctx.moveTo(a,b);ctx.lineTo(a+u*.065,b-u*.065);ctx.stroke();
+      }else if(n===1&&hash%7===0){
+        const [a,b,s]=p(x+.3,z+.55),u=viewUnit(width,height)*s;
+        ellipse(a,b,u*.035,u*.015,'#d5b986');ellipse(a+u*.11,b+u*.02,u*.022,u*.012,'#fff0ce');
+      }
+    }
+    // Draw an original layered foam trim along the actual coast after ground tiles.
+    for(let z=z0;z<z1;z++)for(let x=x0;x<x1;x++)if(ground(x,z)!==0){
+      shoreEdges(x,z,ground,(x0,z0,x1,z1,dx,dz)=>{
+        for(const [offset,color,weight]of [[.15,'#99d8d2',.16],[.055,'#d8f0da',.04]]){
+          const a=p(x0+dx*offset,z0+dz*offset),b=p(x1+dx*offset,z1+dz*offset);
+          ctx.strokeStyle=color;ctx.lineWidth=Math.max(.5,viewUnit(width,height)*(a[2]+b[2])*.5*weight);ctx.lineCap='round';ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();
+        }
+      });
     }
     const wz=world.z()/1000;
     for(let z=z0;z<z1;z++){

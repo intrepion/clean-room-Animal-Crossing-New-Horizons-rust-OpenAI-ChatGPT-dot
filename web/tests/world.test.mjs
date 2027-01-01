@@ -95,3 +95,11 @@ test('real v0.10 snapshot loads into mixed-item inventory and migrates without c
  const upgraded=encodeSnapshot(w);assert.equal(upgraded.slice(0,8),'44573034');assert.equal(upgraded.slice(8,52),old.slice(8,52));
  assert.equal(w.collected_count(),0);
 });
+test('original terrain coloring is deterministic, and foam only follows sea edges',async()=>{
+ const {tileHash,groundColor,shoreEdges,groundCache}=await import('../src/terrain-art.js');
+ assert.equal(tileHash(-9,4),tileHash(-9,4));assert.notEqual(tileHash(-9,4),tileHash(-8,4));
+ assert.match(groundColor(1,4,8),/^#[0-9a-f]{6}$/);assert.notEqual(groundColor(1,4,8),groundColor(2,4,8));
+ const got=[];shoreEdges(5,5,(x,z)=>x===4||z===6?0:1,(...edge)=>got.push(edge));
+ assert.deepEqual(got,[[6,6,5,6,0,1],[5,6,5,5,-1,0]]);
+ let calls=0;const cached=groundCache({cell(x,z){calls++;return (x+z)%3;}},3);assert.equal(calls,9);assert.equal(cached(1,1),2);assert.equal(cached(-1,0),0);assert.equal(cached(3,0),0);assert.equal(calls,9);
+});

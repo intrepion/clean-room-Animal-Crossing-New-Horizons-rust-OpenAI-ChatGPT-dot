@@ -20,6 +20,9 @@ impl World {
         }
         let x = (self.x + self.facing.0 * 750).div_euclid(TILE);
         let z = (self.z + self.facing.1 * 750).div_euclid(TILE);
+        if self.net_equipped() {
+            return if self.insect_at(x, z) { 30 } else { 31 };
+        }
         if self.shovel_equipped() {
             return match self.dig_preview() {
                 1 => 25,

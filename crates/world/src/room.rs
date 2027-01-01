@@ -126,6 +126,7 @@ impl World {
             || self.equipped()
             || self.can_equipped()
             || self.shovel_equipped()
+            || self.net_equipped()
             || self.interact() != Action::House
         {
             return false;
@@ -160,6 +161,9 @@ mod tests {
         w.shovel_equipped = true;
         assert!(!w.enter_cottage());
         w.shovel_equipped = false;
+        w.net_equipped = true;
+        assert!(!w.enter_cottage());
+        w.net_equipped = false;
         let before = w.clone();
         assert!(w.enter_cottage());
         assert!(!w.enter_cottage());

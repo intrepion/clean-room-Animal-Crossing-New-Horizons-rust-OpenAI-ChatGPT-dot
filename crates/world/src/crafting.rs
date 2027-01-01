@@ -3,6 +3,7 @@ use super::World;
 pub const ROD_COST: u16 = 5;
 pub const CAN_COST: u16 = 3;
 pub const SHOVEL_COST: u16 = 4;
+pub const NET_COST: u16 = 5;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Craft {
     Built,
@@ -94,7 +95,36 @@ impl World {
             Err(status) => status,
         }
     }
-    /// Stable control codes: 0 hands, 1 rod, 2 watering can, 3 shovel.
+    pub fn has_net(&self) -> bool {
+        self.pockets.has_net()
+    }
+    fn net_plan(&self) -> Result<super::pockets::Pockets, Craft> {
+        if self.has_net() {
+            return Err(Craft::AlreadyOwned);
+        }
+        if self.interact() != super::Action::House {
+            return Err(Craft::NotAtWorkbench);
+        }
+        if self.pockets.twigs() < NET_COST {
+            return Err(Craft::MissingMaterials);
+        }
+        self.pockets
+            .tool_proposal(super::pockets::Item::Net, NET_COST)
+            .ok_or(Craft::PocketsFull)
+    }
+    pub fn net_preview(&self) -> Craft {
+        self.net_plan().err().unwrap_or(Craft::Built)
+    }
+    pub fn craft_net(&mut self) -> Craft {
+        match self.net_plan() {
+            Ok(p) => {
+                self.pockets = p;
+                Craft::Built
+            }
+            Err(s) => s,
+        }
+    }
+    /// Stable control codes: 0 hands, 1 rod, 2 watering can, 3 shovel, 4 net.
     pub fn active_tool(&self) -> u32 {
         if self.equipped() {
             1
@@ -102,6 +132,8 @@ impl World {
             2
         } else if self.shovel_equipped() {
             3
+        } else if self.net_equipped() {
+            4
         } else {
             0
         }
@@ -113,10 +145,16 @@ impl World {
         if direction == 0 || self.room().is_some() {
             return current;
         }
-        let available = [true, self.has_rod(), self.has_can(), self.has_shovel()];
+        let available = [
+            true,
+            self.has_rod(),
+            self.has_can(),
+            self.has_shovel(),
+            self.has_net(),
+        ];
         let mut next = current as i32;
-        for _ in 0..4 {
-            next = (next + direction.signum()).rem_euclid(4);
+        for _ in 0..5 {
+            next = (next + direction.signum()).rem_euclid(5);
             if available[next as usize] {
                 break;
             }
@@ -124,6 +162,7 @@ impl World {
         self.rod_equipped = next == 1;
         self.can_equipped = next == 2;
         self.shovel_equipped = next == 3;
+        self.net_equipped = next == 4;
         self.fishing = super::fishing::Fishing::Idle;
         next as u32
     }
@@ -193,6 +232,29 @@ mod tests {
         assert_eq!(w.craft_can(), Craft::AlreadyOwned);
     }
 
+    #[test]
+    fn net_recipe_is_atomic_and_cycles() {
+        let mut w = World::new(42);
+        assert_eq!(w.craft_net(), Craft::NotAtWorkbench);
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        assert_eq!(w.net_preview(), Craft::MissingMaterials);
+        w.pockets.insert_shells(190);
+        w.pockets.insert(crate::pockets::Item::Twig, 6);
+        let before = w.clone();
+        assert_eq!(w.craft_net(), Craft::PocketsFull);
+        assert_eq!(w, before);
+        for _ in 0..10 {
+            w.pockets.remove_shell();
+        }
+        assert_eq!(w.net_preview(), Craft::Built);
+        assert_eq!(w.craft_net(), Craft::Built);
+        assert_eq!(w.craft_net(), Craft::AlreadyOwned);
+        assert_eq!(w.cycle_tool(-1), 4);
+        assert_eq!(w.active_tool(), 4);
+        assert_eq!(w.cycle_tool(1), 0);
+    }
     #[test]
     fn shovel_recipe_and_capacity_are_atomic() {
         let mut w = World::new(42);

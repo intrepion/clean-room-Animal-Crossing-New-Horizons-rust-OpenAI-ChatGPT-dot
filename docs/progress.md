@@ -319,3 +319,8 @@ WASM size: 20130 bytes
 
 - Empty hands can kick soil into the facing hole with the normal interact control. No remote filling or indoor mutations; the same shared footprint and ground checks apply. Stowing the shovel exposes the correct contextual action instead of an empty interaction.
 - 111 Rust, 26 Node, and 62 browser checks per path passed. Actual movement hits a hole boundary, then crosses the filled tile. Browser verifies shovel dig, stow, kick, and reload. Both Rust components retain 100% line/branch coverage (world 3,977/3,977 and 876/876; WASM 1,003/1,003 and 54/54).
+
+## v0.56.0 — original cedarwing beetles and a craftable net
+
+- Deterministic daily cedarwing perches on island trees remain visible in both original renderers. Craft a five-twig net, equip by N, button, or tool cycle, and catch the facing beetle. Captured perches stay empty until a forward island day; full pockets leave the beetle untouched. Captures occupy single slots and sell for 140 coins.
+- DW23 adds net ownership, daily capture bitmap, and lifetime/sales ledgers. Real DW22 fossil-donation saves migrate; impossible net costs and insect provenance are rejected. Both Rust coverage gates remain 100% (world 4,341/4,341, 956/956; WASM 1,068/1,068, 56/56). 27 Node and 65 browser checks per root/Pages passed.

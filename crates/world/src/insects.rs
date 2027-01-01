@@ -1,0 +1,122 @@
+//! Year-round cedarwing beetles shelter on coastal trees. Perches and
+//! captures are deterministic by island day, not wall-clock frame timing.
+use super::{Feature, SIZE, TILE, World, pockets::Item};
+impl World {
+    pub fn net_equipped(&self) -> bool {
+        self.net_equipped
+    }
+    pub fn toggle_net(&mut self) -> u32 {
+        if self.room().is_some() || !self.has_net() {
+            return 0;
+        }
+        self.net_equipped = !self.net_equipped;
+        self.rod_equipped = false;
+        self.can_equipped = false;
+        self.shovel_equipped = false;
+        self.fishing = super::fishing::Fishing::Idle;
+        if self.net_equipped { 1 } else { 2 }
+    }
+    pub fn insects_caught(&self) -> u32 {
+        self.insects_caught
+    }
+    pub(super) fn insect_tree(&self, x: i32, z: i32) -> bool {
+        self.daily_key != 0
+            && self.cell(x, z).feature == Feature::Tree
+            && super::mix(
+                self.seed
+                    ^ self.daily_key.wrapping_mul(0x27d4eb2d)
+                    ^ (x as u32).wrapping_mul(0x165667b1)
+                    ^ (z as u32).wrapping_mul(0x9e3779b9),
+            )
+            .is_multiple_of(3)
+    }
+    pub fn insect_at(&self, x: i32, z: i32) -> bool {
+        self.insect_tree(x, z) && !self.insect_captured[(z * SIZE + x) as usize]
+    }
+    /// 0 unavailable, 1 caught, 2 no reachable beetle, 3 pockets/ledger full.
+    pub fn catch_insect(&mut self) -> u32 {
+        if !self.net_equipped || self.room().is_some() {
+            return 0;
+        }
+        let x = (self.x + self.facing.0 * 750).div_euclid(TILE);
+        let z = (self.z + self.facing.1 * 750).div_euclid(TILE);
+        if !self.insect_at(x, z) {
+            return 2;
+        }
+        if self.insects_caught == u32::MAX || !self.pockets.insert(Item::Cedarwing, 1) {
+            return 3;
+        }
+        self.insects_caught += 1;
+        self.insect_captured[(z * SIZE + x) as usize] = true;
+        1
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{calendar::CivilTime, crafting::Craft};
+    fn day(d: u32) -> CivilTime {
+        CivilTime::new(2027, 1, d, 5, 0).unwrap()
+    }
+    fn net_world() -> World {
+        let mut w = World::new(42);
+        for (x, z) in [(14, 16), (18, 16), (16, 14), (16, 18), (15, 15)] {
+            w.x = x * TILE + 500;
+            w.z = z * TILE + 500;
+            assert_eq!(w.pickup(), crate::Pickup::CollectedTwig);
+        }
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        assert_eq!(w.craft_net(), Craft::Built);
+        w
+    }
+    #[test]
+    fn capture_is_facing_limited_atomic_and_renewable_by_day() {
+        let mut w = World::new(42);
+        assert_eq!(w.toggle_net(), 0);
+        assert_eq!(w.catch_insect(), 0);
+        assert!(!w.insect_at(5, 5));
+        let mut w = net_world();
+        assert_eq!(w.toggle_net(), 1);
+        assert_eq!(w.catch_insect(), 2);
+        w.refresh_day(day(1));
+        let (x, z) = (0..SIZE)
+            .flat_map(|x| (0..SIZE).map(move |z| (x, z)))
+            .find(|&(x, z)| w.insect_at(x, z) && w.passable(x * TILE + 500, z * TILE - 250))
+            .unwrap();
+        w.x = x * TILE + 500;
+        w.z = z * TILE - 250;
+        w.facing = (0, 1);
+        assert_eq!(w.context_hint(), 30);
+        w.pockets.insert_shells(190);
+        let before = w.clone();
+        assert_eq!(w.catch_insect(), 3);
+        assert_eq!(w, before);
+        for _ in 0..190 {
+            w.pockets.remove_shell();
+        }
+        w.insects_caught = u32::MAX;
+        assert_eq!(w.catch_insect(), 3);
+        w.insects_caught = 0;
+        assert_eq!(w.catch_insect(), 1);
+        assert_eq!(w.insects_caught(), 1);
+        assert!(!w.insect_at(x, z));
+        assert_eq!(w.context_hint(), 31);
+        assert_eq!(w.catch_insect(), 2);
+        let restored = World::load(&w.save()).unwrap();
+        assert!(!restored.net_equipped());
+        assert_eq!(restored.pockets.insects(), 1);
+        assert!(!restored.insect_at(x, z));
+        w.refresh_day(day(2));
+        assert!(!w.insect_captured[(z * SIZE + x) as usize]);
+        assert_eq!(w.toggle_net(), 2);
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        assert!(w.enter_cottage());
+        assert_eq!(w.toggle_net(), 0);
+        w.net_equipped = true;
+        assert_eq!(w.catch_insect(), 0);
+    }
+}

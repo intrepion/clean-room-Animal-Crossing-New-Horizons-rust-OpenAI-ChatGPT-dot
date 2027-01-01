@@ -231,6 +231,46 @@ pub extern "C" fn sell_fossil() -> u32 {
     WORLD.with(|w| w.borrow_mut().sell_fossil() as u32)
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn net_preview() -> u32 {
+    WORLD.with(|w| craft_code(w.borrow().net_preview()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn craft_net() -> u32 {
+    WORLD.with(|w| craft_code(w.borrow_mut().craft_net()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn has_net() -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().has_net()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn net_equipped() -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().net_equipped()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn toggle_net() -> u32 {
+    WORLD.with(|w| w.borrow_mut().toggle_net())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn insect_at(x: i32, z: i32) -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().insect_at(x, z)))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn catch_insect() -> u32 {
+    WORLD.with(|w| w.borrow_mut().catch_insect())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn insect_count() -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().pockets.insects()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn insects_caught() -> u32 {
+    WORLD.with(|w| w.borrow().insects_caught())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn sell_insect() -> u32 {
+    WORLD.with(|w| w.borrow_mut().sell_insect() as u32)
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn shovel_preview() -> u32 {
     WORLD.with(|w| craft_code(w.borrow().shovel_preview()))
 }
@@ -425,6 +465,7 @@ pub extern "C" fn gift_alder_flower() -> u32 {
 use driftwillow_world::save::{
     OLD_LEN, SAVE_LEN, V3_LEN, V4_LEN, V5_LEN, V6_LEN, V7_LEN, V8_LEN, V9_LEN, V10_LEN, V11_LEN,
     V12_LEN, V13_LEN, V14_LEN, V15_LEN, V16_LEN, V17_LEN, V18_LEN, V19_LEN, V20_LEN, V21_LEN,
+    V22_LEN,
 };
 thread_local! { static SNAPSHOT: RefCell<[u8; SAVE_LEN]> = const { RefCell::new([0; SAVE_LEN]) }; static SNAPSHOT_LEN: std::cell::Cell<usize> = const { std::cell::Cell::new(SAVE_LEN) }; }
 #[unsafe(no_mangle)]
@@ -449,6 +490,7 @@ pub extern "C" fn save_byte(index: u32) -> i32 {
 pub extern "C" fn restore_prepare(len: u32) -> u32 {
     let n = len as usize;
     if n != SAVE_LEN
+        && n != V22_LEN
         && n != V21_LEN
         && n != V20_LEN
         && n != V19_LEN
@@ -660,6 +702,7 @@ mod tests {
         assert_eq!(restore_prepare(V19_LEN as u32), 1);
         assert_eq!(restore_prepare(V20_LEN as u32), 1);
         assert_eq!(restore_prepare(V21_LEN as u32), 1);
+        assert_eq!(restore_prepare(V22_LEN as u32), 1);
         assert_eq!(moonstripe_count(), 0);
         assert_eq!(moonstripe_caught(), 0);
         assert_eq!(sell_moonstripe(), 3);
@@ -1028,5 +1071,28 @@ mod tests {
         assert_eq!(toggle_shovel(), 2);
         assert_eq!(kick_hole(), 1);
         assert_eq!(kick_hole(), 0);
+    }
+    #[test]
+    fn net_bridge() {
+        reset(42);
+        assert_eq!(net_preview(), 4);
+        assert_eq!(has_net(), 0);
+        assert_eq!(net_equipped(), 0);
+        assert_eq!(insect_at(0, 0), 0);
+        assert_eq!(catch_insect(), 0);
+        assert_eq!(insect_count(), 0);
+        assert_eq!(insects_caught(), 0);
+        assert_eq!(sell_insect(), 2);
+        WORLD.with(|w| {
+            let mut w = w.borrow_mut();
+            w.x = 13500;
+            w.z = 14250;
+            w.facing = (0, -1);
+            w.pockets.insert(driftwillow_world::pockets::Item::Twig, 5);
+        });
+        assert_eq!(net_preview(), 1);
+        assert_eq!(craft_net(), 1);
+        assert_eq!(toggle_net(), 1);
+        assert_eq!(net_equipped(), 1);
     }
 }

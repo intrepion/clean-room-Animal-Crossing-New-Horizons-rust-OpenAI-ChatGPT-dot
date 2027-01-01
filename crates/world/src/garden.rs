@@ -41,6 +41,7 @@ impl World {
         self.can_equipped = !self.can_equipped;
         self.rod_equipped = false;
         self.shovel_equipped = false;
+        self.net_equipped = false;
         self.fishing = super::fishing::Fishing::Idle;
         if self.can_equipped { 1 } else { 2 }
     }
@@ -68,7 +69,12 @@ impl World {
     }
     /// 0=not facing a plot, 1=planted, 2=watered, 3=already watered, 4=bloom, 5=unavailable.
     pub fn tend_garden(&mut self) -> u32 {
-        if self.room.is_some() || self.equipped() || self.shovel_equipped() || self.daily_key == 0 {
+        if self.room.is_some()
+            || self.equipped()
+            || self.shovel_equipped()
+            || self.net_equipped()
+            || self.daily_key == 0
+        {
             return 5;
         }
         let x = (self.x + self.facing.0 * 750).div_euclid(TILE);
@@ -168,6 +174,9 @@ mod tests {
         w.shovel_equipped = true;
         assert_eq!(w.tend_garden(), 5);
         w.shovel_equipped = false;
+        w.net_equipped = true;
+        assert_eq!(w.tend_garden(), 5);
+        w.net_equipped = false;
         w.x = 13500;
         w.z = 14250;
         w.facing = (0, -1);

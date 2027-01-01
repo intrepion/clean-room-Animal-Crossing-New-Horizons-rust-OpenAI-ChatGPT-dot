@@ -180,3 +180,19 @@ export async function atFossilSite(counter=false){
  }
  throw Error('no accessible buried find');
 }
+export async function atCedarwing(counter=false){
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ if(!restoreSnapshot(w,await atWorkbenchWithTwigs())||w.craft_net()!==1)throw Error('net fixture');
+ w.clock_set(2027,1,1,5,0);w.refresh_day();
+ const start=encodeSnapshot(w),candidates=[];
+ for(let z=1;z<31;z++)for(let x=1;x<31;x++)if(w.insect_at(x,z))for(const [dx,dz]of[[1,0],[-1,0],[0,1],[0,-1]]){
+  const c=w.cell(x-dx,z-dz);if(c%8&&![1,2,4].includes(Math.floor(c/8)))candidates.push([x-dx,z-dz,dx,dz]);
+ }
+ for(const [x,z,dx,dz]of candidates){
+  restoreSnapshot(w,start);try{walkTo(w,x,z);w.step(dx*100,dz*100,0);w.toggle_net();if(w.context_hint()!==30)continue;
+   if(counter){if(w.catch_insect()!==1)throw Error('catch');w.toggle_net();walkTo(w,13,14);w.step(0,-100,0);if(w.interact()!==4)throw Error('counter');}
+   return encodeSnapshot(w);
+  }catch{}
+ }
+ throw Error('no reachable beetle');
+}

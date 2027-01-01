@@ -1,5 +1,5 @@
 import {readFile} from 'node:fs/promises';
-import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod,atCounterWithGoods,atAlder,atAlderWithShell,besideBed,atGarden,atBloom,atTree,atFullWorkbench,atCanGarden,atShoreCaught,atFruitRecipient,atFlowerRecipient,atDigSite,atFossilSite} from './fixtures.mjs';
+import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod,atCounterWithGoods,atAlder,atAlderWithShell,besideBed,atGarden,atBloom,atTree,atFullWorkbench,atCanGarden,atShoreCaught,atFruitRecipient,atFlowerRecipient,atDigSite,atFossilSite,atCedarwing} from './fixtures.mjs';
 import {test,expect} from '@playwright/test';
 const path=process.env.PAGES==='1'?'/clean-room-Animal-Crossing-New-Horizons-rust-OpenAI-ChatGPT-dot/':'/';
 test('world loads and renders; keyboard movement and interaction work',async({page})=>{
@@ -35,7 +35,7 @@ test('local save survives reload, and a corrupt save is preserved',async({page})
  await expect(page.locator('#message')).toHaveText('Island saved on this device.');
  const key='driftwillow:island:v1';
  const saved=await page.evaluate(k=>localStorage.getItem(k),key);
- expect(saved).toMatch(/^[0-9a-f]{2568}$/);
+ expect(saved).toMatch(/^[0-9a-f]{2842}$/);
  await page.reload();await expect(page.locator('#message')).toHaveText('Welcome back to your island.');
  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe(saved);
  await page.evaluate(k=>localStorage.setItem(k,'damaged'),key);
@@ -43,7 +43,7 @@ test('local save survives reload, and a corrupt save is preserved',async({page})
  await page.keyboard.down('d');await page.waitForTimeout(1100);await page.keyboard.up('d');
  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe('damaged');
  await page.getByRole('button',{name:'Replace damaged save'}).click();
- expect(await page.evaluate(k=>localStorage.getItem(k),key)).toMatch(/^[0-9a-f]{2568}$/);
+ expect(await page.evaluate(k=>localStorage.getItem(k),key)).toMatch(/^[0-9a-f]{2842}$/);
 });
 test('service worker caches the exact app and reloads offline with saved state',async({page,context})=>{
  await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
@@ -294,7 +294,7 @@ test('portable backup downloads, validates malformed input, and requires explici
  const dialog=page.getByRole('dialog',{name:'Island backup'});await expect(dialog).toBeVisible();
  const downloaded=page.waitForEvent('download');await page.getByRole('button',{name:'Download island'}).click();const file=await downloaded;
  const raw=await readFile(await file.path());
- expect(file.suggestedFilename()).toBe('driftwillow-island.driftwillow');expect(raw.toString().trim()).toMatch(/^[0-9a-f]{2568}$/);
+ expect(file.suggestedFilename()).toBe('driftwillow-island.driftwillow');expect(raw.toString().trim()).toMatch(/^[0-9a-f]{2842}$/);
  await page.locator('#backup-input').setInputFiles({name:'bad.driftwillow',mimeType:'text/plain',buffer:Buffer.from('damaged')});
  await expect(page.locator('#backup-status')).toContainText('Invalid backup');await expect(page.getByRole('button',{name:'Replace current island'})).toBeDisabled();
  await page.getByRole('button',{name:'Close backup'}).click();
@@ -793,4 +793,33 @@ test('stowing the shovel lets the explorer kick soil into a blocking hole',async
  await page.keyboard.press('g');await expect(page.locator('#context-hint')).toContainText('Kick soil into hole');
  await page.keyboard.press('e');await expect(page.locator('#message')).toHaveText('Kicked soil back into the hole.');
  await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('g');await expect(page.locator('#context-hint')).toContainText('Dig a hole');
+});
+
+test('craft a twig net, equip with N, and preserve ownership in pockets',async({page})=>{
+ const save=await atWorkbenchWithTwigs();
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('e');await expect(page.locator('#net-recipe-status')).toContainText('ready · 5 twigs');
+ await page.getByRole('button',{name:'Craft twig net (5 twigs)'}).click();await expect(page.locator('#twigs')).toHaveText('0');
+ await page.keyboard.press('n');await expect(page.getByRole('button',{name:'Stow net'})).toBeVisible();
+ await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await expect(page.getByRole('button',{name:'Equip net'})).toBeVisible();
+ await page.keyboard.press('i');await expect(page.getByLabel('Slot 1: 1 twig net')).toBeVisible();
+});
+test('catch the facing cedarwing only once, retain it across reload, and sell it at the cottage',async({page})=>{
+ const save=await atCedarwing();
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.setFixedTime(new Date(2027,0,1,12,0));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('n');await expect(page.locator('#context-hint')).toContainText('Catch cedarwing');
+ await page.keyboard.press('e');await expect(page.locator('#message')).toHaveText('Caught a cedarwing beetle!');
+ await page.keyboard.press('e');await expect(page.locator('#message')).toHaveText('No beetle in reach.');
+ await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('n');
+ await expect(page.locator('#context-hint')).toContainText('Face a tree with a beetle');await page.keyboard.press('i');await expect(page.getByLabel('Slot 2: 1 cedarwing')).toBeVisible();
+});
+test('sell a captured cedarwing once for 140 island coins',async({page})=>{
+ const save=await atCedarwing(true);
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.setFixedTime(new Date(2027,0,1,12,0));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('e');await page.getByRole('button',{name:'Sell cedarwing · 140'}).click();await expect(page.locator('#balance')).toHaveText('140');
+ await page.getByRole('button',{name:'Sell cedarwing · 140'}).click();await expect(page.locator('#message')).toContainText('none of that item');
+ await page.reload();await expect(page.locator('#balance')).toHaveText('140');
 });

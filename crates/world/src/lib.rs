@@ -12,6 +12,7 @@ pub mod economy;
 pub mod fishing;
 pub mod fruit;
 pub mod garden;
+pub mod insects;
 pub mod pockets;
 pub mod resident;
 pub mod room;
@@ -74,6 +75,10 @@ pub struct World {
     rod_equipped: bool,
     can_equipped: bool,
     shovel_equipped: bool,
+    net_equipped: bool,
+    insect_captured: [bool; (SIZE * SIZE) as usize],
+    insects_caught: u32,
+    insects_sold: u32,
     holes: [bool; (SIZE * SIZE) as usize],
     excavated: [bool; (SIZE * SIZE) as usize],
     fossils_gathered: u32,
@@ -117,6 +122,10 @@ impl World {
             rod_equipped: false,
             can_equipped: false,
             shovel_equipped: false,
+            net_equipped: false,
+            insect_captured: [false; (SIZE * SIZE) as usize],
+            insects_caught: 0,
+            insects_sold: 0,
             holes: [false; (SIZE * SIZE) as usize],
             excavated: [false; (SIZE * SIZE) as usize],
             fossils_gathered: 0,
@@ -177,6 +186,7 @@ impl World {
         self.tree_drops.fill(0);
         self.holes.fill(false);
         self.excavated.fill(false);
+        self.insect_captured.fill(false);
         self.daily_key = day;
         true
     }

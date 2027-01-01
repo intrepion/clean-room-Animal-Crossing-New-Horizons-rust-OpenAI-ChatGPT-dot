@@ -1,7 +1,8 @@
 //! Fixed-size, versioned local snapshots, independent of platform storage.
 use super::{Feature, SIZE, TILE, World};
 
-const HEADER: [u8; 4] = *b"DW22";
+const HEADER: [u8; 4] = *b"DW23";
+const V22: [u8; 4] = *b"DW22";
 const V21: [u8; 4] = *b"DW21";
 const V20: [u8; 4] = *b"DW20";
 const V19: [u8; 4] = *b"DW19";
@@ -44,7 +45,8 @@ pub const V18_LEN: usize = V17_LEN + 8;
 pub const V19_LEN: usize = V18_LEN + 4;
 pub const V20_LEN: usize = V19_LEN + 1 + BIT_BYTES;
 pub const V21_LEN: usize = V20_LEN + 8 + BIT_BYTES;
-pub const SAVE_LEN: usize = V21_LEN + 1;
+pub const V22_LEN: usize = V21_LEN + 1;
+pub const SAVE_LEN: usize = V22_LEN + 9 + BIT_BYTES;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {
     Length,
@@ -66,6 +68,7 @@ pub enum SaveError {
     Fruit,
     Hole,
     Fossil,
+    Insect,
 }
 fn checksum(bytes: &[u8]) -> u32 {
     bytes.iter().fold(2166136261u32, |h, &b| {
@@ -142,6 +145,14 @@ impl World {
             }
         }
         out[V21_LEN - 4] = u8::from(self.fossil_donated);
+        out[V22_LEN - 4] = u8::from(self.has_net());
+        out[V22_LEN - 3..V22_LEN + 1].copy_from_slice(&self.insects_caught.to_le_bytes());
+        out[V22_LEN + 1..V22_LEN + 5].copy_from_slice(&self.insects_sold.to_le_bytes());
+        for (i, caught) in self.insect_captured.iter().enumerate() {
+            if *caught {
+                out[V22_LEN + 5 + i / 8] |= 1 << (i % 8);
+            }
+        }
         let hash = checksum(&out[..SAVE_LEN - 4]);
         out[SAVE_LEN - 4..].copy_from_slice(&hash.to_le_bytes());
         out
@@ -149,6 +160,7 @@ impl World {
     pub fn load(bytes: &[u8]) -> Result<Self, SaveError> {
         let len = bytes.len();
         if len != SAVE_LEN
+            && len != V22_LEN
             && len != V21_LEN
             && len != V20_LEN
             && len != V19_LEN
@@ -189,6 +201,7 @@ impl World {
             || (len == V15_LEN && bytes[..4] != V15)
             || (len == V16_LEN && bytes[..4] != V16)
             || (len == V17_LEN && bytes[..4] != V17)
+            || (len == V22_LEN && bytes[..4] != V22)
             || (len == V21_LEN && bytes[..4] != V21)
             || (len == V20_LEN && bytes[..4] != V20)
             || (len == V19_LEN && bytes[..4] != V19)
@@ -474,7 +487,7 @@ impl World {
                 return Err(SaveError::Fossil);
             }
         }
-        if len == SAVE_LEN {
+        if len >= V22_LEN {
             w.fossil_donated = match bytes[V21_LEN - 4] {
                 0 => false,
                 1 => true,
@@ -487,14 +500,51 @@ impl World {
                 .ok_or(SaveError::Fossil)?,
         )
         .map_err(|_| SaveError::Fossil)?;
+        let net = if len == SAVE_LEN {
+            match bytes[V22_LEN - 4] {
+                0 => false,
+                1 => true,
+                _ => return Err(SaveError::Tool),
+            }
+        } else {
+            false
+        };
+        if net {
+            twigs = twigs
+                .checked_sub(super::crafting::NET_COST)
+                .ok_or(SaveError::Tool)?;
+        }
+        if len == SAVE_LEN {
+            w.insects_caught = at(V22_LEN - 3);
+            w.insects_sold = at(V22_LEN + 1);
+            let mut captured = 0;
+            for i in 0..w.insect_captured.len() {
+                if bytes[V22_LEN + 5 + i / 8] & (1 << (i % 8)) != 0 {
+                    if !w.insect_tree(i as i32 % SIZE, i as i32 / SIZE) {
+                        return Err(SaveError::Insect);
+                    }
+                    w.insect_captured[i] = true;
+                    captured += 1;
+                }
+            }
+            if captured > w.insects_caught || (w.insects_caught > 0 && (!net || w.daily_key == 0)) {
+                return Err(SaveError::Insect);
+            }
+        }
+        let insects = u16::try_from(
+            w.insects_caught
+                .checked_sub(w.insects_sold)
+                .ok_or(SaveError::Insect)?,
+        )
+        .map_err(|_| SaveError::Insect)?;
         w.pockets = super::pockets::Pockets::from_validated_harvest(
             shells,
             twigs,
-            (rod, can, shovel),
+            (rod, can, shovel, net),
             fish,
             moonstripe,
             flowers,
-            (fruit, fossils),
+            (fruit, fossils, insects),
         )
         .ok_or(SaveError::Fish)?;
         if len >= V12_LEN {
@@ -1279,5 +1329,64 @@ mod tests {
         bad[V20_LEN] = 1;
         resign(&mut bad);
         assert_eq!(World::load(&bad), Err(SaveError::Fossil));
+    }
+    #[test]
+    fn insect_snapshot_migrates_and_rejects_invalid_net_or_capture() {
+        let w = World::new(42);
+        let mut old = w.save()[..V22_LEN].to_vec();
+        old[..4].copy_from_slice(&V22);
+        resign(&mut old);
+        assert_eq!(World::load(&old), Ok(w.clone()));
+        old[0] = 0;
+        resign(&mut old);
+        assert_eq!(World::load(&old), Err(SaveError::Version));
+        let mut bad = w.save();
+        bad[V22_LEN - 4] = 2;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Tool));
+        bad = w.save();
+        bad[V22_LEN - 4] = 1;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Tool));
+        bad = w.save();
+        bad[V22_LEN - 3] = 1;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Insect));
+        let mut w = World::new(42);
+        for (x, z) in [(14, 16), (18, 16), (16, 14), (16, 18), (15, 15)] {
+            w.x = x * TILE + 500;
+            w.z = z * TILE + 500;
+            w.pickup();
+        }
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        w.craft_net();
+        bad = w.save();
+        bad[V22_LEN - 3] = 1;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Insect));
+        w.refresh_day(crate::calendar::CivilTime::new(2027, 1, 1, 5, 0).unwrap());
+        bad = w.save();
+        bad[V22_LEN + 5] = 1;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Insect));
+        let (x, z) = (0..SIZE)
+            .flat_map(|x| (0..SIZE).map(move |z| (x, z)))
+            .find(|&(x, z)| w.insect_tree(x, z))
+            .unwrap();
+        let i = (z * SIZE + x) as usize;
+        bad = w.save();
+        bad[V22_LEN + 5 + i / 8] |= 1 << (i % 8);
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Insect));
+        bad = w.save();
+        bad[V22_LEN + 1] = 1;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Insect));
+        bad = w.save();
+        bad[V22_LEN - 3..V22_LEN + 1].copy_from_slice(&u32::MAX.to_le_bytes());
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Insect));
     }
 }

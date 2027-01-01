@@ -1,5 +1,6 @@
 //! Original native scene projection and CPU-side static mesh; no platform dependency.
 use driftwillow_world::{Feature, Ground, World};
+pub mod atlas;
 pub mod avatar;
 pub mod bench;
 pub mod benchmark;

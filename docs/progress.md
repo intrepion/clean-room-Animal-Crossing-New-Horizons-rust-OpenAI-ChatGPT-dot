@@ -662,3 +662,8 @@ WASM size: 20130 bytes
 
 - The uninstrumented optimized native app now runs a deterministic 1280×720 scene, after 32 warm-up frames, using 240 individually completed frames, the actual renderer and HUD, and a final nonblank texture readback. CPU encoding/submission and command-completion timings are separate; a three-process runner reports whole-process CPU and peak RSS.
 - On Omarchy Linux ARM64 with integrated GL, actual median completion was 0.443–0.640 ms, p99 2.287–2.709 ms; peak RSS 97,136–97,216 KiB, executable 6,167,160 bytes. See benchmarks.md for all samples and limitations. Both debug and release GPU smoke passed. 231 workspace Rust tests, native feature Clippy/tests, 67 Node, and 124 browser cases per deployment path passed; all four default Rust gates remained 100% (desktop 2,870/2,870 lines,188/188 branches).
+
+## v0.124.0 — native island atlas
+
+- M or D-pad up opens an original full-island read-only atlas outdoors. The actual 32×32 world produces terrain, three path styles, landmarks, Alder and Mira, garden, trees, fixtures, and resource tiles; white player marker and a separately movable inspected tile. Arrow/D-pad movement is bounded and alters only the menu selection, not the save or simulation. Consecutive equal tiles become a single opaque screen-space quad, and unchanged HUD content is cached.
+- Tests use actual generated and previously saved islands, verify bounds and distinct marker appearance, and compare real GL readbacks after moving selection, keeping terrain geometry cached. 233 workspace Rust tests, native feature Clippy/tests/build, 67 Node, and 124 browser cases per path passed. All four default coverage gates are 100% (desktop 3,148/3,148 lines,200/200 branches).

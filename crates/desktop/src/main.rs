@@ -567,6 +567,23 @@ async fn render_test() -> Result<()> {
     {
         return Err("HUD composition invariant failed".into());
     }
+    // The actual GPU atlas is read-only, caches an unchanged overlay, and updates only selection.
+    let atlas_hud = Menu::Atlas(2, 2).overlay(hud, &world, time);
+    let terrain_before = scene.mesh.clone();
+    scene.update_hud(&device, atlas_hud);
+    scene.render(&device, &queue, &target_view, &world, View::Island);
+    let atlas = readback(&device, &queue, &target, size)?;
+    let cached = scene.hud.as_ref().expect("atlas buffer").1.clone();
+    scene.update_hud(&device, atlas_hud);
+    if scene.hud.as_ref().expect("atlas buffer").1 != cached {
+        return Err("Unchanged atlas uploaded again".into());
+    }
+    scene.update_hud(&device, Menu::Atlas(3, 2).overlay(hud, &world, time));
+    scene.render(&device, &queue, &target_view, &world, View::Island);
+    let selected = readback(&device, &queue, &target, size)?;
+    if atlas == overlay || atlas == selected || scene.mesh != terrain_before {
+        return Err("Atlas composition/selection/cache invariant failed".into());
+    }
     scene.update_hud(
         &device,
         Hud {
@@ -826,7 +843,7 @@ async fn render_test() -> Result<()> {
         return Err("Offscreen island frames failed image invariants".into());
     }
     println!(
-        "Offscreen island verified: backend={:?}, device_type={:?}, {} opaque colors, repeat/camera/movement/night/HUD/pockets/workbench/cottage/trade/shop/journal/donation/chest/resident/net pose/facing/rest checks passed",
+        "Offscreen island verified: backend={:?}, device_type={:?}, {} opaque colors, repeat/camera/movement/night/HUD/pockets/workbench/cottage/trade/shop/journal/donation/chest/resident/net pose/facing/rest/atlas checks passed",
         adapter.get_info().backend,
         adapter.get_info().device_type,
         distinct
@@ -1049,6 +1066,7 @@ impl App {
                 pad::Action::Pockets => KeyCode::KeyI,
                 pad::Action::Pause | pad::Action::Close => KeyCode::Escape,
                 pad::Action::Journal => KeyCode::KeyJ,
+                pad::Action::Atlas => KeyCode::KeyM,
                 pad::Action::Camera => KeyCode::KeyC,
                 pad::Action::Craft => KeyCode::KeyB,
                 pad::Action::Trade => KeyCode::KeyT,
@@ -1090,7 +1108,8 @@ impl App {
                     | (Menu::Bench(_), KeyCode::KeyB)
                     | (Menu::Trade(..), KeyCode::KeyT)
                     | (Menu::Shop(_), KeyCode::KeyU)
-                    | (Menu::Journal(..), KeyCode::KeyJ) => Close,
+                    | (Menu::Journal(..), KeyCode::KeyJ)
+                    | (Menu::Atlas(..), KeyCode::KeyM) => Close,
                     (_, KeyCode::ArrowUp) => Up,
                     (_, KeyCode::ArrowDown) => Down,
                     (_, KeyCode::ArrowLeft) => Left,
@@ -1169,6 +1188,11 @@ impl App {
                     .set_title(&format!("Draft exported: {}", path.display())),
                 Err(e) => g.window.set_title(&format!("Draft export failed: {e}")),
             },
+            KeyCode::KeyM if pressed && !repeat && self.world.room().is_none() => {
+                let (x, z) = driftwillow_desktop::atlas::Atlas::player(&self.world);
+                self.menu = Menu::Atlas(x, z);
+                self.motion = Motion::default();
+            }
             KeyCode::KeyJ if pressed && !repeat => {
                 self.menu = Menu::Journal(0, false);
                 self.motion = Motion::default();

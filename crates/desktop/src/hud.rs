@@ -28,6 +28,7 @@ pub struct Hud {
     pub journal: Option<JournalPanel>,
     pub storage: Option<StoragePanel>,
     pub resident: Option<ResidentPanel>,
+    pub atlas: Option<super::atlas::Atlas>,
 }
 impl Hud {
     pub fn new(world: &World, time: CivilTime, view: View, paused: bool, dirty: bool) -> Self {
@@ -55,6 +56,7 @@ impl Hud {
             journal: None,
             storage: None,
             resident: None,
+            atlas: None,
         }
     }
     pub fn lines(self) -> [String; 3] {
@@ -128,6 +130,9 @@ impl Hud {
     }
     /// Fit the three lines inside the viewport, including narrow resized windows.
     pub fn mesh(self, width: u32, height: u32) -> Mesh {
+        if let Some(atlas) = self.atlas {
+            return atlas.mesh(width, height);
+        }
         let lines = self.resident.map_or_else(
             || {
                 self.storage.map_or_else(
@@ -211,7 +216,7 @@ impl Hud {
     }
 }
 
-fn glyph(c: u8) -> [u8; 7] {
+pub(crate) fn glyph(c: u8) -> [u8; 7] {
     match c {
         b'A' => [14, 17, 17, 31, 17, 17, 17],
         b'B' => [30, 17, 17, 30, 17, 17, 30],

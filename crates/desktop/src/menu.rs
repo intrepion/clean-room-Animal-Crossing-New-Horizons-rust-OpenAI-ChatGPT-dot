@@ -15,6 +15,7 @@ pub enum Menu {
     Journal(usize, bool),
     Storage(usize, u32, bool),
     Resident(usize),
+    Atlas(i32, i32),
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MenuCommand {
@@ -46,6 +47,7 @@ impl Menu {
         hud.journal = None;
         hud.storage = None;
         hud.resident = None;
+        hud.atlas = None;
         match self {
             Self::None => {}
             Self::Pockets(c) => hud.pocket = Some(PocketPanel::new(w, c)),
@@ -55,6 +57,7 @@ impl Menu {
             Self::Journal(c, m) => hud.journal = Some(JournalPanel::new(w, c, m)),
             Self::Storage(c, q, d) => hud.storage = Some(StoragePanel::new(w, c, q, d)),
             Self::Resident(c) => hud.resident = Some(ResidentPanel::new(w, time, c)),
+            Self::Atlas(x, z) => hud.atlas = Some(crate::atlas::Atlas::new(w, (x, z))),
         }
         hud
     }
@@ -141,6 +144,17 @@ impl Menu {
                     _ => {}
                 }
             }
+            Self::Atlas(x, z) => {
+                let direction = match command {
+                    Up => (0, -1),
+                    Down => (0, 1),
+                    Left => (-1, 0),
+                    Right => (1, 0),
+                    _ => (0, 0),
+                };
+                let (x, z) = crate::atlas::Atlas::moved((x, z), direction);
+                *self = Self::Atlas(x, z);
+            }
             Self::Resident(c) => {
                 let p = ResidentPanel::new(w, time, c);
                 match command {
@@ -170,6 +184,7 @@ mod tests {
             Menu::Journal(0, false),
             Menu::Storage(0, 1, true),
             Menu::Resident(0),
+            Menu::Atlas(0, 0),
         ];
         for m in menu_values {
             let hud = m.overlay(Hud::new(&w, t, crate::View::Island, false, false), &w, t);
@@ -181,7 +196,8 @@ mod tests {
                     hud.shop.is_some(),
                     hud.journal.is_some(),
                     hud.storage.is_some(),
-                    hud.resident.is_some()
+                    hud.resident.is_some(),
+                    hud.atlas.is_some()
                 ]
                 .into_iter()
                 .filter(|x| *x)

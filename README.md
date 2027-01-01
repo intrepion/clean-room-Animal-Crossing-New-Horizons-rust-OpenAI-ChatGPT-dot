@@ -52,6 +52,7 @@ The native preview uses the same authoritative world, local civil time, seasonal
 | P / 1, 2, 3 | Toggle landscape mode / earth, stone, or boardwalk (permit required) |
 | C | Change outdoor camera |
 | I / J | Pockets / field journal and milestones |
+| M / D-pad up | Open read-only 32×32 island atlas outdoors; arrows inspect, M/Esc/back closes |
 | B / T / U | Workbench / reviewed trade / island improvements (face the cottage) |
 | Arrows, Enter, Space, Tab | Navigate prompts, equip/place/plant a selected pocket item, mark trade rows, claim earned stamps, donate one specimen at the counter, and switch journal pages as labeled |
 | R / V / O | Indoors: change furniture arrangement, owned decor, or owned outfit |

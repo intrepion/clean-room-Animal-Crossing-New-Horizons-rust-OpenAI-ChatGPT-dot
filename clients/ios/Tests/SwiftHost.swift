@@ -135,6 +135,26 @@ struct SwiftHost {
         try! Data(repeating:97,count:8195).write(to:scratch)
         precondition(NativeBackup.read(scratch)==nil)
         try! FileManager.default.removeItem(at:scratch)
+        if let directory=ProcessInfo.processInfo.environment["DRIFTWILLOW_INTERCHANGE"]{
+            let folder=URL(fileURLWithPath:directory,isDirectory:true)
+            let document=NativeBackup.read(folder.appendingPathComponent("desktop.driftwillow"))!
+            let expected=Data((try! String(contentsOfFile:"web/tests/fixtures/dw54-developed-interchange.hex",encoding:.utf8)).trimmingCharacters(in:.whitespacesAndNewlines).utf8)
+            precondition(document==expected)
+            let original=b.snapshot()!
+            let durable=folder.appendingPathComponent("ios-review-durable.hex")
+            try! original.write(to:durable,options:.atomic)
+            precondition(b.inspectBackup(document)?.gameplay_day==20270110)
+            precondition(b.snapshot()==original && NativeBackup.read(durable)==original)
+            precondition(b.step(dx:100,dz:0))
+            let newer=b.snapshot()!
+            precondition(b.restoreReviewed(document,expected:original)==3 && b.snapshot()==newer)
+            precondition(NativeBackup.read(durable)==original)
+            precondition(b.restoreReviewed(document,expected:newer)==1)
+            let exported=b.snapshot()!
+            precondition(exported==expected)
+            try! exported.write(to:folder.appendingPathComponent("ios.driftwillow"),options:.atomic)
+            precondition(b.restore(original))
+        }
         precondition(a.camera(view:0,width:720,height:1280)?.valid==1)
         precondition(a.camera(view:3,width:720,height:1280)==nil)
         guard let g=a.prepareGeometry() else { fatalError("geometry") }

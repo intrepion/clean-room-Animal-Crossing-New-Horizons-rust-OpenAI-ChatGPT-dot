@@ -1,4 +1,4 @@
-import {SAVE_KEY,encodeSnapshot,restoreSnapshot,validateSnapshot} from './save.js';
+import {portablePayload,PORTABLE_DOCUMENT_LIMIT,SAVE_KEY,encodeSnapshot,restoreSnapshot,validateSnapshot} from './save.js';
 import {createSaveLease,saveIssue} from './save-lease.js';
 import {VIEWS,nextView,viewUnit,project,follow} from './camera.js';
 export {project} from './camera.js';
@@ -144,8 +144,8 @@ export async function start(root) {
   });
   backupInput.addEventListener('change',async()=>{
     const token=++readToken,file=backupInput.files?.[0];candidate=null;importButton.disabled=true;
-    if(!file||file.size>8192){backupStatus.textContent='No valid bounded backup selected.';return;}
-    try{const value=(await file.text()).trim();if(token!==readToken)return;
+    if(!file||file.size>PORTABLE_DOCUMENT_LIMIT){backupStatus.textContent='No valid bounded backup selected.';return;}
+    try{const value=portablePayload(await file.slice(0,PORTABLE_DOCUMENT_LIMIT+1).text());if(token!==readToken)return;
       if(!validateSnapshot(world,value)){backupStatus.textContent='Invalid backup. Your current island has not changed.';return;}
       candidate=value;importButton.disabled=false;backupStatus.textContent='Valid island backup. Replace current island only if you are ready.';
     }catch{if(token===readToken)backupStatus.textContent='Could not read the backup.';}

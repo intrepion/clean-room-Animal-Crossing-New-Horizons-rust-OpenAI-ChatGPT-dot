@@ -7,7 +7,7 @@ use std::{
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
 };
-const MAX_FILE: u64 = 8193;
+const MAX_FILE: u64 = 8194;
 static NEXT_DRAFT: AtomicU64 = AtomicU64::new(0);
 fn suffix(path: &Path, suffix: &str) -> PathBuf {
     let mut os = path.as_os_str().to_os_string();
@@ -145,6 +145,34 @@ mod tests {
         }
     }
     #[test]
+    fn portable_interchange_canonical_developed_island() {
+        let expected =
+            include_str!("../../../web/tests/fixtures/dw54-developed-interchange.hex").trim();
+        let developed = World::load_hex(expected).unwrap();
+        assert_eq!(developed.save_hex(), expected);
+        assert_eq!(developed.daily_key(), 20270110);
+        assert_eq!(developed.stored_material(1), 1);
+        assert_eq!(developed.pockets.count(), 1);
+        assert_eq!(developed.island_stamps(), 1);
+        let dir = Temp::new();
+        for (name, ending) in [("mobile", ""), ("desktop", "\n"), ("crlf", "\r\n")] {
+            let path = dir.0.join(name);
+            fs::write(&path, format!("{expected}{ending}")).unwrap();
+            let (mut slot, world) = SaveSlot::open(path.clone()).unwrap();
+            assert_eq!(world.unwrap(), developed);
+            slot.save(&developed).unwrap();
+            assert_eq!(fs::read_to_string(path).unwrap(), format!("{expected}\n"));
+        }
+        // Boundary envelope and payload validation are independent.
+        let maximum = dir.0.join("maximum");
+        fs::write(&maximum, format!("{}\r\n", "a".repeat(8192))).unwrap();
+        let text = read(&maximum).unwrap().unwrap();
+        assert_eq!(text.len(), 8194);
+        assert!(World::load_hex(text.trim()).is_err());
+        fs::write(&maximum, "a".repeat(8195)).unwrap();
+        assert!(read(&maximum).is_err());
+    }
+    #[test]
     fn exact_portable_roundtrip_lock_conflict_and_separate_draft() {
         let dir = Temp::new();
         let path = dir.0.join("island.driftwillow");
@@ -176,7 +204,7 @@ mod tests {
         let dir = Temp::new();
         let path = dir.0.join("damaged.driftwillow");
         assert!(SaveSlot::open(PathBuf::new()).is_err());
-        for data in [b"damaged".to_vec(), vec![255], vec![b'a'; 8194]] {
+        for data in [b"damaged".to_vec(), vec![255], vec![b'a'; 8195]] {
             fs::write(&path, &data).unwrap();
             assert!(SaveSlot::open(path.clone()).is_err());
             assert_eq!(fs::read(&path).unwrap(), data);

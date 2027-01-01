@@ -161,6 +161,26 @@ fun main() {
             val portableReview=LongArray(IslandBackup.SIZE)
             check(b.inspectBackup(portable,portableReview)&&PortableBackup.description(portableReview).contains("40 coins"))
             check(PortableBackup.description(LongArray(2))=="Invalid island backup")
+            System.getenv("DRIFTWILLOW_INTERCHANGE")?.let{directory->
+                val folder=java.io.File(directory)
+                val document=java.io.File(folder,"desktop.driftwillow").inputStream().use{PortableBackup.read(it)}!!
+                val expected=java.io.File("web/tests/fixtures/dw54-developed-interchange.hex").readText().trim().toByteArray()
+                check(document.contentEquals(expected))
+                val original=b.snapshot()!!
+                val durable=java.io.File(folder,"android-review-durable.hex")
+                durable.writeBytes(original)
+                val inspect=LongArray(IslandBackup.SIZE)
+                check(b.inspectBackup(document,inspect)&&inspect[IslandBackup.DAY]==20270110L)
+                // Canceling a review performs no mutation or durable replacement.
+                check(b.snapshot()!!.contentEquals(original)&&durable.readBytes().contentEquals(original))
+                check(b.step(100,0));val newer=b.snapshot()!!
+                check(b.restoreReviewed(document,original)==3&&b.snapshot()!!.contentEquals(newer))
+                check(durable.readBytes().contentEquals(original))
+                check(b.restoreReviewed(document,newer)==1)
+                val exported=b.snapshot()!!;check(exported.contentEquals(expected))
+                java.io.File(folder,"android.driftwillow").writeBytes(exported)
+                check(b.restore(original))
+            }
             val camera=FloatArray(35)
             check(a.fillCamera(0,720,1280,camera))
             check(camera[9]>0f)

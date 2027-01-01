@@ -542,3 +542,34 @@ test('controller panel gate maps physical profiles, action priority, and neutral
  }
  assert.equal(gate.read(null,'switch',true),null);
 });
+
+
+test('portable interchange canonical developed island',async()=>{
+ const {encodeSnapshot,restoreSnapshot,validateSnapshot,portablePayload,PORTABLE_DOCUMENT_LIMIT}=await import('../src/save.js');
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ const fixture=await readFile(new URL('./fixtures/dw54-developed-interchange.hex',import.meta.url),'utf8'),expected=fixture.trim();
+ w.reset(42);const initial=encodeSnapshot(w);
+ assert.ok(validateSnapshot(w,portablePayload(fixture)));assert.equal(encodeSnapshot(w),initial);
+ assert.equal(portablePayload(expected+'\r\n'),expected);
+ assert.ok(restoreSnapshot(w,portablePayload(fixture)));
+ assert.equal(w.stored_material(1),1);assert.equal(w.shells(),1);assert.equal(w.island_stamps(),1);
+ assert.equal(encodeSnapshot(w),expected);
+ const ceiling='a'.repeat(8192);
+ assert.equal(PORTABLE_DOCUMENT_LIMIT,8194);
+ assert.equal(portablePayload(ceiling+'\r\n'),ceiling);
+ assert.equal(portablePayload(ceiling+'abc'),null);
+ assert.equal(restoreSnapshot(w,portablePayload(ceiling+'\r\n')),false);
+ assert.equal(encodeSnapshot(w),expected);
+ const dir=process.env.DRIFTWILLOW_INTERCHANGE;
+ if(dir){
+  const {writeFile}=await import('node:fs/promises');
+  const {join}=await import('node:path');
+  if(process.env.DRIFTWILLOW_INTERCHANGE_PHASE==='web-export')await writeFile(join(dir,'web.driftwillow'),encodeSnapshot(w)+'\n');
+  else if(process.env.DRIFTWILLOW_INTERCHANGE_PHASE==='web-verify'){
+   for(const name of ['android.driftwillow','ios.driftwillow']){
+    const payload=await readFile(join(dir,name),'utf8');assert.equal(payload,expected);
+    w.reset(7);assert.ok(restoreSnapshot(w,portablePayload(payload)));assert.equal(encodeSnapshot(w),expected);
+   }
+  }else assert.fail('Unknown interchange phase');
+ }
+});

@@ -309,6 +309,30 @@ test('portable backup downloads, validates malformed input, and requires explici
  await install.click();await expect(dialog).not.toBeVisible();
  expect((await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'))).slice(16,32)).toBe('7440000074400000');
 });
+test('cross-client developed backup review cancels safely and accepts CRLF envelope',async({page})=>{
+ const fixture=(await readFile(new URL('../tests/fixtures/dw54-developed-interchange.hex',import.meta.url),'utf8')).trim();
+ await page.clock.install({time:new Date(2027,0,10,5,0)});
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.getByRole('button',{name:'Save island'}).click();
+ const before=await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'));
+ await page.getByRole('button',{name:'Backup',exact:true}).click();
+ const input=page.locator('#backup-input'),install=page.getByRole('button',{name:'Replace current island'});
+ await input.setInputFiles({name:'boundary.driftwillow',mimeType:'text/plain',buffer:Buffer.from('a'.repeat(8192)+'\r\n')});
+ await expect(page.locator('#backup-status')).toContainText('Invalid backup');await expect(install).toBeDisabled();
+ await input.setInputFiles({name:'oversize.driftwillow',mimeType:'text/plain',buffer:Buffer.from('a'.repeat(8195))});
+ await expect(page.locator('#backup-status')).toContainText('No valid bounded backup');
+ await input.setInputFiles({name:'mobile.driftwillow',mimeType:'text/plain',buffer:Buffer.from(fixture)});
+ await expect(install).toBeEnabled();
+ expect(await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'))).toBe(before);
+ await page.getByRole('button',{name:'Close backup'}).click();
+ expect(await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'))).toBe(before);
+ await page.getByRole('button',{name:'Backup',exact:true}).click();
+ await input.setInputFiles({name:'desktop.driftwillow',mimeType:'text/plain',buffer:Buffer.from(fixture+'\r\n')});
+ await expect(install).toBeEnabled();await install.click();
+ await expect(page.getByRole('dialog',{name:'Island backup'})).not.toBeVisible();
+ await expect(page.locator('#balance')).toHaveText('80');
+ await expect(page.locator('#shells')).toHaveText('1');
+});
 test('first original resident is reachable, talks in a modal, and reacts to daily context',async({page})=>{
  const save=await atAlder();
  await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);

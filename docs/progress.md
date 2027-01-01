@@ -229,3 +229,8 @@ WASM size: 20130 bytes
 - The second tool uses three twigs, occupies one pocket slot, and is owned persistently. Its workbench preview is atomic, and equipping it stows the rod and cancels any cast. Press T or tap Equip watering can, then use interact on a garden bed to water it and its orthogonally adjacent seedlings; an already-watered or empty bed cannot produce extra progress.
 - DW16 adds one validated ownership flag and deducts its recipe cost on restore; earlier snapshots have no can. Original held-tool art, separate recipe, and scrollable notes keep the full workbench accessible on smaller screens.
 - 81 Rust, 17 Node, and 40 browser checks per root/Pages passed, both Rust components 100% line and branch coverage. Browser proves actual crafting, two-bed watering, preserved ownership, and repeat rejection.
+
+## v0.39.0 — live contextual interaction hints (39/1024)
+
+- Shared read-only Rust hints follow the actual faced tile, tool, catch, garden, and cottage state. A compact HUD tells players which action is applicable, from shaking trees and harvesting flowers to rest, leave, cast, reel, and water. Stale recipe and sale options are dismissed when the player walks away or equips a tool, without mutating the simulation.
+- 82 Rust, 17 Node, and 42 browser checks per root/Pages passed; 100% Rust line and branch coverage (world 2,782/2,782 and 598/598; WASM 802/802 and 40/40). Browser verifies leaving the workbench hides unavailable controls and garden prompts progress from plant to water to wait.

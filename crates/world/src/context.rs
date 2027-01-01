@@ -1,0 +1,138 @@
+//! Read-only contextual control hints used by keyboard, touch, and controller frontends.
+//! The codes deliberately depend on the same facing footprint and scene state as actions.
+use super::{Action, TILE, World, garden::plot_index, room::Room};
+impl World {
+    pub fn context_hint(&self) -> u32 {
+        if let Some(room) = self.room() {
+            if room.resting {
+                return 14;
+            }
+            if room.at_door() {
+                return 12;
+            }
+            let x = (room.x + room.facing.0 * 750).div_euclid(TILE);
+            let z = (room.z + room.facing.1 * 750).div_euclid(TILE);
+            return match Room::furniture(x, z, self.cottage_layout()) {
+                1 => 13,
+                2 => 15,
+                _ => 16,
+            };
+        }
+        let x = (self.x + self.facing.0 * 750).div_euclid(TILE);
+        let z = (self.z + self.facing.1 * 750).div_euclid(TILE);
+        if self.can_equipped() {
+            return if plot_index(x, z).is_some() { 20 } else { 21 };
+        }
+        if self.equipped() {
+            return match self.fishing().status() {
+                1 => 18,
+                2 => 19,
+                _ => 17,
+            };
+        }
+        match self.interact() {
+            Action::Nothing => 0,
+            Action::LooseShell | Action::LooseTwig => 1,
+            Action::Tree => 2 + self.tree_drop(x, z),
+            Action::Stone => 5,
+            Action::House => 6,
+            Action::Resident => 7,
+            Action::Garden => 7 + self.garden_at(x, z),
+        }
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Feature, SIZE, fishing::Fishing, garden::Plot, pockets::Item, room::Room};
+    #[test]
+    fn hint_matches_actual_facing_and_tool_state_without_mutation() {
+        let mut w = World::new(42);
+        assert_eq!(w.context_hint(), 0);
+        for (feature, hint) in [
+            (Feature::Shell, 1),
+            (Feature::Twig, 1),
+            (Feature::Tree, 2),
+            (Feature::Stone, 5),
+            (Feature::House, 6),
+            (Feature::Resident, 7),
+            (Feature::Garden, 8),
+        ] {
+            let (x, z) = (0..SIZE)
+                .flat_map(|x| (0..SIZE).map(move |z| (x, z)))
+                .find(|&(x, z)| w.cell(x, z).feature == feature)
+                .unwrap();
+            w.x = x * TILE + 500;
+            w.z = z * TILE - 250;
+            w.facing = (0, 1);
+            let before = w.clone();
+            assert_eq!(w.context_hint(), hint);
+            assert_eq!(w, before);
+            if feature == Feature::Tree {
+                let i = (z * SIZE + x) as usize;
+                w.tree_drops[i] = 1;
+                assert_eq!(w.context_hint(), 3);
+                w.tree_drops[i] = 2;
+                assert_eq!(w.context_hint(), 4);
+            }
+        }
+        w.x = 15500;
+        w.z = 16250;
+        w.facing = (0, 1);
+        for (stage, hint) in [(Plot::Sprout, 9), (Plot::Watered, 10), (Plot::Bloom, 11)] {
+            w.garden[0] = stage;
+            assert_eq!(w.context_hint(), hint);
+        }
+        w.can_equipped = true;
+        assert_eq!(w.context_hint(), 20);
+        w.x = 16500;
+        w.z = 16500;
+        assert_eq!(w.context_hint(), 21);
+        w.can_equipped = false;
+        w.rod_equipped = true;
+        assert_eq!(w.context_hint(), 17);
+        w.fishing = Fishing::Waiting {
+            x: 0,
+            z: 0,
+            bite: 1,
+            species: Item::Fish,
+        };
+        assert_eq!(w.context_hint(), 18);
+        w.fishing = Fishing::Bite {
+            x: 0,
+            z: 0,
+            deadline: 1,
+            species: Item::Fish,
+        };
+        assert_eq!(w.context_hint(), 19);
+        w.rod_equipped = false;
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        w.enter_cottage();
+        assert_eq!(w.context_hint(), 12);
+        w.room = Some(Room {
+            x: 500,
+            z: 2250,
+            facing: (0, -1),
+            resting: false,
+        });
+        assert_eq!(w.context_hint(), 13);
+        w.use_furniture();
+        assert_eq!(w.context_hint(), 14);
+        w.room = Some(Room {
+            x: 5500,
+            z: 2250,
+            facing: (0, -1),
+            resting: false,
+        });
+        assert_eq!(w.context_hint(), 15);
+        w.room = Some(Room {
+            x: 3000,
+            z: 2500,
+            facing: (0, -1),
+            resting: false,
+        });
+        assert_eq!(w.context_hint(), 16);
+    }
+}

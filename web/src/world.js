@@ -399,9 +399,17 @@ export async function start(root) {
     }
     drawWeather(ctx,world.clock_weather(),width,height);
   }
+  const contextLabel=root.querySelector('#context-hint');
+  const contextLines=['','F / Y · Pick up','E / A · Shake tree','F / Y · Pick up branch','Tree already gathered today','E / A · Inspect stone','E / A · Cottage workbench','E / A · Talk to Alder','E / A · Plant seed','E / A · Water seedling','Watered · Wait until 05:00','F / Y · Harvest dawnbell','E / A · Leave cottage','E / A · Rest in bed','E / A · Stand up','E / A · Read a book','Walk to door or furniture','E / A · Cast rod','Watch for a bite','E / A · Reel in now','E / A · Water nearby beds','Face a garden bed'];
+  let lastContext=-1;
+  function refreshContext(){
+    const hint=world.context_hint();
+    if(hint!==lastContext){lastContext=hint;contextLabel.hidden=hint===0;contextLabel.textContent=contextLines[hint]||'';}
+    if(hint!==6&&!craftButton.hidden){craftButton.hidden=true;sellOptions.hidden=true;enterButton.hidden=true;refreshRecipe();}
+  }
   function render(moving){
     const inside=world.inside();
-    if(frameGate.dirty(inside?world.room_x():world.x(),inside?world.room_z():world.z(),cx,cz,inside?world.room_fx():world.facing_x(),inside?world.room_fz():world.facing_z(),viewIndex,moving?phase:0,world.collected_count(),viewportRevision+gardenRevision,world.clock_phase()+world.clock_season()*4+world.clock_weather()*16+world.gameplay_day()*64))draw(moving);
+    if(frameGate.dirty(inside?world.room_x():world.x(),inside?world.room_z():world.z(),cx,cz,inside?world.room_fx():world.facing_x(),inside?world.room_fz():world.facing_z(),viewIndex,moving?phase:0,world.collected_count(),viewportRevision+gardenRevision,world.clock_phase()+world.clock_season()*4+world.clock_weather()*16+world.gameplay_day()*64)){refreshContext();draw(moving);}
   }
   function frame(now){
     const elapsed=Math.max(0,Math.min(100,now-previous));previous=now;

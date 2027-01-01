@@ -85,6 +85,10 @@ pub extern "C" fn cell(x: i32, z: i32) -> i32 {
     })
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn context_hint() -> u32 {
+    WORLD.with(|w| w.borrow().context_hint())
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn interact() -> u32 {
     WORLD.with(|w| match w.borrow().interact() {
         Action::Nothing => 0,
@@ -408,6 +412,7 @@ mod tests {
         assert_eq!(shells(), 0);
         assert_eq!(cell(-1, 0), 0);
         assert_eq!(interact(), 0);
+        assert_eq!(context_hint(), 0);
     }
     #[test]
     fn action_codes_match_shared_world() {

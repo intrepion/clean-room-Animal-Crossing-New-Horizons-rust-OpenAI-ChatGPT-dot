@@ -5,6 +5,7 @@ pub const TICKS_PER_SECOND: u32 = 60;
 pub const WALK: i32 = 60;
 pub const RUN: i32 = 100;
 pub mod calendar;
+pub mod context;
 pub mod crafting;
 pub mod economy;
 pub mod fishing;

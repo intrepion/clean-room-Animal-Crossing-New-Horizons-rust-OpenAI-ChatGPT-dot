@@ -524,3 +524,22 @@ test('workbench crafts watering can with explicit three-twig receipt',async({pag
  await page.getByRole('button',{name:/Craft watering can/}).click();await expect(page.locator('#twigs')).toHaveText('2');await expect(page.locator('#message')).toContainText('watering can is ready');
  await page.getByRole('button',{name:/Craft watering can/}).click();await expect(page.locator('#twigs')).toHaveText('2');
 });
+
+test('context controls follow actual facing, hide stale workbench buttons, and update garden actions',async({page})=>{
+ const save=await atWorkbenchWithTwigs();
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await expect(page.locator('#context-hint')).toContainText('Cottage workbench');
+ await page.keyboard.press('e');await expect(page.getByRole('button',{name:/Craft twig rod/})).toBeVisible();
+ await page.keyboard.down('s');await page.waitForTimeout(300);await page.keyboard.up('s');
+ await expect(page.getByRole('button',{name:/Craft twig rod/})).toBeHidden();
+ await expect(page.locator('#context-hint')).not.toHaveText('E / A · Cottage workbench');
+});
+test('garden hint tells players how to plant, water, and wait',async({page})=>{
+ const save=await atGarden();
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.setFixedTime(new Date(2027,5,4,12,0));await page.goto(path);
+ await expect(page.locator('#context-hint')).toContainText('Plant seed');await page.keyboard.press('e');
+ await expect(page.locator('#context-hint')).toContainText('Water seedling');await page.keyboard.press('e');
+ await expect(page.locator('#context-hint')).toContainText('Wait until 05:00');
+});

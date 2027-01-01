@@ -27,6 +27,13 @@ internal object NativeIsland {
     @JvmStatic external fun fillPockets(handle:Long,output:IntArray):Boolean
     @JvmStatic external fun activatePocket(handle:Long,index:Int,expected:Int):Int
     @JvmStatic external fun recipePreview(handle:Long,recipe:Int):Int
+    @JvmStatic external fun improvementPreview(handle:Long,item:Int):Int
+    @JvmStatic external fun purchaseImprovement(handle:Long,item:Int):Int
+    @JvmStatic external fun islandStamps(handle:Long):Int
+    @JvmStatic external fun landscapeState(handle:Long):Int
+    @JvmStatic external fun toggleLandscape(handle:Long):Int
+    @JvmStatic external fun selectLandscapeMaterial(handle:Long,item:Int):Int
+    @JvmStatic external fun improvementCost(item:Int):Int
     @JvmStatic external fun craftRecipe(handle:Long,recipe:Int):Int
     @JvmStatic external fun fillCamera(handle:Long,view:Int,width:Int,height:Int,output:FloatArray):Boolean
     @JvmStatic external fun prepareGeometry(handle:Long,output:LongArray):Boolean
@@ -118,6 +125,13 @@ class IslandSession private constructor(private var handle: Long) : AutoCloseabl
     fun fillPockets(output:IntArray):Boolean=NativeIsland.fillPockets(handle,output)
     fun activatePocket(index:Int,expected:Int):Int?=NativeIsland.activatePocket(handle,index,expected).takeIf{it>=0}
     fun recipePreview(recipe:Int):Int?=NativeIsland.recipePreview(handle,recipe).takeIf{it>=0}
+    fun improvementPreview(item:Int):Int?=NativeIsland.improvementPreview(handle,item).takeIf{it>=0}
+    fun purchaseImprovement(item:Int):Int?=NativeIsland.purchaseImprovement(handle,item).takeIf{it>=0}
+    fun islandStamps():Int?=NativeIsland.islandStamps(handle).takeIf{it>=0}
+    fun landscapeState():Int?=NativeIsland.landscapeState(handle).takeIf{it>=0}
+    fun toggleLandscape():Int?=NativeIsland.toggleLandscape(handle).takeIf{it>=0}
+    fun selectLandscapeMaterial(item:Int):Int?=NativeIsland.selectLandscapeMaterial(handle,item).takeIf{it>=0}
+    fun improvementCost(item:Int):Int?=NativeIsland.improvementCost(item).takeIf{it>=0}
     fun craftRecipe(recipe:Int):Int?=NativeIsland.craftRecipe(handle,recipe).takeIf{it>=0}
     fun fillCamera(view:Int,width:Int,height:Int,output:FloatArray):Boolean=NativeIsland.fillCamera(handle,view,width,height,output)
     fun prepareGeometry(output:LongArray):Boolean=NativeIsland.prepareGeometry(handle,output)

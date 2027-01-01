@@ -358,6 +358,9 @@ impl Sessions {
     pub fn craft_recipe(&mut self, id: Handle, recipe: u32) -> Option<u32> {
         self.world_mut(id).map(|w| workbench::craft(w, recipe))
     }
+    pub fn island_stamps(&self, id: Handle) -> Option<u32> {
+        self.world(id).map(World::island_stamps)
+    }
     /// A menu preview is read-only; purchase rechecks the counter and balance.
     pub fn improvement_preview(&self, id: Handle, item: u32) -> Option<u32> {
         self.world(id)
@@ -548,6 +551,8 @@ mod tests {
         let id = s.create(42).unwrap();
         let other = s.create(7).unwrap();
         let other_before = s.snapshot(other);
+        assert_eq!(s.island_stamps(0), None);
+        assert_eq!(s.island_stamps(id), Some(0));
         assert_eq!(s.improvement_preview(0, 0), None);
         assert_eq!(s.purchase_improvement(0, 0), None);
         assert_eq!(s.landscape_state(0), None);

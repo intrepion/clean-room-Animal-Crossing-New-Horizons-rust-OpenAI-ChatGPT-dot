@@ -116,6 +116,34 @@ public final class IslandSession {
         let code=dw_mobile_craft_recipe(handle,recipe)
         return code==UInt32.max ? nil : code
     }
+    public func improvementPreview(_ item:UInt32)->UInt32? {
+        let code=dw_mobile_improvement_preview(handle,item)
+        return code==UInt32.max ? nil : code
+    }
+    public func purchaseImprovement(_ item:UInt32)->UInt32? {
+        let code=dw_mobile_purchase_improvement(handle,item)
+        return code==UInt32.max ? nil : code
+    }
+    public func islandStamps()->UInt32? {
+        let code=dw_mobile_island_stamps(handle)
+        return code==UInt32.max ? nil : code
+    }
+    public func landscapeState()->UInt32? {
+        let code=dw_mobile_landscape_state(handle)
+        return code==UInt32.max ? nil : code
+    }
+    public func toggleLandscape()->UInt32? {
+        let code=dw_mobile_toggle_landscape(handle)
+        return code==UInt32.max ? nil : code
+    }
+    public func selectLandscapeMaterial(_ item:UInt32)->UInt32? {
+        let code=dw_mobile_select_landscape_material(handle,item)
+        return code==UInt32.max ? nil : code
+    }
+    public func improvementCost(_ item:UInt32)->UInt32? {
+        let code=dw_mobile_improvement_cost(item)
+        return code==UInt32.max ? nil : code
+    }
     public func camera(view:UInt32,width:UInt32,height:UInt32)->DwMobileCameraV1? {
         let f=dw_mobile_camera(handle,view,width,height)
         return f.valid==1 ? f : nil

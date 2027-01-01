@@ -267,6 +267,44 @@ pub extern "C" fn dw_mobile_recipe_preview(id: u64, recipe: u32) -> u32 {
 pub extern "C" fn dw_mobile_craft_recipe(id: u64, recipe: u32) -> u32 {
     access(u32::MAX, |s| s.craft_recipe(id, recipe).unwrap_or(u32::MAX))
 }
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_improvement_preview(id: u64, item: u32) -> u32 {
+    access(u32::MAX, |s| {
+        s.improvement_preview(id, item).unwrap_or(u32::MAX)
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_purchase_improvement(id: u64, item: u32) -> u32 {
+    access(u32::MAX, |s| {
+        s.purchase_improvement(id, item).unwrap_or(u32::MAX)
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_island_stamps(id: u64) -> u32 {
+    access(u32::MAX, |s| s.island_stamps(id).unwrap_or(u32::MAX))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_landscape_state(id: u64) -> u32 {
+    access(u32::MAX, |s| s.landscape_state(id).unwrap_or(u32::MAX))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_toggle_landscape(id: u64) -> u32 {
+    access(u32::MAX, |s| s.toggle_landscape(id).unwrap_or(u32::MAX))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_select_landscape_material(id: u64, style: u32) -> u32 {
+    access(u32::MAX, |s| {
+        s.select_landscape_material(id, style)
+            .map(u32::from)
+            .unwrap_or(u32::MAX)
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_improvement_cost(item: u32) -> u32 {
+    driftwillow_world::improvements::COST
+        .get(item as usize)
+        .map_or(u32::MAX, |&cost| cost as u32)
+}
 /// 35 native floats: sky RGB, terrain uniform 16 floats, actor uniform 16 floats.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -484,6 +522,20 @@ mod tests {
         assert_eq!(dw_mobile_craft_recipe(a, 3), 4);
         assert_eq!(dw_mobile_recipe_preview(0, 3), u32::MAX);
         assert_eq!(dw_mobile_craft_recipe(0, 3), u32::MAX);
+        assert_eq!(dw_mobile_improvement_preview(a, 0), 2);
+        assert_eq!(dw_mobile_purchase_improvement(a, 0), 2);
+        assert_eq!(dw_mobile_island_stamps(a), 0);
+        assert_eq!(dw_mobile_landscape_state(a), 256);
+        assert_eq!(dw_mobile_toggle_landscape(a), 0);
+        assert_eq!(dw_mobile_select_landscape_material(a, 1), 0);
+        assert_eq!(dw_mobile_improvement_preview(0, 0), u32::MAX);
+        assert_eq!(dw_mobile_purchase_improvement(0, 0), u32::MAX);
+        assert_eq!(dw_mobile_island_stamps(0), u32::MAX);
+        assert_eq!(dw_mobile_landscape_state(0), u32::MAX);
+        assert_eq!(dw_mobile_toggle_landscape(0), u32::MAX);
+        assert_eq!(dw_mobile_select_landscape_material(0, 1), u32::MAX);
+        assert_eq!(dw_mobile_improvement_cost(3), 300);
+        assert_eq!(dw_mobile_improvement_cost(7), u32::MAX);
 
         assert_eq!(
             dw_mobile_interact(a),

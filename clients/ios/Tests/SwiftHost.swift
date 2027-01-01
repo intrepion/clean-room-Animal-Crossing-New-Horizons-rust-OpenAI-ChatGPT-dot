@@ -34,6 +34,18 @@ struct SwiftHost {
         precondition(a.activatePocket(index:0,expected:pockets[0])==0)
         precondition(a.recipePreview(3)==4)
         precondition(a.craftRecipe(3)==4)
+        precondition(a.improvementPreview(0)==2 && a.purchaseImprovement(0)==2)
+        precondition(a.improvementCost(3)==300 && a.improvementCost(7)==nil)
+        precondition(a.islandStamps()==0 && a.landscapeState()==256)
+        precondition(a.toggleLandscape()==0 && a.selectLandscapeMaterial(1)==0)
+        let fixture=try! String(contentsOfFile:"web/tests/fixtures/dw34-boardwalk.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
+        let previous=b.snapshot()!
+        precondition(b.restore(Data(fixture.utf8)))
+        precondition(b.landscapeState()! & 1 == 1)
+        precondition(b.toggleLandscape()==1 && b.selectLandscapeMaterial(3)==1)
+        precondition(b.landscapeState()! & 0xffff == 771)
+        precondition(b.toggleLandscape()==2)
+        precondition(b.restore(previous))
         precondition(a.camera(view:0,width:720,height:1280)?.valid==1)
         precondition(a.camera(view:3,width:720,height:1280)==nil)
         guard let g=a.prepareGeometry() else { fatalError("geometry") }

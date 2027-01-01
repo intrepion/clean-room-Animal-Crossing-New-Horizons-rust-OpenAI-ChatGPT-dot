@@ -109,6 +109,34 @@ JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_craftRecipe(J
     (void)env;(void)cls;uint32_t code=dw_mobile_craft_recipe((uint64_t)handle,(uint32_t)recipe);
     return code==UINT32_MAX?-1:(jint)code;
 }
+JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_improvementPreview(JNIEnv *env,jclass cls,jlong handle,jint item){
+    (void)env;(void)cls;uint32_t code=dw_mobile_improvement_preview((uint64_t)handle, (uint32_t)item);
+    return code==UINT32_MAX?-1:(jint)code;
+}
+JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_purchaseImprovement(JNIEnv *env,jclass cls,jlong handle,jint item){
+    (void)env;(void)cls;uint32_t code=dw_mobile_purchase_improvement((uint64_t)handle, (uint32_t)item);
+    return code==UINT32_MAX?-1:(jint)code;
+}
+JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_islandStamps(JNIEnv *env,jclass cls,jlong handle){
+    (void)env;(void)cls;uint32_t code=dw_mobile_island_stamps((uint64_t)handle);
+    return code==UINT32_MAX?-1:(jint)code;
+}
+JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_landscapeState(JNIEnv *env,jclass cls,jlong handle){
+    (void)env;(void)cls;uint32_t code=dw_mobile_landscape_state((uint64_t)handle);
+    return code==UINT32_MAX?-1:(jint)code;
+}
+JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_toggleLandscape(JNIEnv *env,jclass cls,jlong handle){
+    (void)env;(void)cls;uint32_t code=dw_mobile_toggle_landscape((uint64_t)handle);
+    return code==UINT32_MAX?-1:(jint)code;
+}
+JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_selectLandscapeMaterial(JNIEnv *env,jclass cls,jlong handle,jint item){
+    (void)env;(void)cls;uint32_t code=dw_mobile_select_landscape_material((uint64_t)handle, (uint32_t)item);
+    return code==UINT32_MAX?-1:(jint)code;
+}
+JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_improvementCost(JNIEnv *env,jclass cls,jint item){
+    (void)env;(void)cls;uint32_t code=dw_mobile_improvement_cost((uint32_t)item);
+    return code==UINT32_MAX?-1:(jint)code;
+}
 JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_fillCamera(JNIEnv *env,jclass cls,jlong handle,jint view,jint width,jint height,jfloatArray output){
     (void)cls;if(output==NULL||(*env)->GetArrayLength(env,output)<35||width<0||height<0)return JNI_FALSE;
     DwMobileCameraV1 f=dw_mobile_camera((uint64_t)handle,(uint32_t)view,(uint32_t)width,(uint32_t)height);

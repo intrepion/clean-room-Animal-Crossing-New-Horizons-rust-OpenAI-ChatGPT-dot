@@ -24,6 +24,16 @@ uint32_t dw_mobile_activate_pocket(uint64_t id,size_t index,uint32_t expected);
 /* Recipe uses stable item ID. Results 0 invalid, 1 built, 2 owned, 3 materials, 4 workbench, 5 full. */
 uint32_t dw_mobile_recipe_preview(uint64_t id,uint32_t recipe);
 uint32_t dw_mobile_craft_recipe(uint64_t id,uint32_t recipe);
+/* Improvement IDs 0..6: bench, expansion, decor, paths, wardrobe, pockets, resident.
+ * Prices are coins for 0..3, stamps for 4..5, free for 6. Invalid handle or price ID is UINT32_MAX.
+ * Landscape flags: permit bit 0, active bit 1, material bits 8..15, outcome bits 16..23. */
+uint32_t dw_mobile_improvement_preview(uint64_t id, uint32_t item);
+uint32_t dw_mobile_purchase_improvement(uint64_t id, uint32_t item);
+uint32_t dw_mobile_island_stamps(uint64_t id);
+uint32_t dw_mobile_landscape_state(uint64_t id);
+uint32_t dw_mobile_toggle_landscape(uint64_t id);
+uint32_t dw_mobile_select_landscape_material(uint64_t id, uint32_t style);
+uint32_t dw_mobile_improvement_cost(uint32_t item);
 typedef struct DwMobileCameraV1 {uint32_t valid; float sky[3],terrain[16],actor[16];} DwMobileCameraV1;
 DwMobileCameraV1 dw_mobile_camera(uint64_t id,uint32_t view,uint32_t width,uint32_t height);
 typedef struct DwMobileGeometryV1 {uint64_t token;uint32_t terrain_bytes,actor_bytes,stride,reserved;} DwMobileGeometryV1;

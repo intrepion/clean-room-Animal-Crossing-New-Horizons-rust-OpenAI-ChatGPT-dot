@@ -882,3 +882,8 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 - Desktop and native session quotes now share one catalog, price list, and authoritative transaction dispatcher. Read-only quotes cannot spend coins or stamps; every purchase revalidates the live counter, funds, and ownership.
 - The mobile engine exposes landscape authorization, active mode, material, and target preview; switching modes cancels any owned net gesture and never changes another session. Real earned-shell fixtures cover valid purchases, stale quotes, repeat rejection, and unchanged geometry on an invalid selection.
 - All seven local coverage gates, Rust tests, native host bridges, GLES, and both browser suites verified. v0.161 also passed exact hosted Android APK assembly (run 53208258627, actual SDK API 37 platforms;android-37.0, NDK 30.0.16248370, both ABIs; APK SHA256 5b170eb03d7dd9aa27b2645a5c0cb124f585732ce45fc160176508e6b1646a35). Physical devices remain untested.
+
+## v0.163.0 — native improvement and landscaping bridge
+
+- Add bounded C ABI, Swift, and Kotlin/JNI adapters for authoritative improvement prices, read-only readiness, explicit purchases, stamp balance, landscape permission/mode/material/target, and material selection. Invalid handles use the existing sentinel; older ABI functions are unchanged.
+- Actual Swift and Kotlin hosts restore the same earned boardwalk save, enter landscaping, select boardwalk, exit, and restore their original independent save byte-for-byte. Native C static and dynamic host receipts, both browser paths, and all seven coverage gates passed.

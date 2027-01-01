@@ -38,6 +38,50 @@ pub extern "C" fn interact() -> u32 {
         Action::House => 4,
     })
 }
+// Copy through indexed bytes, avoiding unchecked host pointers or variable lengths.
+use driftwillow_world::save::SAVE_LEN;
+thread_local! { static SNAPSHOT: RefCell<[u8; SAVE_LEN]> = const { RefCell::new([0; SAVE_LEN]) }; }
+#[unsafe(no_mangle)]
+pub extern "C" fn save_len() -> u32 {
+    SAVE_LEN as u32
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn save_prepare() {
+    WORLD.with(|w| SNAPSHOT.with(|s| *s.borrow_mut() = w.borrow().save()));
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn save_byte(index: u32) -> i32 {
+    SNAPSHOT.with(|s| {
+        s.borrow()
+            .get(index as usize)
+            .copied()
+            .map_or(-1, i32::from)
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn restore_byte(index: u32, byte: u32) -> u32 {
+    if byte > 255 {
+        return 0;
+    }
+    SNAPSHOT.with(|s| {
+        if let Some(dest) = s.borrow_mut().get_mut(index as usize) {
+            *dest = byte as u8;
+            1
+        } else {
+            0
+        }
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn restore_commit() -> u32 {
+    SNAPSHOT.with(|s| match World::load(&*s.borrow()) {
+        Ok(w) => {
+            WORLD.with(|dest| *dest.borrow_mut() = w);
+            1
+        }
+        Err(_) => 0,
+    })
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -77,5 +121,26 @@ mod tests {
             assert_eq!(interact(), code);
         }
         assert_eq!(shells(), 1);
+    }
+    #[test]
+    fn snapshot_roundtrip_and_atomic_rejection() {
+        reset(42);
+        step(100, 0, 0);
+        let prior = x();
+        save_prepare();
+        let bytes = (0..save_len()).map(|i| save_byte(i)).collect::<Vec<_>>();
+        assert_eq!(save_byte(save_len()), -1);
+        assert_eq!(restore_byte(save_len(), 0), 0);
+        assert_eq!(restore_byte(0, 256), 0);
+        reset(1);
+        assert_ne!(x(), prior);
+        assert_eq!(restore_byte(0, 0), 1);
+        assert_eq!(restore_commit(), 0);
+        assert_eq!(x(), 16500);
+        for (i, b) in bytes.into_iter().enumerate() {
+            assert_eq!(restore_byte(i as u32, b as u32), 1);
+        }
+        assert_eq!(restore_commit(), 1);
+        assert_eq!(x(), prior);
     }
 }

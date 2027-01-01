@@ -23,3 +23,13 @@ test('compiled shared Rust engine deterministic reset and movement',async()=>{
  w.reset(42);assert.equal(w.x(),16500);w.step(100,0,0);assert.equal(w.x(),16560);
  assert.equal(w.cell(-1,0),0);
 });
+test('local save is exact and damaged snapshots cannot replace state',async()=>{
+ const {encodeSnapshot,restoreSnapshot}=await import('../src/save.js');
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../public/generated/world.wasm',import.meta.url)));
+ w.reset(42);w.step(100,0,1);const saved=encodeSnapshot(w),old=w.x();
+ w.reset(7);
+ assert.equal(restoreSnapshot(w,saved),true);assert.equal(w.x(),old);
+ for(const bad of [null,'',saved.slice(0,-2),saved.replace(/^../,'zz'),saved.replace(/^../,'00')]){
+  assert.equal(restoreSnapshot(w,bad),false);assert.equal(w.x(),old);
+ }
+});

@@ -1,3 +1,4 @@
+import {SAVE_KEY,encodeSnapshot,restoreSnapshot} from './save.js';
 // Original procedural art; all world rules are in Rust.
 export function project(x,z,y,cx,cz,width,height) {
   const dx=x-cx, dz=z-cz;
@@ -19,12 +20,36 @@ export async function start(root) {
   const world=instance.exports;
   world.reset(42);
   const ready=root.querySelector('#ready'),shells=root.querySelector('#shells'),message=root.querySelector('#message');
+  const saveButton=root.querySelector('#save');
+  let saveAllowed=true,lastX=world.x(),lastZ=world.z(),lastShells=world.shells();
+  try {
+    const stored=localStorage.getItem(SAVE_KEY);
+    if(stored!==null&&!restoreSnapshot(world,stored)){
+      saveAllowed=false;saveButton.textContent='Replace damaged save';
+      message.textContent='Your old island save is damaged. It has not been overwritten.';
+    }else if(stored!==null){message.textContent='Welcome back to your island.';}
+  }catch{saveAllowed=false;message.textContent='Local storage is unavailable. You can still explore.';}
+  shells.textContent=String(world.shells());
+  lastX=world.x();lastZ=world.z();lastShells=world.shells();
+  function persist(explicit=false){
+    if(!explicit&&!saveAllowed)return;
+    try{
+      const value=encodeSnapshot(world);
+      localStorage.setItem(SAVE_KEY,value);
+      saveAllowed=true;saveButton.textContent='Save island';
+      lastX=world.x();lastZ=world.z();lastShells=world.shells();
+      if(explicit)message.textContent='Island saved on this device.';
+    }catch{message.textContent='Island could not be saved. Local storage may be full or disabled.';}
+  }
+  saveButton.addEventListener('click',()=>persist(true));
+  setInterval(()=>{if(world.x()!==lastX||world.z()!==lastZ||world.shells()!==lastShells)persist();},1000);
+  addEventListener('pagehide',()=>{if(world.x()!==lastX||world.z()!==lastZ||world.shells()!==lastShells)persist();});
   ready.textContent='Island ready';
   const keys=new Set(); const pointers=new Map(); let cx=world.x()/1000,cz=world.z()/1000,previous=performance.now(),acc=0,lastAction=false,face=1,phase=0;
   let width=1,height=1;
   function resize(){const box=canvas.getBoundingClientRect(),ratio=Math.min(devicePixelRatio||1,2);width=box.width;height=box.height;canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);}
   new ResizeObserver(resize).observe(canvas);resize();
-  function interact(){const result=world.interact();message.textContent=['Nothing close enough yet.','A pretty shell! You tucked it safely away.','A sturdy coastal tree.','A smooth weathered stone.','Your little cottage awaits.'][result];shells.textContent=String(world.shells());}
+  function interact(){const result=world.interact();message.textContent=['Nothing close enough yet.','A pretty shell! You tucked it safely away.','A sturdy coastal tree.','A smooth weathered stone.','Your little cottage awaits.'][result];shells.textContent=String(world.shells());if(result===1)persist();}
   addEventListener('keydown',e=>{const key=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright','shift','e'].includes(key)) {e.preventDefault();keys.add(key);if(key==='e'&&!e.repeat)interact();}});
   addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
   addEventListener('blur',()=>{keys.clear();pointers.clear();});

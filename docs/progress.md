@@ -10,3 +10,10 @@ Target: v0.1024. First PR only after all genuine milestones. Main branch is the 
 - Verification: 9 Rust tests, 3 Node tests, 2 browser tests per root and Pages path; both component line coverage 100%, world branch coverage 97.5%, WASM branch regions N/A (LLVM reports none). npm audit no vulnerabilities. Formatting, Clippy, and reproducible release WASM checked.
 - Next: versioned local save/reload and offline support, camera/movement polish, item inventory, and broader gameplay loop. Omarchy only; Windows and Mac mini idle by design.
 WASM size: 20130 bytes
+
+## v0.2.0 — bounded local persistence (2/1024)
+
+- Fixed 158-byte versioned original snapshot with seed, exact position, facing, tick, collected-shell bitmap, and integrity check. Validation rejects malformed, off-island, blocked, or inconsistent records atomically; no unsafe host pointers.
+- Browser autosaves after movement and collection, offers manual Save island, and resumes on reload. Corrupt stored data is preserved until explicit replacement.
+- 12 Rust, 4 Node, and 3 browser tests each root/Pages passed. Both Rust components meet 100% line and instrumented branch coverage.
+- Next: offline reload/cache and camera calibration.

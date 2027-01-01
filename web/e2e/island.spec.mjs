@@ -26,3 +26,20 @@ test('touch viewport fits and presents movement affordances',async({browser})=>{
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
  await context.close();
 });
+test('local save survives reload, and a corrupt save is preserved',async({page})=>{
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.down('d');await page.waitForTimeout(400);await page.keyboard.up('d');
+ await page.getByRole('button',{name:'Save island'}).click();
+ await expect(page.locator('#message')).toHaveText('Island saved on this device.');
+ const key='driftwillow:island:v1';
+ const saved=await page.evaluate(k=>localStorage.getItem(k),key);
+ expect(saved).toMatch(/^[0-9a-f]{316}$/);
+ await page.reload();await expect(page.locator('#message')).toHaveText('Welcome back to your island.');
+ expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe(saved);
+ await page.evaluate(k=>localStorage.setItem(k,'damaged'),key);
+ await page.reload();await expect(page.getByRole('button',{name:'Replace damaged save'})).toBeVisible();
+ await page.keyboard.down('d');await page.waitForTimeout(1100);await page.keyboard.up('d');
+ expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe('damaged');
+ await page.getByRole('button',{name:'Replace damaged save'}).click();
+ expect(await page.evaluate(k=>localStorage.getItem(k),key)).toMatch(/^[0-9a-f]{316}$/);
+});

@@ -1,7 +1,8 @@
 //! Fixed-size, versioned local snapshots, independent of platform storage.
 use super::{Feature, SIZE, TILE, World};
 
-const HEADER: [u8; 4] = *b"DW34";
+const HEADER: [u8; 4] = *b"DW35";
+const V34: [u8; 4] = *b"DW34";
 const V33: [u8; 4] = *b"DW33";
 const V32: [u8; 4] = *b"DW32";
 const V31: [u8; 4] = *b"DW31";
@@ -68,7 +69,8 @@ pub const V30_LEN: usize = V29_LEN + 1;
 pub const V31_LEN: usize = V30_LEN + 4 + super::garden::MAX_CUSTOM_BEDS * 2;
 pub const V32_LEN: usize = V31_LEN + 4;
 pub const V33_LEN: usize = V32_LEN + 1 + BIT_BYTES;
-pub const SAVE_LEN: usize = V33_LEN + BIT_BYTES;
+pub const V34_LEN: usize = V33_LEN + BIT_BYTES;
+pub const SAVE_LEN: usize = V34_LEN + 2;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {
     Length,
@@ -93,6 +95,7 @@ pub enum SaveError {
     Insect,
     Orchard,
     Path,
+    Furniture,
 }
 fn checksum(bytes: &[u8]) -> u32 {
     bytes.iter().fold(2166136261u32, |h, &b| {
@@ -220,6 +223,7 @@ impl World {
                 out[V33_LEN - 4 + i / 8] |= 1 << (i % 8);
             }
         }
+        out[V34_LEN - 4..V34_LEN - 2].copy_from_slice(&self.bench_location.to_le_bytes());
         let hash = checksum(&out[..SAVE_LEN - 4]);
         out[SAVE_LEN - 4..].copy_from_slice(&hash.to_le_bytes());
         out
@@ -227,6 +231,7 @@ impl World {
     pub fn load(bytes: &[u8]) -> Result<Self, SaveError> {
         let len = bytes.len();
         if len != SAVE_LEN
+            && len != V34_LEN
             && len != V33_LEN
             && len != V32_LEN
             && len != V31_LEN
@@ -295,6 +300,7 @@ impl World {
             || (len == V20_LEN && bytes[..4] != V20)
             || (len == V19_LEN && bytes[..4] != V19)
             || (len == V18_LEN && bytes[..4] != V18)
+            || (len == V34_LEN && bytes[..4] != V34)
             || (len == SAVE_LEN && bytes[..4] != HEADER)
         {
             return Err(SaveError::Version);
@@ -813,7 +819,7 @@ impl World {
             }
             for i in 0..w.paths.len() {
                 let low = (bytes[V32_LEN - 3 + i / 8] >> (i % 8)) & 1;
-                let high = if len == SAVE_LEN {
+                let high = if len >= V34_LEN {
                     (bytes[V33_LEN - 4 + i / 8] >> (i % 8)) & 1
                 } else {
                     0
@@ -824,6 +830,28 @@ impl World {
                         return Err(SaveError::Path);
                     }
                     w.paths[i] = style;
+                }
+            }
+        }
+        if len == SAVE_LEN {
+            let location = u16::from_le_bytes([bytes[V34_LEN - 4], bytes[V34_LEN - 3]]);
+            if location != 0 {
+                if w.balance() < super::furniture::BENCH_COST {
+                    return Err(SaveError::Furniture);
+                }
+                if location == 1 {
+                    if !w.pockets.store_bench() {
+                        return Err(SaveError::Furniture);
+                    }
+                } else {
+                    let tile = i32::from(location) - 2;
+                    if tile >= SIZE * SIZE || !w.benchable_tile(tile % SIZE, tile / SIZE) {
+                        return Err(SaveError::Furniture);
+                    }
+                }
+                w.bench_location = location;
+                if !w.passable(w.x, w.z) {
+                    return Err(SaveError::Furniture);
                 }
             }
         }
@@ -857,7 +885,7 @@ mod tests {
     #[test]
     fn invalid_snapshots_are_rejected() {
         let valid = World::new(42).save();
-        assert_eq!(World::load(&valid[..SAVE_LEN - 2]), Err(SaveError::Length));
+        assert_eq!(World::load(&valid[..SAVE_LEN - 1]), Err(SaveError::Length));
         let mut b = valid;
         b[0] = 0;
         assert_eq!(World::load(&b), Err(SaveError::Version));
@@ -2003,5 +2031,45 @@ mod tests {
         assert_eq!(World::load(&bad), Err(SaveError::Path));
         w.paths[i] = 2;
         assert_eq!(World::load(&w.save()), Ok(w));
+    }
+
+    #[test]
+    fn furniture_save_migration_rejects_invalid_cost_location_and_capacity() {
+        let mut w = World::new(42);
+        let mut old = w.save()[..V34_LEN].to_vec();
+        old[..4].copy_from_slice(&V34);
+        resign(&mut old);
+        assert_eq!(World::load(&old), Ok(w.clone()));
+        old[0] = 0;
+        resign(&mut old);
+        assert_eq!(World::load(&old), Err(SaveError::Version));
+        let forged = |w: &World, location: u16| {
+            let mut b = w.save();
+            b[V34_LEN - 4..V34_LEN - 2].copy_from_slice(&location.to_le_bytes());
+            resign(&mut b);
+            b
+        };
+        assert_eq!(World::load(&forged(&w, 1)), Err(SaveError::Furniture));
+        w.sold_shells = 5;
+        w.shells_gathered = 5;
+        assert_eq!(World::load(&forged(&w, 1026)), Err(SaveError::Furniture));
+        assert_eq!(World::load(&forged(&w, 2)), Err(SaveError::Furniture));
+        assert_eq!(
+            World::load(&forged(&w, (16 * SIZE + 16) as u16 + 2)),
+            Err(SaveError::Furniture)
+        );
+        for (x, z) in [(14, 16), (18, 16), (16, 14), (16, 18), (15, 15)] {
+            w.x = x * TILE + 500;
+            w.z = z * TILE + 500;
+            assert_eq!(w.pickup(), super::super::Pickup::CollectedTwig);
+        }
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        assert_eq!(w.craft_rod(), super::super::crafting::Craft::Built);
+        assert!(w.pockets.insert(super::super::pockets::Item::Fish, 19));
+        w.fish_caught = 19;
+        assert_eq!(World::load(&w.save()), Ok(w.clone()));
+        assert_eq!(World::load(&forged(&w, 1)), Err(SaveError::Furniture));
     }
 }

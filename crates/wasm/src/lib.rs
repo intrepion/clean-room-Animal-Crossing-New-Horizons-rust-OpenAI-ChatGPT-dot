@@ -519,6 +519,18 @@ pub extern "C" fn fish_caught() -> u32 {
     WORLD.with(|w| w.borrow().fish_caught())
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn bench_location() -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().bench_location()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn buy_bench() -> u32 {
+    WORLD.with(|w| w.borrow_mut().buy_bench())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn place_bench() -> u32 {
+    WORLD.with(|w| w.borrow_mut().place_bench())
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn path_permit() -> u32 {
     WORLD.with(|w| u32::from(w.borrow().path_permit()))
 }
@@ -623,7 +635,7 @@ use driftwillow_world::save::{
     OLD_LEN, SAVE_LEN, V3_LEN, V4_LEN, V5_LEN, V6_LEN, V7_LEN, V8_LEN, V9_LEN, V10_LEN, V11_LEN,
     V12_LEN, V13_LEN, V14_LEN, V15_LEN, V16_LEN, V17_LEN, V18_LEN, V19_LEN, V20_LEN, V21_LEN,
     V22_LEN, V23_LEN, V24_LEN, V25_LEN, V26_LEN, V27_LEN, V28_LEN, V29_LEN, V30_LEN, V31_LEN,
-    V32_LEN, V33_LEN,
+    V32_LEN, V33_LEN, V34_LEN,
 };
 thread_local! { static SNAPSHOT: RefCell<[u8; SAVE_LEN]> = const { RefCell::new([0; SAVE_LEN]) }; static SNAPSHOT_LEN: std::cell::Cell<usize> = const { std::cell::Cell::new(SAVE_LEN) }; }
 #[unsafe(no_mangle)]
@@ -648,6 +660,7 @@ pub extern "C" fn save_byte(index: u32) -> i32 {
 pub extern "C" fn restore_prepare(len: u32) -> u32 {
     let n = len as usize;
     if n != SAVE_LEN
+        && n != V34_LEN
         && n != V33_LEN
         && n != V32_LEN
         && n != V31_LEN
@@ -883,6 +896,7 @@ mod tests {
         assert_eq!(restore_prepare(V31_LEN as u32), 1);
         assert_eq!(restore_prepare(V32_LEN as u32), 1);
         assert_eq!(restore_prepare(V33_LEN as u32), 1);
+        assert_eq!(restore_prepare(V34_LEN as u32), 1);
         assert_eq!(moonstripe_count(), 0);
         assert_eq!(moonstripe_caught(), 0);
         assert_eq!(sell_moonstripe(), 3);
@@ -891,6 +905,9 @@ mod tests {
         assert_eq!(sale_quote(0), 0);
         assert_eq!(sell_bundle(0), 3);
         assert_eq!(collection_mask(), 0);
+        assert_eq!(bench_location(), 0);
+        assert_eq!(buy_bench(), 4);
+        assert_eq!(place_bench(), 2);
         assert_eq!(path_permit(), 0);
         assert_eq!(buy_path_permit(), 4);
         assert_eq!(path_mode(), 0);

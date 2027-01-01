@@ -18,6 +18,7 @@ pub enum Item {
     Cedarwing = 12,
     Ambermoth = 13,
     PottedSapling = 14,
+    Bench = 15,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Pockets {
@@ -35,6 +36,7 @@ pub struct Pockets {
     insects: u16,
     moths: u16,
     potted_stage: u8,
+    bench: bool,
 }
 impl Pockets {
     /// The loader validates all collected tiles. The 180-cell sand annulus
@@ -63,6 +65,7 @@ impl Pockets {
             insects: fruit_fossils_insects.2,
             moths: fruit_fossils_insects.3,
             potted_stage: fruit_fossils_insects.4,
+            bench: false,
         };
         (p.used() <= SLOTS).then_some(p)
     }
@@ -87,6 +90,7 @@ impl Pockets {
             + self.insects
             + self.moths
             + u16::from(self.potted_stage != 0)
+            + u16::from(self.bench)
     }
     pub fn fish(&self) -> u16 {
         self.fish
@@ -121,6 +125,17 @@ impl Pockets {
             + usize::from(self.insects)
             + usize::from(self.moths)
             + usize::from(self.potted_stage != 0)
+            + usize::from(self.bench)
+    }
+    pub(super) fn store_bench(&mut self) -> bool {
+        if self.bench || self.used() >= SLOTS {
+            return false;
+        }
+        self.bench = true;
+        true
+    }
+    pub(super) fn take_bench(&mut self) {
+        self.bench = false;
     }
     pub fn has_rod(&self) -> bool {
         self.rod
@@ -191,6 +206,9 @@ impl Pockets {
     pub fn slot(&self, index: usize) -> Option<(Item, u16)> {
         if index >= SLOTS {
             return None;
+        }
+        if self.bench && index == self.used() - 1 {
+            return Some((Item::Bench, 1));
         }
         let shells = self.shells.div_ceil(STACK_LIMIT) as usize;
         if index < shells {
@@ -334,7 +352,12 @@ impl Pockets {
             Item::Fossil => &mut proposed.fossils,
             Item::Cedarwing => &mut proposed.insects,
             Item::Ambermoth => &mut proposed.moths,
-            Item::Rod | Item::WateringCan | Item::Shovel | Item::Net | Item::PottedSapling => {
+            Item::Rod
+            | Item::WateringCan
+            | Item::Shovel
+            | Item::Net
+            | Item::PottedSapling
+            | Item::Bench => {
                 return false;
             }
         };

@@ -409,3 +409,8 @@ WASM size: 20130 bytes
 
 - Open a full island atlas from the minimap. Select any tile by touch, mouse, or keyboard arrows to inspect the terrain, path material, planted tree, or resident/cottage landmark. The player remains in the same place while the modal is open; closing restores ordinary controls.
 - All 149 Rust, 39 Node, and 89 browser checks on each web path passed, with both Rust components at 100% lines and branches. No snapshot change.
+
+## v0.74.0 — purchase and place an original cedar bench
+
+- The cottage counter sells a unique cedar bench for 200 earned island coins. Purchasing reserves a real pocket slot, deducts once, and refuses insufficient funds or full pockets. Place from pockets on a facing empty grass tile without a hole, path, or collision with the explorer. Both original renderers show the bench, and the atlas locates it.
+- DW35 adds a two-byte furniture location and validates the earned-currency ledger, ownership, capacity, collision, and terrain on load. A genuine DW34 boardwalk snapshot retains its path. All 151 Rust, 40 Node, and 91 browser checks per path passed; world coverage 6,399/6,399 lines, 1,432/1,432 branches; WASM 1,324/1,324 and 80/80.

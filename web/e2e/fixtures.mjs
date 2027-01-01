@@ -11,7 +11,7 @@ export async function islandAtShell(){
   if(Math.floor(w.cell(x,z)/8)===3){selected=path;break;}
   for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){
    const nx=x+dx,nz=z+dz,key=nx+','+nz,c=w.cell(nx,nz),feature=Math.floor(c/8);
-   if(c%8===0||[1,2,4].includes(feature)||seen.has(key))continue;
+   if(c%8===0||[1,2,4,8,9].includes(feature)||seen.has(key))continue;
    seen.add(key);pending.push([nx,nz,[...path,[dx,dz]]]);
   }
  }
@@ -27,7 +27,7 @@ function walkTo(w,gx,gz,run=true){
    if(x===gx&&z===gz){for(const [dx,dz] of path){if(run){for(let i=0;i<10;i++)w.step(dx*100,dz*100,1);}else{for(let i=0;i<16;i++)w.step(dx*100,dz*100,0);w.step(dx*67,dz*67,0);}}return;}
    for(const [dx,dz]of[[1,0],[-1,0],[0,1],[0,-1]]){
     const nx=x+dx,nz=z+dz,c=w.cell(nx,nz),key=nx+','+nz;
-    if(c%8===0||[1,2,4].includes(Math.floor(c/8))||seen.has(key))continue;
+    if(c%8===0||[1,2,4,8,9].includes(Math.floor(c/8))||seen.has(key))continue;
     seen.add(key);pending.push([nx,nz,[...path,[dx,dz]]]);
    }
   }
@@ -102,7 +102,7 @@ export async function atBloom(counter=false){
 export async function atTree(fruit=false){
  const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
  const candidates=[];
- for(let z=1;z<31;z++)for(let x=1;x<31;x++)if(Math.floor(w.cell(x,z)/8)===1&&(w.fruit_status(x,z)>0)===fruit)for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const c=w.cell(x-dx,z-dz);if(c%8&&![1,2,4].includes(Math.floor(c/8)))candidates.push([x-dx,z-dz,dx,dz]);}
+ for(let z=1;z<31;z++)for(let x=1;x<31;x++)if(Math.floor(w.cell(x,z)/8)===1&&(w.fruit_status(x,z)>0)===fruit)for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const c=w.cell(x-dx,z-dz);if(c%8&&![1,2,4,8,9].includes(Math.floor(c/8)))candidates.push([x-dx,z-dz,dx,dz]);}
  candidates.sort((a,b)=>Math.abs(a[0]-16)+Math.abs(a[1]-16)-Math.abs(b[0]-16)-Math.abs(b[1]-16));
  for(const [x,z,dx,dz] of candidates){w.reset(42);try{walkTo(w,x,z);w.step(dx*100,dz*100,0);if(w.interact()===2)return encodeSnapshot(w);}catch{}}
  throw Error('no reachable tree');
@@ -169,7 +169,7 @@ export async function atFossilSite(counter=false){
  w.clock_set(2027,1,1,5,0);w.refresh_day();
  const candidates=[];
  for(let z=1;z<31;z++)for(let x=1;x<31;x++)if(w.buried_at(x,z))for(const [dx,dz]of[[1,0],[-1,0],[0,1],[0,-1]]){
-  const c=w.cell(x-dx,z-dz);if(c%8&&![1,2,4].includes(Math.floor(c/8)))candidates.push([x-dx,z-dz,dx,dz]);
+  const c=w.cell(x-dx,z-dz);if(c%8&&![1,2,4,8,9].includes(Math.floor(c/8)))candidates.push([x-dx,z-dz,dx,dz]);
  }
  const initial=encodeSnapshot(w);
  for(const [x,z,dx,dz]of candidates){
@@ -186,7 +186,7 @@ async function atInsect(counter=false,kind=1,month=1){
  w.clock_set(2027,month,1,5,0);w.refresh_day();
  const start=encodeSnapshot(w),candidates=[];
  for(let z=1;z<31;z++)for(let x=1;x<31;x++)if(w.insect_kind(x,z)===kind)for(const [dx,dz]of[[1,0],[-1,0],[0,1],[0,-1]]){
-  const c=w.cell(x-dx,z-dz);if(c%8&&![1,2,4].includes(Math.floor(c/8)))candidates.push([x-dx,z-dz,dx,dz]);
+  const c=w.cell(x-dx,z-dz);if(c%8&&![1,2,4,8,9].includes(Math.floor(c/8)))candidates.push([x-dx,z-dz,dx,dz]);
  }
  for(const [x,z,dx,dz]of candidates){
   restoreSnapshot(w,start);try{walkTo(w,x,z,false);w.step(dx*100,dz*100,0);w.toggle_net();if(w.context_hint()!==(kind===1?30:32))continue;
@@ -213,7 +213,7 @@ export async function atOrchardHole(){
  if(!restoreSnapshot(w,await atWorkbenchWithTwigs())||w.craft_shovel()!==1)throw Error('orchard tool');
  w.clock_set(2027,1,1,5,0);w.refresh_day();const start=encodeSnapshot(w),candidates=[];
  for(let z=1;z<31;z++)for(let x=1;x<31;x++)if(w.fruit_status(x,z)===1)for(const [dx,dz]of[[1,0],[-1,0],[0,1],[0,-1]]){
-  const c=w.cell(x-dx,z-dz);if(c%8&&![1,2,4].includes(Math.floor(c/8)))candidates.push([x-dx,z-dz,dx,dz]);
+  const c=w.cell(x-dx,z-dz);if(c%8&&![1,2,4,8,9].includes(Math.floor(c/8)))candidates.push([x-dx,z-dz,dx,dz]);
  }
  for(const [x,z,dx,dz]of candidates){
   restoreSnapshot(w,start);try{walkTo(w,x,z,false);w.step(dx*100,dz*100,0);if(w.shake_tree()!==5||w.pickup()!==5)continue;
@@ -246,5 +246,11 @@ export async function atLandscapeCounter(){
 export async function atLandscapeSite(){
  const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
  if(!restoreSnapshot(w,await atLandscapeCounter())||w.buy_path_permit()!==1)throw Error('permit');
+ walkTo(w,16,16,false);w.step(0,-100,0);return encodeSnapshot(w);
+}
+
+export async function atBenchSite(){
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ if(!restoreSnapshot(w,await atLandscapeCounter())||w.buy_bench()!==1)throw Error('bench funds');
  walkTo(w,16,16,false);w.step(0,-100,0);return encodeSnapshot(w);
 }

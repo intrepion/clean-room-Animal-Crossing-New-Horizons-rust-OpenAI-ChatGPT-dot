@@ -11,6 +11,7 @@ pub mod digging;
 pub mod economy;
 pub mod fishing;
 pub mod fruit;
+pub mod furniture;
 pub mod garden;
 pub mod insects;
 pub mod orchard;
@@ -42,6 +43,7 @@ pub enum Feature {
     Resident = 6,
     Garden = 7,
     Sapling = 8,
+    Bench = 9,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Cell {
@@ -117,6 +119,7 @@ pub struct World {
     custom_garden: [u8; (SIZE * SIZE) as usize],
     flowers_planted: u32,
     beds_removed: u32,
+    bench_location: u16,
     path_permit: bool,
     path_mode: bool,
     paths: [u8; (SIZE * SIZE) as usize],
@@ -183,6 +186,7 @@ impl World {
             custom_garden: [0; (SIZE * SIZE) as usize],
             flowers_planted: 0,
             beds_removed: 0,
+            bench_location: 0,
             path_permit: false,
             path_mode: false,
             paths: [0; (SIZE * SIZE) as usize],
@@ -255,6 +259,9 @@ impl World {
             4 => c.feature = Feature::Tree,
             _ => c.feature = Feature::Sapling,
         }
+        if self.bench_at(x, z) {
+            c.feature = Feature::Bench;
+        }
         c
     }
     fn base_cell(&self, x: i32, z: i32) -> Cell {
@@ -306,7 +313,11 @@ impl World {
                 c.ground != Ground::Sea
                     && !matches!(
                         c.feature,
-                        Feature::Tree | Feature::Stone | Feature::House | Feature::Sapling
+                        Feature::Tree
+                            | Feature::Stone
+                            | Feature::House
+                            | Feature::Sapling
+                            | Feature::Bench
                     )
                     && !self.hole_at((x + dx).div_euclid(TILE), (z + dz).div_euclid(TILE))
             })
@@ -363,7 +374,7 @@ impl World {
             Feature::Tree => Action::Tree,
             Feature::Stone => Action::Stone,
             Feature::House => Action::House,
-            Feature::Empty => Action::Nothing,
+            Feature::Empty | Feature::Bench => Action::Nothing,
             Feature::Sapling => Action::Sapling,
         }
     }

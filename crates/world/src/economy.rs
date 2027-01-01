@@ -35,6 +35,76 @@ impl World {
             + u64::from(self.insects_sold) * INSECT_VALUE
             + u64::from(self.moths_sold) * MOTH_VALUE
     }
+    fn sale_counts(&self) -> [u16; 8] {
+        [
+            self.pockets.count(),
+            self.pockets.fish(),
+            self.pockets.moonstripe(),
+            self.pockets.flowers(),
+            self.pockets.fruit(),
+            self.pockets.fossils(),
+            self.pockets.insects(),
+            self.pockets.moths(),
+        ]
+    }
+    /// Eight stable bits, one per sellable kind. Tools and twigs are excluded.
+    pub fn sale_quote(&self, mask: u32) -> u32 {
+        if self.interact() != Action::House || mask > 255 {
+            return 0;
+        }
+        let prices = [
+            SHELL_VALUE,
+            FISH_VALUE,
+            MOONSTRIPE_VALUE,
+            FLOWER_VALUE,
+            FRUIT_VALUE,
+            FOSSIL_VALUE,
+            INSECT_VALUE,
+            MOTH_VALUE,
+        ];
+        self.sale_counts()
+            .into_iter()
+            .enumerate()
+            .filter(|(i, _)| mask & (1 << i) != 0)
+            .map(|(i, n)| u32::from(n) * prices[i] as u32)
+            .sum()
+    }
+    /// 1 sold, 2 not at counter, 3 empty, 4 impossible provenance, 5 invalid mask.
+    /// Review and commit the selected kinds as a single transaction.
+    pub fn sell_bundle(&mut self, mask: u32) -> u32 {
+        if self.interact() != Action::House {
+            return 2;
+        }
+        if mask > 255 {
+            return 5;
+        }
+        if self.sale_quote(mask) == 0 {
+            return 3;
+        }
+        let methods: [fn(&mut Self) -> Sale; 8] = [
+            Self::sell_shell,
+            Self::sell_fish,
+            Self::sell_moonstripe,
+            Self::sell_flower,
+            Self::sell_fruit,
+            Self::sell_fossil,
+            Self::sell_insect,
+            Self::sell_moth,
+        ];
+        let mut next = self.clone();
+        for (i, count) in self.sale_counts().into_iter().enumerate() {
+            if mask & (1 << i) == 0 {
+                continue;
+            }
+            for _ in 0..count {
+                if methods[i](&mut next) != Sale::Sold {
+                    return 4;
+                }
+            }
+        }
+        *self = next;
+        1
+    }
     pub fn sell_shell(&mut self) -> Sale {
         if self.interact() != Action::House {
             return Sale::NotAtCounter;
@@ -279,6 +349,32 @@ mod tests {
         w.x = 13500;
         w.z = 14250;
         w.facing = (0, -1);
+    }
+    #[test]
+    fn selected_bulk_sale_is_quoted_and_atomic() {
+        let mut w = World::new(42);
+        assert_eq!(w.sale_quote(3), 0);
+        assert_eq!(w.sell_bundle(3), 2);
+        counter(&mut w);
+        assert_eq!(w.sale_quote(256), 0);
+        assert_eq!(w.sell_bundle(256), 5);
+        assert_eq!(w.sell_bundle(0), 3);
+        w.pockets.insert(Item::Shell, 2);
+        w.shells_gathered = 2;
+        w.pockets.insert(Item::Fish, 1);
+        assert_eq!(w.sale_quote(3), 200);
+        let before = w.clone();
+        assert_eq!(w.sell_bundle(3), 4);
+        assert_eq!(w, before);
+        w.fish_caught = 1;
+        assert_eq!(w.sell_bundle(2), 1);
+        assert_eq!(w.balance(), 120);
+        assert_eq!(w.pockets.count(), 2);
+        w.pockets.insert(Item::Twig, 1);
+        assert_eq!(w.sell_bundle(1), 1);
+        assert_eq!(w.balance(), 200);
+        assert_eq!(w.pockets.twigs(), 1);
+        assert_eq!(w.sell_bundle(1), 3);
     }
     #[test]
     fn both_fish_exhibits_are_unique_and_have_independent_ledgers() {

@@ -364,3 +364,8 @@ WASM size: 20130 bytes
 
 - The cottage collection cabinet now shows five independent donation spaces with original artwork for actual exhibits and empty spaces for undonated specimens. Open it at the drop-off counter or from the indoor shelf after an exhibit is donated. The shelf itself displays miniature specimen plaques and the cabinet pauses player movement; it does not depend on pocket contents.
 - 133 Rust, 32 Node, and 79 browser checks per path passed, including empty cabinet, actual shelf access, donated-only art, and reload. Rust coverage 5,086/5,086 lines and 1,092/1,092 branches; WASM 1,168/1,168 and 66/66. No storage schema change.
+
+## v0.65.0 — reviewed bulk sales
+
+- Select any combination of eight sellable find kinds, review the exact coin quote, and explicitly confirm a single atomic transaction. Unselected finds, tools, and twigs are retained; invalid provenance aborts the entire sale. The sale tray pauses movement, validates the actual counter, and closes after a successful sale.
+- 134 Rust, 32 Node, and 80 browser checks per path passed. World coverage 5,175/5,175 and 1,106/1,106; WASM 1,178/1,178 and 66/66. Browser reviews two separate chosen kinds and confirms their saved 160-coin total without losing the rod.

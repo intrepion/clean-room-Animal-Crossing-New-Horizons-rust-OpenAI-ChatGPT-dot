@@ -486,6 +486,14 @@ pub extern "C" fn balance() -> u64 {
     WORLD.with(|w| w.borrow().balance())
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn sale_quote(mask: u32) -> u32 {
+    WORLD.with(|w| w.borrow().sale_quote(mask))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn sell_bundle(mask: u32) -> u32 {
+    WORLD.with(|w| w.borrow_mut().sell_bundle(mask))
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn sell_shell() -> u32 {
     WORLD.with(|w| w.borrow_mut().sell_shell() as u32)
 }
@@ -790,6 +798,8 @@ mod tests {
         assert_eq!(sell_moonstripe(), 3);
         assert_eq!(fish_caught(), 0);
         assert_eq!(fish_donated(4), 0);
+        assert_eq!(sale_quote(0), 0);
+        assert_eq!(sell_bundle(0), 3);
         assert_eq!(collection_mask(), 0);
         assert_eq!(donate_fish(4), 3);
         assert_eq!(fish_count(), 0);

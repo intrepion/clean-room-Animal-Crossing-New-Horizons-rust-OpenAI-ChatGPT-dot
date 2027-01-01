@@ -111,8 +111,8 @@ export async function start(root) {
     closeBackup();
   });
 
-  const conversation=root.querySelector('#conversation'),collection=root.querySelector('#collection'),collectionButton=root.querySelector('#open-collection');
-  const anyModal=()=>pockets.open||journal.open||backup.open||conversation.open||collection.open;
+  const conversation=root.querySelector('#conversation'),collection=root.querySelector('#collection'),collectionButton=root.querySelector('#open-collection'),saleTray=root.querySelector('#sale-tray'),bulkSaleButton=root.querySelector('#bulk-sale');
+  const anyModal=()=>pockets.open||journal.open||backup.open||conversation.open||collection.open||saleTray.open;
   function closeConversation(){clearInput();previous=performance.now();conversation.close();if(!paused)root.querySelector('#action').focus();}
   conversation.querySelector('button').addEventListener('click',closeConversation);
   root.querySelector('#gift-alder').addEventListener('click',()=>{
@@ -132,6 +132,20 @@ export async function start(root) {
     if(result===1||result===3){persist();viewportRevision++;}conversation.showModal();
   }
 
+  let saleMask=0;
+  const saleKinds=root.querySelector('#sale-kinds'),confirmSale=root.querySelector('#confirm-sale'),saleTotal=root.querySelector('#sale-total');
+  function closeSale(){saleTray.close();clearInput();previous=performance.now();if(!paused)bulkSaleButton.focus();}
+  function updateSale(){const quote=world.sale_quote(saleMask);saleTotal.textContent=quote+' island coins';confirmSale.disabled=quote===0;}
+  function showSale(){if(paused||anyModal()||world.context_hint()!==6)return;clearInput();saleMask=0;saleKinds.replaceChildren();
+    const finds=[['Shells',world.shells()],['Silverfin',world.fish_count()],['Moonstripe',world.moonstripe_count()],['Dawnbells',world.flower_count()],['Sunpears',world.fruit_count()],['Fossils',world.fossil_count()],['Cedarwings',world.insect_count()],['Amber moths',world.moth_count()]];
+    finds.forEach(([name,count],i)=>{const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.disabled=count===0;input.addEventListener('change',()=>{if(input.checked)saleMask|=1<<i;else saleMask&=~(1<<i);updateSale();});label.append(input,document.createTextNode(name+' · '+count));saleKinds.append(label);});
+    updateSale();saleTray.showModal();flush();
+  }
+  saleTray.querySelector('button').addEventListener('click',closeSale);bulkSaleButton.addEventListener('click',showSale);
+  confirmSale.addEventListener('click',()=>{if(!saleTray.open||paused)return;const quote=world.sale_quote(saleMask),result=world.sell_bundle(saleMask);
+    if(result===1){shells.textContent=String(world.shells());fishCount.textContent=String(world.fish_count()+world.moonstripe_count());balance.textContent=String(world.balance());persist();refreshRecipe();message.textContent='Sold selected finds! '+quote+' island coins added.';closeSale();}
+    else{saleTotal.textContent=['','Sold','Return to the counter.','No selected finds.','Sale rejected; your belongings are unchanged.','Invalid selection.'][result];}
+  });
   function closeCollection(){collection.close();clearInput();previous=performance.now();if(!paused)(world.inside()?actionButton:collectionButton).focus();}
   function showCollection(){
     if(paused||anyModal())return;
@@ -147,7 +161,7 @@ export async function start(root) {
   collection.querySelector('button').addEventListener('click',closeCollection);
   collectionButton.addEventListener('click',()=>{if(world.context_hint()===6)showCollection();});
   function showJournal(){
-    if(paused||pockets.open||backup.open||conversation.open||collection.open)return;
+    if(paused||pockets.open||backup.open||conversation.open||collection.open||saleTray.open)return;
     if(journal.open){journal.close();return;}
     clearInput();const caught=world.fish_caught(),moon=world.moonstripe_caught();
     root.querySelector('#journal-total').textContent=(Number(!!caught)+Number(!!moon))+' / 2 species discovered';
@@ -202,7 +216,7 @@ export async function start(root) {
     root.querySelector('#pocket-total').textContent=used+' / '+world.pocket_slots()+' slots · '+world.shells()+(world.shells()===1?' shell':' shells')+(world.twigs()?' · '+world.twigs()+(world.twigs()===1?' twig':' twigs'):'')+(world.has_rod()?' · Twig rod':'')+(world.has_can()?' · Watering can':'')+(world.has_shovel()?' · Twig shovel':'')+(world.has_net()?' · Twig net':'')+(world.fish_count()?' · '+world.fish_count()+' silverfin':'')+(world.moonstripe_count()?' · '+world.moonstripe_count()+' moonstripe':'')+(world.flower_count()?' · '+world.flower_count()+' dawnbell':'')+(world.fruit_count()?' · '+world.fruit_count()+' sunpear':'')+(world.fossil_count()?' · '+world.fossil_count()+' fossil':'')+(world.insect_count()?' · '+world.insect_count()+' cedarwing':'')+(world.moth_count()?' · '+world.moth_count()+' amber moth':'');
   }
   function togglePockets(){
-    if(paused||journal.open||backup.open||conversation.open||collection.open)return;
+    if(paused||journal.open||backup.open||conversation.open||collection.open||saleTray.open)return;
     if(pockets.open){pockets.close();return;}
     clearInput();releaseStatus.textContent='';releaseInsectStatus.textContent='';drawPockets();pockets.showModal();flush();
   }
@@ -216,7 +230,7 @@ export async function start(root) {
   const clearInput=()=>{cancelNetAim();if(netStrikeUntil){netStrikeUntil=0;viewportRevision++;}keys.clear();pointers.clear();gate.reset();toolGate.reset();lastAction=false;lastCamera=false;lastPickup=false;lastPocket=false;acc=0;};
   function setPaused(value){
     if(paused===value)return;
-    paused=value;if(value&&pockets.open)pockets.close();if(value&&journal.open)journal.close();if(value&&backup.open)closeBackup();if(value&&conversation.open)closeConversation();if(value&&collection.open)closeCollection();clearInput();previous=performance.now();
+    paused=value;if(value&&pockets.open)pockets.close();if(value&&journal.open)journal.close();if(value&&backup.open)closeBackup();if(value&&conversation.open)closeConversation();if(value&&collection.open)closeCollection();if(value&&saleTray.open)closeSale();clearInput();previous=performance.now();
     pauseScreen.hidden=!paused;pauseButton.textContent=paused?'Resume':'Pause';
     pauseButton.setAttribute('aria-pressed',String(paused));
     if(paused){pauseScreen.querySelector('button').focus();flush();}
@@ -275,7 +289,7 @@ export async function start(root) {
   function pickup(){if(paused||anyModal()||world.inside())return;const result=world.pickup();message.textContent=result===1?'A pretty shell! You tucked it safely away.':result===2?'Your pockets are full.':result===3?'A fallen twig! You tucked it away.':result===4?'You picked a dawnbell!':result===5?'You picked a sunpear!':'There is nothing loose within reach.';shells.textContent=String(world.shells());twigs.textContent=String(world.twigs());fishCount.textContent=String(world.fish_count()+world.moonstripe_count());if(result===1||result===3||result===4||result===5){persist();viewportRevision++;sceneRevision++;}}
   addEventListener('keydown',e=>{
     const key=e.key.toLowerCase();
-    if(key==='escape'&&!e.repeat){e.preventDefault();if(pockets.open)pockets.close();else if(journal.open)journal.close();else if(backup.open)closeBackup();else if(conversation.open)closeConversation();else if(collection.open)closeCollection();else setPaused(!paused);return;}
+    if(key==='escape'&&!e.repeat){e.preventDefault();if(pockets.open)pockets.close();else if(journal.open)journal.close();else if(backup.open)closeBackup();else if(conversation.open)closeConversation();else if(collection.open)closeCollection();else if(saleTray.open)closeSale();else setPaused(!paused);return;}
     if(key==='h'&&!e.repeat){e.preventDefault();if(!paused&&!anyModal())collapseNotes(notesPanel.dataset.collapsed!=='true');return;}
     if(key==='j'&&!e.repeat){e.preventDefault();showJournal();return;}
     if(key==='i'&&!e.repeat){e.preventDefault();togglePockets();return;}

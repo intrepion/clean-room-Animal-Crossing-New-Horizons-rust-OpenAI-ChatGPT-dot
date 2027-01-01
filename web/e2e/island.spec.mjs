@@ -966,3 +966,15 @@ test('empty collection can be reviewed from cottage counter',async({page})=>{
  await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('e');
  await page.getByRole('button',{name:'View island collection'}).click();await expect(page.locator('#collection-total')).toHaveText('0 / 5 exhibits donated');await expect(page.locator('.empty-exhibit')).toHaveCount(5);
 });
+
+test('review a mixed inventory sale and confirm only selected finds',async({page})=>{
+ const save=await atCounterWithGoods(false);
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.setFixedTime(new Date(2027,0,1,12,0));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('e');
+ await page.getByRole('button',{name:'Review bulk sale'}).click();await expect(page.getByRole('button',{name:'Confirm selected sale'})).toBeDisabled();
+ await page.getByLabel('Silverfin · 1').check();await expect(page.locator('#sale-total')).toHaveText('120 island coins');await expect(page.locator('#balance')).toHaveText('0');
+ await page.getByRole('button',{name:'Confirm selected sale'}).click();await expect(page.locator('#balance')).toHaveText('120');await expect(page.locator('#shells')).toHaveText('1');
+ await page.getByRole('button',{name:'Review bulk sale'}).click();await page.getByLabel('Shells · 1').check();await expect(page.locator('#sale-total')).toHaveText('40 island coins');
+ await page.getByRole('button',{name:'Confirm selected sale'}).click();await expect(page.locator('#balance')).toHaveText('160');
+ await page.reload();await expect(page.locator('#balance')).toHaveText('160');await page.keyboard.press('i');await expect(page.getByLabel('Slot 1: 1 twig rod')).toBeVisible();
+});

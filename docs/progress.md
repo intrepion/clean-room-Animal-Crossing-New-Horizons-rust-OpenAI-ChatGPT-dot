@@ -839,3 +839,8 @@ mobile branches: 150/150 (100.00%)
 
 - The pure Kotlin draw planner caches one reusable 35-float camera observation and viewport. It requests a draw only on first presentation, changed native terrain/actor flags, camera or viewport changes, or explicit invalidation; successful presentation commits the state. A stationary simulation tick needs no redraw or vertex upload.
 - Actual Kotlin host checks use real shared Rust camera and geometry observations, stationary tick, different camera, dirty actor, resize, and explicit invalidation. All seven coverage gates remain 100%; Rust, native C/Swift/Kotlin, real headless GLES, Node, and both browser paths passed. Android-specific Surface lifecycle and physical GPU tests remain separate.
+
+## v0.157.0 — original native Android interaction feedback
+
+- Native Android presentation translates stable authoritative item, pickup, fishing, digging, watering, net, path, neighbor, furniture, and pocket results into concise original player-facing language. The strings remain presentation-only; no game rules are duplicated. Tool and placement failures are not reported as successful.
+- Actual Kotlin host checks verify distinct item labels and meaningful success/failure messages. All seven Rust coverage gates remain 100%; native hosts, GLES rendering, Node, and both browser paths pass.

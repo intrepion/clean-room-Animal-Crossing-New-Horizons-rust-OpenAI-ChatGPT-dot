@@ -1,6 +1,7 @@
 //! Platform-independent original terrain, avatar, cabin, and rolling projection.
 use driftwillow_world::{Feature, Ground, World};
 pub mod avatar;
+pub mod camera;
 pub mod clock;
 pub mod room;
 pub const STRIDE: usize = 24;

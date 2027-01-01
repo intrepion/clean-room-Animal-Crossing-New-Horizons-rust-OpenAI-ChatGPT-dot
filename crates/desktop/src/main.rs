@@ -1,6 +1,6 @@
 mod controller;
 use controller::{Controller, PadEvent};
-use driftwillow_desktop::avatar::{AvatarPose, anchor};
+use driftwillow_desktop::avatar::AvatarPose;
 use driftwillow_desktop::bench::BenchPanel;
 use driftwillow_desktop::clock::{Clock, Visual};
 use driftwillow_desktop::gesture::{NetGesture, Source};
@@ -10,13 +10,13 @@ use driftwillow_desktop::menu::{Menu, MenuCommand};
 use driftwillow_desktop::pad::{self, Gate, Snapshot};
 use driftwillow_desktop::pocket::PocketPanel;
 use driftwillow_desktop::resident::ResidentPanel;
-use driftwillow_desktop::room::{camera as room_camera, cottage};
+use driftwillow_desktop::room::cottage;
 use driftwillow_desktop::savefile::SaveSlot;
 use driftwillow_desktop::shop::ShopPanel;
 use driftwillow_desktop::storage::StoragePanel;
 use driftwillow_desktop::terrain_season;
 use driftwillow_desktop::trade::TradePanel;
-use driftwillow_desktop::{Mesh, Motion, View, oriented_uniform};
+use driftwillow_desktop::{Mesh, Motion, View};
 use driftwillow_world::{Action, Pickup, World, calendar::CivilTime};
 use std::{
     sync::Arc,
@@ -247,57 +247,16 @@ impl GpuScene {
         world: &World,
         view: View,
     ) {
-        let avatar = anchor(world);
-        let sky = if world.room().is_some() {
-            queue.write_buffer(
-                &self.uniforms[0],
-                0,
-                &oriented_uniform(
-                    room_camera(world, self.size.width, self.size.height, [0., 0., 0.]),
-                    (0, 1),
-                ),
-            );
-            queue.write_buffer(
-                &self.uniforms[1],
-                0,
-                &oriented_uniform(
-                    room_camera(world, self.size.width, self.size.height, avatar.position),
-                    avatar.facing,
-                ),
-            );
-            [0.14, 0.19, 0.17]
-        } else {
-            let center = [world.x as f32 / 1000., world.z as f32 / 1000.];
-            queue.write_buffer(
-                &self.uniforms[0],
-                0,
-                &oriented_uniform(
-                    view.lit_uniform(
-                        self.size.width,
-                        self.size.height,
-                        center,
-                        [0., 0., 0.],
-                        self.visual.ambient,
-                    ),
-                    (0, 1),
-                ),
-            );
-            queue.write_buffer(
-                &self.uniforms[1],
-                0,
-                &oriented_uniform(
-                    view.lit_uniform(
-                        self.size.width,
-                        self.size.height,
-                        center,
-                        avatar.position,
-                        self.visual.ambient,
-                    ),
-                    avatar.facing,
-                ),
-            );
-            self.visual.sky
-        };
+        let frame = driftwillow_desktop::camera::frame(
+            world,
+            view,
+            self.size.width,
+            self.size.height,
+            self.visual,
+        );
+        queue.write_buffer(&self.uniforms[0], 0, &frame.terrain);
+        queue.write_buffer(&self.uniforms[1], 0, &frame.actor);
+        let sky = frame.sky;
         let mut encoder = device.create_command_encoder(&Default::default());
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {

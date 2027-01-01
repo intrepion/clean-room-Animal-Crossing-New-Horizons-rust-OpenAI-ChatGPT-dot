@@ -762,3 +762,10 @@ WASM size: 20130 bytes
 
 - Extracted existing tested terrain meshes, avatars, cottage, projection, clock visuals, and pure movement helpers into the small internal scene crate. The raw-wgpu desktop client reexports the same interface, while future native mobile renderers can reuse it without wgpu/winit or OS dependencies.
 - All 253 default Rust tests (258 with RPC/executable), 68 Node, and 128 browser cases per path pass. Seven component gates remain 100%, including new scene 793/793 lines and 54/54 branches, desktop 2355/2355 lines and 146/146 branches. Native desktop feature checks and real offscreen render readback pass. No new third-party dependencies or physical device claims.
+
+## v0.144.0 — shared rolling camera frame
+
+- Scene crate now owns the complete original desktop terrain/actor camera uniforms and background color, including the fixed-center indoor view and native actor anchor. The desktop draws from the same shared computation that future mobile renderers will call. Tested all three outdoor views, actual movement, day/night lighting, indoor independence from outdoor view and aspect-ratio changes.
+- 254 default Rust tests (259 with RPC/executable), 68 Node, and 128 browser cases per path; seven component coverage gates remain 100%. Native feature checks and actual offscreen GL readback passed; no mobile GPU or physical-device claims.
+
+Scene coverage: scene lines: 848/848 (100.00%) scene branches: 56/56 (100.00%)

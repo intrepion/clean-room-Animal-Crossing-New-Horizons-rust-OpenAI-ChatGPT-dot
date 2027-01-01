@@ -9,6 +9,7 @@ pub mod crafting;
 pub mod economy;
 pub mod fishing;
 pub mod pockets;
+pub mod resident;
 pub mod save;
 pub mod weather;
 use pockets::Item;
@@ -29,6 +30,7 @@ pub enum Feature {
     Shell = 3,
     House = 4,
     Twig = 5,
+    Resident = 6,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Cell {
@@ -47,6 +49,7 @@ pub enum Action {
     Nothing,
     LooseShell,
     LooseTwig,
+    Resident,
     Tree,
     Stone,
     House,
@@ -140,6 +143,7 @@ impl World {
             ^ (z as u32).wrapping_mul(0x85ebca6b));
         let feature = match ground {
             Ground::Grass if x == 13 && z == 13 => Feature::House,
+            Ground::Grass if (x, z) == resident::ALDER_POSITION => Feature::Resident,
             Ground::Grass if x == 13 && z == 14 => Feature::Empty,
             Ground::Grass
                 if matches!((x, z), (14, 16) | (18, 16) | (16, 14) | (16, 18) | (15, 15))
@@ -187,12 +191,13 @@ impl World {
             self.z = nz;
         }
     }
-    pub fn interact(&mut self) -> Action {
+    pub fn interact(&self) -> Action {
         let x = (self.x + self.facing.0 * 750).div_euclid(TILE);
         let z = (self.z + self.facing.1 * 750).div_euclid(TILE);
         match self.cell(x, z).feature {
             Feature::Shell => Action::LooseShell,
             Feature::Twig => Action::LooseTwig,
+            Feature::Resident => Action::Resident,
             Feature::Tree => Action::Tree,
             Feature::Stone => Action::Stone,
             Feature::House => Action::House,

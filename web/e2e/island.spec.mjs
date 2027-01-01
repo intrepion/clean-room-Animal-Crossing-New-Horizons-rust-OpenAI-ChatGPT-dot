@@ -1,5 +1,5 @@
 import {readFile} from 'node:fs/promises';
-import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod,atCounterWithGoods} from './fixtures.mjs';
+import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod,atCounterWithGoods,atAlder} from './fixtures.mjs';
 import {test,expect} from '@playwright/test';
 const path=process.env.PAGES==='1'?'/clean-room-Animal-Crossing-New-Horizons-rust-OpenAI-ChatGPT-dot/':'/';
 test('world loads and renders; keyboard movement and interaction work',async({page})=>{
@@ -307,4 +307,16 @@ test('portable backup downloads, validates malformed input, and requires explici
  expect(await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'))).toBe(before);
  await install.click();await expect(dialog).not.toBeVisible();
  expect((await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'))).slice(16,32)).toBe('7440000074400000');
+});
+test('first original resident is reachable, talks in a modal, and reacts to daily context',async({page})=>{
+ const save=await atAlder();
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.install({time:new Date(2027,5,1,12,0)});
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('e');const talk=page.getByRole('dialog',{name:'Alder Finch'});await expect(talk).toBeVisible();
+ const first=await page.locator('#resident-dialogue').textContent();expect(first.length).toBeGreaterThan(20);
+ await page.keyboard.down('d');await page.clock.runFor(400);await page.keyboard.up('d');
+ await page.getByRole('button',{name:'See you around!'}).click();
+ await page.getByRole('button',{name:'Save island'}).click();const stored=await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'));
+ expect(stored.slice(16,32)).toBe(save.slice(16,32));
 });

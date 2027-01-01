@@ -62,3 +62,7 @@ export async function atCounterWithGoods(){
  if(w.interact()!==4)throw Error('fixture counter failed');
  return encodeSnapshot(w);
 }
+export async function atAlder(){
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ w.reset(42);walkTo(w,18,15);w.step(0,-100,0);if(w.interact()!==6)throw Error('resident not reachable');return encodeSnapshot(w);
+}

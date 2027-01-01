@@ -8,6 +8,7 @@ import {FrameGate} from './frame-gate.js';
 import {updateClock} from './calendar.js';
 import {lightPalette} from './light.js';
 import {WEATHER,drawWeather} from './weather.js';
+import {ALDER_LINES} from './resident.js';
 import {groundColor,tileHash,shoreEdges,groundCache,seasonalTree} from './terrain-art.js';
 export {inputVector} from './input.js';
 export async function start(root) {
@@ -103,9 +104,17 @@ export async function start(root) {
     closeBackup();
   });
 
-  const anyModal=()=>pockets.open||journal.open||backup.open;
+  const conversation=root.querySelector('#conversation');
+  const anyModal=()=>pockets.open||journal.open||backup.open||conversation.open;
+  function closeConversation(){clearInput();previous=performance.now();conversation.close();if(!paused)root.querySelector('#action').focus();}
+  conversation.querySelector('button').addEventListener('click',closeConversation);
+  function talk(){
+    const line=world.resident_line();if(!line)return;
+    clearInput();root.querySelector('#resident-dialogue').textContent=ALDER_LINES[line];conversation.showModal();
+  }
+
   function showJournal(){
-    if(paused||pockets.open||backup.open)return;
+    if(paused||pockets.open||backup.open||conversation.open)return;
     if(journal.open){journal.close();return;}
     clearInput();const caught=world.fish_caught();
     root.querySelector('#journal-total').textContent=(caught?'1':'0')+' / 1 species discovered';
@@ -134,7 +143,7 @@ export async function start(root) {
     root.querySelector('#pocket-total').textContent=used+' / '+world.pocket_slots()+' slots · '+world.shells()+(world.shells()===1?' shell':' shells')+(world.twigs()?' · '+world.twigs()+(world.twigs()===1?' twig':' twigs'):'')+(world.has_rod()?' · Twig rod':'')+(world.fish_count()?' · '+world.fish_count()+' silverfin':'');
   }
   function togglePockets(){
-    if(paused||journal.open||backup.open)return;
+    if(paused||journal.open||backup.open||conversation.open)return;
     if(pockets.open){pockets.close();return;}
     clearInput();drawPockets();pockets.showModal();flush();
   }
@@ -144,7 +153,7 @@ export async function start(root) {
   const clearInput=()=>{keys.clear();pointers.clear();gate.reset();lastAction=false;lastCamera=false;lastPickup=false;lastPocket=false;acc=0;};
   function setPaused(value){
     if(paused===value)return;
-    paused=value;if(value&&pockets.open)pockets.close();if(value&&journal.open)journal.close();if(value&&backup.open)closeBackup();clearInput();previous=performance.now();
+    paused=value;if(value&&pockets.open)pockets.close();if(value&&journal.open)journal.close();if(value&&backup.open)closeBackup();if(value&&conversation.open)closeConversation();clearInput();previous=performance.now();
     pauseScreen.hidden=!paused;pauseButton.textContent=paused?'Resume':'Pause';
     pauseButton.setAttribute('aria-pressed',String(paused));
     if(paused){pauseScreen.querySelector('button').focus();flush();}
@@ -163,11 +172,11 @@ export async function start(root) {
   rodButton.addEventListener('click',toggleRod);refreshRod();
   function fish(){const result=world.fish_action();message.textContent=['Equip a rod first.','Stand on the beach and face open water.','Cast out. Watch for a bite.','Too early! Try another cast.','You caught a coastal silverfin!','Your pockets are full. The fish was released.'][result];fishCount.textContent=String(world.fish_count());if(result===4||result===5)persist();lastFishing=world.fishing_status();viewportRevision++;}
 
-  function interact(){if(paused||anyModal())return;if(world.equipped()){fish();return;}const result=world.interact();craftButton.hidden=result!==4;sellOptions.hidden=result!==4;if(result===4)collapseNotes(false);message.textContent=['Nothing close enough yet.','A shell! Use Pick up to collect it.','A sturdy coastal tree.','A smooth weathered stone.','Your workbench and drop-off counter. Craft or sell a find.','A fallen twig. Pick it up for later.'][result];}
+  function interact(){if(paused||anyModal())return;if(world.equipped()){fish();return;}const result=world.interact();if(result===6){talk();return;}craftButton.hidden=result!==4;sellOptions.hidden=result!==4;if(result===4)collapseNotes(false);message.textContent=['Nothing close enough yet.','A shell! Use Pick up to collect it.','A sturdy coastal tree.','A smooth weathered stone.','Your workbench and drop-off counter. Craft or sell a find.','A fallen twig. Pick it up for later.'][result];}
   function pickup(){if(paused||anyModal())return;const result=world.pickup();message.textContent=result===1?'A pretty shell! You tucked it safely away.':result===2?'Your pockets are full.':result===3?'A fallen twig! You tucked it away.':'There is nothing loose within reach.';shells.textContent=String(world.shells());twigs.textContent=String(world.twigs());fishCount.textContent=String(world.fish_count());if(result===1||result===3)persist();}
   addEventListener('keydown',e=>{
     const key=e.key.toLowerCase();
-    if(key==='escape'&&!e.repeat){e.preventDefault();if(pockets.open)pockets.close();else if(journal.open)journal.close();else if(backup.open)closeBackup();else setPaused(!paused);return;}
+    if(key==='escape'&&!e.repeat){e.preventDefault();if(pockets.open)pockets.close();else if(journal.open)journal.close();else if(backup.open)closeBackup();else if(conversation.open)closeConversation();else setPaused(!paused);return;}
     if(key==='h'&&!e.repeat){e.preventDefault();if(!paused&&!anyModal())collapseNotes(notesPanel.dataset.collapsed!=='true');return;}
     if(key==='j'&&!e.repeat){e.preventDefault();showJournal();return;}
     if(key==='i'&&!e.repeat){e.preventDefault();togglePockets();return;}
@@ -221,6 +230,19 @@ export async function start(root) {
       poly([[px-u*.44,py-u*.22],[px-u*.14,py-u*.46],[px+u*.22,py-u*.37],[px,py-u*.22]],'#c0cfc2');
     } else if(n===3){
       ellipse(px,py-u*.09,u*.18,u*.11,'#f8d9bd');ellipse(px-u*.02,py-u*.1,u*.105,u*.08,'#e6b2a0');
+    } else if(n===6){
+      // Alder Finch: independent cream-and-teal bird, saffron scarf, and crest.
+      ellipse(px-u*.10,py-u*.09,u*.09,u*.075,'#69584c');
+      ellipse(px+u*.10,py-u*.09,u*.09,u*.075,'#69584c');
+      ellipse(px,py-u*.38,u*.28,u*.32,'#638d86');
+      ellipse(px,py-u*.37,u*.20,u*.23,'#e7d3ac');
+      ellipse(px,py-u*.76,u*.31,u*.30,'#f0e1c5');
+      poly([[px-u*.14,py-u*1.01],[px-u*.09,py-u*1.16],[px+u*.05,py-u*1.03]],'#638d86');
+      poly([[px+u*.02,py-u*.69],[px+u*.23,py-u*.63],[px+u*.02,py-u*.59]],'#c98542');
+      ellipse(px-u*.13,py-u*.78,u*.031,u*.042,'#34433b');
+      ellipse(px+u*.09,py-u*.78,u*.031,u*.042,'#34433b');
+      ellipse(px,py-u*.50,u*.28,u*.075,'#d89b54');
+      poly([[px-u*.2,py-u*.50],[px-u*.26,py-u*.27],[px-u*.11,py-u*.37]],'#d89b54');
     } else if(n===5){
       poly([[px-u*.22,py-u*.05],[px-u*.18,py-u*.10],[px+u*.26,py-u*.21],[px+u*.29,py-u*.15]],'#8b6246');
       poly([[px-u*.01,py-u*.13],[px+u*.03,py-u*.15],[px-u*.07,py-u*.28],[px-u*.11,py-u*.25]],'#a17953');
@@ -337,6 +359,7 @@ export async function start(root) {
     const [dx,dz,run]=inputVector(keys,touch,gamepad);
     if(gamepad?.buttons[0]?.pressed&&!lastAction)interact();
     lastAction=!!gamepad?.buttons[0]?.pressed;
+    if(anyModal()){acc=0;render(false);requestAnimationFrame(frame);return;}
     if(gamepad?.buttons[3]?.pressed&&!lastPickup)pickup();
     lastPickup=!!gamepad?.buttons[3]?.pressed;
     const cameraTilt=Math.abs(gamepad?.axes?.[3]??0)>.65;

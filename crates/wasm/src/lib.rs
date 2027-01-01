@@ -38,13 +38,14 @@ pub extern "C" fn cell(x: i32, z: i32) -> i32 {
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn interact() -> u32 {
-    WORLD.with(|w| match w.borrow_mut().interact() {
+    WORLD.with(|w| match w.borrow().interact() {
         Action::Nothing => 0,
         Action::LooseShell => 1,
         Action::Tree => 2,
         Action::Stone => 3,
         Action::House => 4,
         Action::LooseTwig => 5,
+        Action::Resident => 6,
     })
 }
 #[unsafe(no_mangle)]
@@ -181,6 +182,10 @@ pub extern "C" fn gameplay_day() -> u32 {
 pub extern "C" fn shells_gathered() -> u32 {
     WORLD.with(|w| w.borrow().shells_gathered())
 }
+#[unsafe(no_mangle)]
+pub extern "C" fn resident_line() -> u32 {
+    CLOCK.with(|c| WORLD.with(|w| w.borrow().resident_line(*c.borrow())))
+}
 // Copy through indexed bytes, avoiding unchecked host pointers or variable lengths.
 use driftwillow_world::save::{OLD_LEN, SAVE_LEN, V3_LEN, V4_LEN, V5_LEN, V6_LEN};
 thread_local! { static SNAPSHOT: RefCell<[u8; SAVE_LEN]> = const { RefCell::new([0; SAVE_LEN]) }; static SNAPSHOT_LEN: std::cell::Cell<usize> = const { std::cell::Cell::new(SAVE_LEN) }; }
@@ -262,6 +267,7 @@ mod tests {
             (Feature::Stone, 3),
             (Feature::House, 4),
             (Feature::Twig, 5),
+            (Feature::Resident, 6),
         ] {
             WORLD.with(|w| {
                 let mut w = w.borrow_mut();
@@ -456,5 +462,19 @@ mod tests {
         clock_set(2027, 1, 1, 5, 0);
         assert_eq!(refresh_day(), 1);
         assert_eq!(refresh_day(), 0);
+    }
+    #[test]
+    fn resident_bridge() {
+        reset(42);
+        assert_eq!(resident_line(), 0);
+        WORLD.with(|w| {
+            let mut w = w.borrow_mut();
+            w.x = 18500;
+            w.z = 15250;
+            w.facing = (0, -1);
+        });
+        clock_set(2027, 1, 1, 12, 0);
+        assert_eq!(interact(), 6);
+        assert!(resident_line() > 0);
     }
 }

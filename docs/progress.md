@@ -146,3 +146,8 @@ WASM size: 20130 bytes
 
 - Backup dialog exports a compact text snapshot and accepts bounded local files without transmitting them. Rust validates checksum/version/invariants without modifying the live world; actual replacement requires explicit confirmation. Damaged files never replace current data. On success the camera, map, terrain, equipment state, and persisted inventory are refreshed.
 - Corrected a close-event race so a fresh movement press after closing the backup dialog works. 45 Rust, 17 Node, and 23 browser checks per root/Pages; 100% line and branch coverage in both Rust components. Browser verifies a downloaded file, corrupt import rejection, unchanged current save before confirmation, and restored coordinates after confirmation.
+
+## v0.25.0 — first original island resident (25/1024)
+
+- Alder Finch, an independently designed cream-and-teal bird with a saffron scarf, stands at a reachable meadow location and appears on the island map. Original conversations respond to local weather and day phase. Talking requires facing the resident; the conversation dialog stops movement and controller actions while open.
+- 47 Rust, 17 Node, and 24 browser checks per root/Pages; both Rust components preserve 100% line and branch coverage. The resident is a nonblocking standing prototype; pathfinding and relationship progression are next.

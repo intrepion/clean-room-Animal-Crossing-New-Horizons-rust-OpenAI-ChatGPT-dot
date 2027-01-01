@@ -597,3 +597,8 @@ WASM size: 20130 bytes
 
 - T opens the cottage trade counter. Ten saleable kinds show actual retained quantities, exact quotes, selected state, and current fictional coin balance. No items are selected initially. Up/Down selects a row, Space marks it, and Enter commits the selected kinds through the shared atomic sale. Empty rows cannot be selected, and changed quotes or unavailable counter positions reject the transaction without mutations.
 - Authentic retained-shell and timber saves exercised actual sales, duplicate and stale quote refusal, location checks, and exact ledger increases. Native GPU readback verified the trade panel differs from the other menus. All 215 workspace Rust, 66 Node, and 122 browser tests per path passed; four component coverage gates remain 100% (desktop 1,365/1,365 lines, 66/66 branches). Cached RustSec audit reported no advisories or warnings.
+
+## v0.111.0 — native island improvements
+
+- U at the cottage opens a native improvement counter, showing actual coins, stamps, cost, and readiness for cedar bench, cottage expansion, decor, landscape permit, wardrobe, and pocket expansion. Preview evaluates shared transactions on copies; only Enter on a chosen row spends the real ledger, and duplicate or unavailable purchases fail.
+- Tests gathered and sold actual shells over three forward island days, verified all four coin purchases, both stamp purchases, and no preview mutation. Native Clippy/tests/linkage and integrated-GPU offscreen rendering passed. All 216 workspace Rust, 66 Node, and 122 browser tests per path passed; four Rust component line and branch gates at 100% (desktop 1,479/1,479 lines, 72/72 branches).

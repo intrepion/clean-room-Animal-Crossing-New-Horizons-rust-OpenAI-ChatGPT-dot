@@ -1,5 +1,7 @@
 //! Small original bitmap lettering, rendered as opaque triangles without a font library.
-use super::{Mesh, View, bench::BenchPanel, pocket::PocketPanel, trade::TradePanel};
+use super::{
+    Mesh, View, bench::BenchPanel, pocket::PocketPanel, shop::ShopPanel, trade::TradePanel,
+};
 use driftwillow_world::{World, calendar::CivilTime};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -16,6 +18,7 @@ pub struct Hud {
     pub pocket: Option<PocketPanel>,
     pub bench: Option<BenchPanel>,
     pub trade: Option<TradePanel>,
+    pub shop: Option<ShopPanel>,
 }
 impl Hud {
     pub fn new(world: &World, time: CivilTime, view: View, paused: bool, dirty: bool) -> Self {
@@ -32,6 +35,7 @@ impl Hud {
             pocket: None,
             bench: None,
             trade: None,
+            shop: None,
         }
     }
     pub fn lines(self) -> [String; 3] {
@@ -56,7 +60,7 @@ impl Hud {
                 30 | 32 => "E CATCH",
                 49 => "E CHOP",
                 2 | 22 => "E SHAKE",
-                6 => "E ENTER  B CRAFT  T TRADE",
+                6 => "E ENTER  B CRAFT  T TRADE  U SHOP",
                 12 => "E EXIT",
                 13 => "E REST",
                 14 => "E STAND",
@@ -81,17 +85,22 @@ impl Hud {
     }
     /// Fit the three lines inside the viewport, including narrow resized windows.
     pub fn mesh(self, width: u32, height: u32) -> Mesh {
-        let lines = self.trade.map_or_else(
+        let lines = self.shop.map_or_else(
             || {
-                self.bench.map_or_else(
+                self.trade.map_or_else(
                     || {
-                        self.pocket
-                            .map_or_else(|| Vec::from(self.lines()), PocketPanel::lines)
+                        self.bench.map_or_else(
+                            || {
+                                self.pocket
+                                    .map_or_else(|| Vec::from(self.lines()), PocketPanel::lines)
+                            },
+                            BenchPanel::lines,
+                        )
                     },
-                    BenchPanel::lines,
+                    TradePanel::lines,
                 )
             },
-            TradePanel::lines,
+            ShopPanel::lines,
         );
         let columns = lines.iter().map(String::len).max().unwrap_or(0) as f32;
         let w = width.max(1) as f32;
@@ -239,6 +248,15 @@ mod tests {
                 }
             }
             assert_eq!(m.bytes, h.mesh(w, t).bytes);
+            assert!(
+                Hud {
+                    shop: Some(ShopPanel::new(&world, 0)),
+                    ..h
+                }
+                .mesh(w, t)
+                .count()
+                    > 6
+            );
             assert!(
                 Hud {
                     trade: Some(TradePanel::new(&world, 0, 0)),

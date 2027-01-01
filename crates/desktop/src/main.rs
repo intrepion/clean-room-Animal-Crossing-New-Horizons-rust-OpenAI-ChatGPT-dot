@@ -4,6 +4,7 @@ use driftwillow_desktop::hud::Hud;
 use driftwillow_desktop::pocket::PocketPanel;
 use driftwillow_desktop::room::{camera as room_camera, cottage};
 use driftwillow_desktop::savefile::SaveSlot;
+use driftwillow_desktop::shop::ShopPanel;
 use driftwillow_desktop::terrain_season;
 use driftwillow_desktop::trade::TradePanel;
 use driftwillow_desktop::{Mesh, Motion, View, actor_for};
@@ -604,6 +605,18 @@ async fn render_test() -> Result<()> {
     if trade == bench || trade == pockets || trade == overlay {
         return Err("Trade review panel didn't render".into());
     }
+    scene.update_hud(
+        &device,
+        Hud {
+            shop: Some(ShopPanel::new(&world, 0)),
+            ..hud
+        },
+    );
+    scene.render(&device, &queue, &target_view, &world, View::Island);
+    let shop = readback(&device, &queue, &target, size)?;
+    if shop == trade || shop == bench {
+        return Err("Improvement counter did not render".into());
+    }
     let distinct = first
         .as_chunks::<4>()
         .0
@@ -620,7 +633,7 @@ async fn render_test() -> Result<()> {
         return Err("Offscreen island frames failed image invariants".into());
     }
     println!(
-        "Offscreen island verified: backend={:?}, device_type={:?}, {} opaque colors, repeat/camera/movement/night/HUD/pockets/workbench/cottage/trade checks passed",
+        "Offscreen island verified: backend={:?}, device_type={:?}, {} opaque colors, repeat/camera/movement/night/HUD/pockets/workbench/cottage/trade/shop checks passed",
         adapter.get_info().backend,
         adapter.get_info().device_type,
         distinct
@@ -642,6 +655,7 @@ struct App {
     pocket: Option<usize>,
     bench: Option<usize>,
     trade: Option<(usize, u32)>,
+    shop: Option<usize>,
     next: Instant,
     error: Option<String>,
 }
@@ -696,6 +710,7 @@ impl ApplicationHandler for App {
                 self.pocket = None;
                 self.bench = None;
                 self.trade = None;
+                self.shop = None;
                 self.motion = Motion::default();
                 g.window.set_title("Driftwillow • Paused · Esc resumes");
                 if self.dirty {
@@ -712,6 +727,34 @@ impl ApplicationHandler for App {
                     return;
                 };
                 let pressed = key.state == ElementState::Pressed;
+                if let Some(cursor) = self.shop {
+                    if !pressed || key.repeat {
+                        return;
+                    }
+                    let panel = ShopPanel::new(&self.world, cursor);
+                    match code {
+                        KeyCode::KeyU | KeyCode::Escape => {
+                            self.shop = None;
+                            self.motion = Motion::default();
+                            self.next = Instant::now();
+                        }
+                        KeyCode::ArrowUp => self.shop = Some(panel.moved(-1)),
+                        KeyCode::ArrowDown => self.shop = Some(panel.moved(1)),
+                        KeyCode::Enter => {
+                            if ShopPanel::activate(&mut self.world, cursor) == 1 {
+                                self.dirty = true;
+                                self.close_armed = false;
+                                g.rebuild(&self.world);
+                            }
+                        }
+                        KeyCode::F5 | KeyCode::F12 => {}
+                        _ => return,
+                    }
+                    g.window.request_redraw();
+                    if !matches!(code, KeyCode::F5 | KeyCode::F12) {
+                        return;
+                    }
+                }
                 if let Some((cursor, mask)) = self.trade {
                     if !pressed || key.repeat {
                         return;
@@ -841,6 +884,10 @@ impl ApplicationHandler for App {
                             Err(e) => g.window.set_title(&format!("Draft export failed: {e}")),
                         }
                     }
+                    KeyCode::KeyU if pressed && !key.repeat && ShopPanel::can_open(&self.world) => {
+                        self.shop = Some(0);
+                        self.motion = Motion::default();
+                    }
                     KeyCode::KeyT
                         if pressed && !key.repeat && TradePanel::can_open(&self.world) =>
                     {
@@ -944,6 +991,7 @@ impl ApplicationHandler for App {
                     &self.world,
                     self.view,
                     Hud {
+                        shop: self.shop.map(|cursor| ShopPanel::new(&self.world, cursor)),
                         trade: self
                             .trade
                             .map(|(cursor, mask)| TradePanel::new(&self.world, cursor, mask)),
@@ -998,6 +1046,7 @@ impl ApplicationHandler for App {
             || self.pocket.is_some()
             || self.bench.is_some()
             || self.trade.is_some()
+            || self.shop.is_some()
             || (!self.motion.active() && !matches!(self.world.fishing().status(), 1 | 2))
         {
             event.set_control_flow(ControlFlow::WaitUntil(self.next_clock));
@@ -1114,6 +1163,7 @@ fn main() -> Result<()> {
         pocket: None,
         bench: None,
         trade: None,
+        shop: None,
         next: Instant::now(),
         error: None,
     };

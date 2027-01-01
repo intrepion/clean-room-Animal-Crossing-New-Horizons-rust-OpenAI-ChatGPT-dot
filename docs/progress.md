@@ -399,3 +399,8 @@ WASM size: 20130 bytes
 
 - Cycle packed earth, flagstone, and boardwalk with K or the landscape palette. Applying another material replaces the facing tile, and applying the same material erases it. Both renderers distinguish the materials through original colors and patterns.
 - DW34 stores two compact material bitplanes and migrates genuine DW33 earth paths. All 149 Rust, 38 Node, and 87 browser checks per path passed; world coverage 6,225/6,225 lines and 1,376/1,376 branches; WASM 1,307/1,307 and 78/78.
+
+## v0.72.0 — landscape-aware minimap
+
+- The north-up minimap reflects painted paths, planted tree stages, and custom garden beds. Its cached terrain is rebuilt only after landscape edits, forward island days, or an imported snapshot, not on ordinary walking. The accessible legend reports actual path, tree, and custom bed counts.
+- All 149 Rust, 38 Node, and 88 browser checks on each web path passed; Rust world and WASM line/branch coverage remain 100%. No snapshot format change.

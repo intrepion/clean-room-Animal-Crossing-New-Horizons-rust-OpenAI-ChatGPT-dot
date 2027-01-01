@@ -1055,3 +1055,14 @@ test('replace packed earth with flagstone and boardwalk, then erase the selected
  await expect(page.locator('#context-hint')).toContainText('Replace path material');await page.keyboard.press('k');await page.keyboard.press('k');
  await expect(page.locator('#context-hint')).toContainText('Erase path');await page.keyboard.press('e');await expect(page.locator('#message')).toHaveText('Restored grass.');
 });
+
+test('north-up minimap updates path edits once and preserves the cached terrain while walking',async({page})=>{
+ const save=await atLandscapeSite();
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.setFixedTime(new Date(2027,0,1,12,0));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ const map=page.locator('#minimap canvas');await expect(map).toHaveAttribute('data-terrain-builds','1');await page.keyboard.press('p');await page.keyboard.press('e');
+ await expect(map).toHaveAttribute('data-path-tiles','1');await expect(map).toHaveAttribute('data-terrain-builds','2');
+ await expect(page.locator('#landscape-map-summary')).toContainText('1 path tile');await page.keyboard.press('p');
+ await page.keyboard.down('s');await page.waitForTimeout(250);await page.keyboard.up('s');await expect(map).toHaveAttribute('data-terrain-builds','2');
+ await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await expect(map).toHaveAttribute('data-path-tiles','1');
+});

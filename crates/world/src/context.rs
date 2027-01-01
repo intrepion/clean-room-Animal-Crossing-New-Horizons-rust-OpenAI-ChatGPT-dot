@@ -68,6 +68,9 @@ impl World {
                 }
             };
         }
+        if self.facing_bench() {
+            return 42;
+        }
         if self.can_kick_hole() {
             return 29;
         }

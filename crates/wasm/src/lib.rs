@@ -203,6 +203,7 @@ pub extern "C" fn pickup() -> u32 {
         Pickup::CollectedTwig => 3,
         Pickup::CollectedFlower => 4,
         Pickup::CollectedFruit => 5,
+        Pickup::CollectedBench => 6,
     })
 }
 #[unsafe(no_mangle)]
@@ -919,6 +920,40 @@ mod tests {
         assert_eq!(path_action(), 0);
         assert_eq!(donate_fish(4), 3);
         assert_eq!(fish_count(), 0);
+    }
+    #[test]
+    fn furniture_pickup_bridge() {
+        reset(42);
+        WORLD.with(|w| {
+            let mut w = w.borrow_mut();
+            let cells = (0..32)
+                .flat_map(|z| (0..32).map(move |x| (x, z)))
+                .filter(|&(x, z)| w.cell(x, z).feature == driftwillow_world::Feature::Shell)
+                .take(5)
+                .collect::<Vec<_>>();
+            for (x, z) in cells {
+                w.x = x * 1000 + 500;
+                w.z = z * 1000 + 500;
+                assert_eq!(w.pickup(), Pickup::Collected);
+            }
+            w.x = 13500;
+            w.z = 14250;
+            w.facing = (0, -1);
+        });
+        for _ in 0..5 {
+            assert_eq!(sell_shell(), 1);
+        }
+        assert_eq!(buy_bench(), 1);
+        WORLD.with(|w| {
+            let mut w = w.borrow_mut();
+            w.x = 16500;
+            w.z = 16500;
+            w.facing = (0, -1);
+        });
+        assert_eq!(place_bench(), 1);
+        assert_eq!(context_hint(), 42);
+        assert_eq!(pickup(), 6);
+        assert_eq!(bench_location(), 1);
     }
     #[test]
     fn fishing_bridge() {

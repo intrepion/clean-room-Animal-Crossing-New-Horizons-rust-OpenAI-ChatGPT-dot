@@ -1,5 +1,5 @@
 //! One original purchasable cedar bench, with a compact persistent location.
-use super::{Action, SIZE, TILE, World};
+use super::{Action, Pickup, SIZE, TILE, World};
 pub const BENCH_COST: u64 = 200;
 impl World {
     /// 0 not owned, 1 in pockets, 2..=1025 placed at a tile.
@@ -31,13 +31,28 @@ impl World {
     pub(super) fn benchable_tile(&self, x: i32, z: i32) -> bool {
         self.pathable_tile(x, z) && !self.path_at(x, z)
     }
+    pub(super) fn facing_bench(&self) -> bool {
+        let x = (self.x + self.facing.0 * 750).div_euclid(TILE);
+        let z = (self.z + self.facing.1 * 750).div_euclid(TILE);
+        self.bench_at(x, z)
+    }
+    pub(super) fn pick_up_bench(&mut self) -> Option<Pickup> {
+        if !self.facing_bench() {
+            return None;
+        }
+        if !self.pockets.store_bench() {
+            return Some(Pickup::Full);
+        }
+        self.bench_location = 1;
+        Some(Pickup::CollectedBench)
+    }
     pub fn place_bench(&mut self) -> u32 {
         if self.bench_location != 1 || self.room.is_some() {
             return 2;
         }
         let x = (self.x + self.facing.0 * 750).div_euclid(TILE);
         let z = (self.z + self.facing.1 * 750).div_euclid(TILE);
-        if !self.benchable_tile(x, z) {
+        if (x, z) == (13, 14) || !self.benchable_tile(x, z) {
             return 3;
         }
         self.bench_location = (z * SIZE + x) as u16 + 2;
@@ -96,5 +111,48 @@ mod tests {
         assert!(!w.passable(16500, 15500));
         assert_eq!(w.pockets.slot(0), None);
         assert_eq!(World::load(&w.save()).unwrap(), w);
+    }
+    #[test]
+    fn bench_can_be_picked_up_and_relocated_without_repeat_fee() {
+        let mut w = World::new(42);
+        w.sold_shells = 5;
+        w.shells_gathered = 5;
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        assert_eq!(w.buy_bench(), 1);
+        w.x = 16500;
+        w.z = 16500;
+        assert_eq!(w.place_bench(), 1);
+        assert_eq!(w.context_hint(), 42);
+        assert!(w.pockets.insert_shells(200));
+        let before = w.clone();
+        assert_eq!(w.pickup(), Pickup::Full);
+        assert_eq!(w, before);
+        for _ in 0..200 {
+            w.pockets.remove_shell();
+        }
+        assert_eq!(w.pickup(), Pickup::CollectedBench);
+        assert_eq!(w.bench_location(), 1);
+        assert_eq!(w.balance(), 0);
+        w.x = 13500;
+        w.z = 15250;
+        w.facing = (0, -1);
+        let before = w.clone();
+        assert_eq!(w.place_bench(), 3);
+        assert_eq!(w, before);
+        w.x = 13500;
+        w.z = 14250;
+        assert!(w.enter_cottage());
+        assert!(w.leave_cottage());
+        assert!(w.passable(16500, 15500));
+        assert_eq!(World::load(&w.save()).unwrap(), w);
+        w.x = 16500;
+        w.z = 15500;
+        w.facing = (1, 0);
+        let next = (15 * SIZE + 17) as u16 + 2;
+        assert_eq!(w.place_bench(), 1);
+        assert_eq!(w.bench_location(), next);
+        assert_eq!(w.balance(), 0);
     }
 }

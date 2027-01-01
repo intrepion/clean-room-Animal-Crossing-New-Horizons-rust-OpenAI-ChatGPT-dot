@@ -1,5 +1,5 @@
 import {readFile} from 'node:fs/promises';
-import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod,atCounterWithGoods,atAlder,atAlderWithShell,besideBed,atGarden,atBloom,atTree,atFullWorkbench,atCanGarden,atShoreCaught,atFruitRecipient,atFlowerRecipient,atDigSite,atFossilSite,atCedarwing,atAmbermoth,besideCollection,atOrchardHole,atCustomFlowerHole,atLandscapeCounter,atLandscapeSite,atBenchSite} from './fixtures.mjs';
+import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod,atCounterWithGoods,atAlder,atAlderWithShell,besideBed,atGarden,atBloom,atTree,atFullWorkbench,atCanGarden,atShoreCaught,atFruitRecipient,atFlowerRecipient,atDigSite,atFossilSite,atCedarwing,atAmbermoth,besideCollection,atOrchardHole,atCustomFlowerHole,atLandscapeCounter,atLandscapeSite,atBenchSite,atPlacedBench} from './fixtures.mjs';
 import {test,expect} from '@playwright/test';
 const path=process.env.PAGES==='1'?'/clean-room-Animal-Crossing-New-Horizons-rust-OpenAI-ChatGPT-dot/':'/';
 test('world loads and renders; keyboard movement and interaction work',async({page})=>{
@@ -1097,4 +1097,15 @@ test('place cedar bench from pockets, show it on atlas, and preserve it after re
  await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await page.getByRole('button',{name:'Island atlas',exact:true}).click();
  const canvas=page.getByRole('dialog',{name:'Island atlas'}).locator('canvas'),b=await canvas.boundingBox();
  await canvas.click({position:{x:b.width*16.5/32,y:b.height*15.5/32}});await expect(page.locator('#atlas-detail')).toContainText('Cedar bench');
+});
+
+test('pick up a placed cedar bench while facing it, without refund or duplication',async({page})=>{
+ const save=await atPlacedBench();await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await expect(page.locator('#context-hint')).toContainText('Pick up cedar bench');await page.keyboard.press('f');
+ await expect(page.locator('#message')).toHaveText('Cedar bench returned to pockets.');await expect(page.locator('#balance')).toHaveText('140');
+ await page.keyboard.press('i');await expect(page.locator('#pocket-total')).toContainText('Cedar bench');
+ await page.getByRole('button',{name:'Place cedar bench'}).click();await expect(page.locator('#bench-status')).toContainText('placed');
+ await page.keyboard.press('Escape');await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await expect(page.locator('#context-hint')).toContainText('Pick up cedar bench');
+ await page.keyboard.press('f');await page.keyboard.press('i');await expect(page.locator('[aria-label*="1 cedar bench"]')).toHaveCount(1);
 });

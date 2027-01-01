@@ -414,3 +414,8 @@ WASM size: 20130 bytes
 
 - The cottage counter sells a unique cedar bench for 200 earned island coins. Purchasing reserves a real pocket slot, deducts once, and refuses insufficient funds or full pockets. Place from pockets on a facing empty grass tile without a hole, path, or collision with the explorer. Both original renderers show the bench, and the atlas locates it.
 - DW35 adds a two-byte furniture location and validates the earned-currency ledger, ownership, capacity, collision, and terrain on load. A genuine DW34 boardwalk snapshot retains its path. All 151 Rust, 40 Node, and 91 browser checks per path passed; world coverage 6,399/6,399 lines, 1,432/1,432 branches; WASM 1,324/1,324 and 80/80.
+
+## v0.75.0 — recover and relocate outdoor furniture
+
+- Face a placed bench and use Pick up (keyboard F or controller Y) to restore its one real pocket slot. Full pockets leave it untouched. Place it at another suitable tile without another debit or duplicate. Reserve the cottage's south approach for access to the counter and indoors; a rejected placement preserves inventory, currency, and terrain.
+- Fixed the atlas button being obstructed by the new contextual pickup hint. No snapshot format change. All 153 Rust, 40 Node, and 92 browser checks on each path passed; world coverage 6,461/6,461 lines and 1,442/1,442 branches; WASM 1,358/1,358 and 80/80.

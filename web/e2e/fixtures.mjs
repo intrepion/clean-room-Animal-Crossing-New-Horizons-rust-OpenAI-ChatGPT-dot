@@ -254,3 +254,9 @@ export async function atBenchSite(){
  if(!restoreSnapshot(w,await atLandscapeCounter())||w.buy_bench()!==1)throw Error('bench funds');
  walkTo(w,16,16,false);w.step(0,-100,0);return encodeSnapshot(w);
 }
+
+export async function atPlacedBench(){
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ if(!restoreSnapshot(w,await atBenchSite())||w.place_bench()!==1)throw Error('bench placement');
+ return encodeSnapshot(w);
+}

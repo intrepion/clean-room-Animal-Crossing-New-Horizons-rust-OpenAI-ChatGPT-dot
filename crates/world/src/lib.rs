@@ -57,6 +57,7 @@ pub enum Pickup {
     CollectedTwig,
     CollectedFlower,
     CollectedFruit,
+    CollectedBench,
     Full,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -382,6 +383,9 @@ impl World {
     pub fn pickup(&mut self) -> Pickup {
         if self.room.is_some() {
             return Pickup::Nothing;
+        }
+        if let Some(result) = self.pick_up_bench() {
+            return result;
         }
         if let Some(result) = self.collect_tree_fruit() {
             return result;

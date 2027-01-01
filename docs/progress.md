@@ -449,3 +449,8 @@ WASM size: 20130 bytes
 
 - The upgraded home chest now accepts both original fish, fossils, cedarwings, and amber moths, in addition to its four material types. Wildlife and fossils have a compact separate section. Stored finds retain their lifetime discoveries, cannot be sold or donated until withdrawn, and share the same 100-item storage budget.
 - DW40 adds five stored quantities, validates retained catches and fossil records individually, and migrates genuine DW39 garden storage without loss. All 164 Rust, 45 Node, and 99 browser checks per path passed; world coverage 7,049/7,049 lines and 1,550/1,550 branches; WASM 1,422/1,422 and 92/92.
+
+## v0.82.0 — original interior decor palettes
+
+- Purchase a 180-coin decor kit once to choose Original, Sea Glass, or Evening Ochre inside either cottage size. The palettes change original wallpaper, trim, floorboards, drapes, and rug artwork without affecting furniture collision or room position. Selection survives reload.
+- DW41 adds a bounded ownership/palette byte, rejects unfunded or invalid decor, and migrates genuine DW40 wildlife storage. All 166 Rust, 46 Node, and 100 browser checks per path passed; world coverage 7,125/7,125 lines, 1,570/1,570 branches; WASM 1,439/1,439 and 94/94.

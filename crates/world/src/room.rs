@@ -3,6 +3,7 @@ use super::{Action, TILE, World};
 pub const WIDTH: i32 = 6;
 pub const DEPTH: i32 = 5;
 pub const EXPANSION_COST: u64 = 500;
+pub const DECOR_COST: u64 = 180;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Room {
     pub x: i32,
@@ -87,6 +88,30 @@ impl Room {
     }
 }
 impl World {
+    /// 0 unowned, 1 original palette, 2 sea-glass, 3 evening ochre.
+    pub fn room_decor(&self) -> u8 {
+        self.room_decor
+    }
+    pub fn buy_decor(&mut self) -> u32 {
+        if self.interact() != Action::House {
+            return 2;
+        }
+        if self.room_decor != 0 {
+            return 3;
+        }
+        if self.balance() < DECOR_COST {
+            return 4;
+        }
+        self.room_decor = 1;
+        1
+    }
+    pub fn cycle_room_decor(&mut self) -> u32 {
+        if self.room.is_none() || self.room_decor == 0 {
+            return 0;
+        }
+        self.room_decor = self.room_decor % 3 + 1;
+        u32::from(self.room_decor)
+    }
     pub fn cottage_expanded(&self) -> bool {
         self.cottage_expanded
     }
@@ -372,5 +397,32 @@ mod tests {
         assert_eq!(w.cottage_furniture(7, 0), 2);
         assert_eq!(w.arrange_cottage(1), 1);
         assert_eq!(w.cottage_furniture(6, 0), 2);
+    }
+    #[test]
+    fn decor_kit_uses_earned_coins_and_applies_without_altering_layout() {
+        let mut w = World::new(42);
+        assert_eq!(w.buy_decor(), 2);
+        assert_eq!(w.cycle_room_decor(), 0);
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        assert_eq!(w.buy_decor(), 4);
+        w.sold_shells = 5;
+        w.shells_gathered = 5;
+        assert!(w.enter_cottage());
+        assert_eq!(w.cycle_room_decor(), 0);
+        assert!(w.leave_cottage());
+        assert_eq!(w.buy_decor(), 1);
+        assert_eq!(w.balance(), 20);
+        assert_eq!(w.buy_decor(), 3);
+        assert_eq!(w.cycle_room_decor(), 0);
+        assert!(w.enter_cottage());
+        let room = w.room();
+        for style in [2, 3, 1, 2] {
+            assert_eq!(w.cycle_room_decor(), style);
+            assert_eq!(w.room_decor(), style as u8);
+            assert_eq!(w.room(), room);
+        }
+        assert_eq!(World::load(&w.save()), Ok(w));
     }
 }

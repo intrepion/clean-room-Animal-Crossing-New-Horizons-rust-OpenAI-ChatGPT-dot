@@ -49,6 +49,18 @@ pub extern "C" fn storage_transfer(kind: u32, count: u32, deposit: u32) -> u32 {
     WORLD.with(|w| w.borrow_mut().storage_transfer(kind, count, deposit == 1))
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn room_decor() -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().room_decor()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn buy_decor() -> u32 {
+    WORLD.with(|w| w.borrow_mut().buy_decor())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn cycle_room_decor() -> u32 {
+    WORLD.with(|w| w.borrow_mut().cycle_room_decor())
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn cottage_expanded() -> u32 {
     WORLD.with(|w| u32::from(w.borrow().cottage_expanded()))
 }
@@ -679,7 +691,7 @@ use driftwillow_world::save::{
     OLD_LEN, SAVE_LEN, V3_LEN, V4_LEN, V5_LEN, V6_LEN, V7_LEN, V8_LEN, V9_LEN, V10_LEN, V11_LEN,
     V12_LEN, V13_LEN, V14_LEN, V15_LEN, V16_LEN, V17_LEN, V18_LEN, V19_LEN, V20_LEN, V21_LEN,
     V22_LEN, V23_LEN, V24_LEN, V25_LEN, V26_LEN, V27_LEN, V28_LEN, V29_LEN, V30_LEN, V31_LEN,
-    V32_LEN, V33_LEN, V34_LEN, V35_LEN, V36_LEN, V37_LEN, V38_LEN, V39_LEN,
+    V32_LEN, V33_LEN, V34_LEN, V35_LEN, V36_LEN, V37_LEN, V38_LEN, V39_LEN, V40_LEN,
 };
 thread_local! { static SNAPSHOT: RefCell<[u8; SAVE_LEN]> = const { RefCell::new([0; SAVE_LEN]) }; static SNAPSHOT_LEN: std::cell::Cell<usize> = const { std::cell::Cell::new(SAVE_LEN) }; }
 #[unsafe(no_mangle)]
@@ -704,6 +716,7 @@ pub extern "C" fn save_byte(index: u32) -> i32 {
 pub extern "C" fn restore_prepare(len: u32) -> u32 {
     let n = len as usize;
     if n != SAVE_LEN
+        && n != V40_LEN
         && n != V39_LEN
         && n != V38_LEN
         && n != V37_LEN
@@ -951,6 +964,7 @@ mod tests {
         assert_eq!(restore_prepare(V37_LEN as u32), 1);
         assert_eq!(restore_prepare(V38_LEN as u32), 1);
         assert_eq!(restore_prepare(V39_LEN as u32), 1);
+        assert_eq!(restore_prepare(V40_LEN as u32), 1);
         assert_eq!(moonstripe_count(), 0);
         assert_eq!(moonstripe_caught(), 0);
         assert_eq!(sell_moonstripe(), 3);
@@ -1141,6 +1155,9 @@ mod tests {
         assert_eq!(room_furniture(3, 3), 0);
         assert_eq!(cottage_layout(), 0);
         assert_eq!(cottage_expanded(), 0);
+        assert_eq!(room_decor(), 0);
+        assert_eq!(buy_decor(), 2);
+        assert_eq!(cycle_room_decor(), 0);
         assert_eq!(stored_material(1), 0);
         assert_eq!(storage_transfer(1, 1, 1), 2);
         assert_eq!(storage_transfer(1, 1, 2), 3);

@@ -1,7 +1,8 @@
 //! Fixed-size, versioned local snapshots, independent of platform storage.
 use super::{Feature, SIZE, TILE, World};
 
-const HEADER: [u8; 4] = *b"DW40";
+const HEADER: [u8; 4] = *b"DW41";
+const V40: [u8; 4] = *b"DW40";
 const V39: [u8; 4] = *b"DW39";
 const V38: [u8; 4] = *b"DW38";
 const V37: [u8; 4] = *b"DW37";
@@ -80,7 +81,8 @@ pub const V36_LEN: usize = V35_LEN + 1;
 pub const V37_LEN: usize = V36_LEN + 1;
 pub const V38_LEN: usize = V37_LEN + 4;
 pub const V39_LEN: usize = V38_LEN + 4;
-pub const SAVE_LEN: usize = V39_LEN + 10;
+pub const V40_LEN: usize = V39_LEN + 10;
+pub const SAVE_LEN: usize = V40_LEN + 1;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {
     Length,
@@ -243,6 +245,7 @@ impl World {
             let pos = V37_LEN - 4 + i * 2;
             out[pos..pos + 2].copy_from_slice(&stored.to_le_bytes());
         }
+        out[V40_LEN - 4] = self.room_decor;
         let hash = checksum(&out[..SAVE_LEN - 4]);
         out[SAVE_LEN - 4..].copy_from_slice(&hash.to_le_bytes());
         out
@@ -250,6 +253,7 @@ impl World {
     pub fn load(bytes: &[u8]) -> Result<Self, SaveError> {
         let len = bytes.len();
         if len != SAVE_LEN
+            && len != V40_LEN
             && len != V39_LEN
             && len != V38_LEN
             && len != V37_LEN
@@ -330,6 +334,7 @@ impl World {
             || (len == V37_LEN && bytes[..4] != V37)
             || (len == V38_LEN && bytes[..4] != V38)
             || (len == V39_LEN && bytes[..4] != V39)
+            || (len == V40_LEN && bytes[..4] != V40)
             || (len == SAVE_LEN && bytes[..4] != HEADER)
         {
             return Err(SaveError::Version);
@@ -793,7 +798,7 @@ impl World {
         )
         .map_err(|_| SaveError::Insect)?;
         if len >= V38_LEN {
-            let count = if len == SAVE_LEN {
+            let count = if len >= V40_LEN {
                 9
             } else if len >= V39_LEN {
                 4
@@ -946,6 +951,12 @@ impl World {
             }
             w.bench_orientation = orientation;
         }
+        if len == SAVE_LEN {
+            w.room_decor = bytes[V40_LEN - 4];
+            if w.room_decor > 3 {
+                return Err(SaveError::Room);
+            }
+        }
         if w.gross_earnings() < w.purchase_total() {
             return Err(SaveError::Room);
         }
@@ -979,7 +990,7 @@ mod tests {
     #[test]
     fn invalid_snapshots_are_rejected() {
         let valid = World::new(42).save();
-        assert_eq!(World::load(&valid[..SAVE_LEN - 1]), Err(SaveError::Length));
+        assert_eq!(World::load(&valid[..SAVE_LEN - 2]), Err(SaveError::Length));
         let mut b = valid;
         b[0] = 0;
         assert_eq!(World::load(&b), Err(SaveError::Version));
@@ -2273,5 +2284,23 @@ mod tests {
             resign(&mut bad);
             assert_eq!(World::load(&bad), Err(SaveError::Storage));
         }
+    }
+    #[test]
+    fn decor_save_migration_and_invalid_or_unfunded_palette() {
+        let w = World::new(42);
+        let mut old = w.save()[..V40_LEN].to_vec();
+        old[..4].copy_from_slice(&V40);
+        resign(&mut old);
+        assert_eq!(World::load(&old), Ok(w.clone()));
+        old[0] = 0;
+        resign(&mut old);
+        assert_eq!(World::load(&old), Err(SaveError::Version));
+        let mut bad = w.save();
+        bad[V40_LEN - 4] = 4;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Room));
+        bad[V40_LEN - 4] = 2;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Room));
     }
 }

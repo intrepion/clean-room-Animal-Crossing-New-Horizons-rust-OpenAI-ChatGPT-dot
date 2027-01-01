@@ -1,5 +1,13 @@
 // Original starter-cottage cutaway art. All coordinates descend from the Rust room grid.
+const palettes=[
+ ['#f4e1b9','#83a39a','#527b72','#d0986c','#d2a677','#e1bb86','#b88b63','#df9c83','#9bada1','#d8dfbb','#afbfaa'],
+ ['#d9ebe3','#78a9aa','#427e86','#8db8b0','#a9b8ae','#c1d0c1','#879e94','#9ec4b9','#728f9f','#b8dde3','#86b5c0'],
+ ['#ecd7bb','#b57d6e','#83565c','#d6a177','#bc876d','#d4a387','#a66f58','#d2a06e','#aa8f88','#e1c5a7','#c4a597']
+];
+export const decorNames=['Original','Original','Sea glass','Evening ochre'];
+export function roomPalette(decor){return palettes[Math.max(0,decor-1)]??palettes[0];}
 export function drawRoom(ctx,width,height,world,drawPlayer){
+ const [wallColor,panel,trim,crown,boardA,boardB,seam,drape,rugEdge,rugFill,rugStripe]=roomPalette(world.room_decor());
  const rw=world.room_width(),rd=world.room_depth(),cx=rw/2,wx=cx-3,dz=rd-5;
  const depth=.64,u=Math.min(width/(rw+2.2),height/(rd*depth+2.5));
  const left=width/2-cx*u,top=height*.79-rd*u*depth;
@@ -9,18 +17,18 @@ export function drawRoom(ctx,width,height,world,drawPlayer){
  const wall=(x,y,w,h,color)=>{const [a,b]=pt(x,0,y+h);ctx.fillStyle=color;ctx.fillRect(a,b,w*u,h*u);};
  ctx.fillStyle='#354b43';ctx.fillRect(0,0,width,height);
  // Floorboards, wallpaper, wainscot, and warm painted trim.
- wall(0,0,rw,1.58,'#f4e1b9');wall(0,0,rw,.45,'#83a39a');wall(0,.45,rw,.055,'#527b72');wall(0,1.5,rw,.08,'#d0986c');
- for(let z=0;z<rd;z++)for(let x=0;x<rw;x++){rect(x,z,1,1,((x+z)%2?'#d2a677':'#e1bb86'));rect(x,z+.96,1,.035,'#b88b63');rect(x+.98,z,.015,1,'#b88b63');}
+ wall(0,0,rw,1.58,wallColor);wall(0,0,rw,.45,panel);wall(0,.45,rw,.055,trim);wall(0,1.5,rw,.08,crown);
+ for(let z=0;z<rd;z++)for(let x=0;x<rw;x++){rect(x,z,1,1,((x+z)%2?boardA:boardB));rect(x,z+.96,1,.035,seam);rect(x+.98,z,.015,1,seam);}
  poly([[0,0,0],[0,rd,0],[0,rd,.35],[0,0,1.58]],'#78968c');
  poly([[rw,0,0],[rw,rd,0],[rw,rd,.35],[rw,0,1.58]],'#78968c');
  // A window to the coastal horizon, framed by linen drapes.
  wall(wx+2.15,.58,1.7,.76,'#997657');wall(wx+2.22,.65,1.56,.62,'#91c8cc');
  wall(wx+2.95,.65,.1,.62,'#e7d7a6');wall(wx+2.22,.92,1.56,.07,'#e7d7a6');
- wall(wx+2.12,.59,.21,.8,'#df9c83');wall(wx+3.67,.59,.21,.8,'#df9c83');
+ wall(wx+2.12,.59,.21,.8,drape);wall(wx+3.67,.59,.21,.8,drape);
  wall(wx+2.08,.55,1.84,.055,'#795e4d');
  // Woven rug and the marked exit threshold.
- rect(wx+1.4,1.6,3.2,2.15,'#9bada1');rect(wx+1.52,1.72,2.96,1.91,'#d8dfbb');
- for(let n=0;n<6;n++)rect(wx+1.68+n*.45,1.9,.13,1.55,'#afbfaa');
+ rect(wx+1.4,1.6,3.2,2.15,rugEdge);rect(wx+1.52,1.72,2.96,1.91,rugFill);
+ for(let n=0;n<6;n++)rect(wx+1.68+n*.45,1.9,.13,1.55,rugStripe);
  rect(wx+2.5,dz+4.45,1,.55,'#b77d56');rect(wx+2.6,dz+4.54,.8,.35,'#f2dcaa');
  ctx.fillStyle='#715b41';ctx.font='bold '+Math.max(10,u*.16)+'px system-ui';ctx.textAlign='center';ctx.fillText('EXIT',...pt(cx,dz+4.83));ctx.textAlign='start';
  // Draw only the furniture anchors described by the shared collision grid.

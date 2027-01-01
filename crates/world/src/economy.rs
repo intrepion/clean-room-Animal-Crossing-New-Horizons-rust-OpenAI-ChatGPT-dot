@@ -39,6 +39,7 @@ impl World {
         u64::from(self.path_permit) * super::paths::PATH_PERMIT_COST
             + u64::from(self.bench_location != 0) * super::furniture::BENCH_COST
             + u64::from(self.cottage_expanded) * super::room::EXPANSION_COST
+            + u64::from(self.room_decor != 0) * super::room::DECOR_COST
     }
     pub fn balance(&self) -> u64 {
         self.gross_earnings().saturating_sub(self.purchase_total())

@@ -35,7 +35,7 @@ test('local save survives reload, and a corrupt save is preserved',async({page})
  await expect(page.locator('#message')).toHaveText('Island saved on this device.');
  const key='driftwillow:island:v1';
  const saved=await page.evaluate(k=>localStorage.getItem(k),key);
- expect(saved).toMatch(/^[0-9a-f]{3912}$/);
+ expect(saved).toMatch(/^[0-9a-f]{3914}$/);
  await page.reload();await expect(page.locator('#message')).toHaveText('Welcome back to your island.');
  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe(saved);
  await page.evaluate(k=>localStorage.setItem(k,'damaged'),key);
@@ -43,7 +43,7 @@ test('local save survives reload, and a corrupt save is preserved',async({page})
  await page.keyboard.down('d');await page.waitForTimeout(1100);await page.keyboard.up('d');
  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe('damaged');
  await page.getByRole('button',{name:'Replace damaged save'}).click();
- expect(await page.evaluate(k=>localStorage.getItem(k),key)).toMatch(/^[0-9a-f]{3912}$/);
+ expect(await page.evaluate(k=>localStorage.getItem(k),key)).toMatch(/^[0-9a-f]{3914}$/);
 });
 test('service worker caches the exact app and reloads offline with saved state',async({page,context})=>{
  await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
@@ -294,7 +294,7 @@ test('portable backup downloads, validates malformed input, and requires explici
  const dialog=page.getByRole('dialog',{name:'Island backup'});await expect(dialog).toBeVisible();
  const downloaded=page.waitForEvent('download');await page.getByRole('button',{name:'Download island'}).click();const file=await downloaded;
  const raw=await readFile(await file.path());
- expect(file.suggestedFilename()).toBe('driftwillow-island.driftwillow');expect(raw.toString().trim()).toMatch(/^[0-9a-f]{3912}$/);
+ expect(file.suggestedFilename()).toBe('driftwillow-island.driftwillow');expect(raw.toString().trim()).toMatch(/^[0-9a-f]{3914}$/);
  await page.locator('#backup-input').setInputFiles({name:'bad.driftwillow',mimeType:'text/plain',buffer:Buffer.from('damaged')});
  await expect(page.locator('#backup-status')).toContainText('Invalid backup');await expect(page.getByRole('button',{name:'Replace current island'})).toBeDisabled();
  await page.getByRole('button',{name:'Close backup'}).click();
@@ -1136,7 +1136,7 @@ test('earned cottage expansion gives actual larger floor space and a new exit an
  const raw=await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'));const bytes=Buffer.from(raw,'hex');
  // Room-coordinate fields are verified separately through the shared engine ABI.
  await expect(page.locator('#context-hint')).not.toContainText('Leave cottage');
- expect(bytes.subarray(0,4).toString()).toBe('DW40');
+ expect(bytes.subarray(0,4).toString()).toBe('DW41');
 });
 test('3D bench seating changes the actor without rebuilding static terrain',async({page})=>{
  const save=await atPlacedBench();await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
@@ -1176,4 +1176,13 @@ test('wildlife storage keeps each fish species separate through reload',async({p
  await dialog.getByRole('button',{name:'Store 1 silverfin',exact:true}).click();await dialog.getByRole('button',{name:'Store 1 moonstripe',exact:true}).click();await expect(dialog.locator('#storage-capacity')).toHaveText('2 / 100 items stored');await page.reload();
  await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('e');await dialog.getByText('Wildlife and fossils',{exact:true}).click();await expect(dialog.locator('#storage-fish')).toHaveText('Pockets: 0 · Chest: 1');await expect(dialog.locator('#storage-moonstripe')).toHaveText('Pockets: 0 · Chest: 1');
  await dialog.getByRole('button',{name:'Take 1 silverfin',exact:true}).click();await expect(dialog.locator('#storage-capacity')).toHaveText('1 / 100 items stored');
+});
+
+test('purchase and cycle original home decor palettes with visual redraw and persistence',async({page})=>{
+ const save=await atExpansionCounter();await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('e');await page.getByRole('button',{name:'Home decor kit · 180'}).click();await expect(page.locator('#balance')).toHaveText('400');
+ await page.getByRole('button',{name:'Home decor kit owned'}).click();await expect(page.locator('#balance')).toHaveText('400');await page.getByRole('button',{name:'Enter cottage'}).click();
+ const canvas=page.locator('canvas').first(),before=await canvas.evaluate(c=>c.toDataURL());await page.getByRole('button',{name:'Wallpaper: Original'}).click();await expect(page.getByRole('button',{name:'Wallpaper: Sea glass'})).toBeVisible();
+ await expect.poll(()=>canvas.evaluate(c=>c.toDataURL())).not.toBe(before);await page.getByRole('button',{name:'Wallpaper: Sea glass'}).click();await expect(page.getByRole('button',{name:'Wallpaper: Evening ochre'})).toBeVisible();
+ await page.reload();await expect(page.getByRole('button',{name:'Wallpaper: Evening ochre'})).toBeVisible();await expect(page.locator('#balance')).toHaveText('400');
 });

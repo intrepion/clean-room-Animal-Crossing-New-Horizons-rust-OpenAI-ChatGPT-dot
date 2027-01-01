@@ -984,3 +984,8 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 - A real developed original fixture has an expanded cottage, stored/retained shells, wardrobe, and an earned stamp. The web/desktop writer uses an optional terminal LF; mobile exports canonical no-LF ASCII. Document readers allow a 8,194-byte envelope for terminal LF/CRLF without increasing the 8,192-byte payload limit.
 - Actual WASM export → desktop SaveSlot → Swift and Kotlin/JNI reviewed import/export → existing desktop and WASM restore passed. Canceled review and a stale baseline preserve current and durable scratch bytes. Phone outputs are byte-identical, and the desktop/web files differ only by LF. Browser E2E exercises no-LF/CRLF import, invalid/oversized file boundaries, cancellation, and explicit restore of the developed island.
 - All seven coverage gates, exact C/Swift/Kotlin/GLES, 69 Node tests, and 129 browser tests per path passed. Prior iOS application compiled on the hosted Intel Mac; cross-client test is actual host interchange, not physical phone document-picker proof.
+
+## v0.181.0 — reviewed native cottage layout wallpaper and wardrobe
+
+- Native Rust cottage style inspection and stale confirmation guard. Real cottage and unlocked wallpaper/wardrobe fixtures validate changes; successful layout or wallpaper updates terrain, outfit updates actor only.
+- All seven coverage gates, C/Swift/Kotlin/GLES host checks, 69 Node tests, and 129 browser tests at each route passed.

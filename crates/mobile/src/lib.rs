@@ -8,6 +8,7 @@ pub mod interaction;
 pub mod pocket;
 pub mod resident;
 pub mod storage;
+pub mod style;
 pub mod tool;
 pub mod trade;
 pub mod workbench;
@@ -379,6 +380,18 @@ impl Sessions {
     pub fn craft_recipe(&mut self, id: Handle, recipe: u32) -> Option<u32> {
         self.world_mut(id).map(|w| workbench::craft(w, recipe))
     }
+    pub fn style_review(&self, id: Handle) -> Option<style::StyleReview> {
+        self.world(id).map(style::StyleReview::of)
+    }
+    pub fn change_style(&mut self, id: Handle, kind: u32, expected: u32) -> Option<u32> {
+        let i = self.index(id)?;
+        let slot = self.slots.get_mut(i)?.as_mut()?;
+        let result = style::change(&mut slot.world, kind, expected);
+        if result == 1 && kind != 2 {
+            slot.static_dirty = true;
+        }
+        Some(result)
+    }
     pub fn storage_review(&self, id: Handle) -> Option<storage::StorageReview> {
         self.world(id).map(storage::StorageReview::of)
     }
@@ -706,6 +719,40 @@ mod tests {
         assert_eq!(s.restore_reviewed(id, &before, &newer), 3);
         assert_eq!(s.restore_reviewed(id, &before, &current), 1);
         assert_eq!(s.snapshot(id).as_deref(), Some(before.as_str()));
+    }
+    #[test]
+    fn cottage_style_rebuilds_only_changed_native_geometry() {
+        let mut s = Sessions::default();
+        let id = s.create(42).unwrap();
+        assert_eq!(s.style_review(0), None);
+        assert_eq!(s.change_style(0, 0, 0), None);
+        let outside = s.prepare_geometry(id).unwrap();
+        assert_eq!(s.change_style(id, 0, 0), Some(0));
+        assert_eq!(s.refresh_geometry(id), Some((outside, 0)));
+        let decor =
+            World::load_hex(include_str!("../../../web/tests/fixtures/dw41-decor.hex").trim())
+                .unwrap();
+        assert!(decor.room().is_some());
+        assert!(s.restore(id, &decor.save_hex()));
+        let before = s.prepare_geometry(id).unwrap();
+        assert_eq!(s.change_style(id, 1, 0), Some(4));
+        assert_eq!(s.refresh_geometry(id), Some((before, 0)));
+        assert_eq!(s.change_style(id, 1, 2), Some(1));
+        assert_eq!(s.refresh_geometry(id).unwrap().1, 1);
+        assert_eq!(s.style_review(id).unwrap().decor, 3);
+        let mut outfit =
+            World::load_hex(include_str!("../../../web/tests/fixtures/dw53-wardrobe.hex").trim())
+                .unwrap();
+        assert!(outfit.room().is_none());
+        outfit.x = 13500;
+        outfit.z = 14250;
+        outfit.facing = (0, -1);
+        assert!(outfit.enter_cottage());
+        assert!(s.restore(id, &outfit.save_hex()));
+        s.prepare_geometry(id).unwrap();
+        assert_eq!(s.change_style(id, 2, 1), Some(1));
+        assert_eq!(s.refresh_geometry(id).unwrap().1, 2);
+        assert_eq!(s.style_review(id).unwrap().outfit, 2);
     }
     #[test]
     fn native_chest_sessions_use_current_review_without_copying_game_rules() {

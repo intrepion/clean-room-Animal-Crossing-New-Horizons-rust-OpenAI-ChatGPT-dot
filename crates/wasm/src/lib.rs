@@ -102,6 +102,14 @@ pub extern "C" fn interact() -> u32 {
     })
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn flowers_gathered() -> u32 {
+    WORLD.with(|w| w.borrow().flowers_gathered())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn fruit_gathered() -> u32 {
+    WORLD.with(|w| w.borrow().fruit_gathered())
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn flower_count() -> u32 {
     WORLD.with(|w| u32::from(w.borrow().pockets.flowers()))
 }
@@ -776,6 +784,7 @@ mod tests {
         assert_eq!(garden_at(15, 17), 4);
         assert_eq!(pickup(), 4);
         assert_eq!(flower_count(), 1);
+        assert_eq!(flowers_gathered(), 1);
         WORLD.with(|w| {
             let mut w = w.borrow_mut();
             w.x = 13500;
@@ -784,6 +793,7 @@ mod tests {
         });
         assert_eq!(sell_flower(), 1);
         assert_eq!(flower_count(), 0);
+        assert_eq!(flowers_gathered(), 1);
     }
 
     #[test]
@@ -908,6 +918,7 @@ mod tests {
         assert_eq!(shake_tree(), 5);
         assert_eq!(pickup(), 5);
         assert_eq!(fruit_count(), 1);
+        assert_eq!(fruit_gathered(), 1);
     }
 
     #[test]

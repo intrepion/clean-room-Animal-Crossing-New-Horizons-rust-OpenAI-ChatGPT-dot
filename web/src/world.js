@@ -144,6 +144,19 @@ export async function start(root) {
     root.querySelector('#moonstripe-description').textContent=moon?'A violet coastal swimmer with pale bands. It visits the shore from dusk until dawn.':'Try fishing between 18:00 and 05:00.';
     root.querySelector('#moonstripe-count').textContent=moon?'Caught: '+moon+' · In pockets: '+world.moonstripe_count():'Not yet discovered';
     root.querySelector('#moonstripe-art').toggleAttribute('hidden',!moon);
+    const finds=[
+      ['shell',world.shells_gathered(),world.shells(),'Coastal fan shell','Search the sandy shore.','A ridged shell washed ashore by the island tide.'],
+      ['flower',world.flowers_gathered(),world.flower_count(),'Dawnbell','Plant and water a garden bed, then harvest after the next island day.','A soft coral bloom tended in the cottage garden.'],
+      ['fruit',world.fruit_gathered(),world.fruit_count(),'Sunpear','Shake a tree with ripe golden fruit and collect the drop.','A golden fruit that regrows three island days after shaking.'],
+    ];
+    root.querySelector('#field-total').textContent=finds.filter(f=>f[1]>0).length+' / 3 kinds discovered';
+    for(const [id,count,held,name,hint,description]of finds){
+      const prefix='#field-'+id;
+      root.querySelector(prefix+'-name').textContent=count?name:'Unknown island find';
+      root.querySelector(prefix+'-description').textContent=count?description:hint;
+      root.querySelector(prefix+'-count').textContent=count?'Collected: '+count+' · In pockets: '+held:'Not yet discovered';
+      root.querySelector(prefix+'-art').toggleAttribute('hidden',!count);
+    }
     journal.showModal();flush();
   }
   journalButton.addEventListener('click',showJournal);

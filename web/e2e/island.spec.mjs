@@ -689,3 +689,16 @@ test('home-grown dawnbell gift raises friendship without coins and persists',asy
  await page.getByRole('button',{name:'Give a dawnbell'}).click();await expect(page.locator('#gift-feedback')).toContainText('One gift is plenty');
  await page.keyboard.press('Escape');await page.keyboard.press('i');await expect(page.locator('.occupied')).toHaveCount(0);
 });
+
+test('field guide reveals original finds and remembers gifted dawnbells',async({page})=>{
+ const save=await atFlowerRecipient();
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.setFixedTime(new Date(2027,0,2,12,0));
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('j');await expect(page.locator('#field-total')).toHaveText('1 / 3 kinds discovered');
+ await expect(page.locator('#field-flower-art')).toBeVisible();await expect(page.locator('#field-flower-count')).toHaveText('Collected: 1 · In pockets: 1');
+ await expect(page.locator('#field-fruit-art')).toBeHidden();await expect(page.locator('#field-shell-art')).toBeHidden();
+ await page.keyboard.press('Escape');await page.keyboard.press('e');await page.getByRole('button',{name:'Give a dawnbell'}).click();
+ await page.keyboard.press('Escape');await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('j');
+ await expect(page.locator('#field-total')).toHaveText('1 / 3 kinds discovered');await expect(page.locator('#field-flower-count')).toHaveText('Collected: 1 · In pockets: 0');
+});

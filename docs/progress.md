@@ -288,3 +288,8 @@ WASM size: 20130 bytes
 
 - Give Alder a dawnbell for four friendship points, sharing the daily gift slot with shells and sunpears. Gifting does not credit the sales balance. DW19 extends the fixed snapshot by four bytes and validates joint flower sales/gifts against actual harvests; prior fruit gifts and their daily lock are preserved.
 - 98 Rust, 23 Node, and 54 browser checks per web path passed. The real DW18 fruit-gift snapshot migrates and cannot grant another daily gift. The browser verifies bloom harvesting, gifting, reload, no coins, and rejection of another gift. World lines 3,302/3,302, branches 724/724; WASM 890/890 and 48/48.
+
+## v0.50.0 — persistent island field guide
+
+- The nature journal includes three original illustrated island discoveries: coastal fan shell, dawnbell, and sunpear. Unknown finds reveal only discovery hints, while lifetime collection totals and current pocket counts remain distinct after sales and gifts. No additional save fields are required.
+- 98 Rust, 23 Node, and 55 browser checks per root/Pages passed. The browser verifies discovery, hidden undiscovered art, gifting, and revisiting the guide after reload. Rust world line/branch coverage 3,308/3,308 and 724/724; WASM 901/901 and 48/48. README and next-step roadmap reflect actual gameplay.

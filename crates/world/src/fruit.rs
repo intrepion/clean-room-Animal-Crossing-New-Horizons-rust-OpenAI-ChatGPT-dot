@@ -2,6 +2,9 @@
 use super::{Feature, Pickup, SIZE, World, pockets::Item};
 pub const FRUIT_REGROW_DAYS: u8 = 3;
 impl World {
+    pub fn fruit_gathered(&self) -> u32 {
+        self.fruit_gathered
+    }
     pub fn fruit_tree(&self, x: i32, z: i32) -> bool {
         self.cell(x, z).feature == Feature::Tree
             && (x * 3 + z * 7 + (self.seed % 11) as i32).rem_euclid(4) == 1

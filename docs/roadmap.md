@@ -15,4 +15,4 @@ The phases below are scope buckets, not a claim that every commercial feature wi
 | 833–960 | Content depth, island life and relationships, original seasonal events, animation, optional original audio, assist modes, performance and reliability polish |
 | 961–1024 | End-to-end everyday playthroughs, data migration, performance comparisons, coverage and mutation improvements, security/auditing, docs, native candidate verification, deployment and release preparation |
 
-Next: reliable save/restore, player-facing improvements, camera calibration, and functional inventory.
+Next: deepen outdoor activities with additional craftable tools, native island critters and capture, resource collection, and persistent player-directed gardening; verify 3D context-loss handoff/recovery without disrupting the island.

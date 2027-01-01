@@ -13,7 +13,14 @@ npm run build
 node serve-dist.mjs
 ```
 
-Open http://127.0.0.1:4179/ in a browser. WASD or arrow keys move, Shift runs, and E interacts, and F picks up nearby loose objects. Press Escape or Pause to pause; focus loss pauses and requires explicit resume. Press C or use View to cycle the island, vista, and overhead cameras. A standard gamepad's left stick moves, B runs, A interacts, Y picks up, and right-stick tilt cycles views. Touch controls are available on smaller displays. After the first online load the web app can reload offline. Progress saves locally after movement and gathering; Save island is also available. A damaged save is retained until explicitly replaced. Walk to beach shells and pick them up to collect them. Open Pockets with I or controller X to see collected stacks. Press M to toggle the live north-up island map. The prototype uses original procedural 2.5D art and a following camera, not a final 3D renderer. Camera, input, and gameplay parity are iterative targets, not verified exact matches yet.
+Open http://127.0.0.1:4179/ in a browser. The current branch is a playable work-in-progress, not a finished commercial-feature equivalent.
+
+- **Move:** WASD or arrows, Shift to run, E to interact, F to pick up, and Escape to pause. A standard gamepad uses the left stick, B to run, A to interact, Y to pick up, X for pockets, D-pad left/right to cycle tools, and right-stick tilt to change camera. Touch controls appear on smaller displays.
+- **Explore:** C changes between island, vista, and overhead cameras; M toggles the live map, I opens the 20-slot pockets, J opens the nature journal and field guide, and H collapses notes. Select **3D preview** for the original depth-tested low-poly outdoor view; the original 2.5D view is available as a fallback and indoors.
+- **Island life:** collect shells and branches, craft a twig rod and watering can, fish at the beach, plant and water dawnbells, shake sunpear trees, sell finds at the cottage, greet Alder Finch, and give daily gifts. The island day begins at 05:00 local time, with deterministic seasonal weather, daily shell and branch renewal, and three-day fruit regrowth.
+- **Save:** progress is stored locally, with explicit Save island and portable backup/restore. After the first online load, the web app can reload offline. Focus loss pauses and requires explicit resume; a damaged save is retained until explicitly replaced.
+
+Camera, controls, art, and gameplay are original and iterated independently; exact parity has not been established.
 
 ## Verification
 

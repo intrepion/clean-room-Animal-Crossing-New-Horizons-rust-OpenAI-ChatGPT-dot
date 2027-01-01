@@ -25,6 +25,9 @@ impl Plot {
     }
 }
 impl World {
+    pub fn flowers_gathered(&self) -> u32 {
+        self.flowers_gathered
+    }
     pub fn has_can(&self) -> bool {
         self.pockets.has_can()
     }

@@ -1,4 +1,5 @@
 //! Optional local island revision store. No networking or account policy lives here.
+pub mod auth;
 use driftwillow_world::World;
 use rusqlite::{Connection, OptionalExtension, params};
 use std::{path::Path, time::Duration};

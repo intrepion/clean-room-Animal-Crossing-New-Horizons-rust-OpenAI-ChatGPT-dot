@@ -9,5 +9,7 @@ rust-version.workspace = true
 driftwillow-world = { path = "../world" }
 rusqlite = { version = "0.44.0", default-features = false, features = ["bundled"] }
 
+subtle = { version = "2.6.1", default-features = false }
+
 [dev-dependencies]
 tempfile = "3.27.0"

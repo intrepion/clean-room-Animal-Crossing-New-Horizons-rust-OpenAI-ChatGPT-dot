@@ -144,6 +144,34 @@ public final class IslandSession {
         let code=dw_mobile_improvement_cost(item)
         return code==UInt32.max ? nil : code
     }
+    public func saleQuote(_ kind:UInt32)->UInt32? {
+        let code=dw_mobile_sale_quote(handle, kind)
+        return code==UInt32.max ? nil : code
+    }
+    public func sellReviewed(_ kind:UInt32, _ expected:UInt32)->UInt32? {
+        let code=dw_mobile_sell_reviewed(handle, kind, expected)
+        return code==UInt32.max ? nil : code
+    }
+    public func donationPreview(_ item:UInt32)->UInt32? {
+        let code=dw_mobile_donation_preview(handle, item)
+        return code==UInt32.max ? nil : code
+    }
+    public func donate(_ item:UInt32)->UInt32? {
+        let code=dw_mobile_donate(handle, item)
+        return code==UInt32.max ? nil : code
+    }
+    public func milestoneState()->UInt32? {
+        let code=dw_mobile_milestone_state(handle)
+        return code==UInt32.max ? nil : code
+    }
+    public func milestoneProgress(_ item:UInt32)->UInt32? {
+        let code=dw_mobile_milestone_progress(handle, item)
+        return code==UInt32.max ? nil : code
+    }
+    public func claimMilestone(_ item:UInt32)->UInt32? {
+        let code=dw_mobile_claim_milestone(handle, item)
+        return code==UInt32.max ? nil : code
+    }
     public func camera(view:UInt32,width:UInt32,height:UInt32)->DwMobileCameraV1? {
         let f=dw_mobile_camera(handle,view,width,height)
         return f.valid==1 ? f : nil

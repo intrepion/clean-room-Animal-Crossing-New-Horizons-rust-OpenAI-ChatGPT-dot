@@ -46,6 +46,10 @@ struct SwiftHost {
         precondition(b.landscapeState()! & 0xffff == 771)
         precondition(b.toggleLandscape()==2)
         precondition(b.restore(previous))
+        precondition(a.saleQuote(0)==0 && a.sellReviewed(0,0)==2)
+        precondition(a.donationPreview(10)==2 && a.donate(10)==2)
+        precondition(a.milestoneState()==0 && a.claimMilestone(0)==0)
+        precondition(a.milestoneProgress(0)==5<<16)
         precondition(a.camera(view:0,width:720,height:1280)?.valid==1)
         precondition(a.camera(view:3,width:720,height:1280)==nil)
         guard let g=a.prepareGeometry() else { fatalError("geometry") }

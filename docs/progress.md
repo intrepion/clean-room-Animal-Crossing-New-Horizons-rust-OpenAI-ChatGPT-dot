@@ -892,3 +892,9 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 
 - Native Android presents seven live improvement quotes and actual balances. Purchases require explicit confirmation; current eligibility is revalidated on the Rust render owner, and unavailable or canceled choices do not spend anything. A landscape panel lets the player start/finish authorized mode and pick packed earth, flagstone, or boardwalk.
 - Modal input and canceled selections use the existing neutral gate. Presentation labels were exercised through the Kotlin host, and all Rust, bridge, shader, and browser checks passed. Exact hosted Android SDK assembly still verifies the real application candidate before counting the milestone; no physical device claim.
+
+## v0.165.0 — native reviewed trades, exhibits, and milestone rewards
+
+- Share the authoritative cottage counter rules for single-kind sales, explicit reviewed totals, stale-quote rejection, and irreversible one-specimen donations. Exact fixed-price kind prevents aggregate-quote collisions; selling or donating a retained item twice cannot create coins.
+- Expose island milestones, capped goal progress, and one-time stamp claims through the C ABI, Swift, and Kotlin/JNI bridges. Host tests check sentinels and genuine saved files cover exact retained finds, zero-coin donations, changed quotes, and repeated claims.
+- Local Rust, C/Swift/Kotlin, GLES, both browser paths, and all seven 100% coverage gates passed. Prior v0.164 Android app passed exact hosted SDK assembly (run 53209290014), without physical device testing.

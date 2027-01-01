@@ -305,6 +305,42 @@ pub extern "C" fn dw_mobile_improvement_cost(item: u32) -> u32 {
         .get(item as usize)
         .map_or(u32::MAX, |&cost| cost as u32)
 }
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_sale_quote(id: u64, kind: u32) -> u32 {
+    access(u32::MAX, |s| s.sale_quote(id, kind).unwrap_or(u32::MAX))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_sell_reviewed(id: u64, kind: u32, expected: u32) -> u32 {
+    access(u32::MAX, |s| {
+        s.sell_reviewed(id, kind, expected).unwrap_or(u32::MAX)
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_donation_preview(id: u64, item: u32) -> u32 {
+    access(u32::MAX, |s| {
+        s.donation_preview(id, item).unwrap_or(u32::MAX)
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_donate(id: u64, item: u32) -> u32 {
+    access(u32::MAX, |s| s.donate(id, item).unwrap_or(u32::MAX))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_milestone_state(id: u64) -> u32 {
+    access(u32::MAX, |s| s.milestone_state(id).unwrap_or(u32::MAX))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_milestone_progress(id: u64, item: u32) -> u32 {
+    access(u32::MAX, |s| {
+        s.milestone_progress(id, item).unwrap_or(u32::MAX)
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_claim_milestone(id: u64, item: u32) -> u32 {
+    access(u32::MAX, |s| {
+        s.claim_milestone(id, item).unwrap_or(u32::MAX)
+    })
+}
 /// 35 native floats: sky RGB, terrain uniform 16 floats, actor uniform 16 floats.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -536,6 +572,20 @@ mod tests {
         assert_eq!(dw_mobile_select_landscape_material(0, 1), u32::MAX);
         assert_eq!(dw_mobile_improvement_cost(3), 300);
         assert_eq!(dw_mobile_improvement_cost(7), u32::MAX);
+        assert_eq!(dw_mobile_sale_quote(a, 0), 0);
+        assert_eq!(dw_mobile_sell_reviewed(a, 0, 0), 2);
+        assert_eq!(dw_mobile_donation_preview(a, 10), 2);
+        assert_eq!(dw_mobile_donate(a, 10), 2);
+        assert_eq!(dw_mobile_milestone_state(a), 0);
+        assert_eq!(dw_mobile_milestone_progress(a, 0), 5 << 16);
+        assert_eq!(dw_mobile_claim_milestone(a, 0), 0);
+        assert_eq!(dw_mobile_sale_quote(0, 0), u32::MAX);
+        assert_eq!(dw_mobile_sell_reviewed(0, 0, 0), u32::MAX);
+        assert_eq!(dw_mobile_donation_preview(0, 10), u32::MAX);
+        assert_eq!(dw_mobile_donate(0, 10), u32::MAX);
+        assert_eq!(dw_mobile_milestone_state(0), u32::MAX);
+        assert_eq!(dw_mobile_milestone_progress(0, 0), u32::MAX);
+        assert_eq!(dw_mobile_claim_milestone(0, 0), u32::MAX);
 
         assert_eq!(
             dw_mobile_interact(a),

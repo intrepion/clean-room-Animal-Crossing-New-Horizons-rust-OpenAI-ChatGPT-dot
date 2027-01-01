@@ -34,6 +34,14 @@ uint32_t dw_mobile_landscape_state(uint64_t id);
 uint32_t dw_mobile_toggle_landscape(uint64_t id);
 uint32_t dw_mobile_select_landscape_material(uint64_t id, uint32_t style);
 uint32_t dw_mobile_improvement_cost(uint32_t item);
+/* Single-kind sale IDs 0..9; expected is the reviewed total. Donation uses stable pocket item IDs. */
+uint32_t dw_mobile_sale_quote(uint64_t id, uint32_t kind);
+uint32_t dw_mobile_sell_reviewed(uint64_t id, uint32_t kind, uint32_t expected);
+uint32_t dw_mobile_donation_preview(uint64_t id, uint32_t item);
+uint32_t dw_mobile_donate(uint64_t id, uint32_t item);
+uint32_t dw_mobile_milestone_state(uint64_t id);
+uint32_t dw_mobile_milestone_progress(uint64_t id, uint32_t item);
+uint32_t dw_mobile_claim_milestone(uint64_t id, uint32_t item);
 typedef struct DwMobileCameraV1 {uint32_t valid; float sky[3],terrain[16],actor[16];} DwMobileCameraV1;
 DwMobileCameraV1 dw_mobile_camera(uint64_t id,uint32_t view,uint32_t width,uint32_t height);
 typedef struct DwMobileGeometryV1 {uint64_t token;uint32_t terrain_bytes,actor_bytes,stride,reserved;} DwMobileGeometryV1;

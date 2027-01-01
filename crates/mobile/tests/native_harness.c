@@ -39,6 +39,10 @@ int main(void) {
     assert(dw_mobile_island_stamps(a)==0&&dw_mobile_landscape_state(a)==256);
     assert(dw_mobile_toggle_landscape(a)==0&&dw_mobile_select_landscape_material(a,1)==0);
     assert(dw_mobile_landscape_state(0)==UINT32_MAX);
+    assert(dw_mobile_sale_quote(a,0)==0&&dw_mobile_sell_reviewed(a,0,0)==2);
+    assert(dw_mobile_donation_preview(a,10)==2&&dw_mobile_donate(a,10)==2);
+    assert(dw_mobile_milestone_state(a)==0&&dw_mobile_claim_milestone(a,0)==0);
+    assert(dw_mobile_milestone_progress(a,0)==(5u<<16));
     uint32_t pockets[30]={0};
     assert(dw_mobile_pockets(a,pockets,30)==30);
     assert(dw_mobile_activate_pocket(a,0,pockets[0])==0);

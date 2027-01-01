@@ -7,6 +7,7 @@ pub mod geometry;
 pub mod interaction;
 pub mod pocket;
 pub mod tool;
+pub mod trade;
 pub mod workbench;
 use driftwillow_world::{SIZE, World, calendar::CivilTime};
 pub const MAX_SESSIONS: usize = 8;
@@ -358,6 +359,41 @@ impl Sessions {
     pub fn craft_recipe(&mut self, id: Handle, recipe: u32) -> Option<u32> {
         self.world_mut(id).map(|w| workbench::craft(w, recipe))
     }
+    pub fn sale_quote(&self, id: Handle, kind: u32) -> Option<u32> {
+        self.world(id).map(|w| trade::sale_quote(w, kind))
+    }
+    pub fn sell_reviewed(&mut self, id: Handle, kind: u32, expected: u32) -> Option<u32> {
+        let i = self.index(id)?;
+        let slot = self.slots.get_mut(i)?.as_mut()?;
+        Some(trade::sell_reviewed(&mut slot.world, kind, expected))
+    }
+    pub fn donation_preview(&self, id: Handle, item: u32) -> Option<u32> {
+        self.world(id).map(|w| trade::donation_preview(w, item))
+    }
+    pub fn donate(&mut self, id: Handle, item: u32) -> Option<u32> {
+        let i = self.index(id)?;
+        let slot = self.slots.get_mut(i)?.as_mut()?;
+        let result = trade::donate(&mut slot.world, item);
+        slot.static_dirty |= result == 1;
+        Some(result)
+    }
+    /// Bits 0–9 earned, bits 16–25 claimed. A claim is an explicit one-time action.
+    pub fn milestone_state(&self, id: Handle) -> Option<u32> {
+        self.world(id)
+            .map(|w| w.milestone_mask() | (w.milestone_claims() << 16))
+    }
+    /// Upper16 goal, lower16 earned progress capped at goal; zero for unknown milestone.
+    pub fn milestone_progress(&self, id: Handle, item: u32) -> Option<u32> {
+        self.world(id).map(|w| {
+            let target = driftwillow_world::achievements::milestone_target(item);
+            (target << 16) | w.milestone_progress(item).min(target)
+        })
+    }
+    pub fn claim_milestone(&mut self, id: Handle, item: u32) -> Option<u32> {
+        let i = self.index(id)?;
+        let slot = self.slots.get_mut(i)?.as_mut()?;
+        Some(slot.world.claim_milestone(item))
+    }
     pub fn island_stamps(&self, id: Handle) -> Option<u32> {
         self.world(id).map(World::island_stamps)
     }
@@ -544,6 +580,51 @@ impl Sessions {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn mobile_counter_and_milestones_preserve_real_inventory_and_ledger() {
+        let mut s = Sessions::default();
+        let id = s.create(42).unwrap();
+        assert_eq!(s.sale_quote(0, 0), None);
+        assert_eq!(s.sell_reviewed(0, 0, 40), None);
+        assert_eq!(s.donation_preview(0, 10), None);
+        assert_eq!(s.donate(0, 10), None);
+        assert_eq!(s.milestone_progress(0, 0), None);
+        assert_eq!(s.milestone_state(0), None);
+        assert_eq!(s.claim_milestone(0, 0), None);
+        assert_eq!(s.sale_quote(id, 0), Some(0));
+        assert_eq!(s.sell_reviewed(id, 0, 0), Some(2));
+        assert_eq!(s.donation_preview(id, 10), Some(2));
+        assert_eq!(s.donate(id, 10), Some(2));
+        assert_eq!(s.milestone_progress(id, 0), Some(5 << 16));
+        assert_eq!(s.milestone_progress(id, 10), Some(0));
+        assert_eq!(s.milestone_state(id), Some(0));
+        assert_eq!(s.claim_milestone(id, 0), Some(0));
+        let mut w = World::load_hex(
+            include_str!("../../../web/tests/fixtures/v0.22-sold-retained.hex").trim(),
+        )
+        .unwrap();
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        assert!(s.restore(id, &w.save_hex()));
+        assert_eq!(s.sale_quote(id, 0), Some(40));
+        assert_eq!(s.sell_reviewed(id, 0, 40), Some(1));
+        assert_eq!(s.sell_reviewed(id, 0, 40), Some(6));
+        assert_eq!(w.sell_bundle(1), 1);
+        assert_eq!(s.snapshot(id), Some(w.save_hex()));
+        let w = World::load_hex(
+            include_str!("../../../web/tests/fixtures/dw51-earned-milestones.hex").trim(),
+        )
+        .unwrap();
+        assert!(s.restore(id, &w.save_hex()));
+        let earned = s.milestone_state(id).unwrap();
+        assert_ne!(earned & (1 << 5), 0);
+        assert_eq!(s.milestone_progress(id, 5), Some((1 << 16) | 1));
+        assert_eq!(s.claim_milestone(id, 5), Some(1));
+        assert_eq!(s.claim_milestone(id, 5), Some(2));
+        assert_eq!(s.island_stamps(id), Some(1));
+        assert_eq!(s.milestone_state(id).unwrap() >> 16, 1 << 5);
+    }
     #[test]
     fn mobile_improvements_and_landscaping_revalidate_the_live_session() {
         use driftwillow_world::{Feature, Pickup};

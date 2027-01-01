@@ -5,6 +5,26 @@ pub fn milestone_target(id: u32) -> u32 {
     TARGETS.get(id as usize).copied().unwrap_or(0)
 }
 impl World {
+    pub(super) fn stamp_spent(&self) -> u32 {
+        u32::from(self.wardrobe != 0) + 2 * u32::from(self.pockets.expanded())
+    }
+    pub fn pocket_upgrade_owned(&self) -> bool {
+        self.pockets.expanded()
+    }
+    pub fn redeem_pocket_upgrade(&mut self) -> u32 {
+        if self.interact() != super::Action::House {
+            return 2;
+        }
+        if self.pockets.expanded() {
+            return 3;
+        }
+        if self.island_stamps() < 2 {
+            return 4;
+        }
+        self.pockets.expand();
+        1
+    }
+
     /// 0 locked, 1 original, 2 kelp green, 3 berry, 4 twilight.
     pub fn wardrobe(&self) -> u8 {
         self.wardrobe
@@ -35,7 +55,7 @@ impl World {
         u32::from(self.milestone_claims)
     }
     pub fn island_stamps(&self) -> u32 {
-        self.milestone_claims.count_ones() - u32::from(self.wardrobe != 0)
+        self.milestone_claims.count_ones() - self.stamp_spent()
     }
     /// 0 unavailable, 1 claimed, 2 already claimed.
     pub fn claim_milestone(&mut self, id: u32) -> u32 {
@@ -150,5 +170,43 @@ mod tests {
         }
         assert_eq!(w.island_stamps(), 0);
         assert_eq!(w.balance(), 200);
+    }
+    #[test]
+    fn pocket_upgrade_is_atomic_and_allows_thirty_real_slots() {
+        use crate::{Pickup, TILE, crafting::Craft, pockets::Item};
+        let mut w = World::new(42);
+        assert_eq!(w.pockets.capacity(), 20);
+        assert!(!w.pocket_upgrade_owned());
+        assert_eq!(w.redeem_pocket_upgrade(), 2);
+        for (x, z) in [(14, 16), (18, 16), (16, 14), (16, 18), (15, 15)] {
+            w.x = x * TILE + 500;
+            w.z = z * TILE + 500;
+            assert_eq!(w.pickup(), Pickup::CollectedTwig);
+        }
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        assert_eq!(w.craft_rod(), Craft::Built);
+        assert_eq!(w.redeem_pocket_upgrade(), 4);
+        w.shells_gathered = 5;
+        w.sold_shells = 5;
+        w.fish_caught = 3;
+        w.sold_fish = 3;
+        assert_eq!(w.claim_milestone(0), 1);
+        assert_eq!(w.claim_milestone(1), 1);
+        assert_eq!(w.island_stamps(), 2);
+        assert!(!w.pockets.insert(Item::Fish, 20));
+        assert_eq!(w.redeem_pocket_upgrade(), 1);
+        assert!(w.pocket_upgrade_owned());
+        assert_eq!(w.pockets.capacity(), 30);
+        assert_eq!(w.redeem_pocket_upgrade(), 3);
+        assert_eq!(w.island_stamps(), 0);
+        assert_eq!(w.redeem_wardrobe(), 4);
+        assert!(w.pockets.insert(Item::Fish, 29));
+        w.fish_caught += 29;
+        assert_eq!(w.pockets.slot(29), Some((Item::Fish, 1)));
+        assert_eq!(w.pockets.slot(30), None);
+        assert!(!w.pockets.insert(Item::Fish, 1));
+        assert_eq!(World::load(&w.save()).unwrap(), w);
     }
 }

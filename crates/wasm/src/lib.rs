@@ -250,7 +250,7 @@ pub extern "C" fn pickup() -> u32 {
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn pocket_slots() -> u32 {
-    driftwillow_world::pockets::SLOTS as u32
+    WORLD.with(|w| w.borrow().pockets.capacity() as u32)
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn pocket_stack(index: u32) -> u32 {
@@ -750,6 +750,14 @@ pub extern "C" fn gameplay_day() -> u32 {
     WORLD.with(|w| w.borrow().daily_key())
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn pocket_upgrade_owned() -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().pocket_upgrade_owned()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn redeem_pocket_upgrade() -> u32 {
+    WORLD.with(|w| w.borrow_mut().redeem_pocket_upgrade())
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn wardrobe() -> u32 {
     WORLD.with(|w| u32::from(w.borrow().wardrobe()))
 }
@@ -868,7 +876,7 @@ use driftwillow_world::save::{
     V22_LEN, V23_LEN, V24_LEN, V25_LEN, V26_LEN, V27_LEN, V28_LEN, V29_LEN, V30_LEN, V31_LEN,
     V32_LEN, V33_LEN, V34_LEN, V35_LEN, V36_LEN, V37_LEN, V38_LEN, V39_LEN, V40_LEN, V41_LEN,
     V42_LEN, V43_LEN, V44_LEN, V45_LEN, V46_LEN, V47_LEN, V48_LEN, V49_LEN, V50_LEN, V51_LEN,
-    V52_LEN,
+    V52_LEN, V53_LEN,
 };
 thread_local! { static SNAPSHOT: RefCell<[u8; SAVE_LEN]> = const { RefCell::new([0; SAVE_LEN]) }; static SNAPSHOT_LEN: std::cell::Cell<usize> = const { std::cell::Cell::new(SAVE_LEN) }; }
 #[unsafe(no_mangle)]
@@ -893,6 +901,7 @@ pub extern "C" fn save_byte(index: u32) -> i32 {
 pub extern "C" fn restore_prepare(len: u32) -> u32 {
     let n = len as usize;
     if n != SAVE_LEN
+        && n != V53_LEN
         && n != V52_LEN
         && n != V51_LEN
         && n != V50_LEN
@@ -1166,6 +1175,7 @@ mod tests {
         assert_eq!(restore_prepare(V50_LEN as u32), 1);
         assert_eq!(restore_prepare(V51_LEN as u32), 1);
         assert_eq!(restore_prepare(V52_LEN as u32), 1);
+        assert_eq!(restore_prepare(V53_LEN as u32), 1);
         assert_eq!(moonstripe_count(), 0);
         assert_eq!(moonstripe_caught(), 0);
         assert_eq!(sell_moonstripe(), 3);
@@ -1771,6 +1781,8 @@ mod tests {
         assert_eq!(wardrobe(), 0);
         assert_ne!(redeem_wardrobe(), 1);
         assert_eq!(cycle_outfit(), 0);
+        assert_eq!(pocket_upgrade_owned(), 0);
+        assert_ne!(redeem_pocket_upgrade(), 1);
         assert_eq!(craft_axe(), 4);
         assert_eq!(has_axe(), 0);
         assert_eq!(axe_equipped(), 0);

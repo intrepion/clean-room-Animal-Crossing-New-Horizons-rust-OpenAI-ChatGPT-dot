@@ -1,5 +1,6 @@
 //! Compact, bounded pockets using stable item ordering and per-kind stacks.
 pub const SLOTS: usize = 20;
+pub const EXPANDED_SLOTS: usize = 30;
 pub const STACK_LIMIT: u16 = 10;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u32)]
@@ -28,6 +29,7 @@ pub enum Item {
 pub struct Pockets {
     shells: u16,
     twigs: u16,
+    expanded: bool,
     rod: bool,
     can: bool,
     shovel: bool,
@@ -52,7 +54,7 @@ impl Pockets {
     pub(super) fn from_validated_harvest(
         shells: u16,
         twigs: u16,
-        tools: (bool, bool, bool, bool, bool),
+        tools: (bool, bool, bool, bool, bool, bool),
         fish: u16,
         moonstripe: u16,
         flowers: u16,
@@ -61,6 +63,7 @@ impl Pockets {
         let p = Self {
             shells,
             twigs,
+            expanded: tools.5,
             rod: tools.0,
             can: tools.1,
             shovel: tools.2,
@@ -79,7 +82,16 @@ impl Pockets {
             axe: tools.4,
             wood: fruit_fossils_insects.6,
         };
-        (p.used() <= SLOTS).then_some(p)
+        (p.used() <= p.capacity()).then_some(p)
+    }
+    pub fn capacity(&self) -> usize {
+        if self.expanded { EXPANDED_SLOTS } else { SLOTS }
+    }
+    pub fn expanded(&self) -> bool {
+        self.expanded
+    }
+    pub(super) fn expand(&mut self) {
+        self.expanded = true;
     }
     pub fn count(&self) -> u16 {
         self.shells
@@ -122,7 +134,7 @@ impl Pockets {
         p.twigs = p.twigs.checked_sub(twigs)?;
         p.stones = p.stones.checked_sub(stones)?;
         p.axe = true;
-        (p.used() <= SLOTS).then_some(p)
+        (p.used() <= p.capacity()).then_some(p)
     }
     pub fn stones(&self) -> u16 {
         self.stones
@@ -173,7 +185,7 @@ impl Pockets {
         proposed.store_lantern().then_some(proposed)
     }
     pub(super) fn store_lantern(&mut self) -> bool {
-        if self.lantern || self.used() >= SLOTS {
+        if self.lantern || self.used() >= self.capacity() {
             return false;
         }
         self.lantern = true;
@@ -183,7 +195,7 @@ impl Pockets {
         self.lantern = false;
     }
     pub(super) fn store_bench(&mut self) -> bool {
-        if self.bench || self.used() >= SLOTS {
+        if self.bench || self.used() >= self.capacity() {
             return false;
         }
         self.bench = true;
@@ -205,7 +217,7 @@ impl Pockets {
         self.potted_stage
     }
     pub(super) fn store_sapling(&mut self, stage: u8) -> bool {
-        if self.potted_stage != 0 || self.used() >= SLOTS {
+        if self.potted_stage != 0 || self.used() >= self.capacity() {
             return false;
         }
         self.potted_stage = stage;
@@ -243,7 +255,7 @@ impl Pockets {
         }
         proposed.twigs = proposed.twigs.checked_sub(cost)?;
         *flag = true;
-        (proposed.used() <= SLOTS).then_some(proposed)
+        (proposed.used() <= proposed.capacity()).then_some(proposed)
     }
     pub(super) fn rod_proposal(&self, cost: u16) -> Option<Self> {
         self.tool_proposal(Item::Rod, cost)
@@ -259,7 +271,7 @@ impl Pockets {
         self.slot(index).map_or(0, |(_, count)| count)
     }
     pub fn slot(&self, index: usize) -> Option<(Item, u16)> {
-        if index >= SLOTS {
+        if index >= self.capacity() {
             return None;
         }
         if self.lantern && index == self.used() - 1 {
@@ -468,7 +480,7 @@ impl Pockets {
             return false;
         };
         *field = next;
-        if proposed.used() > SLOTS {
+        if proposed.used() > proposed.capacity() {
             return false;
         }
         *self = proposed;

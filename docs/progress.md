@@ -524,3 +524,8 @@ WASM size: 20130 bytes
 
 - Redeem one earned, unspent island stamp at the cottage counter for a four-palette wardrobe. Switch between Original, Kelp Green, Berry, and Twilight inside the cottage; the outfit is reflected in the 2D actor and 3D actor without new geometry, and never spends island coins.
 - DW53 records the wardrobe and validates the spent stamp. Genuine DW52 claim history retains its available stamp. All 195 Rust, 61 Node, and 117 browser checks per path passed; world coverage 8,998/8,998 lines, 2,022/2,022 branches; WASM 1,783/1,783 lines, 124/124 branches.
+
+## v0.97.0 — redeem stamps for expanded pockets
+
+- Spend two earned, unspent stamps at the cottage counter to permanently expand from twenty to thirty real inventory slots. The shared engine enforces the new bound for every harvest, recipe, retrieval, and storage transfer. The wardrobe and pocket upgrade cannot spend the same stamp twice.
+- DW54 validates aggregate stamp spending and restores a genuinely full thirty-slot native state. Genuine DW53 wardrobe history migrates with twenty slots until upgraded. All 197 Rust, 62 Node, and 118 browser checks on each path passed; world coverage 9,089/9,089 lines, 2,040/2,040 branches; WASM 1,796/1,796 lines, 126/126 branches.

@@ -262,3 +262,9 @@ WASM size: 20130 bytes
 - The optional 3D preview uses raw WebGL2 and original low-poly geometry for the rolling terrain, water, trees, fruit, loose items, cottage, garden, resident, and explorer. It follows the same Rust game state and camera settings; original 2D presentation remains available and is used indoors. No external renderer dependency or proprietary assets.
 - Static mesh buffers are cached across ordinary movement, with one island and one explorer draw call. Unsupported or lost WebGL contexts restore the original view rather than stopping gameplay. This is an early 3D foundation, not completed visual parity or a native GPU implementation.
 - 96 Rust, 19 Node, and 50 browser checks per root/Pages passed, 100% Rust line and branch coverage. The real headless WebGL2 browser verifies movement changes the visible 3D scene without uploading static geometry, and unavailable-WebGL fallback.
+
+## v0.45.0 — 3D held tools, stride, and fishing line
+
+- The experimental 3D view now renders a held rod or watering can, animates the avatar stride in the vertex shader, and shows the actual cast target, line, and bobber. The bite changes bobber geometry, and reeling removes it. Terrain is kept in its cached buffer during walking, equipment changes, and casting/reeling; changed ecological/items state invalidates the scene. Separate actor and fishing buffers are uploaded only on relevant state changes.
+- 96 Rust, 20 Node, and 51 browser checks per root/Pages passed. Both Rust components remain at 100% line and branch coverage. The WebGL2 fishing browser test reads rendered pixels, verifies the third draw pass during a real cast and its removal on catch, and confirms the static island upload count is unchanged.
+- Visual QA reviewed a headless screenshot of the actual original low-poly scene. It is an early preview; richer landscape lighting, shadows, foliage, character models, animation, and native GPU rendering remain future work.

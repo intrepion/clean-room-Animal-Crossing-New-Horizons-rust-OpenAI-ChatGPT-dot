@@ -630,3 +630,23 @@ test('3D preview has an original-view fallback if WebGL2 is unavailable',async({
  await page.getByRole('button',{name:'3D preview'}).click();await expect(page.locator('#message')).toContainText('unavailable');
  await expect(page.locator('#world-3d')).toBeHidden();await expect(page.locator('#world')).toBeVisible();
 });
+
+test('3D fishing shows held tool and bobber without rebuilding island geometry',async({page})=>{
+ const save=await atShoreWithRod();
+ await page.addInitScript(value=>{
+  if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);
+  const original=HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext=function(type,opts){return original.call(this,type,type==='webgl2'?{...opts,preserveDrawingBuffer:true}:opts);};
+ },save);
+ await page.clock.setFixedTime(new Date(2027,0,1,12,0));
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.getByRole('button',{name:'3D preview'}).click();const canvas=page.locator('#world-3d');await expect(canvas).toHaveAttribute('data-draw-calls','2');
+ const colors=await canvas.evaluate(c=>{const gl=c.getContext('webgl2'),p=new Uint8Array(4),s=new Set();for(let y=1;y<12;y++)for(let x=1;x<12;x++){gl.readPixels(Math.floor(x*c.width/12),Math.floor(y*c.height/12),1,1,gl.RGBA,gl.UNSIGNED_BYTE,p);s.add(p.join(','));}return s.size;});
+ expect(colors).toBeGreaterThan(3);
+ const uploads=await canvas.getAttribute('data-geometry-uploads');
+ await page.keyboard.press('r');await expect(canvas).toHaveAttribute('data-actor-uploads','2');
+ await page.keyboard.press('e');await expect(canvas).toHaveAttribute('data-draw-calls','3');expect(Number(await canvas.getAttribute('data-line-vertices'))).toBeGreaterThan(0);
+ await expect(page.locator('#message')).toHaveText('A bite! Reel in now.');
+ await page.keyboard.press('e');await expect(canvas).toHaveAttribute('data-draw-calls','2');await expect(page.locator('#fish-count')).toHaveText('1');
+ expect(await canvas.getAttribute('data-geometry-uploads')).toBe(uploads);
+});

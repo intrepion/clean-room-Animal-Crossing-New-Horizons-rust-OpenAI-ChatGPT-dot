@@ -174,3 +174,12 @@ test('original 3D geometry is deterministic, finite, and contains world features
  assert.deepEqual(a,b);assert.equal(a.length%18,0);assert.ok(a.length>42*42*36);assert.ok(a.every(Number.isFinite));
  assert.ok(avatar.length>0&&avatar.length%18===0);assert.notDeepEqual(a,buildIslandMesh(w,3));
 });
+
+test('3D held tool and fishing-line meshes are original finite geometry',async()=>{
+ const {buildExplorerMesh,buildFishingMesh}=await import('../src/scene-3d.js');
+ const hands=buildExplorerMesh(),rod=buildExplorerMesh(1),can=buildExplorerMesh(2);
+ assert.ok(rod.length>hands.length&&can.length>hands.length);assert.notDeepEqual(rod,can);
+ const w={fishing_status:()=>0};assert.equal(buildFishingMesh(w).length,0);
+ Object.assign(w,{fishing_status:()=>1,facing_x:()=>0,facing_z:()=>1,x:()=>16500,z:()=>29500,fishing_x:()=>16500,fishing_z:()=>32500});
+ const cast=buildFishingMesh(w);assert.ok(cast.length>0&&cast.every(Number.isFinite));w.fishing_status=()=>2;assert.notDeepEqual(cast,buildFishingMesh(w));
+});

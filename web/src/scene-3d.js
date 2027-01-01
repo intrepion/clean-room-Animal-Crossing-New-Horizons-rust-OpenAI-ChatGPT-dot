@@ -20,6 +20,10 @@ class Mesh{
     const ring=[[x-w/2,y+h*.38,z-d/2],[x+w/2,y+h*.38,z-d/2],[x+w/2,y+h*.38,z+d/2],[x-w/2,y+h*.38,z+d/2]];
     for(let i=0;i<4;i++){const a=ring[i],b=ring[(i+1)%4];this.triangle(a,b,top,color,.83+.045*i);this.triangle(b,a,bottom,color,.65+.05*i);}
   }
+  beam(a,b,width,color){
+    const u=[width,0,0],v=[0,0,width],edge=(p,d,sign)=>p.map((n,i)=>n+d[i]*sign);
+    for(const d of [u,v])this.quad(edge(a,d,-1),edge(a,d,1),edge(b,d,1),edge(b,d,-1),color);
+  }
   finish(){return new Float32Array(this.vertices);}
 }
 export function buildIslandMesh(world,season){
@@ -59,11 +63,33 @@ export function buildIslandMesh(world,season){
   }
   return m.finish();
 }
-export function buildExplorerMesh(){
+export function buildExplorerMesh(tool=0){
   const m=new Mesh();
   m.box(-.11,0,0,.16,.22,.22,'#554c57');m.box(.11,0,0,.16,.22,.22,'#554c57');
   m.box(0,.2,0,.43,.53,.33,'#dd9b59');m.box(-.29,.21,0,.12,.39,.15,'#e5b495');m.box(.29,.21,0,.12,.39,.15,'#e5b495');
   m.crown(0,.66,0,.62,.63,.61,'#e6b997');m.crown(0,.94,0,.68,.38,.65,'#664a41');
   m.box(-.12,.89,.24,.065,.065,.035,'#423e36');m.box(.12,.89,.24,.065,.065,.035,'#423e36');
-  m.box(0,.38,-.19,.34,.24,.13,'#548e9f');return m.finish();
+  m.box(0,.38,-.19,.34,.24,.13,'#548e9f');
+  if(tool===1){
+    m.beam([.32,.36,.10],[.43,1.5,.68],.026,'#946a42');
+    m.box(.34,.42,.17,.10,.1,.13,'#d5bf89');
+  }else if(tool===2){
+    m.box(.39,.24,.12,.25,.24,.28,'#76a6a4');
+    m.beam([.47,.36,.20],[.68,.48,.45],.055,'#76a6a4');
+    m.box(.39,.49,.12,.19,.045,.10,'#d2d9b5');
+  }
+  return m.finish();
+}
+export function buildFishingMesh(world){
+ const m=new Mesh(),status=world.fishing_status();
+ if(status!==1&&status!==2)return m.finish();
+ const fx=world.facing_x(),fz=world.facing_z(),len=Math.hypot(fx,fz)||1,c=fz/len,s=-fx/len;
+ const tip=[world.x()/1000+.43*c-.68*s,1.5,world.z()/1000+.43*s+.68*c];
+ const x=world.fishing_x()/1000,z=world.fishing_z()/1000;
+ const mid=[(tip[0]+x)/2,.32,(tip[2]+z)/2];
+ const bob=[x,.05,z];
+ m.beam(tip,mid,.012,'#eae5ca');m.beam(mid,bob,.012,'#eae5ca');
+ m.crown(x,-.045,z,.17,status===2?.23:.16,.17,status===2?'#d35b40':'#efb45c');
+ m.box(x,.04,z,.12,.05,.12,'#f5edd6');
+ return m.finish();
 }

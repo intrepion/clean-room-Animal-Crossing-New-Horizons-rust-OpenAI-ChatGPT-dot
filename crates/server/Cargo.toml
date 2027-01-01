@@ -18,7 +18,7 @@ subtle = { version = "2.6.1", default-features = false }
 axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio"], optional = true }
 buffa = { version = "0.9.2", features = ["json"], optional = true }
 connectrpc = { version = "0.10.0", default-features = false, features = ["axum", "json"], optional = true }
-tokio = { version = "1.55.1", features = ["rt-multi-thread", "macros", "net", "sync"], optional = true }
+tokio = { version = "1.55.1", features = ["rt", "macros", "net", "sync"], optional = true }
 tower = { version = "0.5.3", features = ["util"], optional = true }
 serde_json = { version = "1.0.158", optional = true }
 serde = { version = "1.0.230", features = ["derive"], optional = true }
@@ -28,3 +28,8 @@ connectrpc-build = { version = "0.10.0", optional = true }
 
 [dev-dependencies]
 tempfile = "3.27.0"
+
+[[bin]]
+name = "driftwillow-server"
+path = "src/main.rs"
+required-features = ["rpc"]

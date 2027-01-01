@@ -61,3 +61,14 @@ The native preview uses the same authoritative world, local civil time, seasonal
 
 . Browser pads must report Standard Gamepad mapping. These are positional fixtures, not physical-controller validation.
 Browser controllers (Standard Gamepad API): choose Switch-style or Xbox-style in the explorer panel. D-pad up opens the atlas outdoors, Select opens the journal, and Start pauses/resumes. In gameplay dialogs, D-pad moves focus (or inspects atlas tiles), the configured interact button confirms, and Back/Pockets/Start closes. Portable backup and photo file operations remain deliberate pointer/keyboard choices; controller input may close them.
+
+## Optional local island-save service
+
+The game never needs this process for offline play. If you want to run the separately compiled local service, provide a new random 32-byte hex token (64 lowercase hex characters) and a local database path. For example, in a shell with OpenSSL installed:
+
+```sh
+export DRIFTWILLOW_LOCAL_TOKEN="$(openssl rand -hex 32)"
+cargo run --release --locked -p driftwillow-server --features rpc -- ./island.sqlite 8765
+```
+
+It listens only on `127.0.0.1`. Use port `0` to choose an ephemeral port. The original ConnectRPC schema is in `crates/server/proto/island.proto`; the local GetIsland and PutIsland procedures require the corresponding bearer token, and PutIsland requires the expected revision (zero creates an absent slot). There is no public account system, hosted deployment, or automatic client synchronization yet. Stop the process when finished, keep the token private, and unset the environment variable after use.

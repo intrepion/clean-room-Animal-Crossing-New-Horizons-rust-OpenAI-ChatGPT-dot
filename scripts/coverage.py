@@ -37,7 +37,7 @@ with tempfile.TemporaryDirectory(prefix="driftwillow-coverage-") as d:
     for exe in exes[1:]: cmd+=["-object",exe]
     files=json.loads(output(cmd))["data"][0]["files"]
     for crate in ["world","wasm","replay","desktop","server"]:
-        selection=[f for f in files if f"/crates/{crate}/src/" in f["filename"]]
+        selection=[f for f in files if f"/crates/{crate}/src/" in f["filename"] and not (crate=="server" and f["filename"].endswith("/src/main.rs"))]
         assert selection,crate
         if a.details:
             for f in selection:

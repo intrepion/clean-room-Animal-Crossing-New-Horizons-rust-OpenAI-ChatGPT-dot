@@ -119,6 +119,21 @@ pub extern "C" fn dw_mobile_step(id: u64, dx: i32, dz: i32, run: u32) -> u32 {
     }
     access(0, |s| u32::from(s.step(id, dx, dz, run == 1)))
 }
+/// Advance at most six exact simulation ticks, returning UINT32_MAX for invalid requests.
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_drive(id: u64, elapsed_ns: u64, dx: i32, dz: i32, run: u32) -> u32 {
+    if run > 1 {
+        return u32::MAX;
+    }
+    access(u32::MAX, |s| {
+        s.drive(id, elapsed_ns, dx, dz, run == 1)
+            .unwrap_or(u32::MAX)
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_reset_driver(id: u64) -> u32 {
+    access(0, |s| u32::from(s.reset_driver(id)))
+}
 #[unsafe(no_mangle)]
 pub extern "C" fn dw_mobile_frame(id: u64) -> MobileFrameV1 {
     access(MobileFrameV1::default(), |s| {
@@ -570,6 +585,23 @@ mod tests {
         }
         assert_eq!(dw_mobile_destroy(id), 1);
         assert_eq!(dw_mobile_prepare_geometry(id), MobileGeometryV1::default());
+    }
+    #[test]
+    fn native_driver_reset_discards_fraction_and_rejects_invalid_input() {
+        let _serial = SERIAL.lock().unwrap();
+        let id = dw_mobile_create(42);
+        let before = dw_mobile_frame(id);
+        assert_eq!(dw_mobile_drive(id, 8_500_000, 100, 0, 0), 0);
+        assert_eq!(dw_mobile_reset_driver(id), 1);
+        assert_eq!(dw_mobile_drive(id, 8_500_000, 100, 0, 0), 0);
+        assert_eq!(dw_mobile_frame(id), before);
+        assert_eq!(dw_mobile_drive(id, 8_500_000, 100, 0, 0), 1);
+        assert_eq!(dw_mobile_frame(id).tick, before.tick + 1);
+        assert_eq!(dw_mobile_drive(id, 1_000_000_000, 0, 0, 1), 6);
+        assert_eq!(dw_mobile_drive(id, 0, 0, 0, 2), u32::MAX);
+        assert_eq!(dw_mobile_destroy(id), 1);
+        assert_eq!(dw_mobile_drive(id, 1, 0, 0, 0), u32::MAX);
+        assert_eq!(dw_mobile_reset_driver(id), 0);
     }
     #[test]
     fn ffi_bulk_tile_copy_preserves_short_and_invalid_buffers() {

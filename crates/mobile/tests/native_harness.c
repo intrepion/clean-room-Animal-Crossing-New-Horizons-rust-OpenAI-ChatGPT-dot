@@ -16,6 +16,10 @@ int main(void) {
     assert(dw_mobile_hint(a) != UINT32_MAX);
     assert(dw_mobile_pickup(a)==0 && dw_mobile_cycle_tool(a,1)==0);
     assert(dw_mobile_hint(0)==UINT32_MAX);
+    assert(dw_mobile_drive(a,8000000,0,0,0)==0);
+    assert(dw_mobile_reset_driver(a)==1);
+    assert(dw_mobile_drive(a,8000000,0,0,0)==0);
+    assert(dw_mobile_reset_driver(a)==1);
     DwMobileGeometryV1 geometry=dw_mobile_prepare_geometry(a);
     assert(geometry.token && geometry.stride==24 && geometry.terrain_bytes>0);
     assert(dw_mobile_geometry_copy(a,geometry.token,1,NULL,0)==geometry.terrain_bytes);

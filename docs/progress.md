@@ -791,3 +791,10 @@ Scene coverage: scene lines: 848/848 (100.00%) scene branches: 56/56 (100.00%)
 - The host test uses in-memory readback only; no screen or image is saved. Hosted Linux CI is configured to compile and execute this same native GLES harness. 258 default Rust tests (263 with RPC/executable), 68 Node, and 128 browser cases per path; all seven component coverage gates 100%. C/Swift/Kotlin native hosts passed. This is real GLES host rendering, not yet an Android APK or physical phone validation.
 
 GLES3 native shader rendered pinned geometry: terrain=244883 actor=1358 moving=94218 camera=114607 indoor=345600 changed pixels, no still saved
+
+## v0.149.0 — deterministic native mobile fixed-tick driver
+
+- The shared Rust mobile session advances fixed 60 Hz ticks from monotonic elapsed nanoseconds, preserving fractional timing without float rounding. A stalled frame advances at most six ticks; pause/focus reset discards fractional progress and cancels held net; restore resets driver phase.
+- Actual Rust tests compare 60 native-driven steps to 60 direct authoritative steps, cap a huge elapsed interval, verify substep/pause/restore and net cancellation, and exercise the C ABI for invalid handles and run codes. 261 default Rust tests (266 with RPC/executable), 68 Node, and 128 browser cases per path; seven coverage gates 100%, C/Swift/Kotlin host tests and GLES3 real readback pass.
+mobile lines: 1553/1553 (100.00%)
+mobile branches: 100/100 (100.00%)

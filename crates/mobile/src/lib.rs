@@ -1,5 +1,6 @@
 //! Platform-neutral mobile session state. Native UI and FFI adapters remain separate.
 //! No global single-world assumption: each bounded handle has its own authoritative island.
+pub mod driver;
 pub mod ffi;
 pub mod geometry;
 pub mod interaction;
@@ -104,6 +105,7 @@ struct Slot {
     next_net: u64,
     geometry: Option<geometry::Geometry>,
     next_geometry: u64,
+    driver: driver::Driver,
 }
 pub struct Sessions {
     slots: [Option<Slot>; MAX_SESSIONS],
@@ -130,6 +132,7 @@ impl Sessions {
             next_net: 1,
             geometry: None,
             next_geometry: 1,
+            driver: driver::Driver::default(),
         });
         Some(id)
     }
@@ -196,6 +199,32 @@ impl Sessions {
             return false;
         };
         w.step(dx, dz, run);
+        true
+    }
+    pub fn drive(
+        &mut self,
+        id: Handle,
+        elapsed_ns: u64,
+        dx: i32,
+        dz: i32,
+        run: bool,
+    ) -> Option<u32> {
+        let i = self.index(id)?;
+        let slot = self.slots.get_mut(i)?.as_mut()?;
+        Some(
+            slot.driver
+                .advance(&mut slot.world, elapsed_ns, dx, dz, run),
+        )
+    }
+    pub fn reset_driver(&mut self, id: Handle) -> bool {
+        let Some(i) = self.index(id) else {
+            return false;
+        };
+        let slot = self.slots[i].as_mut().expect("validated session");
+        slot.driver.reset();
+        // A pause must also cancel a held net so an old release cannot catch.
+        slot.held_net = None;
+        slot.world.cancel_net_aim();
         true
     }
     pub fn hint(&self, id: Handle) -> Option<u32> {
@@ -336,6 +365,7 @@ impl Sessions {
         *slot.world = loaded;
         slot.held_net = None;
         slot.geometry = None;
+        slot.driver.reset();
         true
     }
 }
@@ -567,6 +597,26 @@ mod tests {
         let index = s.index(id).unwrap();
         s.slots[index].as_mut().unwrap().next_geometry = u64::MAX;
         assert_eq!(s.prepare_geometry(id), None);
+    }
+    #[test]
+    fn driver_pause_cancels_real_net_and_restore_resets_fraction() {
+        let mut s = Sessions::default();
+        let id = s.create(42).unwrap();
+        let fixture = include_str!("../../../web/tests/fixtures/dw23-beetle-counter.hex").trim();
+        assert!(s.restore(id, fixture));
+        let slots = s.pockets(id).unwrap();
+        let index = slots
+            .iter()
+            .position(|word| word & 65535 == driftwillow_world::pockets::Item::Net as u32)
+            .unwrap();
+        assert_eq!(s.activate_pocket(id, index, slots[index]), Some(1));
+        let token = s.net_press(id).unwrap();
+        assert!(s.reset_driver(id));
+        assert_eq!(s.net_release(id, token), None);
+        assert_eq!(s.drive(id, 9_000_000, 100, 0, false), Some(0));
+        let save = s.snapshot(id).unwrap();
+        assert!(s.restore(id, &save));
+        assert_eq!(s.drive(id, 9_000_000, 100, 0, false), Some(0));
     }
     #[test]
     fn mobile_net_tokens_reject_stale_and_cancelled_releases_and_catch_real_cedarwing() {

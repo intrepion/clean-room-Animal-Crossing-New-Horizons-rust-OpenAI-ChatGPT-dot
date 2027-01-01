@@ -871,3 +871,8 @@ Exact candidate head f69e5f93f6cfe371a59d45ffe1670e79ba93eb1f; [hosted Intel Mac
 frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_us=167.17 median_us=0.167 p95_us=0.209 p99_us=0.209 max_us=7.458 peak_rss_kib=2096
 frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_us=138.46 median_us=0.167 p95_us=0.209 p99_us=0.209 max_us=6.583 peak_rss_kib=2096
 frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_us=142.33 median_us=0.167 p95_us=0.209 p99_us=0.209 max_us=35.459 peak_rss_kib=2096
+
+## v0.161.0 candidate — current Android SDK discovery and native display polish
+
+- Recognize the dotted Android 37.0 SDK platform package (while retaining explicit API36 fallback), select minor-level zero for API37, and retain exact NDK/Gradle and both ABI checks. Android 30+ layout honors system bar and display cutout insets; real authoritative bite hint now prompts the player to interact at the right moment.
+- All local Rust/coverage, C/Swift/Kotlin/GLES, Node and both browser paths passed. Hosted Android APK assembly for the exact candidate remains the final verification step; no device or release claim.

@@ -54,6 +54,7 @@ class IslandRenderer(
     private var shownPockets=Long.MIN_VALUE
     private var shownCapacity=Long.MIN_VALUE
     private var shownMinute:LocalDateTime?=null
+    private var lastHint:Int?=null
 
     private fun glShader(type:Int,asset:String):Int{
         val source=context.assets.open(asset).bufferedReader().use{it.readText()}
@@ -130,6 +131,11 @@ class IslandRenderer(
     }
     private fun reportHud(s:IslandSession){
         if(!s.fillFrame(frame))return
+        val hint=s.contextHint
+        if(hint!=lastHint){
+            lastHint=hint
+            if(hint==19)notify("A fish is biting! Interact now.")
+        }
         val coins=frame[IslandFrame.COINS];val pockets=frame[IslandFrame.POCKETS];val capacity=frame[IslandFrame.CAPACITY]
         if(coins==shownCoins&&pockets==shownPockets&&capacity==shownCapacity&&civilMinute==shownMinute)return
         shownCoins=coins;shownPockets=pockets;shownCapacity=capacity;shownMinute=civilMinute

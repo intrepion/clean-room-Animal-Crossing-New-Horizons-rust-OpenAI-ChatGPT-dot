@@ -8,6 +8,8 @@ import android.os.Handler
 import android.os.Looper
 import android.opengl.GLSurfaceView
 import android.os.Bundle
+import android.os.Build
+import android.view.WindowInsets
 import android.view.Choreographer
 import android.view.InputDevice
 import android.view.KeyEvent
@@ -113,7 +115,16 @@ class IslandActivity:Activity() {
         root.addView(utilities)
         val workbench=Button(this).apply{text="Workbench";isAllCaps=false;setOnClickListener{surface.queueEvent{renderer.requestRecipes()}}}
         root.addView(workbench,LinearLayout.LayoutParams(-1,-2))
+        if(Build.VERSION.SDK_INT>=30){
+            window.setDecorFitsSystemWindows(false)
+            root.setOnApplyWindowInsetsListener{view,insets->
+                val bars=insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                view.setPadding(bars.left,bars.top,bars.right,bars.bottom)
+                insets
+            }
+        }
         setContentView(root)
+        root.requestApplyInsets()
     }
 
     /** Ordinary touch holds and accessibility clicks both deliver a fresh press and release. */

@@ -3,7 +3,12 @@ val projectVersion = Regex("(?m)^version = \"(0\\.[0-9]+\\.0)\"").find(file("../
     ?: error("Cannot determine workspace version")
 android {
     namespace = "org.intrepion.driftwillow"
-    compileSdk = providers.gradleProperty("driftwillowCompileSdk").orElse("37").get().toInt()
+    val sdk = providers.gradleProperty("driftwillowCompileSdk").orElse("37").get().toInt()
+    if (sdk == 37) {
+        compileSdk { version = release(sdk) { minorApiLevel = 0 } }
+    } else {
+        compileSdk = sdk
+    }
     buildToolsVersion = "36.0.0"
     ndkVersion = providers.gradleProperty("driftwillowNdk").orElse("30.0.16248370").get()
     defaultConfig {

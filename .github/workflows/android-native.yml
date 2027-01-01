@@ -41,14 +41,22 @@ jobs:
           "$manager" --sdk_root="$ANDROID_HOME" --list > "$RUNNER_TEMP/android-sdk-index.txt"
           available(){ grep -Eq "^[[:space:]]*$1[[:space:]]*\|" "$RUNNER_TEMP/android-sdk-index.txt"; }
           api=37
-          if ! available 'platforms;android-37'; then api=36; fi
-          available "platforms;android-$api"
+          platform='platforms;android-37'
+          if ! available 'platforms;android-37'; then
+            if available 'platforms;android-37[.]0'; then
+              platform='platforms;android-37.0'
+            else
+              api=36
+              platform='platforms;android-36'
+            fi
+          fi
+          available "${platform//./[.]}"
           ndk=30.0.16248370
           if ! available 'ndk;30[.]0[.]16248370'; then ndk=28.2.13676358; fi
           available "ndk;${ndk//./[.]}"
           printf 'ANDROID_COMPILE_SDK=%s\nANDROID_NDK_REVISION=%s\nANDROID_NDK_HOME=%s\n' "$api" "$ndk" "$ANDROID_HOME/ndk/$ndk" >> "$GITHUB_ENV"
-          echo "Hosted SDK selection: API $api; NDK $ndk (prefer API 37/r30)"
-          "$manager" --sdk_root="$ANDROID_HOME" --install "platforms;android-$api" 'build-tools;36.0.0' "ndk;$ndk"
+          echo "Hosted SDK selection: API $api ($platform); NDK $ndk (prefer API 37/r30)"
+          "$manager" --sdk_root="$ANDROID_HOME" --install "$platform" 'build-tools;36.0.0' "ndk;$ndk"
           rustup target add aarch64-linux-android x86_64-linux-android
       - name: Checksum-pinned Gradle
         shell: bash

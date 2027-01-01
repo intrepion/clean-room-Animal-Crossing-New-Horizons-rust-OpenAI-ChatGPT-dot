@@ -29,7 +29,7 @@ test('local save is exact and damaged snapshots cannot replace state',async()=>{
  w.reset(42);w.step(100,0,1);const saved=encodeSnapshot(w),old=w.x();
  w.reset(7);
  assert.equal(restoreSnapshot(w,saved),true);assert.equal(w.x(),old);
- for(const bad of [null,'',saved.slice(0,-2),saved.replace(/^../,'zz'),saved.replace(/^../,'00')]){
+ for(const bad of [null,'',saved.slice(0,-4),saved.replace(/^../,'zz'),saved.replace(/^../,'00')]){
   assert.equal(restoreSnapshot(w,bad),false);assert.equal(w.x(),old);
  }
 });
@@ -92,6 +92,6 @@ test('real v0.10 snapshot loads into mixed-item inventory and migrates without c
  const {restoreSnapshot,encodeSnapshot}=await import('../src/save.js');
  const old=(await readFile(new URL('./fixtures/v0.10-save.hex',import.meta.url),'utf8')).trim();
  assert.equal(old.slice(0,8),'44573031');assert.equal(restoreSnapshot(w,old),true);
- const upgraded=encodeSnapshot(w);assert.equal(upgraded.slice(0,8),'44573032');assert.equal(upgraded.slice(8,52),old.slice(8,52));
+ const upgraded=encodeSnapshot(w);assert.equal(upgraded.slice(0,8),'44573033');assert.equal(upgraded.slice(8,52),old.slice(8,52));
  assert.equal(w.collected_count(),0);
 });

@@ -1,4 +1,4 @@
-use driftwillow_world::{Action, Pickup, World};
+use driftwillow_world::{Action, Pickup, World, crafting::Craft};
 use std::cell::RefCell;
 thread_local! { static WORLD: RefCell<World> = RefCell::new(World::new(42)); }
 #[unsafe(no_mangle)]
@@ -81,15 +81,29 @@ pub extern "C" fn pocket_kind(index: u32) -> u32 {
             .map_or(0, |(item, _)| item as u32)
     })
 }
+#[unsafe(no_mangle)]
+pub extern "C" fn craft_rod() -> u32 {
+    WORLD.with(|w| match w.borrow_mut().craft_rod() {
+        Craft::Built => 1,
+        Craft::AlreadyOwned => 2,
+        Craft::MissingMaterials => 3,
+        Craft::NotAtWorkbench => 4,
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn has_rod() -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().has_rod()))
+}
 // Copy through indexed bytes, avoiding unchecked host pointers or variable lengths.
-use driftwillow_world::save::SAVE_LEN;
-thread_local! { static SNAPSHOT: RefCell<[u8; SAVE_LEN]> = const { RefCell::new([0; SAVE_LEN]) }; }
+use driftwillow_world::save::{OLD_LEN, SAVE_LEN};
+thread_local! { static SNAPSHOT: RefCell<[u8; SAVE_LEN]> = const { RefCell::new([0; SAVE_LEN]) }; static SNAPSHOT_LEN: std::cell::Cell<usize> = const { std::cell::Cell::new(SAVE_LEN) }; }
 #[unsafe(no_mangle)]
 pub extern "C" fn save_len() -> u32 {
     SAVE_LEN as u32
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn save_prepare() {
+    SNAPSHOT_LEN.with(|n| n.set(SAVE_LEN));
     WORLD.with(|w| SNAPSHOT.with(|s| *s.borrow_mut() = w.borrow().save()));
 }
 #[unsafe(no_mangle)]
@@ -102,28 +116,34 @@ pub extern "C" fn save_byte(index: u32) -> i32 {
     })
 }
 #[unsafe(no_mangle)]
-pub extern "C" fn restore_byte(index: u32, byte: u32) -> u32 {
-    if byte > 255 {
+pub extern "C" fn restore_prepare(len: u32) -> u32 {
+    let n = len as usize;
+    if n != SAVE_LEN && n != OLD_LEN {
         return 0;
     }
-    SNAPSHOT.with(|s| {
-        if let Some(dest) = s.borrow_mut().get_mut(index as usize) {
-            *dest = byte as u8;
-            1
-        } else {
-            0
-        }
-    })
+    SNAPSHOT_LEN.with(|l| l.set(n));
+    SNAPSHOT.with(|s| s.borrow_mut().fill(0));
+    1
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn restore_byte(index: u32, byte: u32) -> u32 {
+    if byte > 255 || SNAPSHOT_LEN.with(|n| index as usize >= n.get()) {
+        return 0;
+    }
+    SNAPSHOT.with(|s| s.borrow_mut()[index as usize] = byte as u8);
+    1
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn restore_commit() -> u32 {
-    SNAPSHOT.with(|s| match World::load(&*s.borrow()) {
-        Ok(w) => {
-            WORLD.with(|dest| *dest.borrow_mut() = w);
-            1
-        }
-        Err(_) => 0,
-    })
+    SNAPSHOT.with(
+        |s| match World::load(&s.borrow()[..SNAPSHOT_LEN.with(|n| n.get())]) {
+            Ok(w) => {
+                WORLD.with(|dest| *dest.borrow_mut() = w);
+                1
+            }
+            Err(_) => 0,
+        },
+    )
 }
 #[cfg(test)]
 mod tests {
@@ -230,5 +250,31 @@ mod tests {
         reset(42);
         assert_eq!(restore_commit(), 1);
         assert_eq!((facing_x(), facing_z()), (-1, -1));
+    }
+    #[test]
+    fn craft_codes_and_legacy_staging() {
+        reset(42);
+        assert_eq!(craft_rod(), 4);
+        assert_eq!(has_rod(), 0);
+        WORLD.with(|w| {
+            let mut w = w.borrow_mut();
+            w.x = 13500;
+            w.z = 14250;
+            w.facing = (0, -1);
+        });
+        assert_eq!(craft_rod(), 3);
+        WORLD.with(|w| {
+            let mut w = w.borrow_mut();
+            assert!(w.pockets.insert(driftwillow_world::pockets::Item::Twig, 5));
+        });
+        assert_eq!(craft_rod(), 1);
+        assert_eq!(has_rod(), 1);
+        assert_eq!(craft_rod(), 2);
+        assert_eq!(pocket_kind(0), 3);
+        assert_eq!(restore_prepare(3), 0);
+        assert_eq!(restore_prepare(OLD_LEN as u32), 1);
+        assert_eq!(restore_byte(OLD_LEN as u32, 0), 0);
+        assert_eq!(restore_commit(), 0);
+        assert_eq!(restore_prepare(SAVE_LEN as u32), 1);
     }
 }

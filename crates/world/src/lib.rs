@@ -4,6 +4,7 @@ pub const SIZE: i32 = 32;
 pub const TICKS_PER_SECOND: u32 = 60;
 pub const WALK: i32 = 60;
 pub const RUN: i32 = 100;
+pub mod crafting;
 pub mod pockets;
 pub mod save;
 use pockets::Item;
@@ -93,8 +94,9 @@ impl World {
             ^ (z as u32).wrapping_mul(0x85ebca6b));
         let feature = match ground {
             Ground::Grass if x == 13 && z == 13 => Feature::House,
+            Ground::Grass if x == 13 && z == 14 => Feature::Empty,
             Ground::Grass
-                if matches!((x, z), (14, 16) | (18, 16) | (16, 14) | (16, 18))
+                if matches!((x, z), (14, 16) | (18, 16) | (16, 14) | (16, 18) | (15, 15))
                     && !self.harvested[(z * SIZE + x) as usize] =>
             {
                 Feature::Twig
@@ -176,9 +178,10 @@ impl World {
                 return Pickup::Full;
             }
             self.harvested[(z * SIZE + x) as usize] = true;
-            match item {
-                Item::Shell => Pickup::Collected,
-                Item::Twig => Pickup::CollectedTwig,
+            if item == Item::Shell {
+                Pickup::Collected
+            } else {
+                Pickup::CollectedTwig
             }
         } else {
             Pickup::Nothing

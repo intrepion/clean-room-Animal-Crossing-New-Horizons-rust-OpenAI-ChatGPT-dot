@@ -55,14 +55,14 @@ export async function start(root) {
     let used=0;
     for(let i=0;i<world.pocket_slots();i++){
       const count=world.pocket_stack(i),kind=world.pocket_kind(i),slot=document.createElement('li');
-      const label=kind===2?'twig':'shell';
+      const label=kind===3?'twig rod':kind===2?'twig':'shell';
       slot.className='pocket-slot';
-      slot.textContent=count?(kind===2?'⌁ ':'◒ ')+count:'·';
+      slot.textContent=count?(kind===3?'⌇ ':kind===2?'⌁ ':'◒ ')+count:'·';
       slot.setAttribute('aria-label',count?('Slot '+(i+1)+': '+count+(' '+label+(count===1?'':'s'))):'Slot '+(i+1)+': empty');
       if(count){slot.classList.add('occupied');used++;}
       pocketsGrid.append(slot);
     }
-    root.querySelector('#pocket-total').textContent=used+' / '+world.pocket_slots()+' slots · '+world.shells()+(world.shells()===1?' shell':' shells')+(world.twigs()?' · '+world.twigs()+(world.twigs()===1?' twig':' twigs'):'');
+    root.querySelector('#pocket-total').textContent=used+' / '+world.pocket_slots()+' slots · '+world.shells()+(world.shells()===1?' shell':' shells')+(world.twigs()?' · '+world.twigs()+(world.twigs()===1?' twig':' twigs'):'')+(world.has_rod()?' · Twig rod':'');
   }
   function togglePockets(){
     if(paused)return;
@@ -88,7 +88,8 @@ export async function start(root) {
   cameraButton.addEventListener('click',cycleCamera);
   function resize(){const box=canvas.getBoundingClientRect(),ratio=Math.min(devicePixelRatio||1,2);width=box.width;height=box.height;canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);viewportRevision++;}
   new ResizeObserver(resize).observe(canvas);resize();
-  function interact(){if(paused||pockets.open)return;const result=world.interact();message.textContent=['Nothing close enough yet.','A shell! Use Pick up to collect it.','A sturdy coastal tree.','A smooth weathered stone.','Your little cottage awaits.','A fallen twig. Pick it up for later.'][result];}
+  const craftButton=root.querySelector('#craft');
+  function interact(){if(paused||pockets.open)return;const result=world.interact();craftButton.hidden=result!==4;message.textContent=['Nothing close enough yet.','A shell! Use Pick up to collect it.','A sturdy coastal tree.','A smooth weathered stone.','Here is your workbench. Five twigs make a fishing rod.','A fallen twig. Pick it up for later.'][result];}
   function pickup(){if(paused||pockets.open)return;const result=world.pickup();message.textContent=result===1?'A pretty shell! You tucked it safely away.':result===2?'Your pockets are full.':result===3?'A fallen twig! You tucked it away.':'There is nothing loose within reach.';shells.textContent=String(world.shells());twigs.textContent=String(world.twigs());if(result===1||result===3)persist();}
   addEventListener('keydown',e=>{
     const key=e.key.toLowerCase();
@@ -108,6 +109,14 @@ export async function start(root) {
   });
   root.querySelector('#action').addEventListener('click',interact);
   root.querySelector('#pickup').addEventListener('click',pickup);
+  craftButton.addEventListener('click',()=>{
+    if(paused||pockets.open)return;
+    const result=world.craft_rod();
+    message.textContent=['','Your twig rod is ready!','You already have a twig rod.','You need five twigs.','Face the cottage workbench to craft.'][result];
+    twigs.textContent=String(world.twigs());if(result===1)persist();
+    if(result===4)craftButton.hidden=true;
+  });
+
   const p=(x,z,y=0)=>project(x,z,y,cx,cz,width,height,VIEWS[viewIndex]);
   const ellipse=(x,y,rx,ry,color)=>{ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,Math.max(.1,rx),Math.max(.1,ry),0,0,Math.PI*2);ctx.fill();};
   const poly=(points,color)=>{ctx.fillStyle=color;ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();};

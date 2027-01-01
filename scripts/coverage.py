@@ -9,6 +9,7 @@ import tempfile
 p=argparse.ArgumentParser()
 p.add_argument("--minimums",type=Path,default=Path("docs/coverage-minimums.json"))
 p.add_argument("--report-only",action="store_true")
+p.add_argument("--details",action="store_true")
 a=p.parse_args()
 root=Path(__file__).resolve().parent.parent
 tc="nightly-2026-12-16"
@@ -30,12 +31,17 @@ with tempfile.TemporaryDirectory(prefix="driftwillow-coverage-") as d:
     assert len(exes)>=2,exes
     prof=d/"coverage.profdata"
     subprocess.run([str(tools/"llvm-profdata"),"merge","-sparse",*[str(f) for f in d.glob("*.profraw")],"-o",str(prof)],check=True)
-    cmd=[str(tools/"llvm-cov"),"export","-summary-only",f"-instr-profile={prof}",exes[0]]
+    cmd=[str(tools/"llvm-cov"),"export",f"-instr-profile={prof}",exes[0]]
+    if not a.details:cmd.append("-summary-only")
     for exe in exes[1:]: cmd+=["-object",exe]
     files=json.loads(output(cmd))["data"][0]["files"]
     for crate in ["world","wasm"]:
         selection=[f for f in files if f"/crates/{crate}/src/" in f["filename"]]
         assert selection,crate
+        if a.details:
+            for f in selection:
+                for branch in f.get("branches",[]):
+                    if not branch[4] or not branch[5]:print(f"{Path(f['filename']).name}:{branch[0]}:{branch[1]} branch true={branch[4]} false={branch[5]}")
         for metric in ["lines","branches"]:
             total=sum(f["summary"][metric]["count"] for f in selection)
             covered=sum(f["summary"][metric]["covered"] for f in selection)

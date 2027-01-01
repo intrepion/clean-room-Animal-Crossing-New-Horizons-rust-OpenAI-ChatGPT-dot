@@ -1,10 +1,12 @@
 //! Fixed-size, versioned local snapshots, independent of platform storage.
 use super::{Feature, SIZE, TILE, World};
 
-const HEADER: [u8; 4] = *b"DW02";
+const HEADER: [u8; 4] = *b"DW03";
+const V2: [u8; 4] = *b"DW02";
 const LEGACY: [u8; 4] = *b"DW01";
 const BIT_BYTES: usize = (SIZE * SIZE) as usize / 8;
-pub const SAVE_LEN: usize = 26 + BIT_BYTES + 4;
+pub const OLD_LEN: usize = 26 + BIT_BYTES + 4;
+pub const SAVE_LEN: usize = OLD_LEN + 1;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {
     Length,
@@ -13,6 +15,7 @@ pub enum SaveError {
     Position,
     Facing,
     Harvest,
+    Tool,
 }
 fn checksum(bytes: &[u8]) -> u32 {
     bytes.iter().fold(2166136261u32, |h, &b| {
@@ -34,20 +37,35 @@ impl World {
                 out[26 + i / 8] |= 1 << (i % 8);
             }
         }
+        out[SAVE_LEN - 5] = u8::from(self.has_rod());
         let hash = checksum(&out[..SAVE_LEN - 4]);
         out[SAVE_LEN - 4..].copy_from_slice(&hash.to_le_bytes());
         out
     }
     pub fn load(bytes: &[u8]) -> Result<Self, SaveError> {
-        let bytes: &[u8; SAVE_LEN] = bytes.try_into().map_err(|_| SaveError::Length)?;
+        let len = bytes.len();
+        if len != SAVE_LEN && len != OLD_LEN {
+            return Err(SaveError::Length);
+        }
         let legacy = bytes[..4] == LEGACY;
-        if !legacy && bytes[..4] != HEADER {
+        if (len == OLD_LEN && !legacy && bytes[..4] != V2)
+            || (len == SAVE_LEN && bytes[..4] != HEADER)
+        {
             return Err(SaveError::Version);
         }
         let at = |i: usize| u32::from_le_bytes(bytes[i..i + 4].try_into().unwrap());
-        if checksum(&bytes[..SAVE_LEN - 4]) != at(SAVE_LEN - 4) {
+        if checksum(&bytes[..len - 4]) != at(len - 4) {
             return Err(SaveError::Integrity);
         }
+        let rod = if len == SAVE_LEN {
+            match bytes[len - 5] {
+                0 => false,
+                1 => true,
+                _ => return Err(SaveError::Tool),
+            }
+        } else {
+            false
+        };
         let mut w = Self::new(at(4));
         w.x = at(8) as i32;
         w.z = at(12) as i32;
@@ -68,23 +86,34 @@ impl World {
             if bytes[26 + i / 8] & (1 << (i % 8)) != 0 {
                 match w.cell(i as i32 % SIZE, i as i32 / SIZE).feature {
                     Feature::Shell => shells += 1,
-                    Feature::Twig if !legacy => twigs += 1,
+                    Feature::Twig if !legacy => {
+                        if len == OLD_LEN && i == (15 * SIZE + 15) as usize {
+                            return Err(SaveError::Harvest);
+                        }
+                        twigs += 1;
+                    }
                     _ => return Err(SaveError::Harvest),
                 }
                 w.harvested[i] = true;
             }
         }
-        // Only validated shell cells can contribute; the 180-cell sand annulus and four twigs fit 19 stacks.
-        w.pockets = super::pockets::Pockets::from_validated_harvest(shells, twigs);
+        // Only validated shell cells can contribute; the 180-cell sand annulus and five twigs fit 19 stacks.
+        if rod {
+            twigs = twigs
+                .checked_sub(super::crafting::ROD_COST)
+                .ok_or(SaveError::Tool)?;
+        }
+        w.pockets = super::pockets::Pockets::from_validated_harvest(shells, twigs, rod);
         Ok(w)
     }
 }
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn resign(bytes: &mut [u8; SAVE_LEN]) {
-        let h = checksum(&bytes[..SAVE_LEN - 4]);
-        bytes[SAVE_LEN - 4..].copy_from_slice(&h.to_le_bytes());
+    fn resign(bytes: &mut [u8]) {
+        let n = bytes.len();
+        let h = checksum(&bytes[..n - 4]);
+        bytes[n - 4..].copy_from_slice(&h.to_le_bytes());
     }
     #[test]
     fn roundtrip() {
@@ -104,7 +133,7 @@ mod tests {
     #[test]
     fn invalid_snapshots_are_rejected() {
         let valid = World::new(42).save();
-        assert_eq!(World::load(&valid[..SAVE_LEN - 1]), Err(SaveError::Length));
+        assert_eq!(World::load(&valid[..SAVE_LEN - 2]), Err(SaveError::Length));
         let mut b = valid;
         b[0] = 0;
         assert_eq!(World::load(&b), Err(SaveError::Version));
@@ -133,11 +162,47 @@ mod tests {
     #[test]
     fn migrate_legacy_save_and_reject_impossible_legacy_twigs() {
         let w = World::new(42);
-        let mut b = w.save();
+        let mut b = w.save()[..OLD_LEN].to_vec();
         b[..4].copy_from_slice(&LEGACY);
         resign(&mut b);
         assert_eq!(World::load(&b), Ok(w));
+        b[0] = 0;
+        resign(&mut b);
+        assert_eq!(World::load(&b), Err(SaveError::Version));
+        b[..4].copy_from_slice(&LEGACY);
         let i = (16 * SIZE + 14) as usize;
+        b[26 + i / 8] |= 1 << (i % 8);
+        resign(&mut b);
+        assert_eq!(World::load(&b), Err(SaveError::Harvest));
+    }
+    #[test]
+    fn tool_corruption_and_v2_migration() {
+        let w = World::new(42);
+        let mut b = w.save();
+        b[SAVE_LEN - 5] = 2;
+        resign(&mut b);
+        assert_eq!(World::load(&b), Err(SaveError::Tool));
+        b[SAVE_LEN - 5] = 1;
+        resign(&mut b);
+        assert_eq!(World::load(&b), Err(SaveError::Tool));
+        let mut b = w.save()[..OLD_LEN].to_vec();
+        b[..4].copy_from_slice(&V2);
+        resign(&mut b);
+        assert_eq!(World::load(&b), Ok(w));
+        b[0] = 0;
+        resign(&mut b);
+        assert_eq!(World::load(&b), Err(SaveError::Version));
+    }
+    #[test]
+    fn v2_twig_generation_history_is_validated() {
+        let w = World::new(42);
+        let mut b = w.save()[..OLD_LEN].to_vec();
+        b[..4].copy_from_slice(&V2);
+        let i = (16 * SIZE + 14) as usize;
+        b[26 + i / 8] |= 1 << (i % 8);
+        resign(&mut b);
+        assert_eq!(World::load(&b).unwrap().pockets.twigs(), 1);
+        let i = (15 * SIZE + 15) as usize;
         b[26 + i / 8] |= 1 << (i % 8);
         resign(&mut b);
         assert_eq!(World::load(&b), Err(SaveError::Harvest));

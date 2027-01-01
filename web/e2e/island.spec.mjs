@@ -1,4 +1,4 @@
-import {islandAtShell} from './fixtures.mjs';
+import {islandAtShell,atWorkbenchWithTwigs} from './fixtures.mjs';
 import {test,expect} from '@playwright/test';
 const path=process.env.PAGES==='1'?'/clean-room-Animal-Crossing-New-Horizons-rust-OpenAI-ChatGPT-dot/':'/';
 test('world loads and renders; keyboard movement and interaction work',async({page})=>{
@@ -34,7 +34,7 @@ test('local save survives reload, and a corrupt save is preserved',async({page})
  await expect(page.locator('#message')).toHaveText('Island saved on this device.');
  const key='driftwillow:island:v1';
  const saved=await page.evaluate(k=>localStorage.getItem(k),key);
- expect(saved).toMatch(/^[0-9a-f]{316}$/);
+ expect(saved).toMatch(/^[0-9a-f]{318}$/);
  await page.reload();await expect(page.locator('#message')).toHaveText('Welcome back to your island.');
  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe(saved);
  await page.evaluate(k=>localStorage.setItem(k,'damaged'),key);
@@ -42,7 +42,7 @@ test('local save survives reload, and a corrupt save is preserved',async({page})
  await page.keyboard.down('d');await page.waitForTimeout(1100);await page.keyboard.up('d');
  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe('damaged');
  await page.getByRole('button',{name:'Replace damaged save'}).click();
- expect(await page.evaluate(k=>localStorage.getItem(k),key)).toMatch(/^[0-9a-f]{316}$/);
+ expect(await page.evaluate(k=>localStorage.getItem(k),key)).toMatch(/^[0-9a-f]{318}$/);
 });
 test('service worker caches the exact app and reloads offline with saved state',async({page,context})=>{
  await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
@@ -170,4 +170,16 @@ test('starter twig pickup populates the correct pocket kind and survives page re
  await page.keyboard.press('i');await expect(page.locator('.occupied')).toHaveAttribute('aria-label','Slot 1: 1 twig');
  await page.keyboard.press('Escape');await page.reload();
  await expect(page.locator('#twigs')).toHaveText('1');
+});
+test('craft twig rod at cottage workbench, consume five twigs once, and persist tool',async({page})=>{
+ const save=await atWorkbenchWithTwigs();
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await expect(page.locator('#twigs')).toHaveText('5');
+ await page.keyboard.press('e');const button=page.getByRole('button',{name:/Craft twig rod/});await expect(button).toBeVisible();
+ await button.click();await expect(page.locator('#twigs')).toHaveText('0');await expect(page.locator('#message')).toHaveText('Your twig rod is ready!');
+ await button.click();await expect(page.locator('#message')).toHaveText('You already have a twig rod.');
+ await page.keyboard.press('i');await expect(page.locator('.occupied')).toHaveAttribute('aria-label','Slot 1: 1 twig rod');await page.keyboard.press('Escape');
+ await page.reload();await expect(page.locator('#twigs')).toHaveText('0');
+ await page.keyboard.press('i');await expect(page.locator('.occupied')).toHaveAttribute('aria-label','Slot 1: 1 twig rod');
 });

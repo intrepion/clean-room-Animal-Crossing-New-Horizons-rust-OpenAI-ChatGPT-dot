@@ -71,3 +71,10 @@ WASM size: 20130 bytes
 - Four original starter twigs on the meadow, dedicated interaction hint, loose pickup, distinct pocket stack kind and display, correct save/redraw after collecting either item.
 - DW02 migration retains the prior fixed snapshot length and all original coordinates, shells, and facing. Actual v0.10 WASM-generated fixture loads into DW02; invalid legacy twig bits are rejected.
 - 21 Rust tests, 10 Node, and 12 browser tests each root/Pages; both Rust components 100% line and branch coverage.
+
+## v0.12.0 — first workbench recipe (12/1024)
+
+- Five starter branches, accessible cottage frontage, original twig rod recipe requiring five collected branches at the cottage workbench. Material consumption is atomic, duplicate crafting prevented, tool occupies a pocket slot.
+- DW03 adds one validated tool byte (159 bytes); DW01 and DW02 migrate, including checking their original collectible positions. A restored rod must have five gathered branches to pay its cost.
+- 26 Rust tests, 10 Node, and 13 browser tests per root/Pages; both Rust components 100% line and branch coverage. Browser fixture walks real Rust paths to collect five twigs and craft, then verifies tool persistence.
+- Next: fishing rod selection, casting, and catch/release mechanics.

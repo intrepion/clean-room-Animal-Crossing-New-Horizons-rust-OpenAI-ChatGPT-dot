@@ -246,12 +246,16 @@ export async function start(root) {
     root.querySelector('#moth-exhibit').textContent=world.moth_donated()?'Island collection: on display':'Island collection: not donated';
     root.querySelector('#silverfin-exhibit').textContent=world.fish_donated(4)?'Island collection: on display':'Island collection: not donated';
     root.querySelector('#moonstripe-exhibit').textContent=world.fish_donated(5)?'Island collection: on display':'Island collection: not donated';
+    drawMilestones();
+    journal.showModal();flush();
+  }
+  function drawMilestones(){
     const milestones=['Shorecomber · Gather shells','Patient angler · Catch fish','Garden keeper · Harvest flowers','Orchard steward · Plant trees','Community collector · Donate specimens','Room to grow · Expand cottage','Good neighbor · Meet both residents','Stone seeker · Gather stones','Timber tender · Gather wood','Helping hand · Finish Mira’s errands'],milestoneList=root.querySelector('#milestone-list'),mask=world.milestone_mask();
     milestoneList.replaceChildren();let achieved=0;
     milestones.forEach((title,id)=>{const goal=world.milestone_target(id),count=world.milestone_progress(id),earned=!!(mask&(1<<id));if(earned)achieved++;
-      const row=document.createElement('li'),label=document.createElement('span'),status=document.createElement('strong'),bar=document.createElement('progress');label.textContent=title;status.textContent=earned?'Complete':Math.min(count,goal)+' / '+goal;bar.max=goal;bar.value=Math.min(count,goal);bar.setAttribute('aria-label',title+' progress');row.append(label,status,bar);milestoneList.append(row);});
+      const row=document.createElement('li'),label=document.createElement('span'),status=document.createElement('strong'),bar=document.createElement('progress');label.textContent=title;status.textContent=earned?(world.milestone_claims()&(1<<id)?'Claimed':'Complete'):Math.min(count,goal)+' / '+goal;bar.max=goal;bar.value=Math.min(count,goal);bar.setAttribute('aria-label',title+' progress');row.append(label,status,bar);if(earned&&!(world.milestone_claims()&(1<<id))){const claim=document.createElement('button');claim.textContent='Claim stamp';claim.setAttribute('aria-label','Claim stamp for '+title);claim.addEventListener('click',()=>{if(!journal.open||paused)return;if(world.claim_milestone(id)===1){persist();drawMilestones();root.querySelector('#island-stamps').focus();}});row.append(claim);}milestoneList.append(row);});
     root.querySelector('#milestone-total').textContent=achieved+' / '+milestones.length+' milestones achieved';
-    journal.showModal();flush();
+    const stamps=root.querySelector('#island-stamps');stamps.textContent=world.island_stamps()+' island stamp'+(world.island_stamps()===1?'':'s');stamps.tabIndex=-1;
   }
   journalButton.addEventListener('click',showJournal);
   journal.querySelector('button').addEventListener('click',()=>journal.close());

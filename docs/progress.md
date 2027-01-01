@@ -514,3 +514,8 @@ WASM size: 20130 bytes
 
 - The nature journal now includes ten original achievements, progress bars, and an actual completion tally based on the shared simulation's verified lifetime ledger. Selling a resource never erases progress. There is no reward or claim yet; that is a separate transaction.
 - All 192 Rust, 58 Node, and 115 browser checks on each hosting path passed; world coverage 8,866/8,866 lines, 1,982/1,982 branches; WASM 1,749/1,749 lines, 120/120 branches.
+
+## v0.95.0 — claim earned island stamps
+
+- Complete an island milestone and explicitly claim one original island stamp, independent of island coins. Each of the ten claims is unique; repeating the action, reloading, or importing prior saves cannot create duplicate claims.
+- DW52 records the claim mask and rejects unearned or unknown bits; the genuine DW51 earned-progress snapshot migrates without granting stamps. All 193 Rust, 59 Node, and 116 browser checks per path passed; world coverage 8,922/8,922 lines, 1,998/1,998 branches; WASM 1,766/1,766 lines, 122/122 branches.

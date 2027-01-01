@@ -5,6 +5,28 @@ pub fn milestone_target(id: u32) -> u32 {
     TARGETS.get(id as usize).copied().unwrap_or(0)
 }
 impl World {
+    pub fn milestone_claims(&self) -> u32 {
+        u32::from(self.milestone_claims)
+    }
+    pub fn island_stamps(&self) -> u32 {
+        self.milestone_claims.count_ones()
+    }
+    /// 0 unavailable, 1 claimed, 2 already claimed.
+    pub fn claim_milestone(&mut self, id: u32) -> u32 {
+        if id >= TARGETS.len() as u32 {
+            return 0;
+        }
+        let bit = 1u16 << id;
+        if self.milestone_claims & bit != 0 {
+            return 2;
+        }
+        if self.milestone_mask() & u32::from(bit) == 0 {
+            return 0;
+        }
+        self.milestone_claims |= bit;
+        1
+    }
+
     pub fn milestone_progress(&self, id: u32) -> u32 {
         match id {
             0 => self.shells_gathered(),
@@ -35,6 +57,18 @@ mod tests {
     use super::*;
     #[test]
     fn earned_progress_is_lifetime_based_and_stable() {
+        let mut fresh = World::new(42);
+        assert_eq!(fresh.island_stamps(), 0);
+        assert_eq!(fresh.claim_milestone(10), 0);
+        assert_eq!(fresh.claim_milestone(0), 0);
+        fresh.shells_gathered = 5;
+        fresh.sold_shells = 5;
+        assert_eq!(fresh.claim_milestone(0), 1);
+        assert_eq!(fresh.claim_milestone(0), 2);
+        assert_eq!(fresh.island_stamps(), 1);
+        assert_eq!(fresh.milestone_claims(), 1);
+        assert_eq!(World::load(&fresh.save()).unwrap(), fresh);
+
         let mut w = World::new(42);
         assert_eq!(w.milestone_mask(), 0);
         assert_eq!(milestone_target(99), 0);

@@ -1,7 +1,8 @@
 //! Fixed-size, versioned local snapshots, independent of platform storage.
 use super::{Feature, SIZE, TILE, World};
 
-const HEADER: [u8; 4] = *b"DW51";
+const HEADER: [u8; 4] = *b"DW52";
+const V51: [u8; 4] = *b"DW51";
 const V50: [u8; 4] = *b"DW50";
 const V49: [u8; 4] = *b"DW49";
 const V48: [u8; 4] = *b"DW48";
@@ -102,7 +103,8 @@ pub const V47_LEN: usize = V46_LEN + 6;
 pub const V48_LEN: usize = V47_LEN + 5 + BIT_BYTES * 3;
 pub const V49_LEN: usize = V48_LEN + 6;
 pub const V50_LEN: usize = V49_LEN + 2;
-pub const SAVE_LEN: usize = V50_LEN + 1;
+pub const V51_LEN: usize = V50_LEN + 1;
+pub const SAVE_LEN: usize = V51_LEN + 2;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {
     Length,
@@ -301,6 +303,7 @@ impl World {
         out[V48_LEN..V48_LEN + 2].copy_from_slice(&self.home_storage[10].to_le_bytes());
         out[V49_LEN - 4..V49_LEN - 2].copy_from_slice(&self.lantern_location.to_le_bytes());
         out[V50_LEN - 4] = u8::from(self.lantern_lit);
+        out[V51_LEN - 4..V51_LEN - 2].copy_from_slice(&self.milestone_claims.to_le_bytes());
         let hash = checksum(&out[..SAVE_LEN - 4]);
         out[SAVE_LEN - 4..].copy_from_slice(&hash.to_le_bytes());
         out
@@ -308,6 +311,7 @@ impl World {
     pub fn load(bytes: &[u8]) -> Result<Self, SaveError> {
         let len = bytes.len();
         if len != SAVE_LEN
+            && len != V51_LEN
             && len != V50_LEN
             && len != V49_LEN
             && len != V48_LEN
@@ -410,6 +414,7 @@ impl World {
             || (len == V48_LEN && bytes[..4] != V48)
             || (len == V49_LEN && bytes[..4] != V49)
             || (len == V50_LEN && bytes[..4] != V50)
+            || (len == V51_LEN && bytes[..4] != V51)
             || (len == SAVE_LEN && bytes[..4] != HEADER)
         {
             return Err(SaveError::Version);
@@ -1209,7 +1214,7 @@ impl World {
             }
         }
         w.lantern_location = lantern;
-        if len == SAVE_LEN {
+        if len >= V51_LEN {
             w.lantern_lit = match bytes[V50_LEN - 4] {
                 0 => false,
                 1 if lantern > 1 => true,
@@ -1218,6 +1223,12 @@ impl World {
         }
         if !w.passable(w.x, w.z) {
             return Err(SaveError::Furniture);
+        }
+        if len == SAVE_LEN {
+            w.milestone_claims = u16::from_le_bytes([bytes[V51_LEN - 4], bytes[V51_LEN - 3]]);
+            if w.milestone_claims() & !w.milestone_mask() != 0 {
+                return Err(SaveError::Journal);
+            }
         }
         Ok(w)
     }
@@ -1249,7 +1260,7 @@ mod tests {
     #[test]
     fn invalid_snapshots_are_rejected() {
         let valid = World::new(42).save();
-        assert_eq!(World::load(&valid[..SAVE_LEN - 2]), Err(SaveError::Length));
+        assert_eq!(World::load(&valid[..SAVE_LEN - 1]), Err(SaveError::Length));
         let mut b = valid;
         b[0] = 0;
         assert_eq!(World::load(&b), Err(SaveError::Version));
@@ -2915,6 +2926,23 @@ mod tests {
             bad[V50_LEN - 4] = value;
             resign(&mut bad);
             assert_eq!(World::load(&bad), Err(SaveError::Furniture));
+        }
+    }
+    #[test]
+    fn claimed_milestone_requires_real_progress() {
+        let w = World::new(42);
+        let mut old = w.save()[..V51_LEN].to_vec();
+        old[..4].copy_from_slice(&V51);
+        resign(&mut old);
+        assert_eq!(World::load(&old), Ok(w.clone()));
+        old[0] = 0;
+        resign(&mut old);
+        assert_eq!(World::load(&old), Err(SaveError::Version));
+        for value in [1u16, 1024] {
+            let mut bad = w.save();
+            bad[V51_LEN - 4..V51_LEN - 2].copy_from_slice(&value.to_le_bytes());
+            resign(&mut bad);
+            assert_eq!(World::load(&bad), Err(SaveError::Journal));
         }
     }
 }

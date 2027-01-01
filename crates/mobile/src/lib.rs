@@ -98,6 +98,17 @@ impl ClockFrame {
         }
     }
 }
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ControlFeedback {
+    pub running: bool,
+    pub pockets: bool,
+    pub camera: bool,
+    pub pause: bool,
+    pub pickup: Option<u32>,
+    pub action: Option<(bool, u32, u32)>,
+    pub catch: Option<u32>,
+    pub tool: Option<u32>,
+}
 struct Slot {
     id: Handle,
     world: Box<World>,
@@ -107,6 +118,8 @@ struct Slot {
     geometry: Option<geometry::Geometry>,
     next_geometry: u64,
     driver: driver::Driver,
+    buttons: controls::Gate,
+    controller_net: Option<u64>,
 }
 pub struct Sessions {
     slots: [Option<Slot>; MAX_SESSIONS],
@@ -134,6 +147,12 @@ impl Sessions {
             geometry: None,
             next_geometry: 1,
             driver: driver::Driver::default(),
+            buttons: {
+                let mut gate = controls::Gate::default();
+                gate.reset();
+                gate
+            },
+            controller_net: None,
         });
         Some(id)
     }
@@ -223,6 +242,8 @@ impl Sessions {
         };
         let slot = self.slots[i].as_mut().expect("validated session");
         slot.driver.reset();
+        slot.buttons.reset();
+        slot.controller_net = None;
         // A pause must also cancel a held net so an old release cannot catch.
         slot.held_net = None;
         slot.world.cancel_net_aim();
@@ -352,6 +373,63 @@ impl Sessions {
         }
         mesh.bytes(kind)
     }
+    /// Observe one physical standard control snapshot on the serial render owner.
+    /// Modal/pause edges take precedence; no gameplay action can leak through.
+    pub fn controls(&mut self, id: Handle, mask: u32) -> Option<ControlFeedback> {
+        let i = self.index(id)?;
+        let slot = self.slots.get_mut(i)?.as_mut()?;
+        let edges = slot.buttons.observe(mask);
+        let mut result = ControlFeedback {
+            running: edges.running,
+            pockets: edges.pockets,
+            camera: edges.camera,
+            pause: edges.pause,
+            ..Default::default()
+        };
+        if edges.pause || edges.pockets {
+            result.running = false;
+            result.camera = false;
+            self.reset_driver(id);
+            return Some(result);
+        }
+        if edges.tool != 0 {
+            result.tool = self.cycle_tool(id, edges.tool);
+        }
+        if edges.action_pressed {
+            let frame = self.frame(id)?;
+            if frame.tool == 4 {
+                let token = self.net_press(id);
+                self.slots[i].as_mut()?.controller_net = token;
+            } else if frame.tool != 0 || self.world(id)?.path_mode() {
+                result.action = self.tool_action(id).map(|f| (true, f.kind as u32, f.code));
+            } else {
+                result.action = self.interact(id).map(|f| (false, f.kind as u32, f.code));
+            }
+        }
+        if edges.action_released {
+            let token = self.slots[i].as_mut()?.controller_net.take();
+            if let Some(token) = token {
+                result.catch = self.net_release(id, token);
+            }
+        }
+        if edges.pickup {
+            result.pickup = self.pickup(id);
+        }
+        Some(result)
+    }
+    pub fn controls_profile(&mut self, id: Handle, profile: u32) -> bool {
+        let Some(i) = self.index(id) else {
+            return false;
+        };
+        let profile = match profile {
+            0 => controls::Profile::Switch,
+            1 => controls::Profile::Xbox,
+            _ => return false,
+        };
+        let slot = self.slots[i].as_mut().expect("validated index");
+        slot.buttons.profile(profile);
+        self.reset_driver(id)
+    }
     pub fn snapshot(&self, id: Handle) -> Option<String> {
         self.world(id).map(World::save_hex)
     }
@@ -367,6 +445,8 @@ impl Sessions {
         slot.held_net = None;
         slot.geometry = None;
         slot.driver.reset();
+        slot.buttons.reset();
+        slot.controller_net = None;
         true
     }
 }
@@ -618,6 +698,80 @@ mod tests {
         let save = s.snapshot(id).unwrap();
         assert!(s.restore(id, &save));
         assert_eq!(s.drive(id, 9_000_000, 100, 0, false), Some(0));
+    }
+    #[test]
+    fn controller_modal_priority_tool_actions_and_net_owner_are_verified() {
+        use controls::*;
+        let mut s = Sessions::default();
+        let id = s.create(42).unwrap();
+        assert_eq!(s.controls(id, EAST).unwrap(), ControlFeedback::default());
+        s.controls(id, 0).unwrap();
+        let edges = s.controls(id, EAST | WEST | SOUTH | CAMERA).unwrap();
+        assert_eq!(edges.action, Some((false, 0, 0)));
+        assert_eq!(edges.pickup, Some(0));
+        assert!(edges.running);
+        assert!(edges.camera);
+        assert_eq!(
+            s.controls(id, EAST | WEST | SOUTH | CAMERA).unwrap().action,
+            None
+        );
+        s.controls(id, 0).unwrap();
+        assert_eq!(s.controls(id, RIGHT).unwrap().tool, Some(0));
+        s.controls(id, 0).unwrap();
+        let modal = s.controls(id, NORTH | WEST | EAST).unwrap();
+        assert!(modal.pockets);
+        assert_eq!((modal.pickup, modal.action), (None, None));
+        assert_eq!(s.controls(id, EAST).unwrap(), ControlFeedback::default());
+        s.controls(id, 0).unwrap();
+        let fixture = include_str!("../../../web/tests/fixtures/dw23-beetle-counter.hex").trim();
+        assert!(s.restore(id, fixture));
+        let slots = s.pockets(id).unwrap();
+        let index = slots
+            .iter()
+            .position(|word| word & 65535 == driftwillow_world::pockets::Item::Net as u32)
+            .unwrap();
+        assert_eq!(s.activate_pocket(id, index, slots[index]), Some(1));
+        s.controls(id, 0).unwrap();
+        s.controls(id, EAST).unwrap();
+        assert_eq!(s.net_aiming(id), Some(true));
+        let pause = s.controls(id, EAST | PAUSE).unwrap();
+        assert!(pause.pause);
+        assert_eq!(s.net_aiming(id), Some(false));
+        assert_eq!(s.controls(id, 0).unwrap().catch, None);
+        s.controls(id, EAST).unwrap();
+        assert_eq!(s.net_aiming(id), Some(true));
+        assert!(s.controls(id, 0).unwrap().catch.is_some());
+        let external = s.net_press(id).unwrap();
+        s.controls(id, EAST).unwrap();
+        assert_eq!(s.controls(id, 0).unwrap().catch, None);
+        assert_eq!(s.net_aiming(id), Some(true));
+        assert!(s.net_release(id, external).is_some());
+        let mut world = World::load_hex(
+            include_str!("../../../web/tests/fixtures/dw20-shovel-hole.hex").trim(),
+        )
+        .unwrap();
+        assert_eq!(world.toggle_shovel(), 1);
+        assert!(s.restore(id, &world.save_hex()));
+        // Saved tools are stowed on load; select the shovel from the real pocket list.
+        let slots = s.pockets(id).unwrap();
+        let i = slots
+            .iter()
+            .position(|word| word & 65535 == driftwillow_world::pockets::Item::Shovel as u32)
+            .unwrap();
+        assert_eq!(s.activate_pocket(id, i, slots[i]), Some(1));
+        s.controls(id, 0).unwrap();
+        assert!(s.controls(id, EAST).unwrap().action.unwrap().0);
+        let path = include_str!("../../../web/tests/fixtures/dw33-earth.hex").trim();
+        assert!(s.restore(id, path));
+        assert_eq!(s.world_mut(id).unwrap().toggle_path_mode(), 1);
+        s.controls(id, 0).unwrap();
+        assert_eq!(s.controls(id, EAST).unwrap().action.unwrap().1, 6);
+        assert!(!s.controls_profile(id, 99));
+        assert!(!s.controls_profile(0, 0));
+        assert!(s.controls_profile(id, 0));
+        assert!(s.controls_profile(id, 1));
+        assert_eq!(s.controls(id, SOUTH).unwrap(), ControlFeedback::default());
+        assert_eq!(s.controls(0, 0), None);
     }
     #[test]
     fn mobile_net_tokens_reject_stale_and_cancelled_releases_and_catch_real_cedarwing() {

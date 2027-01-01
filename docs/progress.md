@@ -810,3 +810,8 @@ mobile branches: 100/100 (100.00%)
 - Real Rust tests check both profiles, hold/release, neutral rearm, unknown bits, and analog boundary values. 263 default Rust tests (268 with RPC/executable), 68 Node, and 128 browser cases per path; all seven coverage gates 100%. C, Swift, Kotlin, and real GLES hosts passed. This is shared native control logic prior to application dispatch.
 mobile lines: 1653/1653 (100.00%)
 mobile branches: 110/110 (100.00%)
+
+## v0.152.0 — authentic native controller action dispatch
+
+- Standardized held-button snapshots now trigger actual Rust island actions on fresh edges. The mobile gate prioritizes menu/pause (suppresses run, camera, and gameplay), requires neutral at launch/profile switch/restore, dispatches equipped tools and bare-handed context separately, and preserves token ownership so controller releases cannot swing an externally held net.
+- Real tests exercise startup neutral, pickup, context, cycle, menu/pausing, held-net ownership, cancellation, path/shovel fixtures, and both profiles. 264 default Rust tests (269 with RPC/executable), 68 Node, and 128 browser cases per path; seven coverage gates 100% (mobile1784/1784 lines132/132 branches). Actual C/Swift/Kotlin hosts and native GLES headless rendering pass. Platform UI and physical gamepad/device verification remain subsequent work.

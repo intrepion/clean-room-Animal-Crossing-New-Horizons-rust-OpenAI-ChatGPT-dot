@@ -283,3 +283,8 @@ WASM size: 20130 bytes
 
 - The shared engine exposes the same shore target check to contextual hints as actual fishing. Inland or inward-facing players see an instruction to face open water rather than a misleading cast prompt; waiting and bite prompts retain precedence. Ordinary conversation no longer invalidates static 3D geometry.
 - 96 Rust, 22 Node, and 53 browser checks per path passed, including a real shore-facing reversal and rejected cast. The world has 3,230/3,230 lines and 708/708 instrumented branches covered; WASM remains at 100%.
+
+## v0.49.0 — gift a home-grown dawnbell
+
+- Give Alder a dawnbell for four friendship points, sharing the daily gift slot with shells and sunpears. Gifting does not credit the sales balance. DW19 extends the fixed snapshot by four bytes and validates joint flower sales/gifts against actual harvests; prior fruit gifts and their daily lock are preserved.
+- 98 Rust, 23 Node, and 54 browser checks per web path passed. The real DW18 fruit-gift snapshot migrates and cannot grant another daily gift. The browser verifies bloom harvesting, gifting, reload, no coins, and rejection of another gift. World lines 3,302/3,302, branches 724/724; WASM 890/890 and 48/48.

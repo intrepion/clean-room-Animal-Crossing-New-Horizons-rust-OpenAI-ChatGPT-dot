@@ -149,3 +149,10 @@ export async function atFruitRecipient(gift=false){
  if(w.interact()!==(gift?6:4))throw Error('fruit recipient');
  return encodeSnapshot(w);
 }
+export async function atFlowerRecipient(){
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ if(!restoreSnapshot(w,await atBloom())||w.pickup()!==4)throw Error('flower harvest');
+ walkTo(w,18,15);w.step(0,-100,0);
+ if(w.interact()!==6)throw Error('flower recipient');
+ return encodeSnapshot(w);
+}

@@ -74,6 +74,24 @@ impl World {
         self.alder_friendship = (self.alder_friendship + 3).min(100);
         1
     }
+    /// Gift a home-grown dawnbell without crediting the sale ledger.
+    pub fn gift_alder_flower(&mut self) -> u32 {
+        let gate = self.gift_gate();
+        if gate != 0 {
+            return gate;
+        }
+        if u64::from(self.sold_flowers) + u64::from(self.gifted_flowers)
+            >= u64::from(self.flowers_gathered)
+            || self.pockets.flowers() == 0
+        {
+            return 3;
+        }
+        self.pockets.remove_flower();
+        self.gifted_flowers += 1;
+        self.alder_gift_day = self.daily_key;
+        self.alder_friendship = (self.alder_friendship + 4).min(100);
+        1
+    }
     /// 0 is unavailable (not facing the resident); 1–6 select original dialogue.
     pub fn resident_line(&self, time: CivilTime) -> u32 {
         if self.interact() != Action::Resident {
@@ -179,6 +197,29 @@ mod tests {
         w.alder_friendship = 4;
         w.shells_gathered += 1;
         assert_eq!(w.gift_alder_shell(), 3);
+    }
+
+    #[test]
+    fn flower_gift_requires_a_real_harvest_and_shares_daily_limit() {
+        let mut w = World::new(42);
+        assert_eq!(w.gift_alder_flower(), 4);
+        w.x = 18500;
+        w.z = 15250;
+        w.facing = (0, -1);
+        w.refresh_day(CivilTime::new(2027, 1, 1, 5, 0).unwrap());
+        w.greet_alder();
+        assert_eq!(w.gift_alder_flower(), 3);
+        w.flowers_gathered = 1;
+        assert_eq!(w.gift_alder_flower(), 3);
+        w.pockets.insert(crate::pockets::Item::DawnBell, 1);
+        assert_eq!(w.gift_alder_flower(), 1);
+        assert_eq!(w.alder_friendship(), 5);
+        assert_eq!(w.balance(), 0);
+        assert_eq!(w.gift_alder_fruit(), 2);
+        assert_eq!(World::load(&w.save()), Ok(w.clone()));
+        w.x = 13500;
+        w.z = 14250;
+        assert_eq!(w.sell_flower(), crate::economy::Sale::Empty);
     }
 
     #[test]

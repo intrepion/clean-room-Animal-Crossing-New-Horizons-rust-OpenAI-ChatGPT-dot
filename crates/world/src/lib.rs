@@ -96,6 +96,7 @@ pub struct World {
     fruit_states: [u8; (SIZE * SIZE) as usize],
     tree_drops: [u8; (SIZE * SIZE) as usize],
     sold_flowers: u32,
+    gifted_flowers: u32,
     harvested: [bool; (SIZE * SIZE) as usize],
 }
 impl World {
@@ -132,6 +133,7 @@ impl World {
             fruit_states: [0; (SIZE * SIZE) as usize],
             tree_drops: [0; (SIZE * SIZE) as usize],
             sold_flowers: 0,
+            gifted_flowers: 0,
             harvested: [false; (SIZE * SIZE) as usize],
         }
     }

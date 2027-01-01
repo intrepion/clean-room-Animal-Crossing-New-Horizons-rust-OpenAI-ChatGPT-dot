@@ -121,6 +121,7 @@ export async function start(root) {
     if(result===1){shells.textContent=String(world.shells());persist();}
   });
   root.querySelector('#gift-fruit').addEventListener('click',()=>{const result=world.gift_alder_fruit();root.querySelector('#gift-feedback').textContent=['','Alder: A sunpear! I was saving an afternoon snack.','Alder: One gift is plenty for today.','You have no sunpear to give.','Say hello to Alder first.','Alder: Your company is enough.'][result];root.querySelector('#resident-friendship').textContent='Friendship: '+world.alder_friendship()+' / 100';if(result===1)persist();});
+  root.querySelector('#gift-flower').addEventListener('click',()=>{const result=world.gift_alder_flower();root.querySelector('#gift-feedback').textContent=['','Alder: You grew this? It will brighten my kitchen.','Alder: One gift is plenty for today.','You have no dawnbell to give.','Say hello to Alder first.','Alder: Your company is enough.'][result];root.querySelector('#resident-friendship').textContent='Friendship: '+world.alder_friendship()+' / 100';if(result===1)persist();});
   function talk(){
     const line=world.resident_line();if(!line)return;
     clearInput();root.querySelector('#resident-dialogue').textContent=ALDER_LINES[line];

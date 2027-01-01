@@ -58,7 +58,9 @@ impl World {
         if self.pockets.flowers() == 0 {
             return Sale::Empty;
         }
-        if self.sold_flowers >= self.flowers_gathered {
+        if u64::from(self.sold_flowers) + u64::from(self.gifted_flowers)
+            >= u64::from(self.flowers_gathered)
+        {
             return Sale::LedgerFull;
         }
         self.pockets.remove_flower();

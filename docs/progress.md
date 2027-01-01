@@ -298,3 +298,8 @@ WASM size: 20130 bytes
 
 - A real GPU-context loss switches to the original playable canvas, preserves island state and camera selection, disables retry while the browser restores its context, and recreates shaders and buffers only on explicit retry. No world reset or save interruption.
 - 98 Rust, 23 Node, and 56 browser checks per path passed. The Chromium `WEBGL_lose_context` test exercises actual loss, 2D movement, local saving, restoration, and fresh 3D buffers. This verifies simulated browser loss/recovery, not a physical GPU failure. Both Rust coverage gates remain at 100%.
+
+## v0.52.0 — craft a shovel and dig/fill grass holes
+
+- Craft a twig shovel for four twigs at the cottage workbench. It occupies one pocket slot, supports button/G/tool-cycle equip and mutual exclusion with existing tools, and has distinct original 2D/3D geometry. Dig or fill the actual facing tile; reject water, solid features, cottage access, and the player's own footprint. Holes obstruct movement and persist across reload until filled or the next forward island day.
+- DW20 adds the shovel flag and a compact 1,024-bit hole map; validation rejects invalid tool costs, holes under the player, and holes without a legitimate shovel/day. A genuine DW19 flower-gift save migrates. Both Rust components retain 100% line/branch coverage; 24 Node and 58 browser checks per path passed, including craft, equip, dig, reload, fill, and next-day reset.

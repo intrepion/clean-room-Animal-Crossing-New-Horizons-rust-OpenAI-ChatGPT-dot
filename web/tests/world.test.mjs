@@ -92,7 +92,7 @@ test('real v0.10 snapshot loads into mixed-item inventory and migrates without c
  const {restoreSnapshot,encodeSnapshot}=await import('../src/save.js');
  const old=(await readFile(new URL('./fixtures/v0.10-save.hex',import.meta.url),'utf8')).trim();
  assert.equal(old.slice(0,8),'44573031');assert.equal(restoreSnapshot(w,old),true);
- const upgraded=encodeSnapshot(w);assert.equal(upgraded.slice(0,8),'44573139');assert.equal(upgraded.slice(8,52),old.slice(8,52));
+ const upgraded=encodeSnapshot(w);assert.equal(upgraded.slice(0,8),'44573230');assert.equal(upgraded.slice(8,52),old.slice(8,52));
  assert.equal(w.collected_count(),0);
 });
 test('original terrain coloring is deterministic, and foam only follows sea edges',async()=>{
@@ -210,12 +210,21 @@ test('3D forecast light and haze are deterministic, bounded and phase-sensitive'
  assert.deepEqual(islandAtmosphere(-1,-1),islandAtmosphere(2,0));
 });
 
-test('genuine DW18 fruit gift migrates into DW19 without granting another gift',async()=>{
+test('genuine DW18 fruit gift migrates into the current schema without granting another gift',async()=>{
  const {restoreSnapshot,encodeSnapshot}=await import('../src/save.js');
  const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
  const old=(await readFile(new URL('./fixtures/dw18-fruit-gift.hex',import.meta.url),'utf8')).trim();
  assert.equal(old.slice(0,8),'44573138');assert.equal(old.length,2028);
  assert.ok(restoreSnapshot(w,old));w.clock_set(2027,1,1,5,0);w.refresh_day();
  assert.equal(w.alder_friendship(),4);assert.equal(w.fruit_count(),0);assert.equal(w.gift_alder_flower(),2);
- const migrated=encodeSnapshot(w);assert.equal(migrated.slice(0,8),'44573139');assert.equal(migrated.length,2036);assert.ok(restoreSnapshot(w,migrated));
+ const migrated=encodeSnapshot(w);assert.equal(migrated.slice(0,8),'44573230');assert.equal(migrated.length,2294);assert.ok(restoreSnapshot(w,migrated));
+});
+
+test('real DW19 flower gift migrates into DW20 with no shovel or holes',async()=>{
+ const {restoreSnapshot,encodeSnapshot}=await import('../src/save.js');
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ const old=(await readFile(new URL('./fixtures/dw19-flower-gift.hex',import.meta.url),'utf8')).trim();
+ assert.equal(old.slice(0,8),'44573139');assert.equal(old.length,2036);assert.ok(restoreSnapshot(w,old));
+ assert.equal(w.alder_friendship(),5);assert.equal(w.flower_count(),0);assert.equal(w.has_shovel(),0);assert.equal(w.hole_at(16,15),0);
+ assert.equal(encodeSnapshot(w).length,2294);
 });

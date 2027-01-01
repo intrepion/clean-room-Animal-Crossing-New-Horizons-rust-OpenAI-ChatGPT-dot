@@ -207,6 +207,34 @@ pub extern "C" fn cycle_tool(direction: i32) -> u32 {
     WORLD.with(|w| w.borrow_mut().cycle_tool(direction))
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn shovel_preview() -> u32 {
+    WORLD.with(|w| craft_code(w.borrow().shovel_preview()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn craft_shovel() -> u32 {
+    WORLD.with(|w| craft_code(w.borrow_mut().craft_shovel()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn has_shovel() -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().has_shovel()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn shovel_equipped() -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().shovel_equipped()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn toggle_shovel() -> u32 {
+    WORLD.with(|w| w.borrow_mut().toggle_shovel())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn hole_at(x: i32, z: i32) -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().hole_at(x, z)))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dig_action() -> u32 {
+    WORLD.with(|w| w.borrow_mut().dig_action())
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn can_preview() -> u32 {
     WORLD.with(|w| craft_code(w.borrow().can_preview()))
 }
@@ -368,7 +396,7 @@ pub extern "C" fn gift_alder_flower() -> u32 {
 // Copy through indexed bytes, avoiding unchecked host pointers or variable lengths.
 use driftwillow_world::save::{
     OLD_LEN, SAVE_LEN, V3_LEN, V4_LEN, V5_LEN, V6_LEN, V7_LEN, V8_LEN, V9_LEN, V10_LEN, V11_LEN,
-    V12_LEN, V13_LEN, V14_LEN, V15_LEN, V16_LEN, V17_LEN, V18_LEN,
+    V12_LEN, V13_LEN, V14_LEN, V15_LEN, V16_LEN, V17_LEN, V18_LEN, V19_LEN,
 };
 thread_local! { static SNAPSHOT: RefCell<[u8; SAVE_LEN]> = const { RefCell::new([0; SAVE_LEN]) }; static SNAPSHOT_LEN: std::cell::Cell<usize> = const { std::cell::Cell::new(SAVE_LEN) }; }
 #[unsafe(no_mangle)]
@@ -393,6 +421,7 @@ pub extern "C" fn save_byte(index: u32) -> i32 {
 pub extern "C" fn restore_prepare(len: u32) -> u32 {
     let n = len as usize;
     if n != SAVE_LEN
+        && n != V19_LEN
         && n != V18_LEN
         && n != V17_LEN
         && n != V16_LEN
@@ -598,6 +627,7 @@ mod tests {
         assert_eq!(restore_prepare(V16_LEN as u32), 1);
         assert_eq!(restore_prepare(V17_LEN as u32), 1);
         assert_eq!(restore_prepare(V18_LEN as u32), 1);
+        assert_eq!(restore_prepare(V19_LEN as u32), 1);
         assert_eq!(moonstripe_count(), 0);
         assert_eq!(moonstripe_caught(), 0);
         assert_eq!(sell_moonstripe(), 3);
@@ -927,5 +957,34 @@ mod tests {
         assert_eq!(sell_fruit(), 2);
         assert_eq!(gift_alder_fruit(), 4);
         assert_eq!(gift_alder_flower(), 4);
+    }
+    #[test]
+    fn shovel_bridge() {
+        reset(42);
+        assert_eq!(shovel_preview(), 4);
+        assert_eq!(has_shovel(), 0);
+        WORLD.with(|w| {
+            let mut w = w.borrow_mut();
+            w.x = 13500;
+            w.z = 14250;
+            w.facing = (0, -1);
+            w.pockets.insert(driftwillow_world::pockets::Item::Twig, 4);
+        });
+        assert_eq!(shovel_preview(), 1);
+        assert_eq!(craft_shovel(), 1);
+        assert_eq!(toggle_shovel(), 1);
+        assert_eq!(shovel_equipped(), 1);
+        clock_set(2027, 1, 1, 5, 0);
+        refresh_day();
+        WORLD.with(|w| {
+            let mut w = w.borrow_mut();
+            w.x = 16500;
+            w.z = 16500;
+            w.facing = (0, -1);
+        });
+        assert_eq!(dig_action(), 1);
+        assert_eq!(hole_at(16, 15), 1);
+        assert_eq!(dig_action(), 2);
+        assert_eq!(hole_at(16, 15), 0);
     }
 }

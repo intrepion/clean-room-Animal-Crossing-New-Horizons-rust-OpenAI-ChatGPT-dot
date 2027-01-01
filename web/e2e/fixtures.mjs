@@ -156,3 +156,9 @@ export async function atFlowerRecipient(){
  if(w.interact()!==6)throw Error('flower recipient');
  return encodeSnapshot(w);
 }
+export async function atDigSite(){
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ if(!restoreSnapshot(w,await atWorkbenchWithTwigs())||w.craft_shovel()!==1)throw Error('shovel fixture craft');
+ walkTo(w,16,16);w.step(0,-100,0);
+ return encodeSnapshot(w);
+}

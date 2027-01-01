@@ -53,6 +53,7 @@ export function buildIslandMesh(world,season){
     m.quad([x,groundY,z],[x+1,groundY,z],[x+1,groundY,z+1],[x,groundY,z+1],color);
     if(!ground)continue;
     const px=x+.5,pz=z+.5;
+    if(world.hole_at(x,z)){m.shadow(px,pz,.86,.77,'#98704e');m.ellipsoid(px,.03,pz,.55,.025,.48,'#554638',3,8);continue;}
     if(!feature&&ground!==1&&tileHash(x,z)%9===0){
       const dx=((tileHash(z,x)%5)-2)*.10;
       for(const k of [-1,0,1])m.triangle([px+dx+k*.05,.025,pz],[px+dx+k*.05+.038,.025,pz],[px+dx+k*.075,.12+Math.abs(k)*.025,pz-.03],foliage.blade);
@@ -109,6 +110,8 @@ export function buildExplorerMesh(tool=0){
   if(tool===1){
     m.beam([.32,.36,.10],[.43,1.5,.68],.026,'#946a42');
     m.box(.34,.42,.17,.10,.1,.13,'#d5bf89');
+  }else if(tool===3){
+    m.beam([.30,.86,.12],[.53,.15,.35],.035,'#98704d');m.box(.53,.06,.35,.22,.24,.065,'#90a39c');m.box(.30,.83,.12,.15,.07,.08,'#a7805b');
   }else if(tool===2){
     m.box(.39,.24,.12,.25,.24,.28,'#76a6a4');
     m.beam([.47,.36,.20],[.68,.48,.45],.055,'#76a6a4');

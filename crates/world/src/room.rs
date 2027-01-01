@@ -125,6 +125,7 @@ impl World {
         if self.room.is_some()
             || self.equipped()
             || self.can_equipped()
+            || self.shovel_equipped()
             || self.interact() != Action::House
         {
             return false;
@@ -156,6 +157,9 @@ mod tests {
         w.rod_equipped = true;
         assert!(!w.enter_cottage());
         w.rod_equipped = false;
+        w.shovel_equipped = true;
+        assert!(!w.enter_cottage());
+        w.shovel_equipped = false;
         let before = w.clone();
         assert!(w.enter_cottage());
         assert!(!w.enter_cottage());

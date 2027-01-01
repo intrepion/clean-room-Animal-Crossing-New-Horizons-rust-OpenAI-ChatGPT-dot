@@ -1,7 +1,8 @@
 //! Fixed-size, versioned local snapshots, independent of platform storage.
 use super::{Feature, SIZE, TILE, World};
 
-const HEADER: [u8; 4] = *b"DW19";
+const HEADER: [u8; 4] = *b"DW20";
+const V19: [u8; 4] = *b"DW19";
 const V18: [u8; 4] = *b"DW18";
 const V17: [u8; 4] = *b"DW17";
 const V16: [u8; 4] = *b"DW16";
@@ -38,7 +39,8 @@ pub const V15_LEN: usize = V14_LEN + 4 + BIT_BYTES * 2;
 pub const V16_LEN: usize = V15_LEN + 1;
 pub const V17_LEN: usize = V16_LEN + 4 + BIT_BYTES * 4;
 pub const V18_LEN: usize = V17_LEN + 8;
-pub const SAVE_LEN: usize = V18_LEN + 4;
+pub const V19_LEN: usize = V18_LEN + 4;
+pub const SAVE_LEN: usize = V19_LEN + 1 + BIT_BYTES;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {
     Length,
@@ -58,6 +60,7 @@ pub enum SaveError {
     Garden,
     Tree,
     Fruit,
+    Hole,
 }
 fn checksum(bytes: &[u8]) -> u32 {
     bytes.iter().fold(2166136261u32, |h, &b| {
@@ -120,6 +123,12 @@ impl World {
         out[V17_LEN - 4..V17_LEN].copy_from_slice(&self.sold_fruit.to_le_bytes());
         out[V17_LEN..V17_LEN + 4].copy_from_slice(&self.gifted_fruit.to_le_bytes());
         out[V18_LEN - 4..V18_LEN].copy_from_slice(&self.gifted_flowers.to_le_bytes());
+        out[V19_LEN - 4] = u8::from(self.has_shovel());
+        for (i, hole) in self.holes.iter().enumerate() {
+            if *hole {
+                out[V19_LEN - 3 + i / 8] |= 1 << (i % 8);
+            }
+        }
         let hash = checksum(&out[..SAVE_LEN - 4]);
         out[SAVE_LEN - 4..].copy_from_slice(&hash.to_le_bytes());
         out
@@ -127,6 +136,7 @@ impl World {
     pub fn load(bytes: &[u8]) -> Result<Self, SaveError> {
         let len = bytes.len();
         if len != SAVE_LEN
+            && len != V19_LEN
             && len != V18_LEN
             && len != V17_LEN
             && len != V16_LEN
@@ -164,6 +174,7 @@ impl World {
             || (len == V15_LEN && bytes[..4] != V15)
             || (len == V16_LEN && bytes[..4] != V16)
             || (len == V17_LEN && bytes[..4] != V17)
+            || (len == V19_LEN && bytes[..4] != V19)
             || (len == V18_LEN && bytes[..4] != V18)
             || (len == SAVE_LEN && bytes[..4] != HEADER)
         {
@@ -232,7 +243,7 @@ impl World {
             w.sold_fruit = at(V17_LEN - 4);
             w.gifted_fruit = at(V17_LEN);
         }
-        if len == SAVE_LEN {
+        if len >= V19_LEN {
             w.gifted_flowers = at(V18_LEN - 4);
         }
         if len >= V9_LEN {
@@ -339,6 +350,36 @@ impl World {
                 .checked_sub(super::crafting::CAN_COST)
                 .ok_or(SaveError::Tool)?;
         }
+        let shovel = if len == SAVE_LEN {
+            match bytes[V19_LEN - 4] {
+                0 => false,
+                1 => true,
+                _ => return Err(SaveError::Tool),
+            }
+        } else {
+            false
+        };
+        if shovel {
+            twigs = twigs
+                .checked_sub(super::crafting::SHOVEL_COST)
+                .ok_or(SaveError::Tool)?;
+        }
+        if len == SAVE_LEN {
+            for i in 0..w.holes.len() {
+                if bytes[V19_LEN - 3 + i / 8] & (1 << (i % 8)) != 0 {
+                    if !shovel
+                        || w.daily_key == 0
+                        || !w.diggable_tile(i as i32 % SIZE, i as i32 / SIZE)
+                    {
+                        return Err(SaveError::Hole);
+                    }
+                    w.holes[i] = true;
+                }
+            }
+            if !w.passable(w.x, w.z) {
+                return Err(SaveError::Hole);
+            }
+        }
         if len < V7_LEN {
             w.shells_gathered = u32::from(shells);
         }
@@ -400,7 +441,7 @@ impl World {
         w.pockets = super::pockets::Pockets::from_validated_harvest(
             shells,
             twigs,
-            (rod, can),
+            (rod, can, shovel),
             fish,
             moonstripe,
             flowers,
@@ -1051,5 +1092,54 @@ mod tests {
         bad[V17_LEN] = 1;
         resign(&mut bad);
         assert_eq!(World::load(&bad), Err(SaveError::Gift));
+    }
+    #[test]
+    fn shovel_and_hole_snapshot_rejects_forged_state() {
+        let w = World::new(42);
+        let mut old = w.save()[..V19_LEN].to_vec();
+        old[..4].copy_from_slice(&V19);
+        resign(&mut old);
+        assert_eq!(World::load(&old), Ok(w.clone()));
+        old[0] = 0;
+        resign(&mut old);
+        assert_eq!(World::load(&old), Err(SaveError::Version));
+        let mut bad = w.save();
+        bad[V19_LEN - 4] = 2;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Tool));
+        bad = w.save();
+        bad[V19_LEN - 4] = 1;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Tool));
+        let hole = |b: &mut [u8], x: usize, z: usize| {
+            let i = z * SIZE as usize + x;
+            b[V19_LEN - 3 + i / 8] |= 1 << (i % 8);
+            resign(b);
+        };
+        bad = w.save();
+        hole(&mut bad, 16, 15);
+        assert_eq!(World::load(&bad), Err(SaveError::Hole));
+        let mut w = World::new(42);
+        for (x, z) in [(14, 16), (18, 16), (16, 14), (16, 18)] {
+            w.x = x * TILE + 500;
+            w.z = z * TILE + 500;
+            w.pickup();
+        }
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        w.craft_shovel();
+        bad = w.save();
+        hole(&mut bad, 16, 15);
+        assert_eq!(World::load(&bad), Err(SaveError::Hole));
+        w.refresh_day(crate::calendar::CivilTime::new(2027, 1, 1, 5, 0).unwrap());
+        bad = w.save();
+        hole(&mut bad, 13, 13);
+        assert_eq!(World::load(&bad), Err(SaveError::Hole));
+        w.x = 16500;
+        w.z = 16500;
+        bad = w.save();
+        hole(&mut bad, 16, 16);
+        assert_eq!(World::load(&bad), Err(SaveError::Hole));
     }
 }

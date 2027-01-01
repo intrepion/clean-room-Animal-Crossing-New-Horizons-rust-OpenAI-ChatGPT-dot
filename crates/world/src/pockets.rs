@@ -12,6 +12,7 @@ pub enum Item {
     DawnBell = 6,
     WateringCan = 7,
     Sunpear = 8,
+    Shovel = 9,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Pockets {
@@ -19,6 +20,7 @@ pub struct Pockets {
     twigs: u16,
     rod: bool,
     can: bool,
+    shovel: bool,
     fish: u16,
     moonstripe: u16,
     flowers: u16,
@@ -30,7 +32,7 @@ impl Pockets {
     pub(super) fn from_validated_harvest(
         shells: u16,
         twigs: u16,
-        tools: (bool, bool),
+        tools: (bool, bool, bool),
         fish: u16,
         moonstripe: u16,
         flowers: u16,
@@ -41,6 +43,7 @@ impl Pockets {
             twigs,
             rod: tools.0,
             can: tools.1,
+            shovel: tools.2,
             fish,
             moonstripe,
             flowers,
@@ -59,6 +62,7 @@ impl Pockets {
             + self.twigs
             + u16::from(self.rod)
             + u16::from(self.can)
+            + u16::from(self.shovel)
             + self.fish
             + self.moonstripe
             + self.flowers
@@ -81,6 +85,7 @@ impl Pockets {
             + usize::from(self.twigs.div_ceil(STACK_LIMIT))
             + usize::from(self.rod)
             + usize::from(self.can)
+            + usize::from(self.shovel)
             + usize::from(self.fish)
             + usize::from(self.moonstripe)
             + usize::from(self.flowers.div_ceil(STACK_LIMIT))
@@ -92,11 +97,15 @@ impl Pockets {
     pub fn has_can(&self) -> bool {
         self.can
     }
+    pub fn has_shovel(&self) -> bool {
+        self.shovel
+    }
     pub(super) fn tool_proposal(&self, item: Item, cost: u16) -> Option<Self> {
         let mut proposed = *self;
         let flag = match item {
             Item::Rod => &mut proposed.rod,
             Item::WateringCan => &mut proposed.can,
+            Item::Shovel => &mut proposed.shovel,
             _ => return None,
         };
         if *flag {
@@ -146,13 +155,19 @@ impl Pockets {
                 Some((Item::Rod, 1))
             } else if self.can && after_twigs == usize::from(self.rod) {
                 Some((Item::WateringCan, 1))
-            } else if after_twigs - usize::from(self.rod) - usize::from(self.can)
+            } else if self.shovel && after_twigs == usize::from(self.rod) + usize::from(self.can) {
+                Some((Item::Shovel, 1))
+            } else if after_twigs
+                - usize::from(self.rod)
+                - usize::from(self.can)
+                - usize::from(self.shovel)
                 < usize::from(self.fish)
             {
                 Some((Item::Fish, 1))
             } else if after_twigs
                 - usize::from(self.rod)
                 - usize::from(self.can)
+                - usize::from(self.shovel)
                 - usize::from(self.fish)
                 < usize::from(self.moonstripe)
             {
@@ -161,6 +176,7 @@ impl Pockets {
                 let index = after_twigs
                     - usize::from(self.rod)
                     - usize::from(self.can)
+                    - usize::from(self.shovel)
                     - usize::from(self.fish)
                     - usize::from(self.moonstripe);
                 if index < usize::from(self.flowers.div_ceil(STACK_LIMIT)) {
@@ -221,7 +237,7 @@ impl Pockets {
             Item::Moonstripe => &mut proposed.moonstripe,
             Item::DawnBell => &mut proposed.flowers,
             Item::Sunpear => &mut proposed.fruit,
-            Item::Rod | Item::WateringCan => return false,
+            Item::Rod | Item::WateringCan | Item::Shovel => return false,
         };
         let Some(next) = field.checked_add(count) else {
             return false;
@@ -354,6 +370,19 @@ mod tests {
         assert_eq!(p.slot(2), Some((Item::Fish, 1)));
     }
 
+    #[test]
+    fn shovel_uses_one_slot_between_tools_and_fish() {
+        let mut p = Pockets::default();
+        assert!(!p.insert(Item::Shovel, 1));
+        assert!(p.insert(Item::Twig, 4));
+        p = p.tool_proposal(Item::Shovel, 4).unwrap();
+        assert!(p.has_shovel());
+        assert_eq!(p.slot(0), Some((Item::Shovel, 1)));
+        assert!(p.insert(Item::Fish, 1));
+        assert_eq!(p.slot(1), Some((Item::Fish, 1)));
+        assert!(p.tool_proposal(Item::Shovel, 4).is_none());
+        assert_eq!(p.total(), 2);
+    }
     #[test]
     fn sunpear_stacks_share_the_same_capacity() {
         let mut p = Pockets::default();

@@ -7,6 +7,7 @@ pub const RUN: i32 = 100;
 pub mod calendar;
 pub mod context;
 pub mod crafting;
+pub mod digging;
 pub mod economy;
 pub mod fishing;
 pub mod fruit;
@@ -72,6 +73,8 @@ pub struct World {
     pub pockets: pockets::Pockets,
     rod_equipped: bool,
     can_equipped: bool,
+    shovel_equipped: bool,
+    holes: [bool; (SIZE * SIZE) as usize],
     room: Option<room::Room>,
     cottage_layout: u8,
     fishing: fishing::Fishing,
@@ -109,6 +112,8 @@ impl World {
             pockets: pockets::Pockets::default(),
             rod_equipped: false,
             can_equipped: false,
+            shovel_equipped: false,
+            holes: [false; (SIZE * SIZE) as usize],
             room: None,
             cottage_layout: 0,
             fishing: fishing::Fishing::Idle,
@@ -162,6 +167,7 @@ impl World {
         }
         self.advance_garden();
         self.tree_drops.fill(0);
+        self.holes.fill(false);
         self.daily_key = day;
         true
     }
@@ -222,6 +228,7 @@ impl World {
                 let c = self.cell((x + dx).div_euclid(TILE), (z + dz).div_euclid(TILE));
                 c.ground != Ground::Sea
                     && !matches!(c.feature, Feature::Tree | Feature::Stone | Feature::House)
+                    && !self.hole_at((x + dx).div_euclid(TILE), (z + dz).div_euclid(TILE))
             })
         })
     }

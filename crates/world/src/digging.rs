@@ -1,0 +1,166 @@
+//! Player-directed ground edits. Only empty grass is diggable, and holes
+//! obstruct movement until filled or the next forward island day.
+use super::{Feature, Ground, SIZE, TILE, World};
+impl World {
+    pub fn shovel_equipped(&self) -> bool {
+        self.shovel_equipped
+    }
+    pub fn toggle_shovel(&mut self) -> u32 {
+        if self.room().is_some() || !self.has_shovel() {
+            return 0;
+        }
+        self.shovel_equipped = !self.shovel_equipped;
+        self.rod_equipped = false;
+        self.can_equipped = false;
+        self.fishing = super::fishing::Fishing::Idle;
+        if self.shovel_equipped { 1 } else { 2 }
+    }
+    pub fn hole_at(&self, x: i32, z: i32) -> bool {
+        (0..SIZE).contains(&x) && (0..SIZE).contains(&z) && self.holes[(z * SIZE + x) as usize]
+    }
+    pub(super) fn diggable_tile(&self, x: i32, z: i32) -> bool {
+        let c = self.cell(x, z);
+        c.ground == Ground::Grass && c.feature == Feature::Empty && (x, z) != (13, 14)
+    }
+    fn dig_index(&self) -> Option<usize> {
+        let x = (self.x + self.facing.0 * 750).div_euclid(TILE);
+        let z = (self.z + self.facing.1 * 750).div_euclid(TILE);
+        if !self.diggable_tile(x, z) {
+            return None;
+        }
+        // Never dig into the player's 360 mm footprint.
+        if self.x + 180 >= x * TILE
+            && self.x - 180 < (x + 1) * TILE
+            && self.z + 180 >= z * TILE
+            && self.z - 180 < (z + 1) * TILE
+        {
+            return None;
+        }
+        Some((z * SIZE + x) as usize)
+    }
+    /// 0 unavailable, 1 dig, 2 fill, 3 invalid ground.
+    pub fn dig_preview(&self) -> u32 {
+        if !self.shovel_equipped || self.daily_key == 0 {
+            return 0;
+        }
+        self.dig_index()
+            .map_or(3, |i| if self.holes[i] { 2 } else { 1 })
+    }
+    pub fn dig_action(&mut self) -> u32 {
+        let result = self.dig_preview();
+        if let Some(i) = self.dig_index()
+            && (result == 1 || result == 2)
+        {
+            self.holes[i] = result == 1;
+        }
+        result
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{calendar::CivilTime, crafting::Craft};
+    fn day(d: u32) -> CivilTime {
+        CivilTime::new(2027, 1, d, 5, 0).unwrap()
+    }
+    pub(super) fn with_shovel() -> World {
+        let mut w = World::new(42);
+        for (x, z) in [(14, 16), (18, 16), (16, 14), (16, 18)] {
+            w.x = x * TILE + 500;
+            w.z = z * TILE + 500;
+            assert_eq!(w.pickup(), crate::Pickup::CollectedTwig);
+        }
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        assert_eq!(w.craft_shovel(), Craft::Built);
+        w
+    }
+    #[test]
+    fn dig_fill_obstruction_persistence_and_forward_day() {
+        let mut w = World::new(42);
+        assert_eq!(w.toggle_shovel(), 0);
+        assert_eq!(w.dig_action(), 0);
+        let mut w = with_shovel();
+        assert_eq!(w.toggle_shovel(), 1);
+        assert_eq!(w.dig_preview(), 0);
+        assert_eq!(w.context_hint(), 27);
+        w.refresh_day(day(1));
+        w.x = 16500;
+        w.z = 16500;
+        w.facing = (0, -1);
+        assert_eq!(w.dig_preview(), 1);
+        assert_eq!(w.context_hint(), 25);
+        assert_eq!(w.dig_action(), 1);
+        assert!(w.hole_at(16, 15));
+        assert!(!w.hole_at(-1, 15));
+        assert!(!w.hole_at(16, -1));
+        assert!(!w.hole_at(16, 32));
+        assert_eq!(w.context_hint(), 26);
+        assert!(!w.passable(16500, 15500));
+        let restored = World::load(&w.save()).unwrap();
+        assert!(restored.hole_at(16, 15));
+        assert!(!restored.shovel_equipped());
+        assert_eq!(w.dig_action(), 2);
+        assert!(!w.hole_at(16, 15));
+        assert!(w.passable(16500, 15500));
+        w.dig_action();
+        w.refresh_day(day(1));
+        assert!(w.hole_at(16, 15));
+        w.refresh_day(day(2));
+        assert!(!w.hole_at(16, 15));
+        assert_eq!(w.toggle_shovel(), 2);
+        assert_eq!(w.dig_action(), 0);
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        assert!(w.enter_cottage());
+        assert_eq!(w.toggle_shovel(), 0);
+    }
+    #[test]
+    fn invalid_targets_never_mutate() {
+        let mut w = with_shovel();
+        w.refresh_day(day(1));
+        w.toggle_shovel();
+        for (x, z, fx, fz) in [
+            (16500, 29500, 0, 1),
+            (13500, 14250, 0, -1),
+            (13500, 15250, 0, -1),
+            (16500, 16100, 0, -1),
+            (16100, 16500, -1, 0),
+            (16500, 16900, 0, 1),
+            (16900, 16500, 1, 0),
+        ] {
+            w.x = x;
+            w.z = z;
+            w.facing = (fx, fz);
+            let before = w.clone();
+            let result = w.dig_preview();
+            assert_eq!(result, 3);
+            assert_eq!(w.dig_action(), 3);
+            assert_eq!(w.context_hint(), 27);
+            assert_eq!(w, before);
+        }
+        w.x = 16500;
+        w.z = 29500;
+        w.facing = (0, 1);
+        assert_eq!(w.dig_action(), 3);
+        w.x = 16500;
+        w.z = 16100;
+        w.facing = (0, -1);
+        assert_eq!(w.dig_action(), 3);
+        w.x = 16900;
+        w.z = 16500;
+        w.facing = (1, 0);
+        assert_eq!(w.dig_action(), 3);
+        assert_eq!(w.dig_preview(), 3);
+        w.x = 16500;
+        w.z = 16500;
+        w.facing = (1, 0);
+        assert_eq!(w.dig_action(), 1);
+        assert!(w.hole_at(17, 16));
+        w.facing = (-1, 0);
+        assert_eq!(w.dig_action(), 1);
+        assert!(w.hole_at(15, 16));
+    }
+}

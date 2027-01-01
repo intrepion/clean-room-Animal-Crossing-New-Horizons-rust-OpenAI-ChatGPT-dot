@@ -129,3 +129,9 @@ WASM size: 20130 bytes
 - Face the cottage counter to sell shells for 40 or coastal silverfin for 120 original island coins. Each sale removes one item, credits an integer ledger, rejects empty/remote/overflowed sales, and preserves wildlife history. No real-world currency or payment.
 - DW06 persists sold counts and validates sales against gathered shells and lifetime catch totals, reconstructing remaining pockets with exact balance; prior versions still load.
 - 40 Rust, 15 Node, and 20 browser checks per root/Pages. Both Rust components 100% line and branch coverage. Actual browser path catches, gathers, sells, reloads, and verifies the journal is unchanged.
+
+## v0.22.0 — compact exploration HUD (22/1024)
+
+- Original collapsible notes and action panel; mobile starts compact with interaction feedback still visible. H/Show notes reveals saves, inventory, journal, map, and pause; cottage interaction expands the relevant commands. Focus is restored safely if actions become hidden.
+- 40 Rust, 15 Node, and 21 browser checks per root/Pages. Tests include touch interaction, compact/expanded states, and saved feedback. Both Rust components maintain 100% line and branch coverage.
+- Next: broaden fish/species and daily systems, portable backup import/export, cottage improvements, and richer original town/community.

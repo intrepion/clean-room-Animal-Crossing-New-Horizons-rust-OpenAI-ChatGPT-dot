@@ -257,3 +257,14 @@ test('cottage drop-off sells collected shells and caught fish once, preserving c
  await page.reload();await expect(page.locator('#balance')).toHaveText('160');await expect(page.locator('#shells')).toHaveText('0');await expect(page.locator('#fish-count')).toHaveText('0');
  await page.keyboard.press('j');await expect(page.locator('#journal-count')).toHaveText('Caught: 1 · In pockets: 0');
 });
+test('compact touch notes retain feedback and expose all actions on demand',async({browser})=>{
+ const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+ const page=await context.newPage();await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ const toggle=page.getByRole('button',{name:'Show notes'});
+ await expect(toggle).toBeVisible();await expect(toggle).toHaveAttribute('aria-expanded','false');
+ await expect(page.getByRole('button',{name:'Save island'})).not.toBeVisible();
+ await page.getByRole('button',{name:/Pick up/}).tap();await expect(page.locator('#message')).toHaveText('There is nothing loose within reach.');
+ await toggle.tap();await expect(page.getByRole('button',{name:'Save island'})).toBeVisible();await expect(page.getByRole('button',{name:'Hide notes'})).toHaveAttribute('aria-expanded','true');
+ await page.getByRole('button',{name:'Save island'}).tap();await expect(page.locator('#message')).toHaveText('Island saved on this device.');
+ await page.getByRole('button',{name:'Hide notes'}).tap();await expect(page.locator('#message')).toBeVisible();await context.close();
+});

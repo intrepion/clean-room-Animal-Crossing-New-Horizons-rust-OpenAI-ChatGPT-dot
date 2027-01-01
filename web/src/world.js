@@ -51,6 +51,16 @@ export async function start(root) {
   let width=1,height=1,viewportRevision=0,viewIndex=0,lastCamera=false,lastPickup=false,lastPocket=false,paused=false,lastFishing=0;
   const gate=new InputGate(),frameGate=new FrameGate();
   const pauseButton=root.querySelector('#pause'),pauseScreen=root.querySelector('#pause-screen');
+  const notesPanel=root.querySelector('#notes-panel'),notesToggle=root.querySelector('#notes-toggle');
+  function collapseNotes(collapsed){
+    notesPanel.dataset.collapsed=String(collapsed);
+    notesToggle.setAttribute('aria-expanded',String(!collapsed));
+    notesToggle.textContent=collapsed?'Show notes':'Hide notes';
+    if(collapsed&&notesPanel.querySelector('#notes-detail').contains(document.activeElement))notesToggle.focus();
+  }
+  notesToggle.addEventListener('click',()=>collapseNotes(notesPanel.dataset.collapsed!=='true'));
+  collapseNotes(matchMedia('(max-width:650px)').matches);
+
   const minimap=root.querySelector('#minimap'),mapButton=root.querySelector('#map-toggle');
   const mapUpdate=makeMap(world,minimap.querySelector('canvas'),minimap.querySelector('figcaption'));
   function toggleMap(){minimap.hidden=!minimap.hidden;mapButton.setAttribute('aria-pressed',String(!minimap.hidden));if(!minimap.hidden)mapUpdate();}
@@ -103,7 +113,7 @@ export async function start(root) {
     pauseScreen.hidden=!paused;pauseButton.textContent=paused?'Resume':'Pause';
     pauseButton.setAttribute('aria-pressed',String(paused));
     if(paused){pauseScreen.querySelector('button').focus();flush();}
-    else{pauseButton.focus();root.querySelector('#ready').textContent='Island ready';}
+    else{if(notesPanel.dataset.collapsed==='true')notesToggle.focus();else pauseButton.focus();root.querySelector('#ready').textContent='Island ready';}
   }
   pauseButton.addEventListener('click',()=>setPaused(!paused));
   pauseScreen.querySelector('button').addEventListener('click',()=>setPaused(false));
@@ -118,11 +128,12 @@ export async function start(root) {
   rodButton.addEventListener('click',toggleRod);refreshRod();
   function fish(){const result=world.fish_action();message.textContent=['Equip a rod first.','Stand on the beach and face open water.','Cast out. Watch for a bite.','Too early! Try another cast.','You caught a coastal silverfin!','Your pockets are full. The fish was released.'][result];fishCount.textContent=String(world.fish_count());if(result===4||result===5)persist();lastFishing=world.fishing_status();viewportRevision++;}
 
-  function interact(){if(paused||anyModal())return;if(world.equipped()){fish();return;}const result=world.interact();craftButton.hidden=result!==4;sellOptions.hidden=result!==4;message.textContent=['Nothing close enough yet.','A shell! Use Pick up to collect it.','A sturdy coastal tree.','A smooth weathered stone.','Your workbench and drop-off counter. Craft or sell a find.','A fallen twig. Pick it up for later.'][result];}
+  function interact(){if(paused||anyModal())return;if(world.equipped()){fish();return;}const result=world.interact();craftButton.hidden=result!==4;sellOptions.hidden=result!==4;if(result===4)collapseNotes(false);message.textContent=['Nothing close enough yet.','A shell! Use Pick up to collect it.','A sturdy coastal tree.','A smooth weathered stone.','Your workbench and drop-off counter. Craft or sell a find.','A fallen twig. Pick it up for later.'][result];}
   function pickup(){if(paused||anyModal())return;const result=world.pickup();message.textContent=result===1?'A pretty shell! You tucked it safely away.':result===2?'Your pockets are full.':result===3?'A fallen twig! You tucked it away.':'There is nothing loose within reach.';shells.textContent=String(world.shells());twigs.textContent=String(world.twigs());fishCount.textContent=String(world.fish_count());if(result===1||result===3)persist();}
   addEventListener('keydown',e=>{
     const key=e.key.toLowerCase();
     if(key==='escape'&&!e.repeat){e.preventDefault();if(pockets.open)pockets.close();else if(journal.open)journal.close();else setPaused(!paused);return;}
+    if(key==='h'&&!e.repeat){e.preventDefault();if(!paused&&!anyModal())collapseNotes(notesPanel.dataset.collapsed!=='true');return;}
     if(key==='j'&&!e.repeat){e.preventDefault();showJournal();return;}
     if(key==='i'&&!e.repeat){e.preventDefault();togglePockets();return;}
     if(key==='r'&&!e.repeat){e.preventDefault();toggleRod();return;}

@@ -1,7 +1,8 @@
 //! Fixed-size, versioned local snapshots, independent of platform storage.
 use super::{Feature, SIZE, TILE, World};
 
-const HEADER: [u8; 4] = *b"DW27";
+const HEADER: [u8; 4] = *b"DW28";
+const V27: [u8; 4] = *b"DW27";
 const V26: [u8; 4] = *b"DW26";
 const V25: [u8; 4] = *b"DW25";
 const V24: [u8; 4] = *b"DW24";
@@ -54,7 +55,8 @@ pub const V23_LEN: usize = V22_LEN + 9 + BIT_BYTES;
 pub const V24_LEN: usize = V23_LEN + 5;
 pub const V25_LEN: usize = V24_LEN + BIT_BYTES;
 pub const V26_LEN: usize = V25_LEN + 8;
-pub const SAVE_LEN: usize = V26_LEN + 5;
+pub const V27_LEN: usize = V26_LEN + 5;
+pub const SAVE_LEN: usize = V27_LEN + 1;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {
     Length,
@@ -172,6 +174,7 @@ impl World {
         out[V25_LEN..V25_LEN + 4].copy_from_slice(&self.moths_sold.to_le_bytes());
         out[V26_LEN - 4] = u8::from(self.moth_donated);
         out[V26_LEN - 3..V26_LEN + 1].copy_from_slice(&self.moths_released.to_le_bytes());
+        out[V27_LEN - 4] = self.fish_donations;
         let hash = checksum(&out[..SAVE_LEN - 4]);
         out[SAVE_LEN - 4..].copy_from_slice(&hash.to_le_bytes());
         out
@@ -179,6 +182,7 @@ impl World {
     pub fn load(bytes: &[u8]) -> Result<Self, SaveError> {
         let len = bytes.len();
         if len != SAVE_LEN
+            && len != V27_LEN
             && len != V26_LEN
             && len != V25_LEN
             && len != V24_LEN
@@ -224,6 +228,7 @@ impl World {
             || (len == V15_LEN && bytes[..4] != V15)
             || (len == V16_LEN && bytes[..4] != V16)
             || (len == V17_LEN && bytes[..4] != V17)
+            || (len == V27_LEN && bytes[..4] != V27)
             || (len == V26_LEN && bytes[..4] != V26)
             || (len == V25_LEN && bytes[..4] != V25)
             || (len == V24_LEN && bytes[..4] != V24)
@@ -324,10 +329,20 @@ impl World {
         if w.moonstripe_caught > 0 && !rod {
             return Err(SaveError::Journal);
         }
-        if u64::from(w.sold_moonstripe) + u64::from(moonstripe) > u64::from(w.moonstripe_caught) {
+        if len == SAVE_LEN {
+            w.fish_donations = bytes[V27_LEN - 4];
+            if w.fish_donations > 3 {
+                return Err(SaveError::Trade);
+            }
+        }
+        if u64::from(w.sold_moonstripe) + u64::from(moonstripe) + u64::from(w.fish_donated(5))
+            > u64::from(w.moonstripe_caught)
+        {
             return Err(SaveError::Trade);
         }
-        if u64::from(w.sold_fish) + u64::from(fish) > u64::from(catches) {
+        if u64::from(w.sold_fish) + u64::from(fish) + u64::from(w.fish_donated(4))
+            > u64::from(catches)
+        {
             return Err(SaveError::Trade);
         }
         w.x = at(8) as i32;
@@ -592,7 +607,7 @@ impl World {
                 .ok_or(SaveError::Insect)?,
         )
         .map_err(|_| SaveError::Insect)?;
-        if len == SAVE_LEN {
+        if len >= V27_LEN {
             w.moth_donated = match bytes[V26_LEN - 4] {
                 0 => false,
                 1 => true,
@@ -1620,5 +1635,43 @@ mod tests {
         bad[V26_LEN - 3] = 2;
         resign(&mut bad);
         assert_eq!(World::load(&bad), Err(SaveError::Insect));
+    }
+    #[test]
+    fn aquarium_donation_mask_migrates_and_rejects_impossible_fish() {
+        let w = World::new(42);
+        let mut old = w.save()[..V27_LEN].to_vec();
+        old[..4].copy_from_slice(&V27);
+        resign(&mut old);
+        assert_eq!(World::load(&old), Ok(w.clone()));
+        old[0] = 0;
+        resign(&mut old);
+        assert_eq!(World::load(&old), Err(SaveError::Version));
+        for flag in [1, 2, 4] {
+            let mut bad = w.save();
+            bad[V27_LEN - 4] = flag;
+            resign(&mut bad);
+            assert_eq!(World::load(&bad), Err(SaveError::Trade));
+        }
+        let mut w = World::new(42);
+        for (x, z) in [(14, 16), (18, 16), (16, 14), (16, 18), (15, 15)] {
+            w.x = x * TILE + 500;
+            w.z = z * TILE + 500;
+            w.pickup();
+        }
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        w.craft_rod();
+        w.fish_caught = 1;
+        w.moonstripe_caught = 1;
+        w.pockets.insert(crate::pockets::Item::Fish, 1);
+        w.pockets.insert(crate::pockets::Item::Moonstripe, 1);
+        assert_eq!(w.donate_fish(4), 1);
+        assert_eq!(w.donate_fish(5), 1);
+        assert_eq!(World::load(&w.save()), Ok(w.clone()));
+        let mut bad = w.save();
+        bad[V9_LEN + 2] = 1;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Trade));
     }
 }

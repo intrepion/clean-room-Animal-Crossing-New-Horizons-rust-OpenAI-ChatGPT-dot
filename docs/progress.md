@@ -354,3 +354,8 @@ WASM size: 20130 bytes
 
 - Donate one amber moth to the permanent island collection or release it from pockets on grass. The moth has its own persistent exhibit status, sale/release/donation provenance, and pocket actions, independent of cedarwing discoveries. Neither donation nor release generates currency.
 - DW27 migrates a genuine DW26 retained-moth save and conserves all moth counts. 130 Rust, 31 Node, and 75 browser checks per web path passed; world coverage 4,946/4,946 lines and 1,068/1,068 branches; WASM 1,151/1,151 and 64/64.
+
+## v0.63.0 — permanent aquarium specimens
+
+- Donate the first coastal silverfin and moonstripe to independent permanent island exhibits; both consume one legitimate retained fish without coins. Sales and releases remain separate, and a donated specimen cannot be sold again. Both journal fish cards show exhibit status independently.
+- DW28 adds a two-bit fish donation mask and checks donation, sale, retained fish, and lifetime catches together. Genuine DW27 moth-exhibit saves migrate. 132 Rust, 32 Node, 77 browser checks per root/Pages passed; world coverage 5,053/5,053 and 1,088/1,088; WASM 1,163/1,163 and 66/66.

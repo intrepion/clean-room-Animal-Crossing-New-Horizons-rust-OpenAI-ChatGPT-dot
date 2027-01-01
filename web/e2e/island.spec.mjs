@@ -35,7 +35,7 @@ test('local save survives reload, and a corrupt save is preserved',async({page})
  await expect(page.locator('#message')).toHaveText('Island saved on this device.');
  const key='driftwillow:island:v1';
  const saved=await page.evaluate(k=>localStorage.getItem(k),key);
- expect(saved).toMatch(/^[0-9a-f]{3134}$/);
+ expect(saved).toMatch(/^[0-9a-f]{3136}$/);
  await page.reload();await expect(page.locator('#message')).toHaveText('Welcome back to your island.');
  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe(saved);
  await page.evaluate(k=>localStorage.setItem(k,'damaged'),key);
@@ -43,7 +43,7 @@ test('local save survives reload, and a corrupt save is preserved',async({page})
  await page.keyboard.down('d');await page.waitForTimeout(1100);await page.keyboard.up('d');
  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe('damaged');
  await page.getByRole('button',{name:'Replace damaged save'}).click();
- expect(await page.evaluate(k=>localStorage.getItem(k),key)).toMatch(/^[0-9a-f]{3134}$/);
+ expect(await page.evaluate(k=>localStorage.getItem(k),key)).toMatch(/^[0-9a-f]{3136}$/);
 });
 test('service worker caches the exact app and reloads offline with saved state',async({page,context})=>{
  await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
@@ -294,7 +294,7 @@ test('portable backup downloads, validates malformed input, and requires explici
  const dialog=page.getByRole('dialog',{name:'Island backup'});await expect(dialog).toBeVisible();
  const downloaded=page.waitForEvent('download');await page.getByRole('button',{name:'Download island'}).click();const file=await downloaded;
  const raw=await readFile(await file.path());
- expect(file.suggestedFilename()).toBe('driftwillow-island.driftwillow');expect(raw.toString().trim()).toMatch(/^[0-9a-f]{3134}$/);
+ expect(file.suggestedFilename()).toBe('driftwillow-island.driftwillow');expect(raw.toString().trim()).toMatch(/^[0-9a-f]{3136}$/);
  await page.locator('#backup-input').setInputFiles({name:'bad.driftwillow',mimeType:'text/plain',buffer:Buffer.from('damaged')});
  await expect(page.locator('#backup-status')).toContainText('Invalid backup');await expect(page.getByRole('button',{name:'Replace current island'})).toBeDisabled();
  await page.getByRole('button',{name:'Close backup'}).click();
@@ -937,3 +937,16 @@ test('amber moth release preserves its discovery without granting currency',asyn
  await page.keyboard.press('Escape');await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('j');
  await expect(page.locator('#field-moth-count')).toHaveText('Collected: 1 · In pockets: 0');await expect(page.locator('#moth-exhibit')).toHaveText('Island collection: not donated');
 });
+
+for(const [night,name,exhibit,other]of [[false,'silverfin','silverfin-exhibit','moonstripe-exhibit'],[true,'moonstripe','moonstripe-exhibit','silverfin-exhibit']]){
+ test('donate '+name+' permanently without currency or affecting the other fish exhibit',async({page})=>{
+  const save=await atCounterWithGoods(night);
+  await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+  await page.clock.setFixedTime(new Date(2027,0,1,night?22:12,0));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+  await page.keyboard.press('e');await page.getByRole('button',{name:'Donate '+name}).click();await expect(page.locator('#message')).toContainText('now in the island collection');
+  await page.getByRole('button',{name:'Donate '+name}).click();await expect(page.locator('#message')).toContainText('already in the collection');
+  await page.getByRole('button',{name:new RegExp('Sell '+name+' ·')}).click();await expect(page.locator('#balance')).toHaveText('0');
+  await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('j');
+  await expect(page.locator('#'+exhibit)).toHaveText('Island collection: on display');await expect(page.locator('#'+other)).toHaveText('Island collection: not donated');
+ });
+}

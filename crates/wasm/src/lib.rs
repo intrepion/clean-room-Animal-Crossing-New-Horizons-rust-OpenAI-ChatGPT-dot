@@ -486,6 +486,14 @@ pub extern "C" fn sell_shell() -> u32 {
     WORLD.with(|w| w.borrow_mut().sell_shell() as u32)
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn fish_donated(kind: u32) -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().fish_donated(kind)))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn donate_fish(kind: u32) -> u32 {
+    WORLD.with(|w| w.borrow_mut().donate_fish(kind))
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn sell_fish() -> u32 {
     WORLD.with(|w| w.borrow_mut().sell_fish() as u32)
 }
@@ -525,7 +533,7 @@ pub extern "C" fn gift_alder_flower() -> u32 {
 use driftwillow_world::save::{
     OLD_LEN, SAVE_LEN, V3_LEN, V4_LEN, V5_LEN, V6_LEN, V7_LEN, V8_LEN, V9_LEN, V10_LEN, V11_LEN,
     V12_LEN, V13_LEN, V14_LEN, V15_LEN, V16_LEN, V17_LEN, V18_LEN, V19_LEN, V20_LEN, V21_LEN,
-    V22_LEN, V23_LEN, V24_LEN, V25_LEN, V26_LEN,
+    V22_LEN, V23_LEN, V24_LEN, V25_LEN, V26_LEN, V27_LEN,
 };
 thread_local! { static SNAPSHOT: RefCell<[u8; SAVE_LEN]> = const { RefCell::new([0; SAVE_LEN]) }; static SNAPSHOT_LEN: std::cell::Cell<usize> = const { std::cell::Cell::new(SAVE_LEN) }; }
 #[unsafe(no_mangle)]
@@ -550,6 +558,7 @@ pub extern "C" fn save_byte(index: u32) -> i32 {
 pub extern "C" fn restore_prepare(len: u32) -> u32 {
     let n = len as usize;
     if n != SAVE_LEN
+        && n != V27_LEN
         && n != V26_LEN
         && n != V25_LEN
         && n != V24_LEN
@@ -771,10 +780,13 @@ mod tests {
         assert_eq!(restore_prepare(V24_LEN as u32), 1);
         assert_eq!(restore_prepare(V25_LEN as u32), 1);
         assert_eq!(restore_prepare(V26_LEN as u32), 1);
+        assert_eq!(restore_prepare(V27_LEN as u32), 1);
         assert_eq!(moonstripe_count(), 0);
         assert_eq!(moonstripe_caught(), 0);
         assert_eq!(sell_moonstripe(), 3);
         assert_eq!(fish_caught(), 0);
+        assert_eq!(fish_donated(4), 0);
+        assert_eq!(donate_fish(4), 3);
         assert_eq!(fish_count(), 0);
     }
     #[test]

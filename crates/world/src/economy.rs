@@ -50,7 +50,9 @@ impl World {
         if self.pockets.moonstripe() == 0 {
             return Sale::Empty;
         }
-        if self.sold_moonstripe >= self.moonstripe_caught {
+        if u64::from(self.sold_moonstripe) + u64::from(self.fish_donated(5))
+            >= u64::from(self.moonstripe_caught)
+        {
             return Sale::LedgerFull;
         }
         self.pockets.remove_moonstripe();
@@ -204,6 +206,46 @@ impl World {
         self.sold_fruit += 1;
         Sale::Sold
     }
+    pub fn fish_donated(&self, kind: u32) -> bool {
+        match kind {
+            4 => self.fish_donations & 1 != 0,
+            5 => self.fish_donations & 2 != 0,
+            _ => false,
+        }
+    }
+    /// Permanent exhibit, one of each species. Donation consumes a genuine
+    /// retained fish and never credits currency.
+    pub fn donate_fish(&mut self, kind: u32) -> u32 {
+        if self.interact() != Action::House {
+            return 2;
+        }
+        let (held, sold, caught, bit) = match kind {
+            4 => (self.pockets.fish(), self.sold_fish, self.fish_caught, 1),
+            5 => (
+                self.pockets.moonstripe(),
+                self.sold_moonstripe,
+                self.moonstripe_caught,
+                2,
+            ),
+            _ => return 6,
+        };
+        if self.fish_donations & bit != 0 {
+            return 4;
+        }
+        if held == 0 {
+            return 3;
+        }
+        if sold >= caught {
+            return 5;
+        }
+        if kind == 4 {
+            self.pockets.remove_fish();
+        } else {
+            self.pockets.remove_moonstripe();
+        }
+        self.fish_donations |= bit;
+        1
+    }
     pub fn sell_fish(&mut self) -> Sale {
         if self.interact() != Action::House {
             return Sale::NotAtCounter;
@@ -211,7 +253,9 @@ impl World {
         if self.pockets.fish() == 0 {
             return Sale::Empty;
         }
-        if self.sold_fish >= self.fish_caught {
+        if u64::from(self.sold_fish) + u64::from(self.fish_donated(4))
+            >= u64::from(self.fish_caught)
+        {
             return Sale::LedgerFull;
         }
         self.pockets.remove_fish();
@@ -227,6 +271,32 @@ mod tests {
         w.x = 13500;
         w.z = 14250;
         w.facing = (0, -1);
+    }
+    #[test]
+    fn both_fish_exhibits_are_unique_and_have_independent_ledgers() {
+        let mut w = World::new(42);
+        assert_eq!(w.donate_fish(4), 2);
+        counter(&mut w);
+        assert_eq!(w.donate_fish(99), 6);
+        assert!(!w.fish_donated(99));
+        for (kind, item) in [(4, Item::Fish), (5, Item::Moonstripe)] {
+            assert_eq!(w.donate_fish(kind), 3);
+            w.pockets.insert(item, 2);
+            assert_eq!(w.donate_fish(kind), 5);
+        }
+        w.fish_caught = 2;
+        w.moonstripe_caught = 2;
+        assert_eq!(w.donate_fish(4), 1);
+        assert!(w.fish_donated(4));
+        assert!(!w.fish_donated(5));
+        assert_eq!(w.donate_fish(5), 1);
+        assert!(w.fish_donated(5));
+        assert_eq!(w.donate_fish(4), 4);
+        assert_eq!(w.donate_fish(5), 4);
+        assert_eq!(w.balance(), 0);
+        assert_eq!(w.sell_fish(), Sale::Sold);
+        assert_eq!(w.sell_moonstripe(), Sale::Sold);
+        assert_eq!(w.balance(), 300);
     }
     #[test]
     fn moth_donation_is_independent_and_unique() {

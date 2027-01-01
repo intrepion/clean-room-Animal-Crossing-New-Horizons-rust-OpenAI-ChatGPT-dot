@@ -164,6 +164,8 @@ export async function start(root) {
     root.querySelector('#fossil-exhibit').textContent=world.fossil_donated()?'Island collection: on display':'Island collection: not donated';
     root.querySelector('#insect-exhibit').textContent=world.insect_donated()?'Island collection: on display':'Island collection: not donated';
     root.querySelector('#moth-exhibit').textContent=world.moth_donated()?'Island collection: on display':'Island collection: not donated';
+    root.querySelector('#silverfin-exhibit').textContent=world.fish_donated(4)?'Island collection: on display':'Island collection: not donated';
+    root.querySelector('#moonstripe-exhibit').textContent=world.fish_donated(5)?'Island collection: on display':'Island collection: not donated';
     journal.showModal();flush();
   }
   journalButton.addEventListener('click',showJournal);
@@ -295,6 +297,8 @@ export async function start(root) {
   root.querySelector('#sell-fish').addEventListener('click',()=>sell('fish'));
   root.querySelector('#sell-moonstripe').addEventListener('click',()=>sell('moon'));
   root.querySelector('#sell-flower').addEventListener('click',()=>sell('flower'));
+  function donateFish(kind){if(paused||anyModal())return;const result=world.donate_fish(kind);message.textContent=['','Donated! Your fish is now in the island collection.','Face the cottage drop-off counter.','You have none of that fish to donate.','This fish is already in the collection.','The donation ledger is full.','Unsupported specimen.'][result];if(result===1){fishCount.textContent=String(world.fish_count()+world.moonstripe_count());persist();}}
+  root.querySelector('#donate-silverfin').addEventListener('click',()=>donateFish(4));root.querySelector('#donate-moonstripe').addEventListener('click',()=>donateFish(5));
   root.querySelector('#donate-moth').addEventListener('click',()=>{if(paused||anyModal())return;const result=world.donate_moth();message.textContent=['','Donated! Your amber moth is now in the island collection.','Face the cottage drop-off counter.','You have no amber moth to donate.','This moth is already in the collection.','The donation ledger is full.'][result];if(result===1)persist();});
   root.querySelector('#donate-insect').addEventListener('click',()=>{if(paused||anyModal())return;const result=world.donate_insect();message.textContent=['','Donated! Your cedarwing is now in the island collection.','Face the cottage drop-off counter.','You have no cedarwing to donate.','This beetle is already in the collection.','The donation ledger is full.'][result];if(result===1)persist();});
   root.querySelector('#donate-fossil').addEventListener('click',()=>{if(paused||anyModal())return;const result=world.donate_fossil();message.textContent=['','Donated! Your fossil is now in the island collection.','Face the cottage drop-off counter.','You have no fossil to donate.','This fossil is already in the collection.','The donation ledger is full.'][result];if(result===1)persist();});

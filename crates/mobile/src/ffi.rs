@@ -276,6 +276,52 @@ pub extern "C" fn dw_mobile_camera(id: u64, view: u32, width: u32, height: u32) 
             })
     })
 }
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct MobileGeometryV1 {
+    pub token: u64,
+    pub terrain_bytes: u32,
+    pub actor_bytes: u32,
+    pub stride: u32,
+    pub reserved: u32,
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_prepare_geometry(id: u64) -> MobileGeometryV1 {
+    access(MobileGeometryV1::default(), |s| {
+        s.prepare_geometry(id)
+            .map_or_else(MobileGeometryV1::default, |g| MobileGeometryV1 {
+                token: g.token,
+                terrain_bytes: g.terrain_bytes as u32,
+                actor_bytes: g.actor_bytes as u32,
+                stride: super::geometry::VERTEX_STRIDE as u32,
+                reserved: 0,
+            })
+    })
+}
+/// Copy the mesh pinned by token; null or short buffer returns required bytes without writes.
+/// # Safety
+/// Non-null sufficient output must be valid writable storage; pointer is never retained.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dw_mobile_geometry_copy(
+    id: u64,
+    token: u64,
+    kind: u32,
+    out: *mut u8,
+    capacity: usize,
+) -> usize {
+    access(0, |s| {
+        let Some(bytes) = s.geometry_bytes(id, token, kind) else {
+            return 0;
+        };
+        if !out.is_null() && capacity >= bytes.len() {
+            // SAFETY: caller contract, valid distinct source.
+            unsafe {
+                std::ptr::copy_nonoverlapping(bytes.as_ptr(), out, bytes.len());
+            }
+        }
+        bytes.len()
+    })
+}
 /// Return required bytes, or zero on an invalid handle. No trailing NUL.
 /// A null output or insufficient capacity returns the required size without writing.
 ///
@@ -484,6 +530,46 @@ mod tests {
         assert_eq!(dw_mobile_camera(id, 3, 720, 1280).valid, 0);
         assert_eq!(dw_mobile_destroy(id), 1);
         assert_eq!(dw_mobile_camera(id, 0, 720, 1280).valid, 0);
+    }
+    #[test]
+    fn pinned_geometry_ffi_short_and_stale_copy_do_not_write() {
+        let _serial = SERIAL.lock().unwrap();
+        let id = dw_mobile_create(42);
+        let mesh = dw_mobile_prepare_geometry(id);
+        let n = mesh.terrain_bytes as usize;
+        assert_eq!(mesh.stride, 24);
+        assert_ne!(n, 0);
+        assert_ne!(mesh.actor_bytes, 0);
+        let mut buf = vec![7; n + 1];
+        // SAFETY: aligned writable caller storage; null and short query only.
+        unsafe {
+            assert_eq!(
+                dw_mobile_geometry_copy(id, mesh.token, 1, std::ptr::null_mut(), 0),
+                n
+            );
+            assert_eq!(
+                dw_mobile_geometry_copy(id, mesh.token, 1, buf.as_mut_ptr(), n - 1),
+                n
+            );
+            assert!(buf.iter().all(|&b| b == 7));
+            assert_eq!(
+                dw_mobile_geometry_copy(id, mesh.token, 1, buf.as_mut_ptr(), n),
+                n
+            );
+            assert_eq!(buf[n], 7);
+            let other = dw_mobile_prepare_geometry(id);
+            assert_ne!(other.token, mesh.token);
+            assert_eq!(
+                dw_mobile_geometry_copy(id, mesh.token, 1, buf.as_mut_ptr(), n),
+                0
+            );
+            assert_eq!(
+                dw_mobile_geometry_copy(id, other.token, 2, std::ptr::null_mut(), 0),
+                other.actor_bytes as usize
+            );
+        }
+        assert_eq!(dw_mobile_destroy(id), 1);
+        assert_eq!(dw_mobile_prepare_geometry(id), MobileGeometryV1::default());
     }
     #[test]
     fn ffi_bulk_tile_copy_preserves_short_and_invalid_buffers() {

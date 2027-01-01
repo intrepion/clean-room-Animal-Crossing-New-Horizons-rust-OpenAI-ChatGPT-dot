@@ -1,6 +1,7 @@
 //! Platform-neutral mobile session state. Native UI and FFI adapters remain separate.
 //! No global single-world assumption: each bounded handle has its own authoritative island.
 pub mod ffi;
+pub mod geometry;
 pub mod interaction;
 pub mod pocket;
 pub mod tool;
@@ -101,6 +102,8 @@ struct Slot {
     time: CivilTime,
     held_net: Option<u64>,
     next_net: u64,
+    geometry: Option<geometry::Geometry>,
+    next_geometry: u64,
 }
 pub struct Sessions {
     slots: [Option<Slot>; MAX_SESSIONS],
@@ -125,6 +128,8 @@ impl Sessions {
             time: CivilTime::default_epoch(),
             held_net: None,
             next_net: 1,
+            geometry: None,
+            next_geometry: 1,
         });
         Some(id)
     }
@@ -296,6 +301,27 @@ impl Sessions {
             Visual::at(&slot.world, slot.time),
         ))
     }
+    /// Prepare one pinned CPU mesh snapshot. Future preparations invalidate old tokens;
+    /// ordinary motion does not allocate or refresh meshes.
+    pub fn prepare_geometry(&mut self, id: Handle) -> Option<geometry::GeometryInfo> {
+        let i = self.index(id)?;
+        let slot = self.slots.get_mut(i)?.as_mut()?;
+        let token = slot.next_geometry;
+        let next = token.checked_add(1)?;
+        let prepared = geometry::Geometry::prepare(&slot.world, slot.time, token)?;
+        let info = prepared.info();
+        slot.next_geometry = next;
+        slot.geometry = Some(prepared);
+        Some(info)
+    }
+    pub fn geometry_bytes(&self, id: Handle, token: u64, kind: u32) -> Option<&[u8]> {
+        let slot = self.slots.get(self.index(id)?)?.as_ref()?;
+        let mesh = slot.geometry.as_ref()?;
+        if mesh.token != token {
+            return None;
+        }
+        mesh.bytes(kind)
+    }
     pub fn snapshot(&self, id: Handle) -> Option<String> {
         self.world(id).map(World::save_hex)
     }
@@ -309,6 +335,7 @@ impl Sessions {
         let slot = self.slots[i].as_mut().expect("validated session index");
         *slot.world = loaded;
         slot.held_net = None;
+        slot.geometry = None;
         true
     }
 }
@@ -517,6 +544,29 @@ mod tests {
         assert_eq!(s.net_aiming(id), Some(true));
         assert_eq!(s.activate_pocket(id, index, exp), Some(2));
         assert_eq!(s.net_release(id, token), None);
+    }
+    #[test]
+    fn geometry_tokens_pin_old_observations_and_restore_invalidates() {
+        let mut s = Sessions::default();
+        let id = s.create(42).unwrap();
+        assert_eq!(s.geometry_bytes(id, 1, 1), None);
+        let first = s.prepare_geometry(id).unwrap();
+        let bytes = s.geometry_bytes(id, first.token, 1).unwrap().to_vec();
+        assert!(s.step(id, 100, 0, false));
+        assert_eq!(s.geometry_bytes(id, first.token, 1), Some(bytes.as_slice()));
+        let second = s.prepare_geometry(id).unwrap();
+        assert_ne!(first.token, second.token);
+        assert_eq!(s.geometry_bytes(id, first.token, 1), None);
+        assert_eq!(
+            s.geometry_bytes(id, second.token, 1),
+            Some(bytes.as_slice())
+        );
+        let save = s.snapshot(id).unwrap();
+        assert!(s.restore(id, &save));
+        assert_eq!(s.geometry_bytes(id, second.token, 1), None);
+        let index = s.index(id).unwrap();
+        s.slots[index].as_mut().unwrap().next_geometry = u64::MAX;
+        assert_eq!(s.prepare_geometry(id), None);
     }
     #[test]
     fn mobile_net_tokens_reject_stale_and_cancelled_releases_and_catch_real_cedarwing() {

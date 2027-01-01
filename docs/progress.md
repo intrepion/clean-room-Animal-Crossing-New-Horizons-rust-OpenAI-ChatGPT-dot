@@ -774,3 +774,8 @@ Scene coverage: scene lines: 848/848 (100.00%) scene branches: 56/56 (100.00%)
 
 - Native mobile now calls the same scene crate camera frame as raw-wgpu desktop: sky RGB plus exact 16-float terrain and actor uniforms from one observed shared world, civil time, view, and viewport. Stable C struct, Swift wrapper, and reusable Kotlin/JNI 35-float buffer; invalid handles and invalid views are rejected.
 - Actual host tests compare all three views with the shared scene and confirm real movement changes the actor camera without rebuilding geometry. 255 default Rust tests (260 with RPC/executable), 68 Node, and 128 browser cases per path, seven component gates 100% (mobile1273/1273 lines82/82 branches, scene848/848 lines56/56 branches); C static/dynamic, strict Swift6, Kotlin JNI. No real mobile device or GPU claim.
+
+## v0.146.0 — bounded pinned mobile geometry
+
+- Native clients can prepare one exact original terrain/cottage and actor mesh observation, query byte sizes and the 24-byte vertex stride, then copy into caller-owned writable storage. A new preparation or restore invalidates the old token; ordinary movement does not regenerate or reallocate pinned geometry. Terrain and actor mesh sizes are bounded at 4 MiB and 128 KiB per session.
+- Tests compare real shared outdoor and cottage meshes byte-for-byte, reject oversize meshes, prove immutable geometry across motion, token replacement/restore/overflow rejection, and no writes for short, invalid, or stale native buffers. 258 default Rust tests (263 with RPC/executable), 68 Node, and 128 browser cases per path, seven coverage gates 100% (mobile1444/1444 lines96/96 branches). Actual C static/dynamic and existing Swift6/Kotlin host tests pass. No real device claim.

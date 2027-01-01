@@ -489,3 +489,8 @@ WASM size: 20130 bytes
 
 - Turn three real twigs and two harvested stones into a stone axe at the cottage workbench. The axe has a real pocket slot, a distinct held model, keyboard V and normal tool cycling. Strike a mature tree to release wood; pick up each loose piece, up to three per tree per forward island day. The starter axe does not fell trees, and full pockets leave drops intact.
 - DW48 validates the axe recipe's consumed stone/twig provenance and three compact wood-state bitplanes. Genuine DW47 stone sale history migrates. All 185 Rust, 53 Node, and 109 browser checks per path passed; world coverage 8,436/8,436 lines and 1,888/1,888 branches; WASM 1,670/1,670 and 114/114.
+
+## v0.90.0 — earned timber economy and shared storage
+
+- Harvested wood can be sold individually or in a reviewed mixed sale for 30 coins per piece, or transferred into the expanded cottage's shared storage. The ledger prevents spent or stored wood from being sold again.
+- DW49 adds wood sale and storage provenance; genuine DW48 timber history migrates. All 188 Rust, 54 Node, and 110 browser checks per path passed; world coverage 8,544/8,544 lines, 1,904/1,904 branches; WASM 1,677/1,677 and 116/116.

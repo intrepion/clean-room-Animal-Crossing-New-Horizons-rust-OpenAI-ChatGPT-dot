@@ -2,6 +2,7 @@
 use super::{Action, World};
 pub const SHELL_VALUE: u64 = 40;
 pub const STONE_VALUE: u64 = 25;
+pub const WOOD_VALUE: u64 = 30;
 pub const FISH_VALUE: u64 = 120;
 pub const MOONSTRIPE_VALUE: u64 = 180;
 pub const FLOWER_VALUE: u64 = 60;
@@ -37,6 +38,7 @@ impl World {
             + u64::from(self.moths_sold) * MOTH_VALUE
             + self.mira_reward_total()
             + u64::from(self.stones_sold) * STONE_VALUE
+            + u64::from(self.wood_sold) * WOOD_VALUE
     }
     pub(super) fn purchase_total(&self) -> u64 {
         u64::from(self.path_permit) * super::paths::PATH_PERMIT_COST
@@ -47,7 +49,7 @@ impl World {
     pub fn balance(&self) -> u64 {
         self.gross_earnings().saturating_sub(self.purchase_total())
     }
-    fn sale_counts(&self) -> [u16; 9] {
+    fn sale_counts(&self) -> [u16; 10] {
         [
             self.pockets.count(),
             self.pockets.fish(),
@@ -58,11 +60,12 @@ impl World {
             self.pockets.insects(),
             self.pockets.moths(),
             self.pockets.stones(),
+            self.pockets.wood(),
         ]
     }
-    /// Nine stable bits, one per sellable kind. Tools and twigs are excluded.
+    /// Ten stable bits, one per sellable kind. Tools and twigs are excluded.
     pub fn sale_quote(&self, mask: u32) -> u32 {
-        if self.interact() != Action::House || mask > 511 {
+        if self.interact() != Action::House || mask > 1023 {
             return 0;
         }
         let prices = [
@@ -75,6 +78,7 @@ impl World {
             INSECT_VALUE,
             MOTH_VALUE,
             STONE_VALUE,
+            WOOD_VALUE,
         ];
         self.sale_counts()
             .into_iter()
@@ -89,13 +93,13 @@ impl World {
         if self.interact() != Action::House {
             return 2;
         }
-        if mask > 511 {
+        if mask > 1023 {
             return 5;
         }
         if self.sale_quote(mask) == 0 {
             return 3;
         }
-        let methods: [fn(&mut Self) -> Sale; 9] = [
+        let methods: [fn(&mut Self) -> Sale; 10] = [
             Self::sell_shell,
             Self::sell_fish,
             Self::sell_moonstripe,
@@ -105,6 +109,7 @@ impl World {
             Self::sell_insect,
             Self::sell_moth,
             Self::sell_stone,
+            Self::sell_wood,
         ];
         let mut next = self.clone();
         for (i, count) in self.sale_counts().into_iter().enumerate() {
@@ -119,6 +124,22 @@ impl World {
         }
         *self = next;
         1
+    }
+    pub fn sell_wood(&mut self) -> Sale {
+        if self.interact() != Action::House {
+            return Sale::NotAtCounter;
+        }
+        if self.pockets.wood() == 0 {
+            return Sale::Empty;
+        }
+        if u64::from(self.wood_sold) + u64::from(self.home_storage[10])
+            >= u64::from(self.wood_gathered)
+        {
+            return Sale::LedgerFull;
+        }
+        self.pockets.remove_material(super::pockets::Item::Wood, 1);
+        self.wood_sold += 1;
+        Sale::Sold
     }
     pub fn sell_stone(&mut self) -> Sale {
         if self.interact() != Action::House {
@@ -386,8 +407,8 @@ mod tests {
         assert_eq!(w.sale_quote(3), 0);
         assert_eq!(w.sell_bundle(3), 2);
         counter(&mut w);
-        assert_eq!(w.sale_quote(512), 0);
-        assert_eq!(w.sell_bundle(512), 5);
+        assert_eq!(w.sale_quote(1024), 0);
+        assert_eq!(w.sell_bundle(1024), 5);
         assert_eq!(w.sell_bundle(0), 3);
         w.pockets.insert(Item::Shell, 2);
         w.shells_gathered = 2;
@@ -612,5 +633,19 @@ mod tests {
         w.stones_gathered = 1;
         assert_eq!(w.sell_stone(), Sale::Sold);
         assert_eq!(w.balance(), 25);
+    }
+    #[test]
+    fn direct_wood_sale_requires_counter_and_harvest() {
+        let mut w = World::new(42);
+        assert_eq!(w.sell_wood(), Sale::NotAtCounter);
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        assert_eq!(w.sell_wood(), Sale::Empty);
+        assert!(w.pockets.insert(super::super::pockets::Item::Wood, 1));
+        assert_eq!(w.sell_wood(), Sale::LedgerFull);
+        w.wood_gathered = 1;
+        assert_eq!(w.sell_wood(), Sale::Sold);
+        assert_eq!(w.balance(), 30);
     }
 }

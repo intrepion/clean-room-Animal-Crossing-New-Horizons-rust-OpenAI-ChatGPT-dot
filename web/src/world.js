@@ -165,7 +165,7 @@ export async function start(root) {
   function closeSale(){saleTray.close();clearInput();previous=performance.now();if(!paused)bulkSaleButton.focus();}
   function updateSale(){const quote=world.sale_quote(saleMask);saleTotal.textContent=quote+' island coins';confirmSale.disabled=quote===0;}
   function showSale(){if(paused||anyModal()||world.context_hint()!==6)return;clearInput();saleMask=0;saleKinds.replaceChildren();
-    const finds=[['Shells',world.shells()],['Silverfin',world.fish_count()],['Moonstripe',world.moonstripe_count()],['Dawnbells',world.flower_count()],['Sunpears',world.fruit_count()],['Fossils',world.fossil_count()],['Cedarwings',world.insect_count()],['Amber moths',world.moth_count()],['Stones',world.stone_count()]];
+    const finds=[['Shells',world.shells()],['Silverfin',world.fish_count()],['Moonstripe',world.moonstripe_count()],['Dawnbells',world.flower_count()],['Sunpears',world.fruit_count()],['Fossils',world.fossil_count()],['Cedarwings',world.insect_count()],['Amber moths',world.moth_count()],['Stones',world.stone_count()],['Wood',world.wood_count()]];
     finds.forEach(([name,count],i)=>{const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.disabled=count===0;input.addEventListener('change',()=>{if(input.checked)saleMask|=1<<i;else saleMask&=~(1<<i);updateSale();});label.append(input,document.createTextNode(name+' · '+count));saleKinds.append(label);});
     updateSale();saleTray.showModal();flush();
   }
@@ -189,7 +189,7 @@ export async function start(root) {
   collection.querySelector('button').addEventListener('click',closeCollection);
   collectionButton.addEventListener('click',()=>{if(world.context_hint()===6)showCollection();});
   function drawStorage(){
-    const rows=[[1,'shells',world.shells()],[2,'twigs',world.twigs()],[6,'flowers',world.flower_count()],[8,'fruit',world.fruit_count()],[4,'fish',world.fish_count()],[5,'moonstripe',world.moonstripe_count()],[10,'fossils',world.fossil_count()],[12,'insects',world.insect_count()],[13,'moths',world.moth_count()],[16,'stones',world.stone_count()]];
+    const rows=[[1,'shells',world.shells()],[2,'twigs',world.twigs()],[6,'flowers',world.flower_count()],[8,'fruit',world.fruit_count()],[4,'fish',world.fish_count()],[5,'moonstripe',world.moonstripe_count()],[10,'fossils',world.fossil_count()],[12,'insects',world.insect_count()],[13,'moths',world.moth_count()],[16,'stones',world.stone_count()],[18,'wood',world.wood_count()]];
     let total=0;for(const [kind,name,held] of rows){const stored=world.stored_material(kind);total+=stored;root.querySelector('#storage-'+name).textContent='Pockets: '+held+' · Chest: '+stored;}
     root.querySelector('#storage-capacity').textContent=total+' / 100 items stored';
   }
@@ -381,6 +381,7 @@ export async function start(root) {
     if(result===1){shells.textContent=String(world.shells());fishCount.textContent=String(world.fish_count()+world.moonstripe_count());balance.textContent=String(world.balance());persist();refreshRecipe();}
     else if(result===2)sellOptions.hidden=true;
   }
+  root.querySelector('#sell-wood').addEventListener('click',()=>{if(paused||anyModal())return;const r=world.sell_wood();message.textContent=['','Sold wood for 30 island coins.','Face the cottage counter.','You have no wood in pockets.','No valid wood to sell.'][r];if(r===1){balance.textContent=String(world.balance());persist();refreshRecipe();}});
   root.querySelector('#sell-stone').addEventListener('click',()=>{if(paused||anyModal())return;const result=world.sell_stone();message.textContent=['','Sold a stone for 25 island coins.','Face the cottage counter.','You have no stone in pockets.','No valid stone to sell.'][result];if(result===1){balance.textContent=String(world.balance());persist();refreshRecipe();}});
   root.querySelector('#sell-shell').addEventListener('click',()=>sell('shell'));
   root.querySelector('#sell-fish').addEventListener('click',()=>sell('fish'));

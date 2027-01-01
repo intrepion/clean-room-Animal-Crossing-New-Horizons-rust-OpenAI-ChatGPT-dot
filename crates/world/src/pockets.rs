@@ -380,6 +380,7 @@ impl Pockets {
             Item::Cedarwing => &mut self.insects,
             Item::Ambermoth => &mut self.moths,
             Item::Stone => &mut self.stones,
+            Item::Wood => &mut self.wood,
             _ => return false,
         };
         let Some(next) = held.checked_sub(amount) else {

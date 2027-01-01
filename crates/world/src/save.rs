@@ -1,7 +1,8 @@
 //! Fixed-size, versioned local snapshots, independent of platform storage.
 use super::{Feature, SIZE, TILE, World};
 
-const HEADER: [u8; 4] = *b"DW48";
+const HEADER: [u8; 4] = *b"DW49";
+const V48: [u8; 4] = *b"DW48";
 const V47: [u8; 4] = *b"DW47";
 const V46: [u8; 4] = *b"DW46";
 const V45: [u8; 4] = *b"DW45";
@@ -96,7 +97,8 @@ pub const V44_LEN: usize = V43_LEN + 12;
 pub const V45_LEN: usize = V44_LEN + 5;
 pub const V46_LEN: usize = V45_LEN + 4 + BIT_BYTES * 3;
 pub const V47_LEN: usize = V46_LEN + 6;
-pub const SAVE_LEN: usize = V47_LEN + 5 + BIT_BYTES * 3;
+pub const V48_LEN: usize = V47_LEN + 5 + BIT_BYTES * 3;
+pub const SAVE_LEN: usize = V48_LEN + 6;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {
     Length,
@@ -291,6 +293,8 @@ impl World {
                 }
             }
         }
+        out[V48_LEN - 4..V48_LEN].copy_from_slice(&self.wood_sold.to_le_bytes());
+        out[V48_LEN..V48_LEN + 2].copy_from_slice(&self.home_storage[10].to_le_bytes());
         let hash = checksum(&out[..SAVE_LEN - 4]);
         out[SAVE_LEN - 4..].copy_from_slice(&hash.to_le_bytes());
         out
@@ -298,6 +302,7 @@ impl World {
     pub fn load(bytes: &[u8]) -> Result<Self, SaveError> {
         let len = bytes.len();
         if len != SAVE_LEN
+            && len != V48_LEN
             && len != V47_LEN
             && len != V46_LEN
             && len != V45_LEN
@@ -394,6 +399,7 @@ impl World {
             || (len == V45_LEN && bytes[..4] != V45)
             || (len == V46_LEN && bytes[..4] != V46)
             || (len == V47_LEN && bytes[..4] != V47)
+            || (len == V48_LEN && bytes[..4] != V48)
             || (len == SAVE_LEN && bytes[..4] != HEADER)
         {
             return Err(SaveError::Version);
@@ -882,6 +888,10 @@ impl World {
             w.stones_sold = at(V46_LEN - 4);
             w.home_storage[9] = u16::from_le_bytes([bytes[V46_LEN], bytes[V46_LEN + 1]]);
         }
+        if len == SAVE_LEN {
+            w.wood_sold = at(V48_LEN - 4);
+            w.home_storage[10] = u16::from_le_bytes([bytes[V48_LEN], bytes[V48_LEN + 1]]);
+        }
         if len >= V38_LEN {
             let count = if len >= V40_LEN {
                 9
@@ -951,7 +961,7 @@ impl World {
                 return Err(SaveError::Rock);
             }
         }
-        let axe = if len == SAVE_LEN {
+        let axe = if len >= V48_LEN {
             match bytes[V47_LEN - 4] {
                 0 => false,
                 1 => true,
@@ -965,7 +975,7 @@ impl World {
                 .checked_sub(super::crafting::AXE_TWIG_COST)
                 .ok_or(SaveError::Tool)?;
         }
-        if len == SAVE_LEN {
+        if len >= V48_LEN {
             w.wood_gathered = at(V47_LEN - 3);
             let mut today = 0u32;
             for i in 0..w.wood_states.len() {
@@ -990,7 +1000,12 @@ impl World {
                 return Err(SaveError::Wood);
             }
         }
-        let wood = u16::try_from(w.wood_gathered).map_err(|_| SaveError::Wood)?;
+        let wood = u16::try_from(
+            u64::from(w.wood_gathered)
+                .checked_sub(u64::from(w.wood_sold) + u64::from(w.home_storage[10]))
+                .ok_or(SaveError::Wood)?,
+        )
+        .map_err(|_| SaveError::Wood)?;
         let stones = u16::try_from(
             u64::from(w.stones_gathered)
                 .checked_sub(
@@ -1018,7 +1033,7 @@ impl World {
                 _ => return Err(SaveError::Room),
             };
         }
-        if !w.cottage_expanded && w.home_storage != [0; 10] {
+        if !w.cottage_expanded && w.home_storage != [0; 11] {
             return Err(SaveError::Storage);
         }
         if len >= V12_LEN {
@@ -2770,5 +2785,24 @@ mod tests {
         w.wood_states[i] = 0;
         w.wood_gathered = 1;
         assert_eq!(World::load(&w.save()), Err(SaveError::Wood));
+    }
+    #[test]
+    fn wood_sale_storage_migration_and_forged_disposal() {
+        let w = World::new(42);
+        let mut old = w.save()[..V48_LEN].to_vec();
+        old[..4].copy_from_slice(&V48);
+        resign(&mut old);
+        assert_eq!(World::load(&old), Ok(w.clone()));
+        old[0] = 0;
+        resign(&mut old);
+        assert_eq!(World::load(&old), Err(SaveError::Version));
+        let mut bad = w.save();
+        bad[V48_LEN - 4..V48_LEN].copy_from_slice(&1u32.to_le_bytes());
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Wood));
+        bad = w.save();
+        bad[V48_LEN..V48_LEN + 2].copy_from_slice(&1u16.to_le_bytes());
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::Wood));
     }
 }

@@ -92,7 +92,7 @@ test('real v0.10 snapshot loads into mixed-item inventory and migrates without c
  const {restoreSnapshot,encodeSnapshot}=await import('../src/save.js');
  const old=(await readFile(new URL('./fixtures/v0.10-save.hex',import.meta.url),'utf8')).trim();
  assert.equal(old.slice(0,8),'44573031');assert.equal(restoreSnapshot(w,old),true);
- const upgraded=encodeSnapshot(w);assert.equal(upgraded.slice(0,8),'44573438');assert.equal(upgraded.slice(8,52),old.slice(8,52));
+ const upgraded=encodeSnapshot(w);assert.equal(upgraded.slice(0,8),'44573439');assert.equal(upgraded.slice(8,52),old.slice(8,52));
  assert.equal(w.collected_count(),0);
 });
 test('original terrain coloring is deterministic, and foam only follows sea edges',async()=>{
@@ -217,7 +217,7 @@ test('genuine DW18 fruit gift migrates into the current schema without granting 
  assert.equal(old.slice(0,8),'44573138');assert.equal(old.length,2028);
  assert.ok(restoreSnapshot(w,old));w.clock_set(2027,1,1,5,0);w.refresh_day();
  assert.equal(w.alder_friendship(),4);assert.equal(w.fruit_count(),0);assert.equal(w.gift_alder_flower(),2);
- const migrated=encodeSnapshot(w);assert.equal(migrated.slice(0,8),'44573438');assert.equal(migrated.length,5538);assert.ok(restoreSnapshot(w,migrated));
+ const migrated=encodeSnapshot(w);assert.equal(migrated.slice(0,8),'44573439');assert.equal(migrated.length,5550);assert.ok(restoreSnapshot(w,migrated));
 });
 
 test('real DW19 flower gift migrates into the current schema with no shovel or holes',async()=>{
@@ -226,7 +226,7 @@ test('real DW19 flower gift migrates into the current schema with no shovel or h
  const old=(await readFile(new URL('./fixtures/dw19-flower-gift.hex',import.meta.url),'utf8')).trim();
  assert.equal(old.slice(0,8),'44573139');assert.equal(old.length,2036);assert.ok(restoreSnapshot(w,old));
  assert.equal(w.alder_friendship(),5);assert.equal(w.flower_count(),0);assert.equal(w.has_shovel(),0);assert.equal(w.hole_at(16,15),0);
- assert.equal(encodeSnapshot(w).length,5538);
+ assert.equal(encodeSnapshot(w).length,5550);
 });
 
 test('genuine DW20 hole and shovel migrate into the current schema without adding fossils',async()=>{
@@ -234,7 +234,7 @@ test('genuine DW20 hole and shovel migrate into the current schema without addin
  const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
  const old=(await readFile(new URL('./fixtures/dw20-shovel-hole.hex',import.meta.url),'utf8')).trim();
  assert.equal(old.slice(0,8),'44573230');assert.equal(old.length,2294);assert.ok(restoreSnapshot(w,old));
- assert.equal(w.has_shovel(),1);assert.equal(w.hole_at(16,15),1);assert.equal(w.fossil_count(),0);assert.equal(encodeSnapshot(w).length,5538);
+ assert.equal(w.has_shovel(),1);assert.equal(w.hole_at(16,15),1);assert.equal(w.fossil_count(),0);assert.equal(encodeSnapshot(w).length,5550);
 });
 
 test('real DW21 fossil counter save migrates into the current schema then donates exactly once',async()=>{
@@ -252,7 +252,7 @@ test('genuine DW22 fossil donation migrates without inventing insect captures',a
  const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
  const old=(await readFile(new URL('./fixtures/dw22-donation.hex',import.meta.url),'utf8')).trim();
  assert.equal(old.slice(0,8),'44573232');assert.equal(old.length,2568);assert.ok(restoreSnapshot(w,old));
- assert.equal(w.fossil_donated(),1);assert.equal(w.has_net(),0);assert.equal(w.insect_count(),0);assert.equal(encodeSnapshot(w).length,5538);
+ assert.equal(w.fossil_donated(),1);assert.equal(w.has_net(),0);assert.equal(w.insect_count(),0);assert.equal(encodeSnapshot(w).length,5550);
 });
 
 test('genuine DW23 captured beetle migrates, then donates without granting coins',async()=>{
@@ -269,7 +269,7 @@ test('genuine DW24 beetle donation migrates without inventing frightened wildlif
  const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
  const old=(await readFile(new URL('./fixtures/dw24-insect-donation.hex',import.meta.url),'utf8')).trim();
  assert.equal(old.slice(0,8),'44573234');assert.equal(old.length,2852);assert.ok(restoreSnapshot(w,old));
- assert.equal(w.insect_donated(),1);assert.equal(w.insects_caught(),1);assert.equal(w.insect_fled_count(),0);assert.equal(encodeSnapshot(w).length,5538);
+ assert.equal(w.insect_donated(),1);assert.equal(w.insects_caught(),1);assert.equal(w.insect_fled_count(),0);assert.equal(encodeSnapshot(w).length,5550);
 });
 
 test('genuine DW25 cedarwing capture migrates to separate seasonal insect ledgers',async()=>{
@@ -277,7 +277,7 @@ test('genuine DW25 cedarwing capture migrates to separate seasonal insect ledger
  const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
  const old=(await readFile(new URL('./fixtures/dw25-cedarwing.hex',import.meta.url),'utf8')).trim();
  assert.equal(old.slice(0,8),'44573235');assert.equal(old.length,3108);assert.ok(restoreSnapshot(w,old));
- assert.equal(w.insects_caught(),1);assert.equal(w.insect_count(),1);assert.equal(w.moths_caught(),0);assert.equal(w.moth_count(),0);assert.equal(encodeSnapshot(w).length,5538);
+ assert.equal(w.insects_caught(),1);assert.equal(w.insect_count(),1);assert.equal(w.moths_caught(),0);assert.equal(w.moth_count(),0);assert.equal(encodeSnapshot(w).length,5550);
 });
 
 test('genuine DW26 moth save migrates and retains one unique collection donation',async()=>{
@@ -293,14 +293,14 @@ test('genuine DW27 moth donation migrates without inventing aquarium specimens',
  const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
  const old=(await readFile(new URL('./fixtures/dw27-moth-donation.hex',import.meta.url),'utf8')).trim();
  assert.equal(old.slice(0,8),'44573237');assert.equal(old.length,3134);assert.ok(restoreSnapshot(w,old));
- assert.equal(w.moth_donated(),1);assert.equal(w.fish_donated(4),0);assert.equal(w.fish_donated(5),0);assert.equal(encodeSnapshot(w).length,5538);
+ assert.equal(w.moth_donated(),1);assert.equal(w.fish_donated(4),0);assert.equal(w.fish_donated(5),0);assert.equal(encodeSnapshot(w).length,5550);
 });
 
 test('genuine DW28 fish collection snapshot migrates without inventing planted trees',async()=>{
  const {restoreSnapshot,encodeSnapshot}=await import('../src/save.js');
  const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
  const old=(await readFile(new URL('./fixtures/dw28-fish-donation.hex',import.meta.url),'utf8')).trim();
- assert.equal(old.slice(0,8),'44573238');assert.equal(old.length,3136);assert.ok(restoreSnapshot(w,old));assert.equal(w.fish_donated(4),1);assert.equal(w.fruit_planted(),0);assert.equal(encodeSnapshot(w).length,5538);
+ assert.equal(old.slice(0,8),'44573238');assert.equal(old.length,3136);assert.ok(restoreSnapshot(w,old));assert.equal(w.fish_donated(4),1);assert.equal(w.fruit_planted(),0);assert.equal(encodeSnapshot(w).length,5550);
 });
 
 test('genuine DW29 growing orchard migrates with no potted sapling',async()=>{
@@ -308,7 +308,7 @@ test('genuine DW29 growing orchard migrates with no potted sapling',async()=>{
  const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
  const old=(await readFile(new URL('./fixtures/dw29-sapling.hex',import.meta.url),'utf8')).trim();
  assert.equal(old.slice(0,8),'44573239');assert.equal(old.length,3272);assert.ok(restoreSnapshot(w,old));
- assert.equal(w.orchard_stage(16,15),1);assert.equal(w.potted_stage(),0);assert.equal(w.fruit_planted(),1);assert.equal(encodeSnapshot(w).length,5538);
+ assert.equal(w.orchard_stage(16,15),1);assert.equal(w.potted_stage(),0);assert.equal(w.fruit_planted(),1);assert.equal(encodeSnapshot(w).length,5550);
 });
 
 test('genuine DW30 carried sapling migrates without creating a garden bed',async()=>{
@@ -316,14 +316,14 @@ test('genuine DW30 carried sapling migrates without creating a garden bed',async
  const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
  const old=(await readFile(new URL('./fixtures/dw30-potted.hex',import.meta.url),'utf8')).trim();
  assert.equal(old.slice(0,8),'44573330');assert.equal(old.length,3274);assert.ok(restoreSnapshot(w,old));
- assert.equal(w.fruit_planted(),1);assert.equal(w.potted_stage(),1);assert.equal(w.flowers_planted(),0);assert.equal(encodeSnapshot(w).length,5538);
+ assert.equal(w.fruit_planted(),1);assert.equal(w.potted_stage(),1);assert.equal(w.flowers_planted(),0);assert.equal(encodeSnapshot(w).length,5550);
 });
 
 test('genuine DW31 custom bed migrates with the active bed count intact',async()=>{
  const {restoreSnapshot,encodeSnapshot}=await import('../src/save.js');
  const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
  const old=(await readFile(new URL('./fixtures/dw31-custom-bed.hex',import.meta.url),'utf8')).trim();
- assert.equal(old.slice(0,8),'44573331');assert.equal(old.length,3346);assert.ok(restoreSnapshot(w,old));assert.equal(w.custom_bed_count(),1);assert.equal(w.flowers_planted(),1);assert.equal(encodeSnapshot(w).length,5538);
+ assert.equal(old.slice(0,8),'44573331');assert.equal(old.length,3346);assert.ok(restoreSnapshot(w,old));assert.equal(w.custom_bed_count(),1);assert.equal(w.flowers_planted(),1);assert.equal(encodeSnapshot(w).length,5550);
 });
 
 test('genuine DW32 cleared bed migrates without granting a landscape permit',async()=>{
@@ -331,7 +331,7 @@ test('genuine DW32 cleared bed migrates without granting a landscape permit',asy
  const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
  const old=(await readFile(new URL('./fixtures/dw32-removed-bed.hex',import.meta.url),'utf8')).trim();
  assert.equal(old.slice(0,8),'44573332');assert.equal(old.length,3354);assert.ok(restoreSnapshot(w,old));
- assert.equal(w.flowers_planted(),1);assert.equal(w.custom_bed_count(),0);assert.equal(w.path_permit(),0);assert.equal(encodeSnapshot(w).length,5538);
+ assert.equal(w.flowers_planted(),1);assert.equal(w.custom_bed_count(),0);assert.equal(w.path_permit(),0);assert.equal(encodeSnapshot(w).length,5550);
 });
 
 test('genuine DW33 packed-earth path migrates to two-plane material map unchanged',async()=>{
@@ -339,7 +339,7 @@ test('genuine DW33 packed-earth path migrates to two-plane material map unchange
  const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
  const old=(await readFile(new URL('./fixtures/dw33-earth.hex',import.meta.url),'utf8')).trim();
  assert.equal(old.slice(0,8),'44573333');assert.equal(old.length,3612);assert.ok(restoreSnapshot(w,old));
- assert.equal(w.path_style(16,15),1);assert.equal(w.path_permit(),1);assert.equal(w.path_mode(),0);assert.equal(encodeSnapshot(w).length,5538);
+ assert.equal(w.path_style(16,15),1);assert.equal(w.path_permit(),1);assert.equal(w.path_mode(),0);assert.equal(encodeSnapshot(w).length,5550);
 });
 test('island atlas describes real world tiles and clamps pointer selection',async()=>{
  const {describeMapTile,mapTile}=await import('../src/map.js');
@@ -353,14 +353,14 @@ test('genuine DW34 boardwalk migrates to furniture snapshot with its path intact
  const {encodeSnapshot,restoreSnapshot}=await import('../src/save.js');
  const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
  const old=(await readFile(new URL('./fixtures/dw34-boardwalk.hex',import.meta.url),'utf8')).trim();
- assert.equal(old.slice(0,8),'44573334');assert.equal(old.length,3868);assert.ok(restoreSnapshot(w,old));assert.equal(w.path_style(16,15),3);assert.equal(w.bench_location(),0);assert.equal(encodeSnapshot(w).length,5538);
+ assert.equal(old.slice(0,8),'44573334');assert.equal(old.length,3868);assert.ok(restoreSnapshot(w,old));assert.equal(w.path_style(16,15),3);assert.equal(w.bench_location(),0);assert.equal(encodeSnapshot(w).length,5550);
 });
 
 test('DW35 placed bench migrates with default rotation, and geometry turns in place',async()=>{
  const {encodeSnapshot,restoreSnapshot}=await import('../src/save.js');const {benchParts,benchFacing}=await import('../src/bench-art.js');
  const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
  const old=(await readFile(new URL('./fixtures/dw35-placed-bench.hex',import.meta.url),'utf8')).trim();assert.equal(old.slice(0,8),'44573335');assert.equal(old.length,3872);assert.ok(restoreSnapshot(w,old));
- const {buildIslandMesh}=await import('../src/scene-3d.js');const before=buildIslandMesh(w,1);assert.equal(w.bench_orientation(),0);assert.equal(w.rotate_bench(),1);assert.notDeepEqual(before,buildIslandMesh(w,1));assert.equal(w.bench_orientation(),1);assert.equal(encodeSnapshot(w).length,5538);
+ const {buildIslandMesh}=await import('../src/scene-3d.js');const before=buildIslandMesh(w,1);assert.equal(w.bench_orientation(),0);assert.equal(w.rotate_bench(),1);assert.notDeepEqual(before,buildIslandMesh(w,1));assert.equal(w.bench_orientation(),1);assert.equal(encodeSnapshot(w).length,5550);
  assert.equal(benchFacing(1),'west');assert.notDeepEqual(benchParts(0),benchParts(1));assert.equal(benchParts(0).length,benchParts(1).length);
 });
 
@@ -368,62 +368,67 @@ test('genuine DW36 indoor snapshot migrates without changing room size or positi
  const {encodeSnapshot,restoreSnapshot}=await import('../src/save.js');
  const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
  const old=(await readFile(new URL('./fixtures/dw36-cottage.hex',import.meta.url),'utf8')).trim();assert.equal(old.slice(0,8),'44573336');assert.equal(old.length,3874);assert.ok(restoreSnapshot(w,old));
- assert.equal(w.inside(),1);assert.equal(w.room_width(),6);assert.equal(w.room_depth(),5);assert.equal(w.room_x(),3060);assert.equal(w.room_z(),4250);assert.equal(w.cottage_layout(),1);assert.equal(encodeSnapshot(w).length,5538);
+ assert.equal(w.inside(),1);assert.equal(w.room_width(),6);assert.equal(w.room_depth(),5);assert.equal(w.room_x(),3060);assert.equal(w.room_z(),4250);assert.equal(w.cottage_layout(),1);assert.equal(encodeSnapshot(w).length,5550);
 });
 
 test('genuine DW37 expanded cottage migrates with its dimensions and empty chest',async()=>{
  const {encodeSnapshot,restoreSnapshot}=await import('../src/save.js');const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
- const old=(await readFile(new URL('./fixtures/dw37-expanded-cottage.hex',import.meta.url),'utf8')).trim();assert.equal(old.slice(0,8),'44573337');assert.equal(old.length,3876);assert.ok(restoreSnapshot(w,old));assert.equal(w.room_width(),8);assert.equal(w.room_depth(),7);assert.equal(w.stored_material(1),0);assert.equal(w.stored_material(2),0);assert.equal(encodeSnapshot(w).length,5538);
+ const old=(await readFile(new URL('./fixtures/dw37-expanded-cottage.hex',import.meta.url),'utf8')).trim();assert.equal(old.slice(0,8),'44573337');assert.equal(old.length,3876);assert.ok(restoreSnapshot(w,old));assert.equal(w.room_width(),8);assert.equal(w.room_depth(),7);assert.equal(w.stored_material(1),0);assert.equal(w.stored_material(2),0);assert.equal(encodeSnapshot(w).length,5550);
 });
 
 test('genuine DW38 chest migrates with stored shell and empty garden materials',async()=>{
  const {encodeSnapshot,restoreSnapshot}=await import('../src/save.js');const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
- const old=(await readFile(new URL('./fixtures/dw38-stored-shell.hex',import.meta.url),'utf8')).trim();assert.equal(old.slice(0,8),'44573338');assert.equal(old.length,3884);assert.ok(restoreSnapshot(w,old));assert.equal(w.stored_material(1),1);assert.equal(w.shells(),0);assert.equal(w.stored_material(6),0);assert.equal(w.stored_material(8),0);assert.equal(encodeSnapshot(w).length,5538);
+ const old=(await readFile(new URL('./fixtures/dw38-stored-shell.hex',import.meta.url),'utf8')).trim();assert.equal(old.slice(0,8),'44573338');assert.equal(old.length,3884);assert.ok(restoreSnapshot(w,old));assert.equal(w.stored_material(1),1);assert.equal(w.shells(),0);assert.equal(w.stored_material(6),0);assert.equal(w.stored_material(8),0);assert.equal(encodeSnapshot(w).length,5550);
 });
 
 test('genuine DW39 garden chest migrates without losing plants',async()=>{
  const {encodeSnapshot,restoreSnapshot}=await import('../src/save.js');const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
- const old=(await readFile(new URL('./fixtures/dw39-stored-garden.hex',import.meta.url),'utf8')).trim();assert.equal(old.slice(0,8),'44573339');assert.equal(old.length,3892);assert.ok(restoreSnapshot(w,old));assert.equal(w.stored_material(6),1);assert.equal(w.stored_material(8),1);assert.equal(w.stored_material(4),0);assert.equal(w.stored_material(13),0);assert.equal(encodeSnapshot(w).length,5538);
+ const old=(await readFile(new URL('./fixtures/dw39-stored-garden.hex',import.meta.url),'utf8')).trim();assert.equal(old.slice(0,8),'44573339');assert.equal(old.length,3892);assert.ok(restoreSnapshot(w,old));assert.equal(w.stored_material(6),1);assert.equal(w.stored_material(8),1);assert.equal(w.stored_material(4),0);assert.equal(w.stored_material(13),0);assert.equal(encodeSnapshot(w).length,5550);
 });
 
 test('DW40 wildlife storage migrates with original unowned decor',async()=>{
  const {encodeSnapshot,restoreSnapshot}=await import('../src/save.js');const {roomPalette}=await import('../src/room-art.js');
  const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
- const old=(await readFile(new URL('./fixtures/dw40-wildlife.hex',import.meta.url),'utf8')).trim();assert.equal(old.slice(0,8),'44573430');assert.equal(old.length,3912);assert.ok(restoreSnapshot(w,old));assert.equal(w.stored_material(4),1);assert.equal(w.room_decor(),0);assert.equal(encodeSnapshot(w).length,5538);
+ const old=(await readFile(new URL('./fixtures/dw40-wildlife.hex',import.meta.url),'utf8')).trim();assert.equal(old.slice(0,8),'44573430');assert.equal(old.length,3912);assert.ok(restoreSnapshot(w,old));assert.equal(w.stored_material(4),1);assert.equal(w.room_decor(),0);assert.equal(encodeSnapshot(w).length,5550);
  assert.deepEqual(roomPalette(0),roomPalette(1));assert.notDeepEqual(roomPalette(1),roomPalette(2));assert.notDeepEqual(roomPalette(2),roomPalette(3));
 });
 
 test('DW41 decorated cottage migrates with no uninvited second resident',async()=>{
  const {encodeSnapshot,restoreSnapshot}=await import('../src/save.js');const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
- const old=(await readFile(new URL('./fixtures/dw41-decor.hex',import.meta.url),'utf8')).trim();assert.equal(old.slice(0,8),'44573431');assert.equal(old.length,3914);assert.ok(restoreSnapshot(w,old));assert.equal(w.room_decor(),2);assert.equal(w.mira_site(),0);assert.equal(w.mira_friendship(),0);assert.equal(encodeSnapshot(w).length,5538);
+ const old=(await readFile(new URL('./fixtures/dw41-decor.hex',import.meta.url),'utf8')).trim();assert.equal(old.slice(0,8),'44573431');assert.equal(old.length,3914);assert.ok(restoreSnapshot(w,old));assert.equal(w.room_decor(),2);assert.equal(w.mira_site(),0);assert.equal(w.mira_friendship(),0);assert.equal(encodeSnapshot(w).length,5550);
 });
 
 test('DW42 invited Mira greeting migrates with the new daily gift still available',async()=>{
  const {encodeSnapshot,restoreSnapshot}=await import('../src/save.js');const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
- const old=(await readFile(new URL('./fixtures/dw42-mira-greeting.hex',import.meta.url),'utf8')).trim();assert.equal(old.slice(0,8),'44573432');assert.equal(old.length,3930);assert.ok(restoreSnapshot(w,old));assert.equal(w.mira_friendship(),1);assert.equal(w.greet_mira(),2);assert.equal(w.gift_mira(1),3);assert.equal(encodeSnapshot(w).length,5538);
+ const old=(await readFile(new URL('./fixtures/dw42-mira-greeting.hex',import.meta.url),'utf8')).trim();assert.equal(old.slice(0,8),'44573432');assert.equal(old.length,3930);assert.ok(restoreSnapshot(w,old));assert.equal(w.mira_friendship(),1);assert.equal(w.greet_mira(),2);assert.equal(w.gift_mira(1),3);assert.equal(encodeSnapshot(w).length,5550);
 });
 
 test('DW43 Mira gift receipt survives errand ledger migration',async()=>{
  const {encodeSnapshot,restoreSnapshot}=await import('../src/save.js');const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
- const old=(await readFile(new URL('./fixtures/dw43-mira-gift.hex',import.meta.url),'utf8')).trim();assert.equal(old.slice(0,8),'44573433');assert.equal(old.length,3938);assert.ok(restoreSnapshot(w,old));assert.equal(w.mira_friendship(),3);assert.equal(w.gift_mira(1),2);assert.equal(w.mira_errands(),0);assert.equal(w.mira_errand_status(),1);assert.equal(encodeSnapshot(w).length,5538);
+ const old=(await readFile(new URL('./fixtures/dw43-mira-gift.hex',import.meta.url),'utf8')).trim();assert.equal(old.slice(0,8),'44573433');assert.equal(old.length,3938);assert.ok(restoreSnapshot(w,old));assert.equal(w.mira_friendship(),3);assert.equal(w.gift_mira(1),2);assert.equal(w.mira_errands(),0);assert.equal(w.mira_errand_status(),1);assert.equal(encodeSnapshot(w).length,5550);
 });
 
 test('DW44 accepted shell errand on an even day retains its agreed item and reward',async()=>{
  const {encodeSnapshot,restoreSnapshot}=await import('../src/save.js');const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
- const old=(await readFile(new URL('./fixtures/dw44-accepted-shell.hex',import.meta.url),'utf8')).trim();assert.equal(old.slice(0,8),'44573434');assert.equal(old.length,3962);assert.ok(restoreSnapshot(w,old));assert.equal(w.mira_errand_status(),2);assert.equal(w.mira_errand_kind(),1);assert.equal(w.mira_errand_reward(),100);assert.equal(encodeSnapshot(w).length,5538);
+ const old=(await readFile(new URL('./fixtures/dw44-accepted-shell.hex',import.meta.url),'utf8')).trim();assert.equal(old.slice(0,8),'44573434');assert.equal(old.length,3962);assert.ok(restoreSnapshot(w,old));assert.equal(w.mira_errand_status(),2);assert.equal(w.mira_errand_kind(),1);assert.equal(w.mira_errand_reward(),100);assert.equal(encodeSnapshot(w).length,5550);
 });
 
 test('DW45 completed twig request migrates with empty rock state and bounded larger backups',async()=>{
  const {encodeSnapshot,restoreSnapshot,validateSnapshot}=await import('../src/save.js');const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
- const old=(await readFile(new URL('./fixtures/dw45-completed-twig.hex',import.meta.url),'utf8')).trim();assert.equal(old.slice(0,8),'44573435');assert.equal(old.length,3972);assert.ok(restoreSnapshot(w,old));assert.equal(w.mira_errands(),1);assert.equal(w.balance(),160n);assert.equal(w.stone_count(),0);assert.equal(encodeSnapshot(w).length,5538);assert.ok(validateSnapshot(w,encodeSnapshot(w)));assert.ok(!validateSnapshot(w,'a'.repeat(8194)));
+ const old=(await readFile(new URL('./fixtures/dw45-completed-twig.hex',import.meta.url),'utf8')).trim();assert.equal(old.slice(0,8),'44573435');assert.equal(old.length,3972);assert.ok(restoreSnapshot(w,old));assert.equal(w.mira_errands(),1);assert.equal(w.balance(),160n);assert.equal(w.stone_count(),0);assert.equal(encodeSnapshot(w).length,5550);assert.ok(validateSnapshot(w,encodeSnapshot(w)));assert.ok(!validateSnapshot(w,'a'.repeat(8194)));
 });
 
 test('DW46 rock harvest migrates with real stone and no sale or storage debit',async()=>{
  const {encodeSnapshot,restoreSnapshot}=await import('../src/save.js');const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
- const old=(await readFile(new URL('./fixtures/dw46-stone.hex',import.meta.url),'utf8')).trim();assert.equal(old.slice(0,8),'44573436');assert.equal(old.length,4748);assert.ok(restoreSnapshot(w,old));assert.equal(w.stone_count(),1);assert.equal(w.stored_material(16),0);assert.equal(encodeSnapshot(w).length,5538);
+ const old=(await readFile(new URL('./fixtures/dw46-stone.hex',import.meta.url),'utf8')).trim();assert.equal(old.slice(0,8),'44573436');assert.equal(old.length,4748);assert.ok(restoreSnapshot(w,old));assert.equal(w.stone_count(),1);assert.equal(w.stored_material(16),0);assert.equal(encodeSnapshot(w).length,5550);
 });
 
 test('DW47 stone sale migrates with no axe or wood, preserving its balance',async()=>{
  const {encodeSnapshot,restoreSnapshot}=await import('../src/save.js');const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
- const old=(await readFile(new URL('./fixtures/dw47-stone-sale.hex',import.meta.url),'utf8')).trim();assert.equal(old.slice(0,8),'44573437');assert.equal(old.length,4760);assert.ok(restoreSnapshot(w,old));assert.equal(w.balance(),25n);assert.equal(w.stone_count(),1);assert.equal(w.has_axe(),0);assert.equal(w.wood_count(),0);assert.equal(encodeSnapshot(w).length,5538);
+ const old=(await readFile(new URL('./fixtures/dw47-stone-sale.hex',import.meta.url),'utf8')).trim();assert.equal(old.slice(0,8),'44573437');assert.equal(old.length,4760);assert.ok(restoreSnapshot(w,old));assert.equal(w.balance(),25n);assert.equal(w.stone_count(),1);assert.equal(w.has_axe(),0);assert.equal(w.wood_count(),0);assert.equal(encodeSnapshot(w).length,5550);
+});
+
+test('DW48 harvested wood migrates with its original axe and no sale debit',async()=>{
+ const {encodeSnapshot,restoreSnapshot}=await import('../src/save.js');const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ const old=(await readFile(new URL('./fixtures/dw48-wood.hex',import.meta.url),'utf8')).trim();assert.equal(old.slice(0,8),'44573438');assert.equal(old.length,5538);assert.ok(restoreSnapshot(w,old));assert.equal(w.wood_count(),1);assert.equal(w.has_axe(),1);assert.equal(w.stored_material(18),0);assert.equal(encodeSnapshot(w).length,5550);
 });

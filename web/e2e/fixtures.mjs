@@ -358,3 +358,8 @@ export async function atWoodSite(){
  const current=encodeSnapshot(w);if(!restoreSnapshot(w,await atTree(false)))throw Error('wood tree');const [x,z,dx,dz]=[Math.floor(w.x()/1000),Math.floor(w.z()/1000),w.facing_x(),w.facing_z()];if(!restoreSnapshot(w,current))throw Error('axe restore');
  w.clock_set(2027,1,1,5,0);w.refresh_day();walkTo(w,x,z,false);w.step(dx*100,dz*100,0);w.toggle_axe();if(w.wood_action()!==1)throw Error('wood strike');w.toggle_axe();return encodeSnapshot(w);
 }
+
+export async function atWoodCounter(){
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ if(!restoreSnapshot(w,await atWoodSite())||w.pickup()!==8)throw Error('wood pickup');w.clock_set(2027,1,1,5,0);w.refresh_day();w.toggle_axe();if(w.wood_action()!==1||w.pickup()!==8)throw Error('wood second harvest');w.toggle_axe();walkTo(w,13,14,false);w.step(0,-100,0);if(w.interact()!==4)throw Error('wood counter');return encodeSnapshot(w);
+}

@@ -14,6 +14,7 @@ impl World {
             12 => self.home_storage[7],
             13 => self.home_storage[8],
             16 => self.home_storage[9],
+            18 => self.home_storage[10],
             _ => 0,
         }
     }
@@ -45,6 +46,7 @@ impl World {
             12 => (7, Item::Cedarwing),
             13 => (8, Item::Ambermoth),
             16 => (9, Item::Stone),
+            18 => (10, Item::Wood),
             _ => return 3,
         };
         if !(1..=u32::from(STORAGE_LIMIT)).contains(&count) {
@@ -246,6 +248,49 @@ mod tests {
         assert_eq!(w.sale_quote(256), 25);
         assert_eq!(w.sell_bundle(256), 1);
         assert_eq!(w.balance(), 45);
+        assert_eq!(World::load(&w.save()), Ok(w));
+    }
+    #[test]
+    fn renewable_wood_storage_and_sale_are_conserved() {
+        let mut w = crate::wood::tests::with_axe();
+        w.sold_shells = 13;
+        w.shells_gathered = 13;
+        w.cottage_expanded = true;
+        let cells = (2..32 - 2)
+            .flat_map(|z| (2..32 - 2).map(move |x| (x, z)))
+            .filter(|&(x, z)| {
+                w.cell(x, z).feature == crate::Feature::Tree
+                    && w.passable(x * TILE + 500, z * TILE + 1250)
+            })
+            .collect::<Vec<_>>();
+        let &(x, z) = cells.first().unwrap();
+        w.x = x * TILE + 500;
+        w.z = z * TILE + 1250;
+        w.facing = (0, -1);
+        w.toggle_axe();
+        assert_eq!(w.wood_action(), 1);
+        assert_eq!(w.pickup(), crate::Pickup::CollectedWood);
+        w.toggle_axe();
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        assert!(w.enter_cottage());
+        let room = w.room.as_mut().unwrap();
+        room.x = 4500;
+        room.z = 1500;
+        room.facing = (0, -1);
+        assert_eq!(w.storage_transfer(18, 1, true), 1);
+        assert_eq!(w.stored_material(18), 1);
+        assert_eq!(w.pockets.wood(), 0);
+        assert_eq!(World::load(&w.save()), Ok(w.clone()));
+        assert_eq!(w.storage_transfer(18, 1, false), 1);
+        let room = w.room.as_mut().unwrap();
+        room.x = 4000;
+        room.z = 6250;
+        assert!(w.leave_cottage());
+        assert_eq!(w.sale_quote(512), 30);
+        assert_eq!(w.sell_bundle(512), 1);
+        assert_eq!(w.balance(), 50);
         assert_eq!(World::load(&w.save()), Ok(w));
     }
 }

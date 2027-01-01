@@ -602,3 +602,8 @@ WASM size: 20130 bytes
 
 - U at the cottage opens a native improvement counter, showing actual coins, stamps, cost, and readiness for cedar bench, cottage expansion, decor, landscape permit, wardrobe, and pocket expansion. Preview evaluates shared transactions on copies; only Enter on a chosen row spends the real ledger, and duplicate or unavailable purchases fail.
 - Tests gathered and sold actual shells over three forward island days, verified all four coin purchases, both stamp purchases, and no preview mutation. Native Clippy/tests/linkage and integrated-GPU offscreen rendering passed. All 216 workspace Rust, 66 Node, and 122 browser tests per path passed; four Rust component line and branch gates at 100% (desktop 1,479/1,479 lines, 72/72 branches).
+
+## v0.112.0 — native field journal and exhibits
+
+- J opens the native journal, using all ten actual lifetime milestone thresholds, eligibility, claimed status, and unspent stamp balance. Arrow selection and Enter claim a genuine reward once through the shared ledger. Tab opens the five-specimen exhibit page, showing discoveries and the actual donated/empty states; E at the cottage shelf opens that page directly. No invented discoveries, donation, or reward.
+- Authentic earned-milestones and donated fossil snapshots verify one-time claims and actual cabinet display. Native feature Clippy/tests/build and integrated GPU readback verified distinct journal and exhibit pages. All 217 workspace Rust, 66 Node, and 122 browser cases on each path passed. Four default Rust component gates remain 100% (desktop 1,570/1,570 lines and 84/84 branches). Native development controls and architecture documentation are current.

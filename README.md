@@ -30,7 +30,7 @@ The native replay adapter can verify deterministic save bytes without a graphics
 printf 'seed 42\nstep 100 0 1 10\npickup\n' | cargo run --locked -q -p driftwillow-replay
 ```
 
-Build or run the initial raw-wgpu/winit graphical client on a supported desktop:
+Build or run the raw-wgpu/winit graphical client on a supported desktop:
 
 ```sh
 cargo run --locked -p driftwillow-desktop --features native --bin driftwillow
@@ -40,7 +40,22 @@ cargo run --locked -p driftwillow-desktop --features native --bin driftwillow --
 cargo run --locked -p driftwillow-desktop --features native --bin driftwillow -- --clock-test
 ```
 
-The native preview uses the shared world, a fixed-seed island with local civil time and seasonal lighting, a rolling-ground camera, original simplified geometry, WASD/arrows and Shift, E for tree shaking, F for picking up finds, C to change camera, and Escape to pause/resume. Native progress is saved in the local application-data folder; choose another portable file with `-- --island /path/to/island.driftwillow`, F5 to save, and F12 to export a separate draft. A damaged or locked save is never overwritten. Cottage gameplay, full menus, and settings are not implemented yet; use the web client for the full current game.
+The native preview uses the same authoritative world, local civil time, seasonal lighting, separate outdoor and cottage cameras, and original simplified geometry.
+
+| Key | Action |
+| --- | --- |
+| WASD / arrows, Shift | Move, run |
+| E / F | Context action / pick up |
+| Q / X | Cycle owned tools |
+| C | Change outdoor camera |
+| I / J | Pockets / field journal and milestones |
+| B / T / U | Workbench / reviewed trade / island improvements (face the cottage) |
+| Arrows, Enter, Space, Tab | Navigate prompts, activate a selection, mark trade rows, and switch journal pages as labeled |
+| R / V / O | Indoors: change furniture arrangement, owned decor, or owned outfit |
+| Escape | Close a menu, pause, or resume |
+| F5 / F12 | Save / export a separate draft |
+
+Native progress is saved in the local application-data folder; choose another portable file with `-- --island /path/to/island.driftwillow`. A damaged, externally changed, or locked save is never overwritten. Native offscreen GPU verification has been exercised on Linux ARM64; physical desktop controls, mobile clients, and every gameplay feature are not yet verified. Use the web client for the most complete current experience.
 
 ## Verification
 

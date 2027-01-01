@@ -1,6 +1,7 @@
 use driftwillow_desktop::bench::BenchPanel;
 use driftwillow_desktop::clock::{Clock, Visual};
 use driftwillow_desktop::hud::Hud;
+use driftwillow_desktop::journal::JournalPanel;
 use driftwillow_desktop::pocket::PocketPanel;
 use driftwillow_desktop::room::{camera as room_camera, cottage};
 use driftwillow_desktop::savefile::SaveSlot;
@@ -617,6 +618,27 @@ async fn render_test() -> Result<()> {
     if shop == trade || shop == bench {
         return Err("Improvement counter did not render".into());
     }
+    scene.update_hud(
+        &device,
+        Hud {
+            journal: Some(JournalPanel::new(&world, 0, false)),
+            ..hud
+        },
+    );
+    scene.render(&device, &queue, &target_view, &world, View::Island);
+    let journal = readback(&device, &queue, &target, size)?;
+    scene.update_hud(
+        &device,
+        Hud {
+            journal: Some(JournalPanel::new(&world, 0, true)),
+            ..hud
+        },
+    );
+    scene.render(&device, &queue, &target_view, &world, View::Island);
+    let museum = readback(&device, &queue, &target, size)?;
+    if journal == shop || museum == journal {
+        return Err("Journal pages did not render".into());
+    }
     let distinct = first
         .as_chunks::<4>()
         .0
@@ -633,7 +655,7 @@ async fn render_test() -> Result<()> {
         return Err("Offscreen island frames failed image invariants".into());
     }
     println!(
-        "Offscreen island verified: backend={:?}, device_type={:?}, {} opaque colors, repeat/camera/movement/night/HUD/pockets/workbench/cottage/trade/shop checks passed",
+        "Offscreen island verified: backend={:?}, device_type={:?}, {} opaque colors, repeat/camera/movement/night/HUD/pockets/workbench/cottage/trade/shop/journal checks passed",
         adapter.get_info().backend,
         adapter.get_info().device_type,
         distinct
@@ -656,6 +678,7 @@ struct App {
     bench: Option<usize>,
     trade: Option<(usize, u32)>,
     shop: Option<usize>,
+    journal: Option<(usize, bool)>,
     next: Instant,
     error: Option<String>,
 }
@@ -711,6 +734,7 @@ impl ApplicationHandler for App {
                 self.bench = None;
                 self.trade = None;
                 self.shop = None;
+                self.journal = None;
                 self.motion = Motion::default();
                 g.window.set_title("Driftwillow • Paused · Esc resumes");
                 if self.dirty {
@@ -727,6 +751,34 @@ impl ApplicationHandler for App {
                     return;
                 };
                 let pressed = key.state == ElementState::Pressed;
+                if let Some((cursor, museum)) = self.journal {
+                    if !pressed || key.repeat {
+                        return;
+                    }
+                    let panel = JournalPanel::new(&self.world, cursor, museum);
+                    match code {
+                        KeyCode::KeyJ | KeyCode::Escape => {
+                            self.journal = None;
+                            self.motion = Motion::default();
+                            self.next = Instant::now();
+                        }
+                        KeyCode::ArrowUp => self.journal = Some((panel.moved(-1), museum)),
+                        KeyCode::ArrowDown => self.journal = Some((panel.moved(1), museum)),
+                        KeyCode::Tab => self.journal = Some((cursor, !museum)),
+                        KeyCode::Enter => {
+                            if panel.claim(&mut self.world) == 1 {
+                                self.dirty = true;
+                                self.close_armed = false;
+                            }
+                        }
+                        KeyCode::F5 | KeyCode::F12 => {}
+                        _ => return,
+                    }
+                    g.window.request_redraw();
+                    if !matches!(code, KeyCode::F5 | KeyCode::F12) {
+                        return;
+                    }
+                }
                 if let Some(cursor) = self.shop {
                     if !pressed || key.repeat {
                         return;
@@ -884,6 +936,10 @@ impl ApplicationHandler for App {
                             Err(e) => g.window.set_title(&format!("Draft export failed: {e}")),
                         }
                     }
+                    KeyCode::KeyJ if pressed && !key.repeat => {
+                        self.journal = Some((0, false));
+                        self.motion = Motion::default();
+                    }
                     KeyCode::KeyU if pressed && !key.repeat && ShopPanel::can_open(&self.world) => {
                         self.shop = Some(0);
                         self.motion = Motion::default();
@@ -945,6 +1001,12 @@ impl ApplicationHandler for App {
                     }
                     KeyCode::KeyE if pressed && !key.repeat => {
                         let changed = match self.world.context_hint() {
+                            15 | 33 => {
+                                self.journal = Some((0, true));
+                                self.motion = Motion::default();
+                                false
+                            }
+
                             6 => self.world.enter_cottage(),
                             12 => self.world.leave_cottage(),
                             13 | 14 => matches!(self.world.use_furniture(), 1 | 2),
@@ -991,6 +1053,9 @@ impl ApplicationHandler for App {
                     &self.world,
                     self.view,
                     Hud {
+                        journal: self
+                            .journal
+                            .map(|(cursor, museum)| JournalPanel::new(&self.world, cursor, museum)),
                         shop: self.shop.map(|cursor| ShopPanel::new(&self.world, cursor)),
                         trade: self
                             .trade
@@ -1047,6 +1112,7 @@ impl ApplicationHandler for App {
             || self.bench.is_some()
             || self.trade.is_some()
             || self.shop.is_some()
+            || self.journal.is_some()
             || (!self.motion.active() && !matches!(self.world.fishing().status(), 1 | 2))
         {
             event.set_control_flow(ControlFlow::WaitUntil(self.next_clock));
@@ -1164,6 +1230,7 @@ fn main() -> Result<()> {
         bench: None,
         trade: None,
         shop: None,
+        journal: None,
         next: Instant::now(),
         error: None,
     };

@@ -3,6 +3,7 @@ use driftwillow_world::{Feature, Ground, World};
 pub mod bench;
 pub mod clock;
 pub mod hud;
+pub mod journal;
 pub mod pocket;
 pub mod room;
 pub mod savefile;

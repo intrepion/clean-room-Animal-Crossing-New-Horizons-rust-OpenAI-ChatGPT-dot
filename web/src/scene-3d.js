@@ -103,7 +103,7 @@ export function buildIslandMesh(world,season){
   }
   return m.finish();
 }
-export function buildExplorerMesh(tool=0,aiming=false){
+export function buildExplorerMesh(tool=0,aiming=false,striking=false){
   const m=new Mesh();
   m.box(-.11,0,0,.16,.22,.22,'#554c57');m.box(.11,0,0,.16,.22,.22,'#554c57');
   m.box(0,.2,0,.43,.53,.33,'#dd9b59');m.box(-.29,.21,0,.12,.39,.15,'#e5b495');m.box(.29,.21,0,.12,.39,.15,'#e5b495');
@@ -114,7 +114,7 @@ export function buildExplorerMesh(tool=0,aiming=false){
     m.beam([.32,.36,.10],[.43,1.5,.68],.026,'#946a42');
     m.box(.34,.42,.17,.10,.1,.13,'#d5bf89');
   }else if(tool===4){
-    const y=aiming?.81:1.10,z=aiming?.66:.33;
+    const y=striking?.40:aiming?.81:1.10,z=striking?.88:aiming?.66:.33;
     m.beam([.27,.24,.10],[.48,y-.05,z],.033,'#98704d');
     const hoop=i=>[.48+.26*Math.cos(i*Math.PI/6),y+.22*Math.sin(i*Math.PI/6),z];
     for(let i=0;i<12;i++){m.beam(hoop(i),hoop(i+1),.025,'#ddbd74');if(i%2===0)m.beam(hoop(i),[.48,y-.20,z+.20],.009,'#c9d9c2');}

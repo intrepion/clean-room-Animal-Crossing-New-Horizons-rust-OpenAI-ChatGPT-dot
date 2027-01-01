@@ -871,3 +871,32 @@ test('hold and release a net swing, with pause cancellation and no stale catch',
  await page.keyboard.up('e');await expect(page.locator('#message')).toHaveText('Caught a cedarwing beetle!');
  await expect(page.locator('#action')).toHaveAttribute('data-net-aiming','false');
 });
+
+test('gamepad net brace requires a fresh release, disconnect cancels without a catch',async({page})=>{
+ const save=await atCedarwing();
+ await page.addInitScript(value=>{
+  if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);
+  window.__dwConnected=true;window.__dwPad=new Array(16).fill(false);
+  Object.defineProperty(navigator,'getGamepads',{value:()=>window.__dwConnected?[{id:'test standard pad',index:0,axes:[0,0,0,0],buttons:window.__dwPad.map(pressed=>({pressed}))}]:[]});
+ },save);
+ await page.clock.setFixedTime(new Date(2027,0,1,12,0));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('n');await page.waitForTimeout(100);await page.evaluate(()=>window.__dwPad[0]=true);
+ await expect(page.locator('#action')).toHaveAttribute('data-net-aiming','true');
+ await page.evaluate(()=>window.__dwConnected=false);await expect(page.locator('#action')).toHaveAttribute('data-net-aiming','false');
+ await page.evaluate(()=>window.__dwConnected=true);await page.waitForTimeout(150);
+ await expect(page.locator('#action')).toHaveAttribute('data-net-aiming','false');await expect(page.locator('#context-hint')).toContainText('Catch cedarwing');
+ await page.evaluate(()=>window.__dwPad[0]=false);await page.waitForTimeout(100);await page.evaluate(()=>window.__dwPad[0]=true);
+ await expect(page.locator('#action')).toHaveAttribute('data-net-aiming','true');await page.evaluate(()=>window.__dwPad[0]=false);
+ await expect(page.locator('#message')).toHaveText('Caught a cedarwing beetle!');
+});
+test('3D net brace and strike have separate bounded actor updates',async({page})=>{
+ const save=await atCedarwing();
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.install({time:new Date(2027,0,1,12,0)});await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.getByRole('button',{name:'3D preview'}).click();const c=page.locator('#world-3d');await expect(c).toHaveAttribute('data-renderer','webgl2');
+ await page.keyboard.press('n');await page.clock.runFor(100);const uploads=Number(await c.getAttribute('data-actor-uploads'));
+ await page.keyboard.down('e');await page.clock.runFor(100);await expect(c).toHaveAttribute('data-actor-uploads',String(uploads+1));
+ await page.keyboard.up('e');await page.clock.runFor(60);await expect(c).toHaveAttribute('data-actor-uploads',String(uploads+2));await expect(page.locator('#message')).toHaveText('Caught a cedarwing beetle!');
+ await page.clock.runFor(250);await expect(c).toHaveAttribute('data-actor-uploads',String(uploads+3));await page.clock.runFor(250);
+ await expect(c).toHaveAttribute('data-actor-uploads',String(uploads+3));
+});

@@ -339,3 +339,8 @@ WASM size: 20130 bytes
 
 - Holding keyboard Interact, the standard controller action button, or a pointer action braces the net. The Rust fixed-step engine slows movement to 25 mm/tick and does not frighten wildlife while braced, even if run is held. Release swings once; focus loss, modal opening, pause, or switching tools cancels the transient aim without catching. The aim is intentionally not saved. The 3D held-tool pose changes without uploading island terrain.
 - 123 Rust, 29 Node, and 69 browser checks per path passed. Rust coverage 4,650/4,650 lines and 1,020/1,020 branches; WASM 1,112/1,112 and 60/60. Browser verifies hold, pause, fresh resume/release, and actual capture.
+
+## v0.60.0 — readable net strike and resilient controller release
+
+- Original 2D and 3D net poses distinguish carrying, bracing, and a brief 170 ms strike. The three-state actor mesh is updated only when the pose changes; reduced-motion users skip the strike animation. Pointer release is scoped to the matching pointer, and a disconnected controller cancels aim without catching; a fresh neutral state and press/release are necessary to swing again.
+- 123 Rust, 29 Node, and 71 browser checks per path passed, including controller disconnect/reconnect and the three distinct 3D actor-state uploads, with no further uploads once idle. Both Rust components retain 100% line and branch coverage.

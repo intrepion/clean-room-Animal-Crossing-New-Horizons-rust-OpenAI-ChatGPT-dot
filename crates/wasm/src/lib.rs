@@ -94,6 +94,30 @@ pub extern "C" fn craft_rod() -> u32 {
 pub extern "C" fn has_rod() -> u32 {
     WORLD.with(|w| u32::from(w.borrow().has_rod()))
 }
+#[unsafe(no_mangle)]
+pub extern "C" fn equipped() -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().equipped()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn toggle_rod() -> u32 {
+    WORLD.with(|w| w.borrow_mut().toggle_rod())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn fish_action() -> u32 {
+    WORLD.with(|w| w.borrow_mut().fish_action() as u32)
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn fishing_status() -> u32 {
+    WORLD.with(|w| w.borrow().fishing().status())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn fishing_x() -> i32 {
+    WORLD.with(|w| w.borrow().fishing().target().0)
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn fishing_z() -> i32 {
+    WORLD.with(|w| w.borrow().fishing().target().1)
+}
 // Copy through indexed bytes, avoiding unchecked host pointers or variable lengths.
 use driftwillow_world::save::{OLD_LEN, SAVE_LEN};
 thread_local! { static SNAPSHOT: RefCell<[u8; SAVE_LEN]> = const { RefCell::new([0; SAVE_LEN]) }; static SNAPSHOT_LEN: std::cell::Cell<usize> = const { std::cell::Cell::new(SAVE_LEN) }; }
@@ -276,5 +300,34 @@ mod tests {
         assert_eq!(restore_byte(OLD_LEN as u32, 0), 0);
         assert_eq!(restore_commit(), 0);
         assert_eq!(restore_prepare(SAVE_LEN as u32), 1);
+    }
+    #[test]
+    fn fishing_bridge() {
+        reset(42);
+        assert_eq!(equipped(), 0);
+        assert_eq!(toggle_rod(), 0);
+        assert_eq!(fish_action(), 0);
+        WORLD.with(|w| {
+            let mut w = w.borrow_mut();
+            w.x = 13500;
+            w.z = 14250;
+            w.facing = (0, -1);
+            assert!(w.pockets.insert(driftwillow_world::pockets::Item::Twig, 5));
+        });
+        assert_eq!(craft_rod(), 1);
+        WORLD.with(|w| {
+            let mut w = w.borrow_mut();
+            w.x = 16500;
+            w.z = 29500;
+            w.facing = (0, 1);
+        });
+        assert_eq!(toggle_rod(), 1);
+        assert_eq!(equipped(), 1);
+        assert_eq!(fish_action(), 2);
+        assert_eq!(fishing_status(), 1);
+        assert_eq!(fishing_x(), 16500);
+        assert!(fishing_z() > 29500);
+        assert_eq!(toggle_rod(), 2);
+        assert_eq!(fishing_status(), 0);
     }
 }

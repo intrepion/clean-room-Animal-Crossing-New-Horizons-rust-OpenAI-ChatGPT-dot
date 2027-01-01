@@ -1,5 +1,5 @@
 import {readFile} from 'node:fs/promises';
-import {encodeSnapshot} from '../src/save.js';
+import {encodeSnapshot,restoreSnapshot} from '../src/save.js';
 // Reach a shell from the default spawn using the real movement ABI and BFS.
 export async function islandAtShell(){
  const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
@@ -20,10 +20,7 @@ export async function islandAtShell(){
  if(Math.floor(w.cell(Math.floor(w.x()/1000),Math.floor(w.z()/1000))/8)!==3)throw Error('Shell path did not reach target');
  return encodeSnapshot(w);
 }
-export async function atWorkbenchWithTwigs(){
- const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
- w.reset(42);
- function walkTo(gx,gz){
+function walkTo(w,gx,gz){
   const sx=Math.floor(w.x()/1000),sz=Math.floor(w.z()/1000),pending=[[sx,sz,[]]],seen=new Set([sx+','+sz]);
   while(pending.length){
    const [x,z,path]=pending.shift();
@@ -35,9 +32,20 @@ export async function atWorkbenchWithTwigs(){
    }
   }
   throw Error('unreachable workbench fixture');
- }
- for(const [x,z] of [[14,16],[18,16],[16,14],[16,18],[15,15]]){walkTo(x,z);if(w.pickup()!==3)throw Error('twig pickup failed');}
- walkTo(13,14);w.step(0,-100,0);
+}
+export async function atWorkbenchWithTwigs(){
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ w.reset(42);
+ for(const [x,z] of [[14,16],[18,16],[16,14],[16,18],[15,15]]){walkTo(w,x,z);if(w.pickup()!==3)throw Error('twig pickup failed');}
+ walkTo(w,13,14);w.step(0,-100,0);
  if(w.interact()!==4||w.twigs()!==5)throw Error('wrong workbench state');
+ return encodeSnapshot(w);
+}
+
+export async function atShoreWithRod(){
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ if(!restoreSnapshot(w,await atWorkbenchWithTwigs())||w.craft_rod()!==1)throw Error('rod fixture crafting failed');
+ walkTo(w,16,29);w.step(0,100,0);
+ if(w.cell(Math.floor(w.x()/1000),Math.floor(w.z()/1000))%8!==1)throw Error('rod fixture not on beach');
  return encodeSnapshot(w);
 }

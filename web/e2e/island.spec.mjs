@@ -1,4 +1,4 @@
-import {islandAtShell,atWorkbenchWithTwigs} from './fixtures.mjs';
+import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod} from './fixtures.mjs';
 import {test,expect} from '@playwright/test';
 const path=process.env.PAGES==='1'?'/clean-room-Animal-Crossing-New-Horizons-rust-OpenAI-ChatGPT-dot/':'/';
 test('world loads and renders; keyboard movement and interaction work',async({page})=>{
@@ -182,4 +182,16 @@ test('craft twig rod at cottage workbench, consume five twigs once, and persist 
  await page.keyboard.press('i');await expect(page.locator('.occupied')).toHaveAttribute('aria-label','Slot 1: 1 twig rod');await page.keyboard.press('Escape');
  await page.reload();await expect(page.locator('#twigs')).toHaveText('0');
  await page.keyboard.press('i');await expect(page.locator('.occupied')).toHaveAttribute('aria-label','Slot 1: 1 twig rod');
+});
+
+test('equip crafted rod at shore, observe bite, reel and release',async({page})=>{
+ const save=await atShoreWithRod();
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.getByRole('button',{name:'Equip rod'}).click();
+ await expect(page.getByRole('button',{name:'Stow rod'})).toBeVisible();
+ await page.keyboard.press('e');await expect(page.locator('#message')).toHaveText('Cast out. Watch for a bite.');
+ await expect(page.locator('#message')).toHaveText('A bite! Reel in now.');
+ await page.keyboard.press('e');await expect(page.locator('#message')).toHaveText('You reeled in a fish and released it.');
+ await page.keyboard.press('r');await expect(page.getByRole('button',{name:'Equip rod'})).toBeVisible();
 });

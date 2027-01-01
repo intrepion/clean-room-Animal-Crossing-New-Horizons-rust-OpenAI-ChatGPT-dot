@@ -5,6 +5,7 @@ pub const TICKS_PER_SECOND: u32 = 60;
 pub const WALK: i32 = 60;
 pub const RUN: i32 = 100;
 pub mod crafting;
+pub mod fishing;
 pub mod pockets;
 pub mod save;
 use pockets::Item;
@@ -54,6 +55,8 @@ pub struct World {
     pub facing: (i32, i32),
     pub tick: u64,
     pub pockets: pockets::Pockets,
+    rod_equipped: bool,
+    fishing: fishing::Fishing,
     seed: u32,
     harvested: [bool; (SIZE * SIZE) as usize],
 }
@@ -65,6 +68,8 @@ impl World {
             facing: (0, 1),
             tick: 0,
             pockets: pockets::Pockets::default(),
+            rod_equipped: false,
+            fishing: fishing::Fishing::Idle,
             seed,
             harvested: [false; (SIZE * SIZE) as usize],
         }
@@ -124,6 +129,7 @@ impl World {
     pub fn step(&mut self, dx: i32, dz: i32, run: bool) {
         self.tick = self.tick.saturating_add(1);
         let (dx, dz) = (dx.clamp(-100, 100), dz.clamp(-100, 100));
+        self.advance_fishing(dx != 0 || dz != 0);
         if dx == 0 && dz == 0 {
             return;
         }

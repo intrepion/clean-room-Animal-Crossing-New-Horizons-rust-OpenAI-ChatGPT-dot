@@ -78,3 +78,9 @@ WASM size: 20130 bytes
 - DW03 adds one validated tool byte (159 bytes); DW01 and DW02 migrate, including checking their original collectible positions. A restored rod must have five gathered branches to pay its cost.
 - 26 Rust tests, 10 Node, and 13 browser tests per root/Pages; both Rust components 100% line and branch coverage. Browser fixture walks real Rust paths to collect five twigs and craft, then verifies tool persistence.
 - Next: fishing rod selection, casting, and catch/release mechanics.
+
+## v0.13.0 — functional fishing cast and release (13/1024)
+
+- Select/stow crafted rod with R/button. E/A casts from a sandy shore toward sea, seeded fixed-step bite delay, visible bobber and bite indicator, early/timed/late reel, and movement cancellation. Pause freezes the fishing countdown. Current practice catches release the fish; equipment and active cast are session-only.
+- Real browser fixture crafts the rod and walks to a reachable beach with Rust movement before casting, observing the bite, and reeling.
+- 29 Rust, 10 Node, and 14 browser tests each root/Pages; both Rust components 100% line and branch coverage.

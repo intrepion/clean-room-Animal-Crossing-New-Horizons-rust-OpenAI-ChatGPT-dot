@@ -1,0 +1,175 @@
+//! Fixed-step fishing state. In this checkpoint, landed fish are released.
+use super::{Ground, TILE, World, mix};
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Fishing {
+    #[default]
+    Idle,
+    Waiting {
+        x: i32,
+        z: i32,
+        bite: u64,
+    },
+    Bite {
+        x: i32,
+        z: i32,
+        deadline: u64,
+    },
+    Missed,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u32)]
+pub enum FishAction {
+    NotEquipped = 0,
+    NoWater = 1,
+    Cast = 2,
+    Early = 3,
+    Landed = 4,
+}
+impl Fishing {
+    pub fn status(self) -> u32 {
+        match self {
+            Self::Idle => 0,
+            Self::Waiting { .. } => 1,
+            Self::Bite { .. } => 2,
+            Self::Missed => 3,
+        }
+    }
+    pub fn target(self) -> (i32, i32) {
+        match self {
+            Self::Waiting { x, z, .. } | Self::Bite { x, z, .. } => (x, z),
+            _ => (0, 0),
+        }
+    }
+}
+impl World {
+    pub fn equipped(&self) -> bool {
+        self.rod_equipped
+    }
+    /// Return 0 if there is no rod, 1 when equipped, and 2 when stowed.
+    pub fn toggle_rod(&mut self) -> u32 {
+        if !self.has_rod() {
+            return 0;
+        }
+        self.rod_equipped = !self.rod_equipped;
+        self.fishing = Fishing::Idle;
+        if self.rod_equipped { 1 } else { 2 }
+    }
+    pub fn fishing(&self) -> Fishing {
+        self.fishing
+    }
+    pub fn fish_action(&mut self) -> FishAction {
+        if !self.rod_equipped {
+            return FishAction::NotEquipped;
+        }
+        match self.fishing {
+            Fishing::Waiting { .. } => {
+                self.fishing = Fishing::Idle;
+                FishAction::Early
+            }
+            Fishing::Bite { .. } => {
+                self.fishing = Fishing::Idle;
+                FishAction::Landed
+            }
+            Fishing::Idle | Fishing::Missed => {
+                if self
+                    .cell(self.x.div_euclid(TILE), self.z.div_euclid(TILE))
+                    .ground
+                    != Ground::Sand
+                {
+                    return FishAction::NoWater;
+                }
+                for distance in [2000, 3000, 4000] {
+                    let (x, z) = (
+                        self.x + self.facing.0 * distance,
+                        self.z + self.facing.1 * distance,
+                    );
+                    if self.cell(x.div_euclid(TILE), z.div_euclid(TILE)).ground == Ground::Sea {
+                        let delay = 90 + u64::from(mix(self.seed ^ (self.tick as u32)) % 60);
+                        self.fishing = Fishing::Waiting {
+                            x,
+                            z,
+                            bite: self.tick.saturating_add(delay),
+                        };
+                        return FishAction::Cast;
+                    }
+                }
+                FishAction::NoWater
+            }
+        }
+    }
+    pub(super) fn advance_fishing(&mut self, moving: bool) {
+        if moving {
+            self.fishing = Fishing::Idle;
+            return;
+        }
+        match self.fishing {
+            Fishing::Waiting { x, z, bite } if self.tick >= bite => {
+                self.fishing = Fishing::Bite {
+                    x,
+                    z,
+                    deadline: self.tick.saturating_add(48),
+                }
+            }
+            Fishing::Bite { deadline, .. } if self.tick >= deadline => {
+                self.fishing = Fishing::Missed
+            }
+            _ => {}
+        }
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn coast() -> World {
+        let mut w = World::new(42);
+        assert!(w.pockets.insert(super::super::pockets::Item::Twig, 5));
+        w.pockets.consume_twigs_for_rod(5);
+        w.x = 16 * TILE + 500;
+        w.z = 29 * TILE + 500;
+        w.facing = (0, 1);
+        w
+    }
+    #[test]
+    fn cast_wait_reel_cancel_and_timeout() {
+        let mut w = coast();
+        assert_eq!(w.fish_action(), FishAction::NotEquipped);
+        assert_eq!(w.toggle_rod(), 1);
+        assert!(w.equipped());
+        assert_eq!(w.fish_action(), FishAction::Cast);
+        assert_eq!(w.fishing().status(), 1);
+        assert_ne!(w.fishing().target(), (0, 0));
+        assert_eq!(w.fish_action(), FishAction::Early);
+        assert_eq!(w.fishing().target(), (0, 0));
+        assert_eq!(w.fish_action(), FishAction::Cast);
+        for _ in 0..200 {
+            if w.fishing().status() == 2 {
+                break;
+            }
+            w.step(0, 0, false);
+        }
+        assert_eq!(w.fishing().status(), 2);
+        assert_eq!(w.fish_action(), FishAction::Landed);
+        assert_eq!(w.fish_action(), FishAction::Cast);
+        for _ in 0..200 {
+            w.step(0, 0, false);
+        }
+        assert_eq!(w.fishing().status(), 3);
+        assert_eq!(w.fish_action(), FishAction::Cast);
+        w.step(100, 0, false);
+        assert_eq!(w.fishing().status(), 0);
+        assert_eq!(w.toggle_rod(), 2);
+        assert!(!w.equipped());
+    }
+    #[test]
+    fn rejects_inland_wrong_facing_and_no_rod() {
+        let mut w = World::new(42);
+        assert_eq!(w.toggle_rod(), 0);
+        let mut w = coast();
+        w.toggle_rod();
+        w.facing = (0, -1);
+        assert_eq!(w.fish_action(), FishAction::NoWater);
+        w.x = 16500;
+        w.z = 16500;
+        assert_eq!(w.fish_action(), FishAction::NoWater);
+    }
+}

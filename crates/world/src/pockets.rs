@@ -157,7 +157,7 @@ impl Pockets {
     pub fn fruit(&self) -> u16 {
         self.fruit
     }
-    fn used(&self) -> usize {
+    pub fn used(&self) -> usize {
         usize::from(self.shells.div_ceil(STACK_LIMIT))
             + usize::from(self.twigs.div_ceil(STACK_LIMIT))
             + usize::from(self.rod)

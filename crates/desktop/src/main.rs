@@ -1,4 +1,5 @@
 use driftwillow_desktop::clock::{Clock, Visual};
+use driftwillow_desktop::hud::Hud;
 use driftwillow_desktop::savefile::SaveSlot;
 use driftwillow_desktop::terrain_season;
 use driftwillow_desktop::{Mesh, Motion, View, actor_for};
@@ -48,6 +49,8 @@ struct GpuScene {
     visual: Visual,
     size: PhysicalSize<u32>,
     pipeline: wgpu::RenderPipeline,
+    hud_pipeline: wgpu::RenderPipeline,
+    hud: Option<(Hud, wgpu::Buffer, u32)>,
     depth: wgpu::TextureView,
     mesh: wgpu::Buffer,
     count: u32,
@@ -102,6 +105,39 @@ impl GpuScene {
             multiview_mask: None,
             cache: None,
         });
+        let hud_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("Original bitmap HUD"),
+            source: wgpu::ShaderSource::Wgsl(include_str!("hud.wgsl").into()),
+        });
+        let hud_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("Screen space HUD"),
+            layout: None,
+            vertex: wgpu::VertexState {
+                module: &hud_shader,
+                entry_point: Some("vs"),
+                buffers: &[Some(wgpu::VertexBufferLayout {
+                    array_stride: 24,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &wgpu::vertex_attr_array![0=>Float32x3,1=>Float32x3],
+                })],
+                compilation_options: Default::default(),
+            },
+            primitive: Default::default(),
+            depth_stencil: None,
+            multisample: Default::default(),
+            fragment: Some(wgpu::FragmentState {
+                module: &hud_shader,
+                entry_point: Some("fs"),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format,
+                    blend: None,
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+                compilation_options: Default::default(),
+            }),
+            multiview_mask: None,
+            cache: None,
+        });
         let uniforms = std::array::from_fn(|_| {
             device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("Camera"),
@@ -136,6 +172,8 @@ impl GpuScene {
             visual,
             size,
             pipeline,
+            hud_pipeline,
+            hud: None,
             depth,
             mesh,
             count,
@@ -148,11 +186,23 @@ impl GpuScene {
     fn resize(&mut self, device: &wgpu::Device, size: PhysicalSize<u32>) {
         self.size = size;
         self.depth = depth(device, size);
+        self.hud = None;
     }
     fn rebuild(&mut self, device: &wgpu::Device, world: &World) {
         let m = terrain_season(world, self.visual.season);
         self.count = m.count();
         self.mesh = buffer(device, &m);
+    }
+    fn update_hud(&mut self, device: &wgpu::Device, hud: Hud) {
+        if self
+            .hud
+            .as_ref()
+            .is_some_and(|(previous, _, _)| *previous == hud)
+        {
+            return;
+        }
+        let mesh = hud.mesh(self.size.width, self.size.height);
+        self.hud = Some((hud, buffer(device, &mesh), mesh.count()));
     }
     fn render(
         &self,
@@ -225,6 +275,27 @@ impl GpuScene {
                 pass.draw(0..count, 0..1);
             }
         }
+        if let Some((_, mesh, count)) = &self.hud {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("Island HUD"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: target,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Load,
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            pass.set_pipeline(&self.hud_pipeline);
+            pass.set_vertex_buffer(0, mesh.slice(..));
+            pass.draw(0..*count, 0..1);
+        }
         queue.submit([encoder.finish()]);
     }
 }
@@ -284,7 +355,7 @@ impl Graphics {
     fn rebuild(&mut self, world: &World) {
         self.scene.rebuild(&self.device, world);
     }
-    fn draw(&mut self, world: &World, view: View) -> Result<()> {
+    fn draw(&mut self, world: &World, view: View, hud: Hud) -> Result<()> {
         if self.size.width == 0 || self.size.height == 0 {
             return Ok(());
         }
@@ -302,6 +373,7 @@ impl Graphics {
             _ => return Err("Island surface unavailable".into()),
         };
 
+        self.scene.update_hud(&self.device, hud);
         self.scene.render(
             &self.device,
             &self.queue,
@@ -402,6 +474,35 @@ async fn render_test() -> Result<()> {
     if night == moved {
         return Err("Night lighting did not change frame".into());
     }
+    let time = CivilTime::new(2027, 1, 1, 22, 0).expect("HUD time");
+    let hud = Hud::new(&world, time, View::Island, false, false);
+    scene.update_hud(&device, hud);
+    scene.render(&device, &queue, &target_view, &world, View::Island);
+    let overlay = readback(&device, &queue, &target, size)?;
+    let saved_buffer = scene.hud.as_ref().expect("HUD buffer").1.clone();
+    scene.update_hud(&device, hud);
+    if scene.hud.as_ref().expect("HUD buffer").1 != saved_buffer {
+        return Err("Unchanged HUD was uploaded again".into());
+    }
+    scene.render(&device, &queue, &target_view, &world, View::Island);
+    let overlay_repeat = readback(&device, &queue, &target, size)?;
+    scene.update_hud(
+        &device,
+        Hud {
+            paused: true,
+            ..hud
+        },
+    );
+    scene.render(&device, &queue, &target_view, &world, View::Island);
+    let paused_overlay = readback(&device, &queue, &target, size)?;
+    if overlay == night
+        || overlay != overlay_repeat
+        || overlay == paused_overlay
+        || overlay[(size.width * size.height * 4 / 2) as usize..]
+            != night[(size.width * size.height * 4 / 2) as usize..]
+    {
+        return Err("HUD composition invariant failed".into());
+    }
     let distinct = first
         .as_chunks::<4>()
         .0
@@ -418,7 +519,7 @@ async fn render_test() -> Result<()> {
         return Err("Offscreen island frames failed image invariants".into());
     }
     println!(
-        "Offscreen island verified: backend={:?}, device_type={:?}, {} opaque colors, repeat/camera/movement checks passed",
+        "Offscreen island verified: backend={:?}, device_type={:?}, {} opaque colors, repeat/camera/movement/night/HUD checks passed",
         adapter.get_info().backend,
         adapter.get_info().device_type,
         distinct
@@ -429,6 +530,7 @@ struct App {
     world: World,
     clock: Clock,
     next_clock: Instant,
+    civil: CivilTime,
     save_slot: SaveSlot,
     dirty: bool,
     close_armed: bool,
@@ -485,6 +587,7 @@ impl ApplicationHandler for App {
             }
             WindowEvent::Resized(s) => g.resize(s),
             WindowEvent::Focused(false) => {
+                g.window.request_redraw();
                 self.paused = true;
                 self.motion = Motion::default();
                 g.window.set_title("Driftwillow • Paused · Esc resumes");
@@ -579,10 +682,15 @@ impl ApplicationHandler for App {
                 }
                 if pressed && !key.repeat {
                     self.next = Instant::now();
+                    g.window.request_redraw();
                 }
             }
             WindowEvent::RedrawRequested => {
-                if let Err(e) = g.draw(&self.world, self.view) {
+                if let Err(e) = g.draw(
+                    &self.world,
+                    self.view,
+                    Hud::new(&self.world, self.civil, self.view, self.paused, self.dirty),
+                ) {
                     self.error = Some(e.to_string());
                     event.exit();
                 }
@@ -594,13 +702,16 @@ impl ApplicationHandler for App {
         let now = Instant::now();
         if now >= self.next_clock {
             self.next_clock = now + Duration::from_secs(1);
-            let change = self.clock.observe(&mut self.world, local_civil());
+            let civil = local_civil();
+            let minute_changed = civil != self.civil;
+            self.civil = civil;
+            let change = self.clock.observe(&mut self.world, civil);
             if let Some(g) = self.graphics.as_mut() {
                 g.scene.visual = change.visual;
                 if change.rebuild {
                     g.rebuild(&self.world);
                 }
-                if change.redraw {
+                if change.redraw || minute_changed {
                     g.window.request_redraw();
                 }
             }
@@ -712,11 +823,13 @@ fn main() -> Result<()> {
     let (save_slot, loaded) = SaveSlot::open(path)?;
     let mut world = loaded.unwrap_or_else(|| World::new(42));
     let mut clock = Clock::default();
-    let change = clock.observe(&mut world, local_civil());
+    let civil = local_civil();
+    let change = clock.observe(&mut world, civil);
     let mut app = App {
         world,
         clock,
         next_clock: Instant::now() + Duration::from_secs(1),
+        civil,
         save_slot,
         dirty: change.save,
         close_armed: false,

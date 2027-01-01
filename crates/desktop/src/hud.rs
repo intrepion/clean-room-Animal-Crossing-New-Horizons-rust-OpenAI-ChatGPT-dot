@@ -1,0 +1,205 @@
+//! Small original bitmap lettering, rendered as opaque triangles without a font library.
+use super::{Mesh, View};
+use driftwillow_world::{World, calendar::CivilTime};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Hud {
+    pub minute: u32,
+    pub balance: u64,
+    pub pockets: usize,
+    pub capacity: usize,
+    pub hint: u32,
+    pub view: View,
+    pub paused: bool,
+    pub dirty: bool,
+}
+impl Hud {
+    pub fn new(world: &World, time: CivilTime, view: View, paused: bool, dirty: bool) -> Self {
+        Self {
+            minute: time.minute_of_day(),
+            balance: world.balance(),
+            pockets: world.pockets.used(),
+            capacity: world.pockets.capacity(),
+            hint: world.context_hint(),
+            view,
+            paused,
+            dirty,
+        }
+    }
+    pub fn lines(self) -> [String; 3] {
+        let view = match self.view {
+            View::Island => "ISLAND",
+            View::Vista => "VISTA",
+            View::Overhead => "OVERHEAD",
+        };
+        let action = if self.paused {
+            "PAUSED - ESC RESUME"
+        } else {
+            match self.hint {
+                1 | 3 | 11 | 23 => "F PICK UP",
+                2 | 22 => "E SHAKE",
+                8..=10 | 20 => "E TEND",
+                42 => "E ROTATE BENCH",
+                43 => "E STAND",
+                53 => "E SWITCH LIGHT",
+                _ => "WASD MOVE  SHIFT RUN",
+            }
+        };
+        let save = if self.dirty { "UNSAVED" } else { "SAVED" };
+        [
+            format!(
+                "{:02}:{:02}  COINS {}",
+                self.minute / 60,
+                self.minute % 60,
+                self.balance
+            ),
+            format!("POCKET {}/{}  {view}", self.pockets, self.capacity),
+            format!("{action}  {save}"),
+        ]
+    }
+    /// Fit the three lines inside the viewport, including narrow resized windows.
+    pub fn mesh(self, width: u32, height: u32) -> Mesh {
+        let lines = self.lines();
+        let columns = lines.iter().map(String::len).max().unwrap_or(0) as f32;
+        let w = width.max(1) as f32;
+        let h = height.max(1) as f32;
+        let scale = (w / (columns * 6. + 8.)).min(h / 35.).min(3.);
+        let mut mesh = Mesh::default();
+        let mut rect = |x: f32, y: f32, rw: f32, rh: f32, color| {
+            let left = 2. * x / w - 1.;
+            let right = 2. * (x + rw) / w - 1.;
+            let top = 1. - 2. * y / h;
+            let bottom = 1. - 2. * (y + rh) / h;
+            mesh.quad(
+                [
+                    [left, top, 0.],
+                    [right, top, 0.],
+                    [right, bottom, 0.],
+                    [left, bottom, 0.],
+                ],
+                color,
+            );
+        };
+        rect(
+            0.,
+            0.,
+            (columns * 6. + 8.) * scale,
+            35. * scale,
+            [0.075, 0.13, 0.11],
+        );
+        for (line, text) in lines.iter().enumerate() {
+            for (column, ch) in text.bytes().enumerate() {
+                for (row, bits) in glyph(ch).into_iter().enumerate() {
+                    for bit in 0..5 {
+                        if bits & (1 << (4 - bit)) != 0 {
+                            rect(
+                                (4. + 6. * column as f32 + bit as f32) * scale,
+                                (3. + 10. * line as f32 + row as f32) * scale,
+                                scale,
+                                scale,
+                                [0.92, 0.95, 0.82],
+                            );
+                        }
+                    }
+                }
+            }
+        }
+        mesh
+    }
+}
+
+fn glyph(c: u8) -> [u8; 7] {
+    match c {
+        b'A' => [14, 17, 17, 31, 17, 17, 17],
+        b'B' => [30, 17, 17, 30, 17, 17, 30],
+        b'C' => [14, 17, 16, 16, 16, 17, 14],
+        b'D' => [30, 17, 17, 17, 17, 17, 30],
+        b'E' => [31, 16, 16, 30, 16, 16, 31],
+        b'F' => [31, 16, 16, 30, 16, 16, 16],
+        b'G' => [14, 17, 16, 23, 17, 17, 14],
+        b'H' => [17, 17, 17, 31, 17, 17, 17],
+        b'I' => [14, 4, 4, 4, 4, 4, 14],
+        b'J' => [7, 2, 2, 2, 18, 18, 12],
+        b'K' => [17, 18, 20, 24, 20, 18, 17],
+        b'L' => [16, 16, 16, 16, 16, 16, 31],
+        b'M' => [17, 27, 21, 21, 17, 17, 17],
+        b'N' => [17, 25, 21, 19, 17, 17, 17],
+        b'O' => [14, 17, 17, 17, 17, 17, 14],
+        b'P' => [30, 17, 17, 30, 16, 16, 16],
+        b'Q' => [14, 17, 17, 17, 21, 18, 13],
+        b'R' => [30, 17, 17, 30, 20, 18, 17],
+        b'S' => [15, 16, 16, 14, 1, 1, 30],
+        b'T' => [31, 4, 4, 4, 4, 4, 4],
+        b'U' => [17, 17, 17, 17, 17, 17, 14],
+        b'V' => [17, 17, 17, 17, 17, 10, 4],
+        b'W' => [17, 17, 17, 21, 21, 21, 10],
+        b'X' => [17, 17, 10, 4, 10, 17, 17],
+        b'Y' => [17, 17, 10, 4, 4, 4, 4],
+        b'Z' => [31, 1, 2, 4, 8, 16, 31],
+        b'0' => [14, 17, 19, 21, 25, 17, 14],
+        b'1' => [4, 12, 4, 4, 4, 4, 14],
+        b'2' => [14, 17, 1, 2, 4, 8, 31],
+        b'3' => [30, 1, 1, 14, 1, 1, 30],
+        b'4' => [2, 6, 10, 18, 31, 2, 2],
+        b'5' => [31, 16, 16, 30, 1, 1, 30],
+        b'6' => [14, 16, 16, 30, 17, 17, 14],
+        b'7' => [31, 1, 2, 4, 8, 8, 8],
+        b'8' => [14, 17, 17, 14, 17, 17, 14],
+        b'9' => [14, 17, 17, 15, 1, 1, 14],
+        b':' => [0, 4, 4, 0, 4, 4, 0],
+        b'/' => [1, 1, 2, 4, 8, 16, 16],
+        b'-' => [0, 0, 0, 31, 0, 0, 0],
+        b' ' => [0; 7],
+        _ => [14, 17, 1, 2, 4, 0, 4],
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn all_symbols_and_fallback_are_bounded() {
+        for c in b"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:/- ?" {
+            let rows = glyph(*c);
+            assert!(rows.into_iter().all(|bits| bits <= 31));
+        }
+        assert_eq!(glyph(b' '), [0; 7]);
+    }
+    #[test]
+    fn actual_world_status_and_all_contexts_fit_viewport() {
+        let mut world = World::new(42);
+        let time = CivilTime::new(2027, 1, 1, 9, 7).unwrap();
+        let mut h = Hud::new(&world, time, View::Island, false, false);
+        assert_eq!(h.lines()[0], "09:07  COINS 0");
+        assert_eq!(h.lines()[1], "POCKET 0/20  ISLAND");
+        assert!(
+            world
+                .pockets
+                .insert(driftwillow_world::pockets::Item::Twig, 12)
+        );
+        h = Hud::new(&world, time, View::Island, false, false);
+        assert_eq!(h.lines()[1], "POCKET 2/20  ISLAND");
+        for hint in [0, 1, 2, 8, 20, 42, 43, 53] {
+            h.hint = hint;
+            assert!(h.lines()[2].ends_with("SAVED"));
+        }
+        h.view = View::Vista;
+        h.dirty = true;
+        assert!(h.lines()[1].ends_with("VISTA"));
+        h.view = View::Overhead;
+        h.paused = true;
+        let lines = h.lines();
+        assert_eq!(lines[2], "PAUSED - ESC RESUME  UNSAVED");
+        assert!(lines[1].ends_with("OVERHEAD"));
+        for (w, t) in [(0, 0), (256, 192), (320, 720), (1280, 720)] {
+            let m = h.mesh(w, t);
+            assert!(m.count() > 6);
+            for vertex in m.bytes.as_chunks::<{ super::super::STRIDE }>().0 {
+                for coordinate in vertex[..12].as_chunks::<4>().0 {
+                    let v = f32::from_ne_bytes(*coordinate);
+                    assert!((-1.00001..=1.00001).contains(&v));
+                }
+            }
+            assert_eq!(m.bytes, h.mesh(w, t).bytes);
+        }
+    }
+}

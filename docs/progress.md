@@ -572,3 +572,8 @@ WASM size: 20130 bytes
 
 - Native meshes now show actual path materials, garden stages, fruit, dropped branches, stones and wood, insects, distinct resident details, bench orientation, lantern light, and saved coat colors. Native interaction rebuilds geometry after pickup, tending, shaking, or switching furniture, and after movement scares an insect. No generated or external assets were added.
 - Verified 208 workspace Rust tests, separate native-feature Clippy, tests and build, genuine ARM64 integrated-GPU GL readback (49 opaque colors), 66 Node tests, and 122 browser tests per root and Pages path. All four Rust coverage gates remain 100% (desktop 637/637 lines, 42/42 branches).
+
+## v0.106.0 — original native HUD
+
+- The raw-wgpu native client now draws local civil time, coins, occupied pocket slots (rather than item quantity), camera mode, context action, pause, and dirty-save state with an original tiny bitmap font. The HUD is a separate screen-space, depth-free pass, cached by visible state and viewport; movement does not upload HUD geometry unless the actual displayed facts change. Resize preserves the full panel, including narrow windows.
+- The actual offscreen GL test checks opaque world frames, camera, movement, night lighting, HUD composition, unchanged-HUD buffer reuse, and paused-state changes without affecting the lower world image. Verified 210 workspace Rust tests, native-feature tests/Clippy/linkage, 66 Node, and 122 browser tests per path; four coverage gates remain 100% (desktop 803/803 lines, 48/48 branches).

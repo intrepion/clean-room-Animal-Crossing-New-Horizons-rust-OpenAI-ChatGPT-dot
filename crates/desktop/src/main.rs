@@ -639,6 +639,34 @@ async fn render_test() -> Result<()> {
     if journal == shop || museum == journal {
         return Err("Journal pages did not render".into());
     }
+    let mut donation =
+        World::load_hex(include_str!("../../../web/tests/fixtures/dw21-fossil-counter.hex").trim())
+            .map_err(|_| "Donation fixture invalid")?;
+    let panel = JournalPanel::new(&donation, 2, true);
+    scene.update_hud(
+        &device,
+        Hud {
+            journal: Some(panel),
+            ..hud
+        },
+    );
+    scene.render(&device, &queue, &target_view, &world, View::Island);
+    let reviewed = readback(&device, &queue, &target, size)?;
+    if panel.activate(&mut donation) != 1 {
+        return Err("Donation failed".into());
+    }
+    scene.update_hud(
+        &device,
+        Hud {
+            journal: Some(JournalPanel::new(&donation, 2, true)),
+            ..hud
+        },
+    );
+    scene.render(&device, &queue, &target_view, &world, View::Island);
+    let displayed = readback(&device, &queue, &target, size)?;
+    if displayed == reviewed {
+        return Err("Donation status did not redraw".into());
+    }
     let distinct = first
         .as_chunks::<4>()
         .0
@@ -655,7 +683,7 @@ async fn render_test() -> Result<()> {
         return Err("Offscreen island frames failed image invariants".into());
     }
     println!(
-        "Offscreen island verified: backend={:?}, device_type={:?}, {} opaque colors, repeat/camera/movement/night/HUD/pockets/workbench/cottage/trade/shop/journal checks passed",
+        "Offscreen island verified: backend={:?}, device_type={:?}, {} opaque colors, repeat/camera/movement/night/HUD/pockets/workbench/cottage/trade/shop/journal/donation checks passed",
         adapter.get_info().backend,
         adapter.get_info().device_type,
         distinct
@@ -766,7 +794,7 @@ impl ApplicationHandler for App {
                         KeyCode::ArrowDown => self.journal = Some((panel.moved(1), museum)),
                         KeyCode::Tab => self.journal = Some((cursor, !museum)),
                         KeyCode::Enter => {
-                            if panel.claim(&mut self.world) == 1 {
+                            if panel.activate(&mut self.world) == 1 {
                                 self.dirty = true;
                                 self.close_armed = false;
                             }

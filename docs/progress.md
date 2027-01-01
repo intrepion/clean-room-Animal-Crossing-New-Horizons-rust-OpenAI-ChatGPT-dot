@@ -612,3 +612,8 @@ WASM size: 20130 bytes
 
 - Selecting actual pocket furniture, a potted sapling, sunpear, or dawnbell offers explicit place/plant rather than equip; the shared rules reject an invalid facing tile or unavailable item and consume inventory only on success. Native geometry rebuilds after placement. P toggles the earned landscape permit, 1/2/3 select the actual earth/stone/boardwalk material, and E edits a valid tile or fills a facing hole; the HUD shows active material and blocked targets.
 - Genuine older placed-bench, lantern, carried-sapling, and earth-path receipts verified conservation, pickup/replacement, replanting, and material replacement. Native feature and actual GPU smoke, 218 workspace Rust, 66 Node, and 122 browser tests per path passed. Four Rust coverage gates remain 100% (desktop 1,664/1,664 lines and 86/86 branches). Native controls documentation updated.
+
+## v0.114.0 — native collection donations
+
+- The exhibit tab now shows actual lifetime discoveries, retained quantities, occupied exhibits, and donation readiness. At the cottage counter select one of five kinds and explicitly donate one through the shared ledger; no coins are granted. Outside the counter the panel is informational. Displayed specimens cannot be redonated.
+- Tests caught day and night fish using actual simulation ticks, donated authentic fossil/cedarwing/ambermoth receipts, rejected unavailable and duplicate requests, and proved previews leave the save unchanged. Native feature and GL GPU readback confirmed donation status redraw; 219 workspace Rust, 66 Node, and 122 browser tests per path passed. All four Rust coverage gates remain 100% (desktop 1,764/1,764 lines, 96/96 branches).

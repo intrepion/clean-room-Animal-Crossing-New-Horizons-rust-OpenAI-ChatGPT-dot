@@ -7,13 +7,14 @@ pub enum Craft {
     AlreadyOwned,
     MissingMaterials,
     NotAtWorkbench,
+    PocketsFull,
 }
 impl World {
     pub fn has_rod(&self) -> bool {
         self.pockets.has_rod()
     }
     /// A cottage workbench can make a simple twig fishing rod once.
-    pub fn craft_rod(&mut self) -> Craft {
+    pub fn rod_preview(&self) -> Craft {
         if self.has_rod() {
             return Craft::AlreadyOwned;
         }
@@ -23,8 +24,18 @@ impl World {
         if self.pockets.twigs() < ROD_COST {
             return Craft::MissingMaterials;
         }
-        self.pockets.consume_twigs_for_rod(ROD_COST);
+        if self.pockets.rod_proposal(ROD_COST).is_none() {
+            return Craft::PocketsFull;
+        }
         Craft::Built
+    }
+    pub fn craft_rod(&mut self) -> Craft {
+        let status = self.rod_preview();
+        if status == Craft::Built {
+            let built = self.pockets.consume_twigs_for_rod(ROD_COST);
+            debug_assert!(built);
+        }
+        status
     }
 }
 #[cfg(test)]
@@ -55,5 +66,19 @@ mod tests {
         assert_eq!(w.pockets.twigs(), 0);
         assert_eq!(w.craft_rod(), Craft::AlreadyOwned);
         assert_eq!(World::load(&w.save()), Ok(w));
+    }
+
+    #[test]
+    fn full_workbench_recipe_preview_and_atomic_result() {
+        let mut w = World::new(42);
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        w.pockets.insert_shells(190);
+        w.pockets.insert(crate::pockets::Item::Twig, 6);
+        let before = w.clone();
+        assert_eq!(w.rod_preview(), Craft::PocketsFull);
+        assert_eq!(w.craft_rod(), Craft::PocketsFull);
+        assert_eq!(w, before);
     }
 }

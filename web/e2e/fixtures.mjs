@@ -107,3 +107,18 @@ export async function atTree(){
  for(const [x,z,dx,dz] of candidates){w.reset(42);try{walkTo(w,x,z);w.step(dx*100,dz*100,0);if(w.interact()===2)return encodeSnapshot(w);}catch{}}
  throw Error('no reachable tree');
 }
+
+export async function atFullWorkbench(){
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ if(!restoreSnapshot(w,await atWorkbenchWithTwigs()))throw Error('workbench fixture');
+ w.clock_set(2027,1,1,5,0);w.refresh_day();
+ const bytes=Uint8Array.from(encodeSnapshot(w).match(/../g).map(x=>parseInt(x,16)));
+ const d=new DataView(bytes.buffer);
+ d.setUint32(171,190,true); // lifetime shell ledger
+ d.setUint32(225,1,true); // one renewable twig, in addition to five harvested starter twigs
+ let h=2166136261;for(const b of bytes.subarray(0,-4))h=Math.imul(h^b,16777619)>>>0;
+ d.setUint32(bytes.length-4,h,true);
+ const hex=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+ if(!restoreSnapshot(w,hex)||w.shells()!==190||w.twigs()!==6||w.rod_preview()!==5)throw Error('full workbench fixture');
+ return hex;
+}

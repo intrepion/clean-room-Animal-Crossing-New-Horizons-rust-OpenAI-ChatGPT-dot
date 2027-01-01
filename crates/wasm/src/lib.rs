@@ -161,12 +161,23 @@ pub extern "C" fn pocket_kind(index: u32) -> u32 {
     })
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn rod_preview() -> u32 {
+    WORLD.with(|w| match w.borrow().rod_preview() {
+        Craft::Built => 1,
+        Craft::AlreadyOwned => 2,
+        Craft::MissingMaterials => 3,
+        Craft::NotAtWorkbench => 4,
+        Craft::PocketsFull => 5,
+    })
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn craft_rod() -> u32 {
     WORLD.with(|w| match w.borrow_mut().craft_rod() {
         Craft::Built => 1,
         Craft::AlreadyOwned => 2,
         Craft::MissingMaterials => 3,
         Craft::NotAtWorkbench => 4,
+        Craft::PocketsFull => 5,
     })
 }
 #[unsafe(no_mangle)]
@@ -474,6 +485,7 @@ mod tests {
     #[test]
     fn craft_codes_and_legacy_staging() {
         reset(42);
+        assert_eq!(rod_preview(), 4);
         assert_eq!(craft_rod(), 4);
         assert_eq!(has_rod(), 0);
         WORLD.with(|w| {
@@ -482,13 +494,16 @@ mod tests {
             w.z = 14250;
             w.facing = (0, -1);
         });
+        assert_eq!(rod_preview(), 3);
         assert_eq!(craft_rod(), 3);
         WORLD.with(|w| {
             let mut w = w.borrow_mut();
             assert!(w.pockets.insert(driftwillow_world::pockets::Item::Twig, 5));
         });
+        assert_eq!(rod_preview(), 1);
         assert_eq!(craft_rod(), 1);
         assert_eq!(has_rod(), 1);
+        assert_eq!(rod_preview(), 2);
         assert_eq!(craft_rod(), 2);
         assert_eq!(pocket_kind(0), 3);
         assert_eq!(restore_prepare(3), 0);
@@ -527,6 +542,7 @@ mod tests {
             w.facing = (0, -1);
             assert!(w.pockets.insert(driftwillow_world::pockets::Item::Twig, 5));
         });
+        assert_eq!(rod_preview(), 1);
         assert_eq!(craft_rod(), 1);
         WORLD.with(|w| {
             let mut w = w.borrow_mut();
@@ -740,5 +756,22 @@ mod tests {
         assert_eq!(rain_water(), 1);
         assert_eq!(rain_water(), 0);
         assert_eq!(garden_at(15, 17), 3);
+    }
+
+    #[test]
+    fn full_recipe_bridge() {
+        reset(42);
+        WORLD.with(|w| {
+            let mut w = w.borrow_mut();
+            w.x = 13500;
+            w.z = 14250;
+            w.facing = (0, -1);
+            w.pockets.insert_shells(190);
+            w.pockets.insert(driftwillow_world::pockets::Item::Twig, 6);
+        });
+        assert_eq!(rod_preview(), 5);
+        assert_eq!(craft_rod(), 5);
+        assert_eq!(twigs(), 6);
+        assert_eq!(has_rod(), 0);
     }
 }

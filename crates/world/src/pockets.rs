@@ -70,9 +70,21 @@ impl Pockets {
     pub fn has_rod(&self) -> bool {
         self.rod
     }
-    pub(super) fn consume_twigs_for_rod(&mut self, cost: u16) {
-        self.twigs -= cost;
-        self.rod = true;
+    pub(super) fn rod_proposal(&self, cost: u16) -> Option<Self> {
+        if self.rod {
+            return None;
+        }
+        let mut proposed = *self;
+        proposed.twigs = proposed.twigs.checked_sub(cost)?;
+        proposed.rod = true;
+        (proposed.used() <= SLOTS).then_some(proposed)
+    }
+    pub(super) fn consume_twigs_for_rod(&mut self, cost: u16) -> bool {
+        let Some(proposed) = self.rod_proposal(cost) else {
+            return false;
+        };
+        *self = proposed;
+        true
     }
     pub fn stack(&self, index: usize) -> u16 {
         self.slot(index).map_or(0, |(_, count)| count)
@@ -241,5 +253,30 @@ mod tests {
         assert_eq!(p.flowers(), 11);
         p.remove_flower();
         assert_eq!(p.flowers(), 10);
+    }
+
+    #[test]
+    fn crafting_needs_final_slot_and_does_not_spend_on_failure() {
+        let mut p = Pockets::default();
+        assert!(!p.consume_twigs_for_rod(5));
+        assert!(p.insert_shells(190));
+        assert!(p.insert(Item::Twig, 6));
+        let before = p;
+        assert!(!p.consume_twigs_for_rod(5));
+        assert_eq!(p, before);
+        p.remove_shell();
+        p.remove_shell();
+        p.remove_shell();
+        p.remove_shell();
+        p.remove_shell();
+        p.remove_shell();
+        p.remove_shell();
+        p.remove_shell();
+        p.remove_shell();
+        p.remove_shell();
+        assert!(p.consume_twigs_for_rod(5));
+        assert_eq!(p.twigs(), 1);
+        assert!(!p.consume_twigs_for_rod(1));
+        assert_eq!(p.twigs(), 1);
     }
 }

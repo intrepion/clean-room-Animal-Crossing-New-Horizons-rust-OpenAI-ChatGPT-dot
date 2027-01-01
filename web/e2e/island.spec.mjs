@@ -1,5 +1,5 @@
 import {readFile} from 'node:fs/promises';
-import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod,atCounterWithGoods,atAlder,atAlderWithShell,besideBed,atGarden,atBloom,atTree} from './fixtures.mjs';
+import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod,atCounterWithGoods,atAlder,atAlderWithShell,besideBed,atGarden,atBloom,atTree,atFullWorkbench} from './fixtures.mjs';
 import {test,expect} from '@playwright/test';
 const path=process.env.PAGES==='1'?'/clean-room-Animal-Crossing-New-Horizons-rust-OpenAI-ChatGPT-dot/':'/';
 test('world loads and renders; keyboard movement and interaction work',async({page})=>{
@@ -490,4 +490,17 @@ test('rain naturally waters planted dawnbells and persists the observed moisture
  await page.keyboard.press('e');await expect(page.locator('#message')).toHaveText('Already watered today.');
  await page.clock.setSystemTime(new Date(2027,5,3,5,0));await page.clock.runFor(1500);
  await page.keyboard.press('e');await expect(page.locator('#message')).toContainText('in bloom');
+});
+
+test('workbench previews capacity and craft never consumes materials when pockets are full',async({page})=>{
+ const save=await atFullWorkbench();
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('e');await expect(page.locator('#recipe-status')).toContainText('make room');
+ await page.getByRole('button',{name:/Craft twig rod/}).click();await expect(page.locator('#message')).toContainText('Make room');
+ await expect(page.locator('#twigs')).toHaveText('6');
+ for(let i=0;i<10;i++)await page.getByRole('button',{name:'Sell shell · 40'}).click();
+ await expect(page.locator('#recipe-status')).toContainText('ready');
+ await page.getByRole('button',{name:/Craft twig rod/}).click();await expect(page.locator('#twigs')).toHaveText('1');
+ await page.reload();await expect(page.locator('#twigs')).toHaveText('1');await expect(page.locator('#rod')).toBeVisible();
 });

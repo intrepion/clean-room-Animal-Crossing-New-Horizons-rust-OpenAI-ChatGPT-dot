@@ -218,3 +218,8 @@ WASM size: 20130 bytes
 - Rain observed by the local island clock waters all unwatered seedlings on the current gameplay day, including when the player is indoors. Dry, snowy, old-day, or repeated observations cannot water a second time. Watered plants still require the next forward 05:00 boundary to bloom. No unobserved rainfall is invented across closed-app intervals.
 - Uses the existing deterministic weather and persistent plot states without another format change. The browser updates the water sheen and saves rainfall-driven moisture immediately.
 - 73 Rust, 17 Node, and 37 browser checks per root/Pages; 100% Rust line and branch coverage (world 2,403/2,403 and 536/536; WASM 723/723 and 38/38). Browser plants during a rainy interval, observes natural watering, reloads, and verifies the next-day bloom.
+
+## v0.37.0 — atomic crafting capacity and recipe preview (37/1024)
+
+- The workbench now previews missing materials, available capacity, and existing ownership. Crafting a rod requires a valid final pocket arrangement: spending five twigs may leave a partly filled twig stack, so the new tool cannot exceed the 20 slots. A rejected recipe does not consume any materials.
+- 76 Rust, 17 Node, and 38 browser checks per root/Pages passed with both Rust components at 100% line and branch coverage (world 2,459/2,459 and 544/544; WASM 755/755 and 38/38). A validated full-pocket browser fixture rejects crafting with six twigs and 190 shells, then accepts after ten shells are sold, retains one twig, and restores the rod after reload.

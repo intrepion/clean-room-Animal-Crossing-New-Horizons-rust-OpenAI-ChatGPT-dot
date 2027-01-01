@@ -49,11 +49,13 @@ export async function start(root) {
   addEventListener('pagehide',flush);
   const islandClock=root.querySelector('#island-clock');
   const weatherLabel=root.querySelector('#island-weather');
+  let gardenRevision=0;
   const refreshClock=()=>{
     if(!updateClock(world,islandClock))return;
     const text=WEATHER[world.clock_weather()];if(weatherLabel.textContent!==text)weatherLabel.textContent=text;
     const previousDay=world.gameplay_day();
     if(world.refresh_day()===1){persist();if(previousDay!==0)message.textContent='A new island day! Fresh shells have washed ashore.';}
+    const watered=world.rain_water();if(watered){gardenRevision++;persist();message.textContent='Rain watered '+watered+(watered===1?' garden bed.':' garden beds.');}
   };refreshClock();setInterval(refreshClock,1000);
   ready.textContent='Island ready';
   const keys=new Set(); const pointers=new Map(); let cx=world.x()/1000,cz=world.z()/1000,previous=performance.now(),acc=0,lastAction=false,phase=0,moving=false;
@@ -394,7 +396,7 @@ export async function start(root) {
   }
   function render(moving){
     const inside=world.inside();
-    if(frameGate.dirty(inside?world.room_x():world.x(),inside?world.room_z():world.z(),cx,cz,inside?world.room_fx():world.facing_x(),inside?world.room_fz():world.facing_z(),viewIndex,moving?phase:0,world.collected_count(),viewportRevision,world.clock_phase()+world.clock_season()*4+world.clock_weather()*16+world.gameplay_day()*64))draw(moving);
+    if(frameGate.dirty(inside?world.room_x():world.x(),inside?world.room_z():world.z(),cx,cz,inside?world.room_fx():world.facing_x(),inside?world.room_fz():world.facing_z(),viewIndex,moving?phase:0,world.collected_count(),viewportRevision+gardenRevision,world.clock_phase()+world.clock_season()*4+world.clock_weather()*16+world.gameplay_day()*64))draw(moving);
   }
   function frame(now){
     const elapsed=Math.max(0,Math.min(100,now-previous));previous=now;

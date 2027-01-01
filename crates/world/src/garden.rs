@@ -67,6 +67,24 @@ impl World {
         self.flowers_gathered += 1;
         Some(crate::Pickup::CollectedFlower)
     }
+    /// Observed rain waters all unwatered sprouts on the current island day.
+    /// Old clock observations cannot change the current day's garden.
+    pub fn rain_water(&mut self, time: crate::calendar::CivilTime) -> u32 {
+        if self.daily_key == 0
+            || time.gameplay_day() != self.daily_key
+            || self.weather(time) != crate::weather::Weather::Rain
+        {
+            return 0;
+        }
+        let mut count = 0;
+        for plot in &mut self.garden {
+            if *plot == Plot::Sprout {
+                *plot = Plot::Watered;
+                count += 1;
+            }
+        }
+        count
+    }
     pub(super) fn advance_garden(&mut self) {
         for plot in &mut self.garden {
             if *plot == Plot::Watered {
@@ -139,5 +157,30 @@ mod tests {
         assert_eq!(w.pockets.flowers(), 1);
         assert_eq!(w.harvest_bloom(), None);
         assert_eq!(World::load(&w.save()), Ok(w.clone()));
+    }
+
+    #[test]
+    fn observed_rain_waters_all_sprouts_without_skipping_day() {
+        let mut w = World::new(42);
+        let wet = crate::calendar::CivilTime::new(2027, 6, 2, 6, 0).unwrap();
+        let dry = crate::calendar::CivilTime::new(2027, 6, 2, 12, 0).unwrap();
+        let old = crate::calendar::CivilTime::new(2027, 6, 1, 4, 0).unwrap();
+        assert_eq!(w.rain_water(wet), 0);
+        w.refresh_day(wet);
+        w.garden = [Plot::Sprout, Plot::Empty, Plot::Sprout, Plot::Bloom];
+        assert_eq!(w.rain_water(dry), 0);
+        assert_eq!(w.rain_water(old), 0);
+        assert_eq!(w.rain_water(wet), 2);
+        assert_eq!(w.rain_water(wet), 0);
+        assert_eq!(
+            w.garden,
+            [Plot::Watered, Plot::Empty, Plot::Watered, Plot::Bloom]
+        );
+        assert_eq!(World::load(&w.save()), Ok(w.clone()));
+        w.refresh_day(crate::calendar::CivilTime::new(2027, 6, 3, 5, 0).unwrap());
+        assert_eq!(
+            w.garden,
+            [Plot::Bloom, Plot::Empty, Plot::Bloom, Plot::Bloom]
+        );
     }
 }

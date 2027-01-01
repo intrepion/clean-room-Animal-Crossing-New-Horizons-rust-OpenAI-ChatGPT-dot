@@ -212,3 +212,9 @@ WASM size: 20130 bytes
 - Face and shake an ordinary tree to release one visible branch onto the ground. Pick it up separately; a full pocket/ledger leaves the branch available. The same tree remembers its remaining drop or completed collection until the next forward 05:00 day. Renewably gathered branches participate in existing twig-rod crafting without changing prior starter twig provenance.
 - DW15 stores two compact bits per island tile plus the lifetime tree-branch ledger. Non-tree drops, invalid states, dayless histories, and impossible or overflowing retained quantities are rejected; older saves have never-shaken trees.
 - 71 Rust, 17 Node, and 36 browser checks per root/Pages; 100% Rust line and branch coverage (world 2,368/2,368 and 528/528; WASM 702/702 and 38/38). Browser shakes, reloads the visible drop, picks up, rejects repeated shaking, advances the day, and gathers another branch.
+
+## v0.36.0 — natural rain waters garden beds (36/1024)
+
+- Rain observed by the local island clock waters all unwatered seedlings on the current gameplay day, including when the player is indoors. Dry, snowy, old-day, or repeated observations cannot water a second time. Watered plants still require the next forward 05:00 boundary to bloom. No unobserved rainfall is invented across closed-app intervals.
+- Uses the existing deterministic weather and persistent plot states without another format change. The browser updates the water sheen and saves rainfall-driven moisture immediately.
+- 73 Rust, 17 Node, and 37 browser checks per root/Pages; 100% Rust line and branch coverage (world 2,403/2,403 and 536/536; WASM 723/723 and 38/38). Browser plants during a rainy interval, observes natural watering, reloads, and verifies the next-day bloom.

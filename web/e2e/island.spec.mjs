@@ -434,7 +434,7 @@ test('resting on a bed renders a resting avatar and movement stands up',async({p
 test('garden plants and waters a dawnbell, then blooms only after the next 05:00',async({page})=>{
  const save=await atGarden();
  await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
- await page.clock.install({time:new Date(2027,5,1,4,59,58)});
+ await page.clock.install({time:new Date(2027,5,4,4,59,58)});
  await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
  await page.keyboard.press('e');await expect(page.locator('#message')).toContainText('seed is planted');
  await page.keyboard.press('e');await expect(page.locator('#message')).toContainText('Watered!');
@@ -476,4 +476,18 @@ test('tree shaking drops a renewable branch, persists it, and limits harvesting 
  await page.keyboard.press('e');await expect(page.locator('#message')).toContainText('already gathered');
  await page.clock.fastForward(6000);await page.keyboard.press('e');await expect(page.locator('#message')).toContainText('branch dropped');
  await page.keyboard.press('f');await expect(page.locator('#twigs')).toHaveText('2');
+});
+
+test('rain naturally waters planted dawnbells and persists the observed moisture',async({page})=>{
+ const save=await atGarden();
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.install({time:new Date(2027,5,2,6,0,0)});
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await expect(page.locator('#island-weather')).toHaveText('Rain');
+ await page.keyboard.press('e');await expect(page.locator('#message')).toContainText('seed is planted');
+ await page.clock.fastForward(1500);await expect(page.locator('#message')).toHaveText('Rain watered 1 garden bed.');
+ await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('e');await expect(page.locator('#message')).toHaveText('Already watered today.');
+ await page.clock.setSystemTime(new Date(2027,5,3,5,0));await page.clock.runFor(1500);
+ await page.keyboard.press('e');await expect(page.locator('#message')).toContainText('in bloom');
 });

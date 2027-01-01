@@ -118,6 +118,10 @@ pub extern "C" fn garden_at(x: i32, z: i32) -> u32 {
     WORLD.with(|w| w.borrow().garden_at(x, z))
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn rain_water() -> u32 {
+    CLOCK.with(|c| WORLD.with(|w| w.borrow_mut().rain_water(*c.borrow())))
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn tend_garden() -> u32 {
     WORLD.with(|w| w.borrow_mut().tend_garden())
 }
@@ -719,5 +723,22 @@ mod tests {
         assert_eq!(pickup(), 3);
         assert_eq!(twigs(), 1);
         assert_eq!(shake_tree(), 3);
+    }
+
+    #[test]
+    fn rain_watering_bridge() {
+        reset(42);
+        clock_set(2027, 6, 2, 6, 0);
+        refresh_day();
+        WORLD.with(|w| {
+            let mut w = w.borrow_mut();
+            w.x = 15500;
+            w.z = 16250;
+            w.facing = (0, 1);
+        });
+        assert_eq!(tend_garden(), 1);
+        assert_eq!(rain_water(), 1);
+        assert_eq!(rain_water(), 0);
+        assert_eq!(garden_at(15, 17), 3);
     }
 }

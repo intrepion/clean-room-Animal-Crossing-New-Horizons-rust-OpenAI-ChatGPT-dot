@@ -1,0 +1,28 @@
+#ifndef DRIFTWILLOW_MOBILE_H
+#define DRIFTWILLOW_MOBILE_H
+#include <stdint.h>
+#include <stddef.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+typedef struct DwMobileFrameV1 {
+    uint32_t valid, indoor;
+    int32_t x, z, facing_x, facing_z, width, depth;
+    uint64_t tick, coins;
+    uint32_t pockets, capacity, active_tool, resting;
+} DwMobileFrameV1;
+uint32_t dw_mobile_abi_version(void);
+uint64_t dw_mobile_create(uint32_t seed);
+uint32_t dw_mobile_destroy(uint64_t id);
+uint32_t dw_mobile_step(uint64_t id, int32_t dx, int32_t dz, uint32_t run);
+DwMobileFrameV1 dw_mobile_frame(uint64_t id);
+uint32_t dw_mobile_tile(uint64_t id, int32_t x, int32_t z);
+/* Returns required bytes, no NUL. NULL or short capacity never writes.
+ * Otherwise out must point to writable storage for required bytes. */
+size_t dw_mobile_snapshot(uint64_t id, uint8_t *out, size_t capacity);
+/* input must be readable for length bytes when non-null and 1..8192. */
+uint32_t dw_mobile_restore(uint64_t id, const uint8_t *input, size_t length);
+#ifdef __cplusplus
+}
+#endif
+#endif

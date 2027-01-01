@@ -1,5 +1,6 @@
 //! Platform-neutral mobile session state. Native UI and FFI adapters remain separate.
 //! No global single-world assumption: each bounded handle has its own authoritative island.
+pub mod ffi;
 use driftwillow_world::{SIZE, World};
 pub const MAX_SESSIONS: usize = 8;
 pub type Handle = u64;

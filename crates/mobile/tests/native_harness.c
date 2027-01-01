@@ -1,0 +1,32 @@
+#include "driftwillow_mobile.h"
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+int main(void) {
+    assert(dw_mobile_abi_version() == 1);
+    uint64_t a = dw_mobile_create(42), b = dw_mobile_create(7);
+    assert(a && b && a != b);
+    DwMobileFrameV1 before = dw_mobile_frame(a);
+    assert(before.valid == 1 && before.x == 16500 && before.capacity == 20);
+    assert(dw_mobile_step(a,100,0,0) == 1);
+    DwMobileFrameV1 moved = dw_mobile_frame(a);
+    assert(moved.x == 16560 && moved.tick == 1);
+    assert(dw_mobile_tile(a,16,16) != UINT32_MAX);
+    size_t len = dw_mobile_snapshot(a,NULL,0);
+    assert(len > 0 && len <= 8192);
+    uint8_t *save = malloc(len+1);
+    assert(save);
+    memset(save,0x55,len+1);
+    assert(dw_mobile_snapshot(a,save,len-1) == len && save[0] == 0x55);
+    assert(dw_mobile_snapshot(a,save,len) == len && save[len] == 0x55);
+    assert(dw_mobile_restore(b,save,len) == 1);
+    DwMobileFrameV1 imported = dw_mobile_frame(b);
+    assert(imported.x == moved.x && imported.tick == moved.tick);
+    assert(dw_mobile_restore(b,NULL,len) == 0);
+    assert(dw_mobile_destroy(a) == 1 && dw_mobile_frame(a).valid == 0);
+    assert(dw_mobile_destroy(b) == 1);
+    free(save);
+    printf("C ABI verified: portable %zu byte snapshot, frame fields, independent handles and bounded copies\n",len);
+    return 0;
+}

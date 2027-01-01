@@ -1,0 +1,185 @@
+//! Bounded C ABI for native Swift and Kotlin/JNI adapters. No pointer is retained.
+use super::{Frame, Sessions};
+use std::sync::{Mutex, MutexGuard, OnceLock};
+static REGISTRY: OnceLock<Mutex<Sessions>> = OnceLock::new();
+fn lock(sessions: &Mutex<Sessions>) -> Option<MutexGuard<'_, Sessions>> {
+    sessions.lock().ok()
+}
+fn access<T>(default: T, op: impl FnOnce(&mut Sessions) -> T) -> T {
+    lock(REGISTRY.get_or_init(|| Mutex::new(Sessions::default())))
+        .map_or(default, |mut sessions| op(&mut sessions))
+}
+#[repr(C)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct MobileFrameV1 {
+    pub valid: u32,
+    pub indoor: u32,
+    pub x: i32,
+    pub z: i32,
+    pub facing_x: i32,
+    pub facing_z: i32,
+    pub width: i32,
+    pub depth: i32,
+    pub tick: u64,
+    pub coins: u64,
+    pub pockets: u32,
+    pub capacity: u32,
+    pub active_tool: u32,
+    pub resting: u32,
+}
+impl From<Frame> for MobileFrameV1 {
+    fn from(f: Frame) -> Self {
+        Self {
+            valid: 1,
+            indoor: u32::from(f.indoor),
+            x: f.x,
+            z: f.z,
+            facing_x: f.fx,
+            facing_z: f.fz,
+            width: f.width,
+            depth: f.depth,
+            tick: f.tick,
+            coins: f.coins,
+            pockets: f.pockets as u32,
+            capacity: f.capacity as u32,
+            active_tool: f.tool,
+            resting: u32::from(f.resting),
+        }
+    }
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_abi_version() -> u32 {
+    1
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_create(seed: u32) -> u64 {
+    access(0, |s| s.create(seed).unwrap_or(0))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_destroy(id: u64) -> u32 {
+    access(0, |s| u32::from(s.close(id)))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_step(id: u64, dx: i32, dz: i32, run: u32) -> u32 {
+    if run > 1 {
+        return 0;
+    }
+    access(0, |s| u32::from(s.step(id, dx, dz, run == 1)))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_frame(id: u64) -> MobileFrameV1 {
+    access(MobileFrameV1::default(), |s| {
+        s.frame(id)
+            .map_or_else(MobileFrameV1::default, MobileFrameV1::from)
+    })
+}
+/// Packed ground and feature, or UINT32_MAX on invalid handle/coordinate.
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_tile(id: u64, x: i32, z: i32) -> u32 {
+    access(u32::MAX, |s| s.tile(id, x, z).unwrap_or(u32::MAX))
+}
+/// Return required bytes, or zero on an invalid handle. No trailing NUL.
+/// A null output or insufficient capacity returns the required size without writing.
+///
+/// # Safety
+/// When out is non-null and capacity is at least the returned size, the caller
+/// must provide writable, non-aliased memory for at least that many bytes for
+/// this call. No pointer is retained.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dw_mobile_snapshot(id: u64, out: *mut u8, capacity: usize) -> usize {
+    let Some(snapshot) = access(None, |s| s.snapshot(id)) else {
+        return 0;
+    };
+    let required = snapshot.len();
+    if !out.is_null() && capacity >= required {
+        // SAFETY: caller supplies a valid writable allocation; source is an independent String.
+        unsafe {
+            std::ptr::copy_nonoverlapping(snapshot.as_ptr(), out, required);
+        }
+    }
+    required
+}
+/// Validate and restore the portable snapshot; zero indicates unchanged state.
+///
+/// # Safety
+/// The caller must supply readable memory of length bytes whenever the pointer
+/// is non-null and length is between 1 and 8192. No pointer is retained.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dw_mobile_restore(id: u64, input: *const u8, length: usize) -> u32 {
+    if input.is_null() || length == 0 || length > 8192 {
+        return 0;
+    }
+    // SAFETY: limits and null checked; readable memory is the caller contract.
+    let bytes = unsafe { std::slice::from_raw_parts(input, length) };
+    let Ok(snapshot) = std::str::from_utf8(bytes) else {
+        return 0;
+    };
+    access(0, |s| u32::from(s.restore(id, snapshot)))
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn ffi_returns_bounded_independent_frames_and_portable_saves() {
+        assert_eq!(dw_mobile_abi_version(), 1);
+        let a = dw_mobile_create(42);
+        let b = dw_mobile_create(7);
+        assert_ne!(a, 0);
+        assert_ne!(b, 0);
+        assert_ne!(a, b);
+        let before = dw_mobile_frame(a);
+        let other = dw_mobile_frame(b);
+        assert_eq!(
+            (before.valid, before.x, before.z, before.capacity),
+            (1, 16500, 16500, 20)
+        );
+        assert_eq!(dw_mobile_step(a, 100, 0, 0), 1);
+        assert_eq!(dw_mobile_frame(a).x, 16560);
+        assert_eq!(dw_mobile_step(a, 0, 0, 2), 0);
+        assert_eq!(dw_mobile_frame(b), other);
+        assert_ne!(dw_mobile_tile(a, 16, 16), u32::MAX);
+        assert_eq!(dw_mobile_tile(a, -1, 0), u32::MAX);
+        // SAFETY: exact valid buffer lengths, null only queries size.
+        unsafe {
+            let size = dw_mobile_snapshot(a, std::ptr::null_mut(), 0);
+            assert!(size > 0);
+            let mut bytes = vec![0x55; size + 1];
+            assert_eq!(dw_mobile_snapshot(a, bytes.as_mut_ptr(), size - 1), size);
+            assert_eq!(bytes, vec![0x55; size + 1]);
+            assert_eq!(dw_mobile_snapshot(a, bytes.as_mut_ptr(), size), size);
+            assert_eq!(bytes[size], 0x55);
+            assert_eq!(dw_mobile_restore(b, bytes.as_ptr(), size), 1);
+            assert_eq!(dw_mobile_frame(a), dw_mobile_frame(b));
+            assert_eq!(dw_mobile_restore(b, std::ptr::null(), size), 0);
+            assert_eq!(dw_mobile_restore(b, bytes.as_ptr(), 0), 0);
+            assert_eq!(dw_mobile_restore(b, bytes.as_ptr(), 8193), 0);
+            assert_eq!(dw_mobile_restore(b, [0xff].as_ptr(), 1), 0);
+            assert_eq!(dw_mobile_restore(b, b"bad".as_ptr(), 3), 0);
+            assert_eq!(dw_mobile_frame(a), dw_mobile_frame(b));
+            assert_eq!(dw_mobile_snapshot(0, std::ptr::null_mut(), 0), 0);
+            assert_eq!(dw_mobile_restore(0, bytes.as_ptr(), size), 0);
+        }
+        assert_eq!(dw_mobile_destroy(a), 1);
+        assert_eq!(dw_mobile_destroy(a), 0);
+        assert_eq!(dw_mobile_frame(a), MobileFrameV1::default());
+        assert_eq!(dw_mobile_step(a, 0, 0, 1), 0);
+        assert_eq!(dw_mobile_destroy(b), 1);
+        let handles = std::array::from_fn::<_, { super::super::MAX_SESSIONS }, _>(|i| {
+            dw_mobile_create(i as u32)
+        });
+        assert!(handles.iter().all(|id| *id != 0));
+        assert_eq!(dw_mobile_create(99), 0);
+        for id in handles {
+            assert_eq!(dw_mobile_destroy(id), 1);
+        }
+        let poisoned = Mutex::new(Sessions::default());
+        assert!(
+            std::panic::catch_unwind(|| {
+                let _guard = poisoned.lock().unwrap();
+                panic!("synthetic lock failure");
+            })
+            .is_err()
+        );
+        assert!(lock(&poisoned).is_none());
+    }
+}

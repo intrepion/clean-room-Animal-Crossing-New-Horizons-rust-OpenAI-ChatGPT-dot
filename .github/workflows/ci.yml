@@ -24,6 +24,9 @@ jobs:
       - run: cargo test --locked -p driftwillow-desktop --features native
       - run: cargo clippy --locked -p driftwillow-server --features rpc --all-targets -- -D warnings
       - run: cargo test --locked -p driftwillow-server --features rpc
+      - name: Linux host native mobile C ABI
+        if: runner.os == 'Linux'
+        run: bash scripts/test-mobile-abi.sh
   coverage:
     runs-on: ubuntu-latest
     steps:

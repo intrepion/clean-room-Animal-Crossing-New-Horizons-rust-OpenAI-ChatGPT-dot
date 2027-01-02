@@ -1501,3 +1501,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.280.0 — bounded daily local postcard archive and DW65 migration
 
 - One original postcard per forward adopted island day, seven-entry newest-first archive, persistent read state, exact reviewed identity, and strict canonical save validation. Older DW64 data migrates with an empty mailbox, while existing wildlife and other progress are preserved.
+
+## v0.281.0 — shared original neighbor postcard catalog
+
+- Twelve original postcards are authored once in Rust and exposed as bounded text bytes and sender IDs for every client. Catalog uniqueness, text bounds, and exact byte tests.

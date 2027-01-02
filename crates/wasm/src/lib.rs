@@ -1093,6 +1093,26 @@ pub extern "C" fn mail_code(index: u32) -> u32 {
 pub extern "C" fn mail_read(day: u32, kind: u32) -> u32 {
     WORLD.with(|w| w.borrow_mut().read_postcard(day, kind))
 }
+#[unsafe(no_mangle)]
+pub extern "C" fn mail_text_len(kind: u32) -> u32 {
+    driftwillow_world::mail::postcard_text(kind).map_or(0, |text| text.len() as u32)
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn mail_text_byte(kind: u32, index: u32) -> i32 {
+    driftwillow_world::mail::postcard_text(kind)
+        .and_then(|text| text.as_bytes().get(index as usize))
+        .map_or(-1, |&b| i32::from(b))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn mail_sender(kind: u32) -> u32 {
+    if driftwillow_world::mail::postcard_sender(kind).is_none() {
+        0
+    } else if kind < 7 {
+        1
+    } else {
+        2
+    }
+}
 // Copy through indexed bytes, avoiding unchecked host pointers or variable lengths.
 use driftwillow_world::save::{
     OLD_LEN, SAVE_LEN, V3_LEN, V4_LEN, V5_LEN, V6_LEN, V7_LEN, V8_LEN, V9_LEN, V10_LEN, V11_LEN,
@@ -1222,6 +1242,22 @@ pub extern "C" fn restore_commit() -> u32 {
 }
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn original_mail_catalog_bytes_match_shared_text_and_bounds() {
+        assert_eq!(mail_text_len(0), 0);
+        assert_eq!(mail_text_byte(0, 0), -1);
+        assert_eq!(mail_sender(13), 0);
+        for kind in 1..=12 {
+            let expected = driftwillow_world::mail::postcard_text(kind).unwrap();
+            let n = mail_text_len(kind);
+            let actual = (0..n)
+                .map(|i| mail_text_byte(kind, i) as u8)
+                .collect::<Vec<_>>();
+            assert_eq!(actual, expected.as_bytes());
+            assert_eq!(mail_text_byte(kind, n), -1);
+            assert_eq!(mail_sender(kind), if kind < 7 { 1 } else { 2 });
+        }
+    }
     #[test]
     fn mailbox_exports_read_real_postcards_without_touching_other_ledgers() {
         reset(42);

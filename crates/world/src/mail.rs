@@ -12,6 +12,34 @@ pub struct Postcard {
 fn note_index(seed: u32, day: u32) -> u8 {
     (mix(seed ^ day ^ 0x519b_72ad) % 6) as u8
 }
+/// Original postcards, stored once as stable IDs, never copied from a reference game.
+/// Text is resolved from this catalog on every platform.
+const TEXTS: [&str; 12] = [
+    "I found a shell shaped like a little ear. The tide does all the sculpting for free!",
+    "The cedars make an awful racket on windy mornings. I like to listen from the kitchen.",
+    "If you plant something today, leave it a little room. Gardens are better when they can grow.",
+    "I sat by the water before breakfast. It was nice to have absolutely nothing to do.",
+    "My garden notebook has more dirt than writing in it. At least the plants seem happy.",
+    "There is no rush to make the island perfect. Find one thing you enjoy doing today.",
+    "I took my sketchbook to the beach. The light changed before I finished the first line.",
+    "I tried drawing a cedarwing. The wings looked like tiny polished buttons.",
+    "I made a bookmark from a twig. It is a terrible bookmark, but I am rather fond of it.",
+    "The dawnbells look like little lanterns when the sun comes through them.",
+    "I have been finding new places to sit. The good spots are usually the ones you nearly walk past.",
+    "I am glad we live on the same island. Stop by when you feel like a chat.",
+];
+pub fn postcard_text(kind: u32) -> Option<&'static str> {
+    TEXTS.get(kind.checked_sub(1)? as usize).copied()
+}
+pub fn postcard_sender(kind: u32) -> Option<&'static str> {
+    postcard_text(kind).map(|_| {
+        if kind < 7 {
+            "Alder Finch"
+        } else {
+            "Mira Sedge"
+        }
+    })
+}
 impl World {
     pub(super) fn begin_mail_day(&mut self) {
         let day = self.daily_key;
@@ -112,6 +140,27 @@ mod tests {
         w.x = 13500;
         w.z = 14250;
         w.facing = (0, -1);
+    }
+    #[test]
+    fn postcard_catalog_is_complete_unique_and_portable_ascii() {
+        assert_eq!(postcard_text(0), None);
+        assert_eq!(postcard_text(13), None);
+        assert_eq!(postcard_sender(0), None);
+        let mut unique = std::collections::HashSet::new();
+        for kind in 1..=12 {
+            let text = postcard_text(kind).unwrap();
+            assert!(text.is_ascii());
+            assert!(text.len() <= 128);
+            assert!(unique.insert(text));
+            assert_eq!(
+                postcard_sender(kind),
+                Some(if kind < 7 {
+                    "Alder Finch"
+                } else {
+                    "Mira Sedge"
+                })
+            );
+        }
     }
     #[test]
     fn seven_postcards_deliver_only_on_forward_adopted_days_and_read_once() {

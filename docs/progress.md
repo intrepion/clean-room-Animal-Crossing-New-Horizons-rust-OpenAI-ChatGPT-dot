@@ -1735,3 +1735,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.338.0 — Android island flourishing guide
 
 - Native Island utility shows all five scores and actionable hints without modifying the world.
+
+## v0.339.0 — iOS island flourishing guide
+
+- Native SwiftUI Island utility shows all five scores, progress bars, and original guidance without modifying the world.

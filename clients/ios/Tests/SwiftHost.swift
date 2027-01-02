@@ -164,8 +164,11 @@ struct SwiftHost {
         precondition(reviewFields[0]==1&&reviewFields[8]==99&&b.islandReviewText(index:3,part:0)=="Nature exhibits")
         let reviewBaseline=b.snapshot()!
         precondition(b.fillIslandReview(&reviewFields)&&b.snapshot()==reviewBaseline)
+        let flourishing=NativeFlourishingMenu.read(b)!
+        precondition(flourishing.measures.count==5&&flourishing.measures[3].title=="Nature exhibits"&&flourishing.detail.contains("/ 100 points"))
         let oldNature=reviewFields[6]
         precondition(b.donate(10)==1&&b.fillIslandReview(&reviewFields)&&reviewFields[6]==oldNature+3)
+        precondition(NativeFlourishingMenu.read(b)?.measures[3].score==oldNature+3)
         precondition(b.restore(reviewOriginal))
         let appearanceOriginal=b.snapshot()!
         let looksFixture=try! String(contentsOfFile:"web/tests/fixtures/side-table-counter.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)

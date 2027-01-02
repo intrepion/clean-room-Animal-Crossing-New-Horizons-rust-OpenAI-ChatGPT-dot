@@ -305,6 +305,22 @@ private struct NativeCultivarView:View{
     }
 }
 @MainActor
+private struct NativeFlourishingView:View{
+    let menu:NativeFlourishingMenu
+    var body:some View{
+        List{
+            Section{Text(menu.detail).font(.headline);Text("Five equally weighted measures. This review does not spend coins or change the island.")}
+            ForEach(menu.measures){measure in
+                VStack(alignment:.leading,spacing:6){
+                    HStack{Text(measure.title).font(.headline);Spacer();Text(measure.points)}
+                    ProgressView(value:Double(measure.score),total:20).accessibilityLabel(measure.title)
+                    Text(measure.suggestion).font(.caption)
+                }
+            }
+        }.navigationTitle("Island flourishing")
+    }
+}
+@MainActor
 private struct NativeAppearanceView:View{
     let menu:NativeAppearanceMenu
     let apply:@MainActor (UInt32)->Void
@@ -515,7 +531,7 @@ struct IslandContent:View {
                 HoldControl(title:model.paused ? "Resume":"Pause"){model.press(128,$0)}
             }
             ScrollView(.horizontal,showsIndicators:false){HStack{
-                ForEach([IslandUtility.workbench,.improvements,.landscape,.trade,.market,.seeds,.roof,.care,.fence,.mail,.trail,.appearance,.nature,.milestones]){menu in
+                ForEach([IslandUtility.workbench,.improvements,.landscape,.trade,.market,.seeds,.roof,.care,.fence,.mail,.trail,.appearance,.flourishing,.nature,.milestones]){menu in
                     let label: String = switch menu{
                         case .workbench:"Craft"
                         case .improvements:"Home"
@@ -530,6 +546,7 @@ struct IslandContent:View {
                         case .mail:"Mail"
                         case .trail:"Trail"
                         case .appearance:"Looks"
+                        case .flourishing:"Island"
                         default:"Journal"
                     }
                     Button(label){directions=0;model.openUtility(menu)}
@@ -551,9 +568,12 @@ struct IslandContent:View {
                 }.navigationTitle("Pockets")
             }
         }
-        .sheet(item:$model.utility,onDismiss:{pendingChoice=nil;model.neighborMenu=nil;model.chestMenu=nil;model.atlasSnapshot=nil;model.natureGuide=nil;model.rugPoseMenu=nil;model.tablePoseMenu=nil;model.seatPoseMenu=nil;model.marketMenu=nil;model.cultivarMenu=nil;model.roofMenu=nil;model.careMenu=nil;model.fenceMenu=nil;model.natureMenu=nil;model.mailMenu=nil;model.trailMenu=nil;model.appearanceMenu=nil;model.acceptNeutral()}){menu in
+        .sheet(item:$model.utility,onDismiss:{pendingChoice=nil;model.neighborMenu=nil;model.chestMenu=nil;model.atlasSnapshot=nil;model.natureGuide=nil;model.rugPoseMenu=nil;model.tablePoseMenu=nil;model.seatPoseMenu=nil;model.marketMenu=nil;model.cultivarMenu=nil;model.roofMenu=nil;model.careMenu=nil;model.fenceMenu=nil;model.natureMenu=nil;model.mailMenu=nil;model.trailMenu=nil;model.appearanceMenu=nil;model.flourishingMenu=nil;model.acceptNeutral()}){menu in
             NavigationStack{
-                if menu == .appearance,let appearance=model.appearanceMenu{
+                if menu == .flourishing,let flourishing=model.flourishingMenu{
+                    NativeFlourishingView(menu:flourishing)
+                        .toolbar{ToolbarItem(placement:.cancellationAction){Button("Close"){model.utility=nil}}}
+                }else if menu == .appearance,let appearance=model.appearanceMenu{
                     NativeAppearanceView(menu:appearance){model.changeAppearance(appearance,desired:$0)}
                         .toolbar{ToolbarItem(placement:.cancellationAction){Button("Cancel"){model.utility=nil}}}
                 }else if menu == .trail,let trail=model.trailMenu{

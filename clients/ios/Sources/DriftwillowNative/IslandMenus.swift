@@ -1,7 +1,7 @@
 import Foundation
 
 enum IslandUtility:String,Identifiable {
-    case workbench="Workbench", improvements="Improvements", landscape="Landscape", trade="Cottage counter", milestones="Island journal", neighbor="Neighbor", chest="Home chest", style="Cottage style", market="Saltroot market", seeds="Dawnbell seeds", roof="Cottage roof", care="Daily island care", fence="Cedar fence", nature="Nature journal", mail="Island mail", trail="Tideglass Trail", appearance="Explorer appearance", atlas="Island atlas"
+    case workbench="Workbench", improvements="Improvements", landscape="Landscape", trade="Cottage counter", milestones="Island journal", neighbor="Neighbor", chest="Home chest", style="Cottage style", market="Saltroot market", seeds="Dawnbell seeds", roof="Cottage roof", care="Daily island care", fence="Cedar fence", nature="Nature journal", mail="Island mail", trail="Tideglass Trail", appearance="Explorer appearance", flourishing="Island flourishing", atlas="Island atlas"
     var id:String{rawValue}
 }
 struct NativeMenuChoice:Identifiable {
@@ -121,7 +121,7 @@ enum IslandMenus {
         var rows:[NativeMenuChoice]=[]
         switch selected{
         case .neighbor:return neighbor(island)?.choices
-        case .chest,.market,.seeds,.roof,.care,.fence,.nature,.mail,.trail,.appearance:return nil
+        case .chest,.market,.seeds,.roof,.care,.fence,.nature,.mail,.trail,.appearance,.flourishing:return nil
         case .style:return style(island)
         case .atlas:return nil
         case .workbench:
@@ -653,5 +653,31 @@ struct NativeAppearanceMenu{
         let menu=NativeAppearanceMenu(code:f[0],available:f[1]==1,groups:groups)
         guard menu.desired((0..<4).map{menu.selected($0)})==f[0] else{return nil}
         return menu
+    }
+}
+
+struct NativeFlourishingMeasure:Identifiable{
+    let id:UInt32
+    let title:String
+    let score:UInt32
+    let suggestion:String
+    var points:String{"\(score) / 20"}
+}
+struct NativeFlourishingMenu{
+    let rating:UInt32,total:UInt32
+    let measures:[NativeFlourishingMeasure]
+    var detail:String{"\(rating) / 5 stars · \(total) / 100 points"}
+    static func read(_ island:IslandSession)->NativeFlourishingMenu?{
+        var f=[UInt32](repeating:0,count:8)
+        guard island.fillIslandReview(&f),f[0]==1,f[2]<=100,f[1]==min(5,f[2]/20+1) else{return nil}
+        let scores=Array(f[3...7])
+        guard scores.allSatisfy({$0<=20}),scores.reduce(0,+)==f[2] else{return nil}
+        var measures:[NativeFlourishingMeasure]=[]
+        for (index,score) in scores.enumerated(){
+            guard let title=island.islandReviewText(index:UInt32(index),part:0),
+                  let suggestion=island.islandReviewText(index:UInt32(index),part:1) else{return nil}
+            measures.append(NativeFlourishingMeasure(id:UInt32(index),title:title,score:score,suggestion:score==20 ? "Flourishing!" : suggestion))
+        }
+        return NativeFlourishingMenu(rating:f[1],total:f[2],measures:measures)
     }
 }

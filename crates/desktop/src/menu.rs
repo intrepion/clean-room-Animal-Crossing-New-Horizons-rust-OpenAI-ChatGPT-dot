@@ -72,7 +72,9 @@ impl Menu {
             Self::Bench(c) => hud.bench = Some(BenchPanel::new(w, c)),
             Self::Trade(c, m) => hud.trade = Some(TradePanel::new(w, c, m)),
             Self::Shop(c) => hud.shop = Some(ShopPanel::new(w, c)),
-            Self::Journal(c, m) => hud.journal = Some(JournalPanel::new(w, c, m)),
+            Self::Journal(c, m) => {
+                hud.journal = Some(JournalPanel::new(w, c, m).with_time(w, time))
+            }
             Self::Storage(c, q, d) => hud.storage = Some(StoragePanel::new(w, c, q, d)),
             Self::Resident(c) => hud.resident = Some(ResidentPanel::new(w, time, c)),
             Self::Atlas(x, z) => hud.atlas = Some(crate::atlas::Atlas::new(w, (x, z))),

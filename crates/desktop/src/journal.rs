@@ -33,6 +33,7 @@ pub struct JournalPanel {
     exhibits: u32,
     retained: [u16; 6],
     donation: [u32; 6],
+    schedule: Option<u32>,
 }
 impl JournalPanel {
     pub fn new(w: &World, cursor: usize, museum: bool) -> Self {
@@ -60,12 +61,17 @@ impl JournalPanel {
                 w.pockets.moths(),
                 w.pockets.copperwake(),
             ],
+            schedule: None,
             donation: if museum {
                 [4, 5, 10, 12, 13, 20].map(|kind| w.donation_preview(kind))
             } else {
                 [0; 6]
             },
         }
+    }
+    pub fn with_time(mut self, w: &World, time: driftwillow_world::calendar::CivilTime) -> Self {
+        self.schedule = Some(w.wildlife_window_mask(time));
+        self
     }
     pub fn moved(self, delta: i32) -> usize {
         (self.cursor as i32 + delta).rem_euclid(if self.museum {
@@ -94,6 +100,19 @@ impl JournalPanel {
                     "{marker}{label:12} {:5}  {:3}  {status}",
                     self.discovery[i], self.retained[i]
                 ));
+            }
+            if let Some(mask) = self.schedule {
+                let window =
+                    driftwillow_world::wildlife::SPECIMEN_WINDOWS[self.cursor].to_ascii_uppercase();
+                lines.push(window);
+                lines.push(
+                    if mask & (1 << self.cursor) != 0 {
+                        "WINDOW OPEN - FINDS NOT GUARANTEED"
+                    } else {
+                        "OUTSIDE THIS WINDOW"
+                    }
+                    .into(),
+                );
             }
             lines.push("ENTER DONATE ONE AT COUNTER - NO COINS".into());
             lines.push("ARROWS SELECT  TAB MILESTONES".into());
@@ -139,6 +158,20 @@ impl JournalPanel {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn native_field_window_uses_shared_live_clock_and_does_not_mutate() {
+        let mut w = World::new(42);
+        let t = driftwillow_world::calendar::CivilTime::new(2027, 7, 1, 7, 59).unwrap();
+        w.refresh_day(t);
+        let before = w.save_hex();
+        let dawn = JournalPanel::new(&w, 5, true).with_time(&w, t).lines();
+        assert!(dawn.iter().any(|l| l.contains("WINDOW OPEN")));
+        assert!(dawn.iter().any(|l| l.contains("JUNE-AUGUST")));
+        let day = driftwillow_world::calendar::CivilTime::new(2027, 7, 1, 8, 0).unwrap();
+        let later = JournalPanel::new(&w, 5, true).with_time(&w, day).lines();
+        assert!(later.iter().any(|l| l.contains("OUTSIDE THIS WINDOW")));
+        assert_eq!(w.save_hex(), before);
+    }
     #[test]
     fn native_copperwake_journal_preserves_discovery_and_unique_exhibit() {
         let mut w = World::load_hex(

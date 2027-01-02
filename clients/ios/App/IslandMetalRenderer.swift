@@ -19,6 +19,7 @@ final class IslandModel:ObservableObject {
     @Published var cultivarMenu:NativeCultivarMenu?
     @Published var roofMenu:NativeRoofMenu?
     @Published var careMenu:NativeCareMenu?
+    @Published var natureMenu:NativeNatureMenu?
     @Published var fenceMenu:NativeFenceMenu?
     @Published var atlasSnapshot:NativeAtlasSnapshot?
     @Published var natureGuide:NativeFieldGuide?
@@ -130,7 +131,7 @@ final class IslandModel:ObservableObject {
         touchMask=0;padMask=0;x=0;z=0;padX=0;padZ=0;running=false;lastTime=0;lastCivilCheck=0;padNeedsNeutral=true;_=island?.resetDriver()
     }
     func acceptNeutral(){resetInput();_=island?.controls(mask:0)}
-    func focusLost(){resetInput();showPockets=false;utility=nil;neighborMenu=nil;chestMenu=nil;rugPoseMenu=nil;tablePoseMenu=nil;atlasSnapshot=nil;natureGuide=nil;seatPoseMenu=nil;marketMenu=nil;cultivarMenu=nil;roofMenu=nil;careMenu=nil;fenceMenu=nil;backupMenu=false;if showingImportReview{backupRequest=nil;backupReview=nil;showingImportReview=false};paused=true;status="Paused. Press Pause to resume.";save()}
+    func focusLost(){resetInput();showPockets=false;utility=nil;neighborMenu=nil;chestMenu=nil;rugPoseMenu=nil;tablePoseMenu=nil;atlasSnapshot=nil;natureGuide=nil;seatPoseMenu=nil;marketMenu=nil;cultivarMenu=nil;roofMenu=nil;careMenu=nil;fenceMenu=nil;natureMenu=nil;backupMenu=false;if showingImportReview{backupRequest=nil;backupReview=nil;showingImportReview=false};paused=true;status="Paused. Press Pause to resume.";save()}
     func motion(_ dx:Int32,_ dz:Int32){x=dx;z=dz}
     func press(_ bit:UInt32,_ pressed:Bool){
         touchMask=pressed ? touchMask|bit : touchMask & ~bit
@@ -153,6 +154,9 @@ final class IslandModel:ObservableObject {
                 if feedback.action_tool==0 && (feedback.action_kind==7 || feedback.action_kind==8) && feedback.action_code != 0,
                    let island,let menu=IslandMenus.neighbor(island){
                     neighborMenu=menu;choices=menu.choices;utility = .neighbor;resetInput()
+                }else if feedback.action_tool==0 && feedback.action_kind==4 && feedback.action_code==5,
+                   let island,let menu=NativeNatureMenu.read(island){
+                    natureMenu=menu;choices=[];utility = .nature;resetInput()
                 }else if feedback.action_tool==0 && feedback.action_kind==4 && feedback.action_code==6,
                    let island,let menu=IslandMenus.chest(island){
                     chestMenu=menu;choices=[];utility = .chest;resetInput()
@@ -189,6 +193,10 @@ final class IslandModel:ObservableObject {
     }
     func openUtility(_ selected:IslandUtility){
         guard !paused,!modal,let island else{return}
+        if selected == .nature {
+            guard let nature=NativeNatureMenu.read(island) else{return}
+            natureMenu=nature;choices=[];utility = .nature;resetInput();return
+        }
         if selected == .fence {
             guard let fence=NativeFenceMenu.read(island) else{status="Buy a fence kit and face outdoor grass with hands free.";return}
             fenceMenu=fence;utility = .fence;resetInput();return
@@ -226,7 +234,7 @@ final class IslandModel:ObservableObject {
                 let updated=IslandMenus.style(island)?.first{$0.id==id}
                 status=updated.map{$0.title+": "+$0.detail} ?? "Cottage style changed."
             }else{status=id==3 ? IslandMenus.rugStatus(result):IslandMenus.styleStatus(result)}
-        case .chest,.market,.seeds,.roof,.care,.fence:return
+        case .chest,.market,.seeds,.roof,.care,.fence,.nature:return
         case .atlas:return
         case .neighbor:
             guard let menu=neighborMenu else{return}

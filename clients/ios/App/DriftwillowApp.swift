@@ -451,7 +451,7 @@ struct IslandContent:View {
                 HoldControl(title:model.paused ? "Resume":"Pause"){model.press(128,$0)}
             }
             ScrollView(.horizontal,showsIndicators:false){HStack{
-                ForEach([IslandUtility.workbench,.improvements,.landscape,.trade,.market,.seeds,.roof,.care,.fence,.milestones]){menu in
+                ForEach([IslandUtility.workbench,.improvements,.landscape,.trade,.market,.seeds,.roof,.care,.fence,.nature,.milestones]){menu in
                     let label: String = switch menu{
                         case .workbench:"Craft"
                         case .improvements:"Home"
@@ -462,6 +462,7 @@ struct IslandContent:View {
                         case .roof:"Roof"
                         case .care:"Care"
                         case .fence:"Fence"
+                        case .nature:"Nature"
                         default:"Journal"
                     }
                     Button(label){directions=0;model.openUtility(menu)}
@@ -483,9 +484,22 @@ struct IslandContent:View {
                 }.navigationTitle("Pockets")
             }
         }
-        .sheet(item:$model.utility,onDismiss:{pendingChoice=nil;model.neighborMenu=nil;model.chestMenu=nil;model.atlasSnapshot=nil;model.natureGuide=nil;model.rugPoseMenu=nil;model.tablePoseMenu=nil;model.seatPoseMenu=nil;model.marketMenu=nil;model.cultivarMenu=nil;model.roofMenu=nil;model.careMenu=nil;model.fenceMenu=nil;model.acceptNeutral()}){menu in
+        .sheet(item:$model.utility,onDismiss:{pendingChoice=nil;model.neighborMenu=nil;model.chestMenu=nil;model.atlasSnapshot=nil;model.natureGuide=nil;model.rugPoseMenu=nil;model.tablePoseMenu=nil;model.seatPoseMenu=nil;model.marketMenu=nil;model.cultivarMenu=nil;model.roofMenu=nil;model.careMenu=nil;model.fenceMenu=nil;model.natureMenu=nil;model.acceptNeutral()}){menu in
             NavigationStack{
-                if menu == .fence,let fence=model.fenceMenu{
+                if menu == .nature,let nature=model.natureMenu{
+                    List{
+                        Section{Text(nature.summary)}
+                        ForEach(nature.rows){row in
+                            VStack(alignment:.leading,spacing:4){
+                                Text(row.name).font(.headline)
+                                Text(row.state)
+                                Text("Found: "+String(row.found)+" · Pockets: "+String(row.held)+" · Chest: "+String(row.stored)).font(.caption)
+                            }
+                        }
+                        Section{Text("Visit the cottage counter to donate a retained specimen.")}
+                    }.navigationTitle("Nature journal")
+                    .toolbar{ToolbarItem(placement:.cancellationAction){Button("Close"){model.utility=nil}}}
+                }else if menu == .fence,let fence=model.fenceMenu{
                     NativeFenceView(menu:fence){design in model.commitFence(fence,design)}
                         .toolbar{ToolbarItem(placement:.cancellationAction){Button("Close"){model.utility=nil}}}
                 }else if menu == .care,let care=model.careMenu{

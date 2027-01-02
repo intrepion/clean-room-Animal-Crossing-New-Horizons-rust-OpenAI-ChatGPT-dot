@@ -1467,3 +1467,8 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - Native journal shows discovery, held and stored counts, and six independently donated exhibits. Open from Nature utility or by facing the collection cabinet.
 - Kotlin JNI host checks read-only review, one donated specimen while discovery remains, and unsigned lifetime counts. Actual hosted Android SDK required.
+
+## v0.273.0 — iOS nature journal and cabinet
+
+- Dedicated native SwiftUI nature journal, accessible from the utility row or cabinet, with distinct discovered, held, stored, and exhibited specimens.
+- Swift host verifies real caught-fish and donated-specimen fixtures; actual hosted iOS SDK compilation required before counting.

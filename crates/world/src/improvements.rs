@@ -9,7 +9,7 @@ use crate::{
     room::{DECOR_COST, EXPANSION_COST, RUG_COST, SEAT_COST, TABLE_COST},
 };
 
-pub const COUNT: usize = 11;
+pub const COUNT: usize = 12;
 pub const COST: [u64; COUNT] = [
     BENCH_COST,
     EXPANSION_COST,
@@ -22,6 +22,7 @@ pub const COST: [u64; COUNT] = [
     TABLE_COST,
     SEAT_COST,
     crate::fence::COST,
+    crate::pier::NORTHLIGHT_COST,
 ];
 enum Plan {
     Bench(Pockets),
@@ -35,6 +36,7 @@ enum Plan {
     Table,
     Seat,
     Fence,
+    Pier,
 }
 fn review(w: &World, id: u32) -> Result<Plan, u32> {
     if id >= COUNT as u32 {
@@ -54,7 +56,8 @@ fn review(w: &World, id: u32) -> Result<Plan, u32> {
         7 => w.woven_rug != 0,
         8 => w.side_table != 0,
         9 => w.window_seat != 0,
-        _ => w.fence_owned,
+        10 => w.fence_owned,
+        _ => w.north_pier,
     };
     if owned {
         return Err(3);
@@ -93,10 +96,11 @@ fn review(w: &World, id: u32) -> Result<Plan, u32> {
         7 => Plan::Rug,
         8 => Plan::Table,
         9 => Plan::Seat,
-        _ => Plan::Fence,
+        10 => Plan::Fence,
+        _ => Plan::Pier,
     })
 }
-/// Stable improvement IDs 0–3 and 7–10 cost coins; 4–5 cost stamps; 6 is free.
+/// Stable improvement IDs 0–3 and 7–11 cost coins; 4–5 cost stamps; 6 is free.
 /// A result of 0 indicates an unknown ID. Other results follow the specific transaction.
 pub fn purchase(w: &mut World, id: u32) -> u32 {
     let plan = match review(w, id) {
@@ -118,6 +122,7 @@ pub fn purchase(w: &mut World, id: u32) -> u32 {
         Plan::Table => w.side_table = 1,
         Plan::Seat => w.window_seat = 1,
         Plan::Fence => w.fence_owned = true,
+        Plan::Pier => w.north_pier = true,
     }
     1
 }
@@ -158,8 +163,8 @@ mod tests {
             assert_eq!(preview(&w, id), 2);
             assert_eq!(purchase(&mut w, id), 2);
         }
-        assert_eq!(preview(&w, 11), 0);
-        assert_eq!(purchase(&mut w, 11), 0);
+        assert_eq!(preview(&w, 12), 0);
+        assert_eq!(purchase(&mut w, 12), 0);
         assert_eq!(w, before);
         w.x = 13500;
         w.z = 14250;
@@ -173,6 +178,7 @@ mod tests {
         assert_eq!(preview(&w, 8), 4);
         assert_eq!(preview(&w, 9), 4);
         assert_eq!(preview(&w, 10), 4);
+        assert_eq!(preview(&w, 11), 4);
         assert_eq!(w, before);
     }
 }

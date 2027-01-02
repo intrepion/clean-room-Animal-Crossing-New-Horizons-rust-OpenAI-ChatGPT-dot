@@ -1800,6 +1800,30 @@ mod tests {
         assert_eq!(s.milestone_state(id).unwrap() >> 16, 1 << 5);
     }
     #[test]
+    fn mobile_pier_purchase_rebuilds_static_geometry_once_and_preserves_canonical_save() {
+        let mut s = Sessions::default();
+        let id = s.create(42).unwrap();
+        let fixture = include_str!("../../../web/tests/fixtures/side-table-counter.hex").trim();
+        assert!(s.restore(id, fixture));
+        let initial = s.snapshot(id);
+        let mesh = s.prepare_geometry(id).unwrap();
+        let coins = s.frame(id).unwrap().coins;
+        assert_eq!(s.improvement_preview(id, 11), Some(1));
+        assert_eq!(s.snapshot(id), initial);
+        assert_eq!(s.purchase_improvement(id, 11), Some(1));
+        assert_eq!(s.frame(id).unwrap().coins, coins - 240);
+        assert_eq!(s.tile(id, 15, 0), Some(3));
+        let (new, flags) = s.refresh_geometry(id).unwrap();
+        assert_eq!(flags, 1);
+        assert_ne!(new, mesh);
+        assert_eq!(s.purchase_improvement(id, 11), Some(3));
+        assert_eq!(s.refresh_geometry(id), Some((new, 0)));
+        let saved = s.snapshot(id).unwrap();
+        assert!(s.restore(id, &saved));
+        assert_eq!(s.tile(id, 16, 0), Some(3));
+        assert_eq!(s.snapshot(id).unwrap(), saved);
+    }
+    #[test]
     fn mobile_improvements_and_landscaping_revalidate_the_live_session() {
         use driftwillow_world::{Feature, Pickup};
         let mut s = Sessions::default();
@@ -1841,7 +1865,7 @@ mod tests {
         }
         assert_eq!(s.snapshot(id), initial);
         let old = s.prepare_geometry(id).unwrap();
-        assert_eq!(s.purchase_improvement(id, 11), Some(0));
+        assert_eq!(s.purchase_improvement(id, 12), Some(0));
         assert_eq!(s.refresh_geometry(id), Some((old, 0)));
         // Moving away invalidates a previously actionable quote.
         assert!(s.step(id, 100, 0, true));

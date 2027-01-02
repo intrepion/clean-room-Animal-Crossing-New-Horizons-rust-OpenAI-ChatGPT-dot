@@ -46,9 +46,9 @@ object IslandFeedback {
     fun recipe(code:Int):String=when(code){
         1->"Ready to craft";2->"Already owned";3->"Missing ingredients";4->"Face the cottage workbench";5->"Pockets full";else->"Recipe unavailable"
     }
-    fun improvementName(id:Int):String=pick(listOf("Cedar bench","Cottage expansion","Decor palettes","Landscape permit","Wardrobe","Pocket expansion","Invite Mira","Woven rug","Cedar side table","Window seat","Cedar fence kit"),id)
+    fun improvementName(id:Int):String=pick(listOf("Cedar bench","Cottage expansion","Decor palettes","Landscape permit","Wardrobe","Pocket expansion","Invite Mira","Woven rug","Cedar side table","Window seat","Cedar fence kit","Northlight pier"),id)
     fun improvementPrice(id:Int,cost:Int):String=when(id){
-        in 0..3,7,8,9,10->"$cost coins";4,5->"$cost island stamps";6->"Free";else->"Unavailable"
+        in 0..3,7,8,9,10,11->"$cost coins";4,5->"$cost island stamps";6->"Free";else->"Unavailable"
     }
     fun improvement(id:Int,code:Int):String=when(code){
         1->"Ready";2->"Face the cottage counter";3->"Already owned"

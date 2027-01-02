@@ -1,5 +1,5 @@
 //! Original compact island infrastructure: a fixed two-tile Northlight pier.
-use super::{Action, World};
+use super::World;
 pub const NORTHLIGHT_COST: u64 = 240;
 pub const NORTHLIGHT_TILES: [(i32, i32); 2] = [(15, 0), (16, 0)];
 impl World {
@@ -11,23 +11,10 @@ impl World {
     }
     /// 1 ready, 2 not at the counter, 3 already built, 4 insufficient coins.
     pub fn pier_preview(&self) -> u32 {
-        if self.interact() != Action::House {
-            return 2;
-        }
-        if self.north_pier {
-            return 3;
-        }
-        if self.balance() < NORTHLIGHT_COST {
-            return 4;
-        }
-        1
+        crate::improvements::preview(self, 11)
     }
     pub fn build_pier(&mut self) -> u32 {
-        let review = self.pier_preview();
-        if review == 1 {
-            self.north_pier = true;
-        }
-        review
+        crate::improvements::purchase(self, 11)
     }
 }
 #[cfg(test)]

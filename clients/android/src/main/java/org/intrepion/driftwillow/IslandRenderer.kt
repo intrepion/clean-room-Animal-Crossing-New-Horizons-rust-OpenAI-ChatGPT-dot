@@ -525,7 +525,7 @@ class IslandRenderer(
         modal=true;resetInput()
         val style=IslandMenus.style(s)
         if(style!=null){styleRequested(style);return}
-        val options=(0..10).map{ImprovementOption(it,s.improvementCost(it)?:0,s.improvementPreview(it)?:0)}
+        val options=(0..11).map{ImprovementOption(it,s.improvementCost(it)?:0,s.improvementPreview(it)?:0)}
         improvementsRequested(options,frame[IslandFrame.COINS],s.islandStamps()?:0)
     }
     fun commitStyle(option:HomeStyleOption){
@@ -584,6 +584,7 @@ class IslandRenderer(
         if(paused||graphicsFailed){closeModal();notify("Selection canceled. Reopen the menu when ready.");return}
         val s=island?:return
         val result=s.purchaseImprovement(item)?:0
+        if(result==1)saveIsland()
         notify(if(result==1)IslandFeedback.improvementName(item)+" unlocked." else IslandFeedback.improvement(item,result))
         finishMenu(s)
     }

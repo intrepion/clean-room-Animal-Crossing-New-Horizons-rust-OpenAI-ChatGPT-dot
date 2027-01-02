@@ -277,6 +277,7 @@ final class IslandModel:ObservableObject {
             status=result==1 ? "Crafted a new tool." : "Unable to craft: conditions changed."
         case .improvements:
             let result=island.purchaseImprovement(id) ?? 0
+            if result==1{save()}
             status=result==1 ? IslandMenus.improvementLabel(id)+" unlocked." : IslandMenus.improvementStatus(id,result)
         case .trade:
             if id>=100{

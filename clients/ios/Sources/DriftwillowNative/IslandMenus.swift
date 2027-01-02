@@ -37,7 +37,7 @@ struct NativeChestMenu{
 /// Presentation-only quotes and journal rows built from the same live native session.
 enum IslandMenus {
     static func improvementLabel(_ id:UInt32)->String{
-        ["Cedar bench","Cottage expansion","Decor palettes","Landscape permit","Wardrobe","Pocket expansion","Invite Mira","Woven rug","Cedar side table","Window seat","Cedar fence kit"][Int(id)]
+        ["Cedar bench","Cottage expansion","Decor palettes","Landscape permit","Wardrobe","Pocket expansion","Invite Mira","Woven rug","Cedar side table","Window seat","Cedar fence kit","Northlight pier"][Int(id)]
     }
     static func improvementStatus(_ id:UInt32,_ code:UInt32)->String{
         switch code{
@@ -132,7 +132,7 @@ enum IslandMenus {
                 return NativeMenuChoice(id:id,title:name,detail:Int(code)<detail.count ? detail[Int(code)] : "Unavailable",ready:code==1)
             }
         case .improvements:
-            rows=(0...10).map{index in
+            rows=(0...11).map{index in
                 let id=UInt32(index),cost=island.improvementCost(UInt32(index)) ?? 0
                 let code=island.improvementPreview(id) ?? 0
                 let price=id==6 ? "Free" : String(cost)+(id<4 || id>=7 ? " coins" : " island stamps")

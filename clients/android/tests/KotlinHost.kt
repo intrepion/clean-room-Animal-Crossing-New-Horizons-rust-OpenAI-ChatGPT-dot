@@ -207,6 +207,14 @@ fun main() {
             val oldNature=reviewFields[6];check(b.donate(10)==1&&b.fillIslandReview(reviewFields)&&reviewFields[6]==oldNature+3)
             check(FlourishingMenu.from(b)!!.measures[3].score==oldNature+3)
             check(b.restore(reviewOriginal))
+            val pierOriginal=b.snapshot()!!
+            val pierFixture=java.io.File("web/tests/fixtures/side-table-counter.hex").readText().trim().toByteArray()
+            check(b.restore(pierFixture)&&b.fillFrame(other));val pierCoins=other[IslandFrame.COINS]
+            check(b.improvementPreview(11)==1&&b.improvementCost(11)==240&&IslandFeedback.improvementName(11)=="Northlight pier")
+            val pierMesh=LongArray(5);check(b.prepareGeometry(pierMesh)&&b.purchaseImprovement(11)==1&&b.fillFrame(other)&&other[IslandFrame.COINS]==pierCoins-240)
+            check(b.refreshGeometry(pierMesh)&&pierMesh[4]==1L&&b.purchaseImprovement(11)==3&&b.refreshGeometry(pierMesh)&&pierMesh[4]==0L)
+            val pierSave=b.snapshot()!!;check(b.restore(pierSave)&&b.snapshot()!!.contentEquals(pierSave))
+            check(b.restore(pierOriginal))
             val appearanceOriginal=b.snapshot()!!
             val looksFixture=java.io.File("web/tests/fixtures/side-table-counter.hex").readText().trim().toByteArray()
             check(b.restore(looksFixture));val looks=IntArray(3){99};check(!b.fillAppearanceReview(IntArray(1))&&b.fillAppearanceReview(looks))

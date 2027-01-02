@@ -35,7 +35,7 @@ struct SwiftHost {
         precondition(a.recipePreview(3)==4)
         precondition(a.craftRecipe(3)==4)
         precondition(a.improvementPreview(0)==2 && a.purchaseImprovement(0)==2)
-        precondition(a.improvementCost(3)==300 && a.improvementCost(7)==80 && a.improvementCost(8)==120 && a.improvementCost(9)==160 && a.improvementCost(10)==100 && a.improvementCost(11)==nil)
+        precondition(a.improvementCost(3)==300 && a.improvementCost(7)==80 && a.improvementCost(8)==120 && a.improvementCost(9)==160 && a.improvementCost(10)==100 && a.improvementCost(11)==240 && a.improvementCost(12)==nil)
         precondition(a.islandStamps()==0 && a.landscapeState()==256)
         precondition(a.toggleLandscape()==0 && a.selectLandscapeMaterial(1)==0)
         let fixture=try! String(contentsOfFile:"web/tests/fixtures/dw34-boardwalk.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
@@ -190,6 +190,15 @@ struct SwiftHost {
         precondition(b.donate(10)==1&&b.fillIslandReview(&reviewFields)&&reviewFields[6]==oldNature+3)
         precondition(NativeFlourishingMenu.read(b)?.measures[3].score==oldNature+3)
         precondition(b.restore(reviewOriginal))
+        let pierOriginal=b.snapshot()!
+        let pierFixture=try! String(contentsOfFile:"web/tests/fixtures/side-table-counter.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
+        precondition(b.restore(Data(pierFixture.utf8)));let pierCoins=b.frame.coins
+        let pierMenu=IslandMenus.choices(.improvements,b)!.first{$0.id==11}!
+        precondition(pierMenu.ready&&pierMenu.title=="Northlight pier"&&pierMenu.detail.contains("240"))
+        precondition(b.prepareGeometry() != nil&&b.purchaseImprovement(11)==1&&b.frame.coins==pierCoins-240)
+        precondition(b.refreshGeometry()?.changed==1&&b.purchaseImprovement(11)==3&&b.refreshGeometry()?.changed==0)
+        let pierSave=b.snapshot()!;precondition(b.restore(pierSave)&&b.snapshot()==pierSave)
+        precondition(b.restore(pierOriginal))
         let appearanceOriginal=b.snapshot()!
         let looksFixture=try! String(contentsOfFile:"web/tests/fixtures/side-table-counter.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
         precondition(b.restore(Data(looksFixture.utf8)))

@@ -1768,3 +1768,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - Build the pier once at the cottage counter, update one static render and atlas, walk out to the deck and cast into sea; exact offline save reload preserves money and position.
 - Preserve the day’s fossil excavation provenance across same-hole sunpear planting and transplantation, rejecting impossible base sites without allowing a repeat fossil.
+
+## v0.347.0 — native Northlight pier improvement catalog
+
+- Shared reviewed catalog, desktop shop, Android and iOS all use the same earned 240-coin price. Native bridge verifies exactly one terrain update and preserves the purchased portable save.

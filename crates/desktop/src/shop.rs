@@ -1,5 +1,5 @@
-//! Native island improvement counter. Each readiness status comes from an isolated
-//! preview of the same shared transaction used for the actual explicit purchase.
+//! Native island improvement counter. Each readiness status comes from an immutable
+//! review of the same shared transaction used by explicit purchase.
 use driftwillow_world::{
     Action, World,
     improvements::{self, COST, COUNT as N},
@@ -16,6 +16,7 @@ const LABELS: [&str; N] = [
     "CEDAR SIDE TABLE",
     "WINDOW SEAT",
     "CEDAR FENCE KIT",
+    "NORTHLIGHT PIER",
 ];
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ShopPanel {
@@ -83,10 +84,30 @@ mod tests {
         room::{DECOR_COST, EXPANSION_COST},
     };
     #[test]
+    fn pier_catalog_review_and_purchase_use_same_earned_price() {
+        let mut w = World::load_hex(
+            include_str!("../../../web/tests/fixtures/side-table-counter.hex").trim(),
+        )
+        .unwrap();
+        let before = w.save_hex();
+        let p = ShopPanel::new(&w, 11);
+        let lines = p.lines();
+        let line = lines
+            .iter()
+            .find(|l| l.contains("NORTHLIGHT PIER"))
+            .unwrap();
+        assert!(line.contains("240"));
+        assert!(line.contains("READY"));
+        assert_eq!(w.save_hex(), before);
+        assert_eq!(ShopPanel::activate(&mut w, 11), 1);
+        assert!(w.north_pier());
+        assert_eq!(ShopPanel::activate(&mut w, 11), 3);
+    }
+    #[test]
     fn real_earned_coins_spent_once_and_preview_never_changes_state() {
         let mut w = World::new(42);
         assert!(!ShopPanel::can_open(&w));
-        assert_eq!(ShopPanel::activate(&mut w, 11), 0);
+        assert_eq!(ShopPanel::activate(&mut w, 12), 0);
         assert_eq!(ShopPanel::activate(&mut w, usize::MAX), 0);
         assert_eq!(ShopPanel::activate(&mut w, 0), 2);
         w.x = 13500;
@@ -94,7 +115,7 @@ mod tests {
         w.facing = (0, -1);
         assert!(ShopPanel::can_open(&w));
         let poor = ShopPanel::new(&w, 99);
-        assert_eq!(poor.cursor, 10);
+        assert_eq!(poor.cursor, 11);
         assert_eq!(poor.moved(1), 0);
         assert!(poor.lines()[2].contains("NEED FUNDS"));
         assert!(poor.lines()[8].contains("EXPAND FIRST"));
@@ -198,7 +219,7 @@ mod tests {
         );
         assert!(hud.lines()[1].contains("G RUG STORM"));
         let mut synthetic = ShopPanel::new(&w, 0);
-        synthetic.status = [0, 2, 5, 1, 3, 4, 4, 1, 4, 4, 4];
-        assert_eq!(synthetic.lines().len(), 14);
+        synthetic.status = [0, 2, 5, 1, 3, 4, 4, 1, 4, 4, 4, 4];
+        assert_eq!(synthetic.lines().len(), 15);
     }
 }

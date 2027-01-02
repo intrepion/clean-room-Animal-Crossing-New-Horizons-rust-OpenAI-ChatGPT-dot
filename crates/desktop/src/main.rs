@@ -1080,7 +1080,8 @@ impl App {
                     | (Menu::Mail(..), KeyCode::F4)
                     | (Menu::Weather, KeyCode::F6)
                     | (Menu::Trail(..), KeyCode::F7)
-                    | (Menu::Looks(..), KeyCode::F9) => Close,
+                    | (Menu::Looks(..), KeyCode::F9)
+                    | (Menu::IslandReview(..), KeyCode::F10) => Close,
                     (_, KeyCode::ArrowUp) => Up,
                     (_, KeyCode::ArrowDown) => Down,
                     (_, KeyCode::ArrowLeft) => Left,
@@ -1159,6 +1160,11 @@ impl App {
                     .set_title(&format!("Draft exported: {}", path.display())),
                 Err(e) => g.window.set_title(&format!("Draft export failed: {e}")),
             },
+            KeyCode::F10 if pressed && !repeat => {
+                self.menu = Menu::IslandReview(self.world.island_review());
+                self.motion = Motion::default();
+                g.window.request_redraw();
+            }
             KeyCode::F9 if pressed && !repeat => {
                 let code = self.world.appearance_code();
                 self.menu = Menu::Looks(code, code, 0);

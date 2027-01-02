@@ -1723,3 +1723,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.335.0 — browser flourishing journal
 
 - Accessible progress meters and actionable tips reflect a genuine donation, preserve the save on review, and survive offline reload.
+
+## v0.336.0 — native desktop island flourishing panel
+
+- F10 renders the shared score and original guidance with raw wgpu; Tab refresh, close, and no geometry or save mutation.

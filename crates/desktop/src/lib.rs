@@ -7,6 +7,7 @@ pub mod cultivar;
 pub mod fence;
 pub mod gesture;
 pub mod hud;
+pub mod island_review;
 pub mod journal;
 pub mod looks;
 pub mod mail;

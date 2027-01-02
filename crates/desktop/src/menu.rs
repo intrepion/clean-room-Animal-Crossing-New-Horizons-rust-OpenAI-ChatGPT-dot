@@ -26,6 +26,7 @@ pub enum Menu {
     Weather,
     Trail(u32, u32, u32),
     Looks(u16, u16, usize),
+    IslandReview(driftwillow_world::island_review::IslandReview),
     Fence(u32, u32, u32, u32),
     Market(Option<driftwillow_world::market::Review>, u32, u32),
 }
@@ -71,9 +72,11 @@ impl Menu {
         hud.weather_panel = None;
         hud.trail_panel = None;
         hud.looks_panel = None;
+        hud.island_review_panel = None;
         hud.fence_panel = None;
         match self {
             Self::None => {}
+            Self::IslandReview(review) => hud.island_review_panel = Some(review),
             Self::Looks(expected, desired, cursor) => {
                 hud.looks_panel = Some(crate::looks::LooksPanel::new(w, expected, desired, cursor))
             }
@@ -134,6 +137,11 @@ impl Menu {
         }
         match *self {
             Self::None | Self::Weather => {}
+            Self::IslandReview(_) => {
+                if command == Tab {
+                    *self = Self::IslandReview(w.island_review());
+                }
+            }
             Self::Looks(expected, desired, cursor) => {
                 let panel = crate::looks::LooksPanel::new(w, expected, desired, cursor);
                 match command {
@@ -455,6 +463,22 @@ impl Menu {
 mod tests {
     use super::*;
     #[test]
+    fn island_review_menu_does_not_mutate_save_or_rebuild() {
+        let mut w = World::new(42);
+        let t = CivilTime::default_epoch();
+        let before = w.save_hex();
+        let mut menu = Menu::IslandReview(w.island_review());
+        assert_eq!(
+            menu.apply(&mut w, t, MenuCommand::Activate),
+            Change::default()
+        );
+        assert_eq!(menu.apply(&mut w, t, MenuCommand::Tab), Change::default());
+        assert_eq!(menu, Menu::IslandReview(w.island_review()));
+        menu.apply(&mut w, t, MenuCommand::Close);
+        assert_eq!(menu, Menu::None);
+        assert_eq!(w.save_hex(), before);
+    }
+    #[test]
     fn looks_menu_cancels_without_mutation_and_commits_actor_only() {
         let mut w = World::new(42);
         let t = CivilTime::default_epoch();
@@ -526,6 +550,7 @@ mod tests {
             Menu::Weather,
             Menu::Trail(0, 0, 0),
             Menu::Looks(0, 0, 0),
+            Menu::IslandReview(w.island_review()),
             Menu::Fence(0, 0, 0, 0),
         ];
         for m in menu_values {
@@ -551,6 +576,7 @@ mod tests {
                     hud.weather_panel.is_some(),
                     hud.trail_panel.is_some(),
                     hud.looks_panel.is_some(),
+                    hud.island_review_panel.is_some(),
                     hud.fence_panel.is_some()
                 ]
                 .into_iter()

@@ -25,6 +25,7 @@ pub struct Hud {
     pub cultivar_panel: Option<crate::cultivar::CultivarPanel>,
     pub roof_panel: Option<crate::roof::RoofPanel>,
     pub care_panel: Option<crate::care::CarePanel>,
+    pub fence_panel: Option<crate::fence::FencePanel>,
     pub care_status: Option<(u8, bool)>,
     pub seat_owned: bool,
     pub aiming: bool,
@@ -64,6 +65,7 @@ impl Hud {
             cultivar_panel: None,
             roof_panel: None,
             care_panel: None,
+            fence_panel: None,
             care_status: world.care_board().map(|b| {
                 (
                     u8::from(b.shells == 2) + u8::from(b.greeted) + u8::from(b.activity == 1),
@@ -179,7 +181,9 @@ impl Hud {
         if let Some(atlas) = self.atlas {
             return atlas.mesh(width, height);
         }
-        let lines = if let Some(p) = self.care_panel {
+        let lines = if let Some(p) = self.fence_panel {
+            p.lines()
+        } else if let Some(p) = self.care_panel {
             p.lines()
         } else if let Some(p) = self.roof_panel {
             p.lines()

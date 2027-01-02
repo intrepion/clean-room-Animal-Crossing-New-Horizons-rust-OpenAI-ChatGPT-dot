@@ -35,7 +35,7 @@ int main(void) {
     assert(dw_mobile_camera(0,0,720,1280).valid==0);
     assert(dw_mobile_recipe_preview(a,3)==4);assert(dw_mobile_craft_recipe(a,3)==4);
     assert(dw_mobile_improvement_preview(a,0)==2&&dw_mobile_purchase_improvement(a,0)==2);
-    assert(dw_mobile_improvement_cost(3)==300&&dw_mobile_improvement_cost(7)==80&&dw_mobile_improvement_cost(8)==120&&dw_mobile_improvement_cost(9)==160&&dw_mobile_improvement_cost(10)==UINT32_MAX);
+    assert(dw_mobile_improvement_cost(3)==300&&dw_mobile_improvement_cost(7)==80&&dw_mobile_improvement_cost(8)==120&&dw_mobile_improvement_cost(9)==160&&dw_mobile_improvement_cost(10)==100&&dw_mobile_improvement_cost(11)==UINT32_MAX);
     assert(dw_mobile_island_stamps(a)==0&&dw_mobile_landscape_state(a)==256);
     assert(dw_mobile_toggle_landscape(a)==0&&dw_mobile_select_landscape_material(a,1)==0);
     assert(dw_mobile_landscape_state(0)==UINT32_MAX);

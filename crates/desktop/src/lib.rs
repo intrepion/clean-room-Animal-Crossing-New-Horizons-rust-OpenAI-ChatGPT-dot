@@ -4,6 +4,7 @@ pub mod bench;
 pub mod benchmark;
 pub mod care;
 pub mod cultivar;
+pub mod fence;
 pub mod gesture;
 pub mod hud;
 pub mod journal;

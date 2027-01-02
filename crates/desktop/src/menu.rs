@@ -22,6 +22,7 @@ pub enum Menu {
     Cultivar(usize),
     Roof(u32, u32),
     Care(u32),
+    Fence(u32, u32, u32, u32),
     Market(Option<driftwillow_world::market::Review>, u32, u32),
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -62,6 +63,7 @@ impl Menu {
         hud.cultivar_panel = None;
         hud.roof_panel = None;
         hud.care_panel = None;
+        hud.fence_panel = None;
         match self {
             Self::None => {}
             Self::Pockets(c) => hud.pocket = Some(PocketPanel::new(w, c)),
@@ -72,6 +74,11 @@ impl Menu {
             Self::Storage(c, q, d) => hud.storage = Some(StoragePanel::new(w, c, q, d)),
             Self::Resident(c) => hud.resident = Some(ResidentPanel::new(w, time, c)),
             Self::Atlas(x, z) => hud.atlas = Some(crate::atlas::Atlas::new(w, (x, z))),
+            Self::Fence(target, expected, desired, result) => {
+                hud.fence_panel = Some(crate::fence::FencePanel::new(
+                    w, target, expected, desired, result,
+                ))
+            }
             Self::Care(day) => hud.care_panel = Some(crate::care::CarePanel::new(w, day)),
             Self::Roof(expected, desired) => {
                 hud.roof_panel = Some(crate::roof::RoofPanel::new(expected, desired))
@@ -176,6 +183,31 @@ impl Menu {
                     PageDown => *self = Self::Storage(c, p.quantity(-10), d),
                     Tab => *self = Self::Storage(c, q, !d),
                     Activate => result.changed = p.activate(w) == 1,
+                    _ => {}
+                }
+            }
+            Self::Fence(target, expected, desired, feedback) => {
+                let panel = crate::fence::FencePanel::new(w, target, expected, desired, feedback);
+                match command {
+                    Up | Down => {
+                        let design = panel.moved(if command == Up { -1 } else { 1 });
+                        *self = Self::Fence(
+                            target,
+                            expected,
+                            design,
+                            w.fence_preview(target, expected, design),
+                        );
+                    }
+                    Activate => {
+                        let code = w.change_fence(target, expected, desired);
+                        result.changed = matches!(code, 1 | 2);
+                        result.rebuild = result.changed;
+                        if result.changed {
+                            *self = Self::None;
+                        } else {
+                            *self = Self::Fence(target, expected, desired, code);
+                        }
+                    }
                     _ => {}
                 }
             }
@@ -368,6 +400,7 @@ mod tests {
             Menu::Cultivar(0),
             Menu::Roof(0, 0),
             Menu::Care(0),
+            Menu::Fence(0, 0, 0, 0),
         ];
         for m in menu_values {
             let hud = m.overlay(Hud::new(&w, t, crate::View::Island, false, false), &w, t);
@@ -387,7 +420,8 @@ mod tests {
                     hud.market_panel.is_some(),
                     hud.cultivar_panel.is_some(),
                     hud.roof_panel.is_some(),
-                    hud.care_panel.is_some()
+                    hud.care_panel.is_some(),
+                    hud.fence_panel.is_some()
                 ]
                 .into_iter()
                 .filter(|x| *x)
@@ -428,6 +462,60 @@ mod tests {
         assert_eq!(trade, Menu::Trade(0, 1));
         assert!(trade.apply(&mut w, t, MenuCommand::Activate).changed);
         assert_eq!(trade, Menu::Trade(0, 0));
+    }
+    #[test]
+    fn native_fence_shop_preview_and_confirm_reuses_stock() {
+        let t = CivilTime::default_epoch();
+        let mut w = World::load_hex(
+            include_str!("../../../web/tests/fixtures/side-table-counter.hex").trim(),
+        )
+        .unwrap();
+        let coins = w.balance();
+        let panel = ShopPanel::new(&w, 10);
+        assert!(panel.lines()[12].contains("CEDAR FENCE KIT"));
+        assert_eq!(w.balance(), coins);
+        assert_eq!(ShopPanel::activate(&mut w, 10), 1);
+        assert_eq!(w.balance(), coins - 100);
+        w.x = 16500;
+        w.z = 16500;
+        w.facing = (0, -1);
+        let (target, expected) = crate::fence::FencePanel::current(&w);
+        let mut m = Menu::Fence(target, expected, expected, 0);
+        let before = w.clone();
+        m.apply(&mut w, t, MenuCommand::Down);
+        let hud = m.overlay(Hud::new(&w, t, crate::View::Island, false, false), &w, t);
+        assert!(
+            hud.fence_panel
+                .unwrap()
+                .lines()
+                .iter()
+                .any(|l| l.contains("ENTER APPLY"))
+        );
+        assert!(hud.mesh(320, 240).count() > 0);
+        assert_eq!(w, before);
+        assert_eq!(
+            m.apply(&mut w, t, MenuCommand::Activate),
+            Change {
+                changed: true,
+                rebuild: true
+            }
+        );
+        assert_eq!(w.fence_stock(), 7);
+        let (_, expected) = crate::fence::FencePanel::current(&w);
+        assert_eq!(expected, 1);
+        m = Menu::Fence(target, expected, expected, 0);
+        m.apply(&mut w, t, MenuCommand::Up);
+        assert_eq!(
+            m.apply(&mut w, t, MenuCommand::Activate),
+            Change {
+                changed: true,
+                rebuild: true
+            }
+        );
+        assert_eq!(w.fence_stock(), 8);
+        m = Menu::Fence(target + 1, 0, 1, 0);
+        assert!(!m.apply(&mut w, t, MenuCommand::Activate).changed);
+        assert_eq!(m, Menu::Fence(target + 1, 0, 1, 5));
     }
     #[test]
     fn native_daily_board_exact_review_reward_and_rollover() {

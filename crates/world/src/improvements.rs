@@ -7,7 +7,7 @@ use crate::{
     room::{DECOR_COST, EXPANSION_COST, RUG_COST, SEAT_COST, TABLE_COST},
 };
 
-pub const COUNT: usize = 10;
+pub const COUNT: usize = 11;
 pub const COST: [u64; COUNT] = [
     BENCH_COST,
     EXPANSION_COST,
@@ -19,8 +19,9 @@ pub const COST: [u64; COUNT] = [
     RUG_COST,
     TABLE_COST,
     SEAT_COST,
+    crate::fence::COST,
 ];
-/// Stable improvement IDs 0–3 and 7–9 cost coins; 4–5 cost stamps; 6 is free.
+/// Stable improvement IDs 0–3 and 7–10 cost coins; 4–5 cost stamps; 6 is free.
 /// A result of 0 indicates an unknown ID. Other results follow the specific transaction.
 pub fn purchase(w: &mut World, id: u32) -> u32 {
     match id {
@@ -34,6 +35,7 @@ pub fn purchase(w: &mut World, id: u32) -> u32 {
         7 => w.buy_woven_rug(),
         8 => w.buy_side_table(),
         9 => w.buy_window_seat(),
+        10 => w.buy_fence_kit(),
         _ => 0,
     }
 }
@@ -52,8 +54,8 @@ mod tests {
             assert_eq!(preview(&w, id), 2);
             assert_eq!(purchase(&mut w, id), 2);
         }
-        assert_eq!(preview(&w, 10), 0);
-        assert_eq!(purchase(&mut w, 10), 0);
+        assert_eq!(preview(&w, 11), 0);
+        assert_eq!(purchase(&mut w, 11), 0);
         assert_eq!(w, before);
         w.x = 13500;
         w.z = 14250;
@@ -66,6 +68,7 @@ mod tests {
         assert_eq!(preview(&w, 7), 4);
         assert_eq!(preview(&w, 8), 4);
         assert_eq!(preview(&w, 9), 4);
+        assert_eq!(preview(&w, 10), 4);
         assert_eq!(w, before);
     }
 }

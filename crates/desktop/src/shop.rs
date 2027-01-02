@@ -15,6 +15,7 @@ const LABELS: [&str; N] = [
     "WOVEN RUG",
     "CEDAR SIDE TABLE",
     "WINDOW SEAT",
+    "CEDAR FENCE KIT",
 ];
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ShopPanel {
@@ -85,7 +86,7 @@ mod tests {
     fn real_earned_coins_spent_once_and_preview_never_changes_state() {
         let mut w = World::new(42);
         assert!(!ShopPanel::can_open(&w));
-        assert_eq!(ShopPanel::activate(&mut w, 10), 0);
+        assert_eq!(ShopPanel::activate(&mut w, 11), 0);
         assert_eq!(ShopPanel::activate(&mut w, usize::MAX), 0);
         assert_eq!(ShopPanel::activate(&mut w, 0), 2);
         w.x = 13500;
@@ -93,7 +94,7 @@ mod tests {
         w.facing = (0, -1);
         assert!(ShopPanel::can_open(&w));
         let poor = ShopPanel::new(&w, 99);
-        assert_eq!(poor.cursor, 9);
+        assert_eq!(poor.cursor, 10);
         assert_eq!(poor.moved(1), 0);
         assert!(poor.lines()[2].contains("NEED FUNDS"));
         assert!(poor.lines()[8].contains("EXPAND FIRST"));
@@ -197,7 +198,7 @@ mod tests {
         );
         assert!(hud.lines()[1].contains("G RUG STORM"));
         let mut synthetic = ShopPanel::new(&w, 0);
-        synthetic.status = [0, 2, 5, 1, 3, 4, 4, 1, 4, 4];
-        assert_eq!(synthetic.lines().len(), 13);
+        synthetic.status = [0, 2, 5, 1, 3, 4, 4, 1, 4, 4, 4];
+        assert_eq!(synthetic.lines().len(), 14);
     }
 }

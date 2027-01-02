@@ -1400,3 +1400,8 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - Native geometry follows both original rail directions; exact restore and lift; browser map orientation and WebGL mesh test.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 87 Node tests, and 142 browser tests per route passed.
+
+## v0.260.0 — native desktop fence catalog and frozen panel
+
+- F3 review with cached placement result, explicit apply, stock recovery, original catalog item in all native menus. Hosted Android assembly required.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 87 Node tests, and 142 browser tests per route passed.

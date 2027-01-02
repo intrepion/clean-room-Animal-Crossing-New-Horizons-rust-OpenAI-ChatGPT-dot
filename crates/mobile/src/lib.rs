@@ -1446,7 +1446,7 @@ mod tests {
         }
         assert_eq!(s.snapshot(id), initial);
         let old = s.prepare_geometry(id).unwrap();
-        assert_eq!(s.purchase_improvement(id, 10), Some(0));
+        assert_eq!(s.purchase_improvement(id, 11), Some(0));
         assert_eq!(s.refresh_geometry(id), Some((old, 0)));
         // Moving away invalidates a previously actionable quote.
         assert!(s.step(id, 100, 0, true));

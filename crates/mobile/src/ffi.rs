@@ -1199,7 +1199,8 @@ mod tests {
         assert_eq!(dw_mobile_toggle_landscape(0), u32::MAX);
         assert_eq!(dw_mobile_select_landscape_material(0, 1), u32::MAX);
         assert_eq!(dw_mobile_improvement_cost(3), 300);
-        assert_eq!(dw_mobile_improvement_cost(10), u32::MAX);
+        assert_eq!(dw_mobile_improvement_cost(10), 100);
+        assert_eq!(dw_mobile_improvement_cost(11), u32::MAX);
         assert_eq!(dw_mobile_sale_quote(a, 0), 0);
         assert_eq!(dw_mobile_sell_reviewed(a, 0, 0), 2);
         let mut care = [99u32; 9];

@@ -425,7 +425,7 @@ class IslandRenderer(
         modal=true;resetInput()
         val style=IslandMenus.style(s)
         if(style!=null){styleRequested(style);return}
-        val options=(0..9).map{ImprovementOption(it,s.improvementCost(it)?:0,s.improvementPreview(it)?:0)}
+        val options=(0..10).map{ImprovementOption(it,s.improvementCost(it)?:0,s.improvementPreview(it)?:0)}
         improvementsRequested(options,frame[IslandFrame.COINS],s.islandStamps()?:0)
     }
     fun commitStyle(option:HomeStyleOption){

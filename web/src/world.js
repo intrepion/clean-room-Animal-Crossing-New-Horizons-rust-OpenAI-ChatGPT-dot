@@ -7,7 +7,7 @@ import {InputGate,ToolCycleGate,PanelGate,inputVector,controllerProfile,rolePres
 import {photoFilename,photoData} from './photo.js';
 import {CULTIVAR_NAMES,cultivarColor,cultivarCollection} from './garden-art.js';
 import {ROOF_NAMES,roofPalette} from './roof-art.js';
-import {CARE_TASKS,decodeCareWord} from './care-board.js';
+import {CARE_TASKS,decodeCareWord,careBadge} from './care-board.js';
 import {outfitPalette,OUTFIT_NAMES} from './outfit-art.js';
 import {lanternParts,lanternLight} from './lantern-art.js';
 import {benchParts,benchFacing,benchSeat} from './bench-art.js';
@@ -49,7 +49,9 @@ export async function start(root) {
   addEventListener('storage',event=>{if(event.key===SAVE_KEY||event.key===null)lease.observe();});
   shells.textContent=String(world.shells());twigs.textContent=String(world.twigs());fishCount.textContent=String(world.fish_count()+world.moonstripe_count());balance.textContent=String(world.balance());
   lastX=world.x();lastZ=world.z();lastCollected=world.collected_count();lastFx=world.facing_x();lastFz=world.facing_z();lastRoom=roomKey();
+  let onCareProgress=()=>{};
   function persist(explicit=false){
+    onCareProgress();
     if(!explicit&&!saveAllowed)return;
     try{
       const value=encodeSnapshot(world);
@@ -363,6 +365,13 @@ export async function start(root) {
     careClaim.textContent=board.claimed?'Reward claimed':'Claim 40 island coins';careClaim.disabled=!board.complete||!!board.claimed;
   }
   onCareDayChange=()=>{if(journal.open)drawCareBoard();};
+  const careShortcut=root.querySelector('#care-shortcut');let lastCareWord=-1;
+  onCareProgress=()=>{
+    const word=world.care_word();
+    if(word!==lastCareWord){lastCareWord=word;careShortcut.textContent=careBadge(word);}
+  };
+  onCareProgress();
+  careShortcut.addEventListener('click',()=>{if(!anyModal()&&!paused)showJournal();});
   careClaim.addEventListener('click',()=>{
     if(paused||!journal.open||careClaim.disabled)return;
     const result=world.claim_care_reward(reviewedCareDay);drawCareBoard();

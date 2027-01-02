@@ -796,3 +796,12 @@ test('daily island care uses actual island actions and exact single-reward persi
  const saved=encodeSnapshot(w);assert.ok(restoreSnapshot(w,saved));assert.equal(encodeSnapshot(w),saved);
  w.clock_set(2027,1,2,5,0);w.refresh_day();assert.equal(w.claim_care_reward(20270101),4);assert.equal(w.care_rewards(),1);assert.equal(w.balance(),coins+40n);
 });
+
+test('daily care HUD text is derived from bounded progress and distinguishes earned and claimed',async()=>{
+ const {careBadge}=await import('../src/care-board.js');
+ assert.equal(careBadge(0),'Daily care · next at 5 AM');
+ assert.equal(careBadge(1),'Daily care · 0/3 goals');
+ assert.equal(careBadge(209),'Daily care · 2/3 goals');
+ assert.equal(careBadge(225),'Daily care · claim ready');
+ assert.equal(careBadge(481),'Daily care · reward claimed');
+});

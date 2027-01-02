@@ -25,6 +25,7 @@ pub struct Hud {
     pub cultivar_panel: Option<crate::cultivar::CultivarPanel>,
     pub roof_panel: Option<crate::roof::RoofPanel>,
     pub care_panel: Option<crate::care::CarePanel>,
+    pub care_status: Option<(u8, bool)>,
     pub seat_owned: bool,
     pub aiming: bool,
     pub controller: Option<super::pad::Profile>,
@@ -63,6 +64,12 @@ impl Hud {
             cultivar_panel: None,
             roof_panel: None,
             care_panel: None,
+            care_status: world.care_board().map(|b| {
+                (
+                    u8::from(b.shells == 2) + u8::from(b.greeted) + u8::from(b.activity == 1),
+                    b.claimed,
+                )
+            }),
             seat_owned: world.room().is_some() && world.window_seat() != 0,
             aiming: world.net_aiming(),
             controller: None,
@@ -126,9 +133,15 @@ impl Hud {
             }
         };
         let save = if self.dirty { "UNSAVED" } else { "SAVED" };
+        let care = match self.care_status {
+            None => "F2 CARE".into(),
+            Some((_, true)) => "F2 CARE DONE".into(),
+            Some((3, false)) => "F2 CARE READY".into(),
+            Some((n, false)) => format!("F2 CARE {n}/3"),
+        };
         [
             format!(
-                "{:02}:{:02}  COINS {}",
+                "{:02}:{:02}  COINS {}  {care}",
                 self.minute / 60,
                 self.minute % 60,
                 self.balance
@@ -293,6 +306,20 @@ pub(crate) fn glyph(c: u8) -> [u8; 7] {
 }
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn daily_care_hud_uses_only_goal_status_and_claim_state() {
+        let t = CivilTime::default_epoch();
+        let mut w = World::new(42);
+        assert!(Hud::new(&w, t, View::Island, false, false).lines()[0].ends_with("F2 CARE"));
+        w = World::load_hex(include_str!("../../../web/tests/fixtures/care-last-shell.hex").trim())
+            .unwrap();
+        assert!(Hud::new(&w, t, View::Island, false, false).lines()[0].ends_with("F2 CARE 2/3"));
+        assert_eq!(w.pickup(), driftwillow_world::Pickup::Collected);
+        assert!(Hud::new(&w, t, View::Island, false, false).lines()[0].ends_with("F2 CARE READY"));
+        assert_eq!(w.claim_care_reward(w.daily_key()), 1);
+        assert!(Hud::new(&w, t, View::Island, false, false).lines()[0].ends_with("F2 CARE DONE"));
+    }
+
     use super::*;
     #[test]
     fn all_symbols_and_fallback_are_bounded() {
@@ -307,7 +334,7 @@ mod tests {
         let mut world = World::new(42);
         let time = CivilTime::new(2027, 1, 1, 9, 7).unwrap();
         let mut h = Hud::new(&world, time, View::Island, false, false);
-        assert_eq!(h.lines()[0], "09:07  COINS 0");
+        assert_eq!(h.lines()[0], "09:07  COINS 0  F2 CARE");
         assert_eq!(h.lines()[1], "POCKET 0/20  ISLAND");
         assert!(
             world

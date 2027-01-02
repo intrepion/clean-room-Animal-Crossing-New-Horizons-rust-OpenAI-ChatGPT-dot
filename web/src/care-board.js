@@ -6,3 +6,12 @@ export function decodeCareWord(word){
  const shells=(word>>>4)&3,greeted=(word>>>6)&1,activity=(word>>>7)&1,claimed=(word>>>8)&1;
  return {kind,shells,greeted,activity,claimed,complete:shells===2&&greeted===1&&activity===1};
 }
+
+export function careBadge(word){
+ const b=decodeCareWord(word);
+ if(!b)return 'Daily care · next at 5 AM';
+ if(b.claimed)return 'Daily care · reward claimed';
+ if(b.complete)return 'Daily care · claim ready';
+ const completed=Number(b.shells===2)+b.greeted+b.activity;
+ return 'Daily care · '+completed+'/3 goals';
+}

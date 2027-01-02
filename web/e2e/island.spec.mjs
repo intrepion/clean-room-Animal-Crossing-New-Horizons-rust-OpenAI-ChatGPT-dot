@@ -1702,13 +1702,15 @@ test('expanded cottage roof shows original finish choices, applies free paint, a
 test('daily care board recognizes real actions, claims once, and starts new goals at 5 AM',async({page})=>{
  const save=await atCareLastShell();await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
  await page.clock.setFixedTime(new Date(2027,0,1,12,0));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
- const journal=page.getByRole('dialog',{name:'Nature journal'});await page.keyboard.press('j');
+ const journal=page.getByRole('dialog',{name:'Nature journal'}),shortcut=page.locator('#care-shortcut');
+ await expect(shortcut).toHaveText('Daily care · 2/3 goals');await shortcut.click();
  await expect(journal.locator('#care-tasks li').filter({hasText:'Collect two shells'})).toContainText('1 / 2');
  await expect(journal.getByRole('button',{name:'Claim 40 island coins'})).toBeDisabled();await page.keyboard.press('Escape');
- await page.keyboard.press('f');await page.keyboard.press('j');
+ await page.keyboard.press('f');await expect(shortcut).toHaveText('Daily care · claim ready');await shortcut.click();
  await expect(journal.locator('#care-tasks li').filter({hasText:'Collect two shells'})).toContainText('2 / 2');
  await journal.getByRole('button',{name:'Claim 40 island coins'}).click();
  await expect(journal.locator('#care-feedback')).toContainText('40 coins earned');await expect(page.locator('#balance')).toHaveText('40');
+ await expect(shortcut).toHaveText('Daily care · reward claimed');
  await expect(journal.getByRole('button',{name:'Reward claimed'})).toBeDisabled();
  await page.keyboard.press('Escape');await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('j');
  await expect(journal.getByRole('button',{name:'Reward claimed'})).toBeDisabled();await expect(journal.locator('#care-total')).toHaveText('1 daily reward earned');

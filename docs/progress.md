@@ -1379,3 +1379,9 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - Update the open browser daily care panel exactly when a forward day is adopted; expired unclaimed reward remains unpaid.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 84 Node tests, and 140 browser tests per route passed.
+
+## v0.256.0 — daily care status at a glance and quarter checkpoint
+
+- Browser notes shortcut displays goal progress, ready, or claimed using a cached packed state updated on actual persistence events, not per-frame polling. Native desktop HUD uses the same care status and F2 shortcut.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 85 Node tests, and 140 browser tests per route passed.
+- Exact portable interchange verified.

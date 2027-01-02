@@ -27,6 +27,7 @@ pub enum Menu {
     Trail(u32, u32, u32),
     Looks(u16, u16, usize),
     IslandReview(driftwillow_world::island_review::IslandReview),
+    CatchDay(u32, u32),
     Fence(u32, u32, u32, u32),
     Market(Option<driftwillow_world::market::Review>, u32, u32),
 }
@@ -73,9 +74,14 @@ impl Menu {
         hud.trail_panel = None;
         hud.looks_panel = None;
         hud.island_review_panel = None;
+        hud.catch_day_panel = None;
         hud.fence_panel = None;
         match self {
             Self::None => {}
+            Self::CatchDay(day, feedback) => {
+                hud.catch_day_panel =
+                    Some(crate::catch_day::CatchDayPanel::new(w, time, day, feedback))
+            }
             Self::IslandReview(review) => hud.island_review_panel = Some(review),
             Self::Looks(expected, desired, cursor) => {
                 hud.looks_panel = Some(crate::looks::LooksPanel::new(w, expected, desired, cursor))
@@ -137,6 +143,15 @@ impl Menu {
         }
         match *self {
             Self::None | Self::Weather => {}
+            Self::CatchDay(day, _) => match command {
+                Tab => *self = Self::CatchDay(w.catch_day_open(time), 0),
+                Activate => {
+                    let code = w.claim_catch_day(time, day);
+                    result.changed = code == 1;
+                    *self = Self::CatchDay(day, code);
+                }
+                _ => {}
+            },
             Self::IslandReview(_) => {
                 if command == Tab {
                     *self = Self::IslandReview(w.island_review());
@@ -463,6 +478,33 @@ impl Menu {
 mod tests {
     use super::*;
     #[test]
+    fn native_catch_day_claim_is_checked_and_no_terrain_rebuild() {
+        let mut w =
+            World::load_hex(include_str!("../../../web/tests/fixtures/catch-day-ready.hex").trim())
+                .unwrap();
+        let t = CivilTime::new(2027, 1, 17, 12, 0).unwrap();
+        let old = w.save_hex();
+        let mut menu = Menu::CatchDay(0, 0);
+        assert_eq!(
+            menu.apply(&mut w, t, MenuCommand::Activate),
+            Change::default()
+        );
+        assert_eq!(w.save_hex(), old);
+        menu.apply(&mut w, t, MenuCommand::Tab);
+        assert_eq!(
+            menu.apply(&mut w, t, MenuCommand::Activate),
+            Change {
+                changed: true,
+                rebuild: false
+            }
+        );
+        assert_eq!(w.balance(), 460);
+        assert_eq!(
+            menu.apply(&mut w, t, MenuCommand::Activate),
+            Change::default()
+        );
+    }
+    #[test]
     fn island_review_menu_does_not_mutate_save_or_rebuild() {
         let mut w = World::new(42);
         let t = CivilTime::default_epoch();
@@ -551,6 +593,7 @@ mod tests {
             Menu::Trail(0, 0, 0),
             Menu::Looks(0, 0, 0),
             Menu::IslandReview(w.island_review()),
+            Menu::CatchDay(0, 0),
             Menu::Fence(0, 0, 0, 0),
         ];
         for m in menu_values {
@@ -577,6 +620,7 @@ mod tests {
                     hud.trail_panel.is_some(),
                     hud.looks_panel.is_some(),
                     hud.island_review_panel.is_some(),
+                    hud.catch_day_panel.is_some(),
                     hud.fence_panel.is_some()
                 ]
                 .into_iter()

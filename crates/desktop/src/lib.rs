@@ -3,6 +3,7 @@ pub mod atlas;
 pub mod bench;
 pub mod benchmark;
 pub mod care;
+pub mod catch_day;
 pub mod cultivar;
 pub mod fence;
 pub mod gesture;

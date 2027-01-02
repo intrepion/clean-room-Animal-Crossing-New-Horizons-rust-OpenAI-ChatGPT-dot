@@ -1081,7 +1081,8 @@ impl App {
                     | (Menu::Weather, KeyCode::F6)
                     | (Menu::Trail(..), KeyCode::F7)
                     | (Menu::Looks(..), KeyCode::F9)
-                    | (Menu::IslandReview(..), KeyCode::F10) => Close,
+                    | (Menu::IslandReview(..), KeyCode::F10)
+                    | (Menu::CatchDay(..), KeyCode::F11) => Close,
                     (_, KeyCode::ArrowUp) => Up,
                     (_, KeyCode::ArrowDown) => Down,
                     (_, KeyCode::ArrowLeft) => Left,
@@ -1160,6 +1161,11 @@ impl App {
                     .set_title(&format!("Draft exported: {}", path.display())),
                 Err(e) => g.window.set_title(&format!("Draft export failed: {e}")),
             },
+            KeyCode::F11 if pressed && !repeat => {
+                self.menu = Menu::CatchDay(self.world.catch_day_open(self.civil), 0);
+                self.motion = Motion::default();
+                g.window.request_redraw();
+            }
             KeyCode::F10 if pressed && !repeat => {
                 self.menu = Menu::IslandReview(self.world.island_review());
                 self.motion = Motion::default();

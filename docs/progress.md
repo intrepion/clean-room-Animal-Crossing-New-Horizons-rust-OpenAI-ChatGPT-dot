@@ -1780,3 +1780,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.349.0 — browser Northlight Catch Day event
 
 - Nature journal and notes shortcut expose the original schedule, real three-fish progress, seasonal pennants, and checked claim. Actual browser fishing and offline reward reload verified.
+
+## v0.350.0 — native desktop Northlight Catch Day panel
+
+- F11 raw-wgpu panel reviews the actual ready event, stale-day rejection, refresh, and one claim without rebuilding terrain.

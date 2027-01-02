@@ -363,8 +363,12 @@ struct NativeRugPoseMenu{
     func moved(_ code:UInt32,_ dx:Int,_ dz:Int,rotate:Bool=false)->UInt32{
         let (x,z,old)=position(code) ?? ((width-4)/2,1,false)
         let turned=old != rotate
-        let w=turned ? 3:4,d=turned ? 4:3
-        return UInt32(2+max(0,min(width-w,x+dx))+8*max(0,min(depth-1-d,z+dz))+(turned ? 64:0))
+        let w:Int=turned ? 3:4
+        let d:Int=turned ? 4:3
+        let column:Int=max(0,min(width-w,x+dx))
+        let row:Int=max(0,min(depth-1-d,z+dz))
+        let orientation:Int=turned ? 64:0
+        return UInt32(2+column+8*row+orientation)
     }
     func detail(_ code:UInt32)->String{
         guard let (x,z,turned)=position(code) else{return "Rug stowed"}

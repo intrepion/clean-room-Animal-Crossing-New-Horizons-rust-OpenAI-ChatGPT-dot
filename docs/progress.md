@@ -1531,3 +1531,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.287.0 — original browser cottage postbox artwork
 
 - Original wall-mounted mailbox with muted teal body, cap, brass plaque, and dark letter slot in Canvas and WebGL. Actual WebGL test verifies all four parts and no geometry changes on reading.
+
+## v0.288.0 — shared native cottage-mounted postbox geometry
+
+- Four original facade boxes in native raw-wgpu/Metal/GLES shared geometry, no extra collision, unchanged terrain geometry after reading and restore. Native scene, mobile, and real GLES host checked.

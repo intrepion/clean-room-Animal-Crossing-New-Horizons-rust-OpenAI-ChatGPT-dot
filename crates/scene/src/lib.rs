@@ -78,6 +78,17 @@ impl Mesh {
             }
         }
     }
+    /// Original facade-mounted postbox; never adds a solid gameplay tile.
+    pub fn mailbox(&mut self, x: f32, z: f32) {
+        for ([dx, y, dz], [w, h, d], color) in [
+            ([-0.38, 0.31, 0.65], [0.27, 0.24, 0.16], [82., 126., 121.]),
+            ([-0.38, 0.55, 0.65], [0.30, 0.05, 0.18], [142., 178., 161.]),
+            ([-0.38, 0.46, 0.74], [0.19, 0.035, 0.025], [40., 62., 57.]),
+            ([-0.38, 0.36, 0.74], [0.10, 0.04, 0.025], [231., 186., 117.]),
+        ] {
+            self.block(x + dx, y, z + dz, [w, h, d], color.map(|v| v / 255.));
+        }
+    }
     pub fn cottage(&mut self, x: f32, z: f32, finish: u32) {
         // Four original weathered roof colors. Geometry and collision remain unchanged.
         let (lower, upper) = match finish {
@@ -90,6 +101,7 @@ impl Mesh {
         self.block(x, 1.1, z, [1.42, 0.28, 1.38], lower);
         self.block(x, 1.38, z, [0.9, 0.22, 1.0], upper);
         self.block(x, 0., z + 0.58, [0.32, 0.68, 0.05], [0.38, 0.59, 0.50]);
+        self.mailbox(x, z);
     }
     pub fn feature(&mut self, x: f32, z: f32, feature: Feature) {
         match feature {
@@ -559,6 +571,29 @@ mod tests {
         );
         assert_eq!(w.change_fence(t, 2, 0), 2);
         assert_eq!(terrain(&w).bytes, empty.bytes);
+    }
+    #[test]
+    fn original_native_mailbox_is_static_through_exact_read_and_restore() {
+        let mut w =
+            World::load_hex(include_str!("../../../web/tests/fixtures/mail-counter.hex").trim())
+                .unwrap();
+        let mut mailbox = Mesh::default();
+        mailbox.mailbox(13.5, 13.5);
+        assert_eq!(mailbox.count(), 144);
+        let original = terrain(&w);
+        assert!(
+            original
+                .bytes
+                .windows(mailbox.bytes.len())
+                .any(|x| x == mailbox.bytes)
+        );
+        let card = w.postcard(0).unwrap();
+        assert_eq!(w.read_postcard(card.day, u32::from(card.kind)), 1);
+        assert_eq!(terrain(&w).bytes, original.bytes);
+        assert_eq!(
+            terrain(&World::load(&w.save()).unwrap()).bytes,
+            original.bytes
+        );
     }
     #[test]
     fn native_cottage_repaint_changes_only_roof_vertex_colors() {

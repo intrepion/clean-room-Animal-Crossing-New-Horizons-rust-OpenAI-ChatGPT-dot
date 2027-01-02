@@ -20,6 +20,7 @@ pub mod furniture;
 pub mod garden;
 pub mod improvements;
 pub mod insects;
+pub mod island_review;
 pub mod mail;
 pub mod market;
 pub mod orchard;

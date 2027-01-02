@@ -252,6 +252,26 @@ fn reference_solids_fit(layout: u8, solids: SolidCells) -> bool {
     }
     required == accessible
 }
+/// Newly reviewed arrangements leave at least one cardinal seat approach.
+/// Historic saves still use the original final floor connectivity validator.
+/// Move or stow an obstruction to recover an inaccessible historic seat.
+fn seat_has_approach(layout: u8, solids: SolidCells) -> bool {
+    if solids[1].is_none() {
+        return true;
+    }
+    let (w, d) = Room::size(layout);
+    solids[1..].iter().flatten().any(|&(x, z)| {
+        [(-1, 0), (1, 0), (0, -1), (0, 1)]
+            .into_iter()
+            .any(|(dx, dz)| {
+                let (nx, nz) = (x + dx, z + dz);
+                (0..w).contains(&nx)
+                    && (0..d).contains(&nz)
+                    && Room::furniture(nx, nz, layout) == 0
+                    && !solids.contains(&Some((nx, nz)))
+            })
+    })
+}
 fn seat_cells(code: u32) -> [Option<(i32, i32)>; 2] {
     if !(2..=129).contains(&code) {
         return [None, None];
@@ -314,7 +334,15 @@ impl World {
         if expected != self.side_table() {
             return 3;
         }
-        if desired == 0 || !self.valid_side_table(desired, self.room_layout()) {
+        if !(1..=65).contains(&desired) {
+            return 2;
+        }
+        let table = (desired >= 2).then(|| {
+            let n = desired - 2;
+            ((n % 8) as i32, (n / 8) as i32)
+        });
+        let [a, b] = self.window_seat_cells();
+        if !self.valid_new_solids(self.room_layout(), [table, a, b]) {
             return 2;
         }
         1
@@ -354,6 +382,9 @@ impl World {
             && self
                 .room
                 .is_none_or(|r| Room::passable_with_solids(r.x, r.z, layout, solids))
+    }
+    fn valid_new_solids(&self, layout: u8, solids: SolidCells) -> bool {
+        self.valid_solids(layout, solids) && seat_has_approach(layout, solids)
     }
     pub(super) fn valid_window_seat(&self, desired: u32, layout: u8) -> bool {
         if desired <= 1 {
@@ -410,7 +441,11 @@ impl World {
         if expected != self.window_seat() {
             return 3;
         }
-        if desired == 0 || !self.valid_window_seat(desired, self.room_layout()) {
+        if !(1..=129).contains(&desired) {
+            return 2;
+        }
+        let [a, b] = seat_cells(desired);
+        if !self.valid_new_solids(self.room_layout(), [self.side_table_position(), a, b]) {
             return 2;
         }
         1
@@ -608,7 +643,7 @@ impl World {
         if !self.valid_solids(expanded_layout, [table, None, None]) {
             self.side_table = 1;
         }
-        if !self.valid_window_seat(self.window_seat(), expanded_layout) {
+        if !self.valid_new_solids(expanded_layout, self.room_solids()) {
             self.window_seat = 1;
         }
         self.cottage_expanded = true;
@@ -635,18 +670,9 @@ impl World {
             return 2;
         }
         if room.resting
-            || !Room::passable(
-                room.x,
-                room.z,
+            || !self.valid_new_solids(
                 layout as u8 + 2 * u8::from(self.cottage_expanded),
-            )
-            || !self.valid_side_table(
-                self.side_table(),
-                layout as u8 + 2 * u8::from(self.cottage_expanded),
-            )
-            || !self.valid_window_seat(
-                self.window_seat(),
-                layout as u8 + 2 * u8::from(self.cottage_expanded),
+                self.room_solids(),
             )
         {
             return 3;
@@ -937,6 +963,54 @@ mod tests {
         assert_eq!(w.cottage_furniture(7, 0), 2);
         assert_eq!(w.arrange_cottage(1), 1);
         assert_eq!(w.cottage_furniture(6, 0), 2);
+    }
+    #[test]
+    fn new_placement_cannot_enclose_seat_and_historic_save_can_recover() {
+        let mut w = World::new(42);
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        w.sold_shells = 20;
+        w.shells_gathered = 20;
+        assert_eq!(w.buy_window_seat(), 1);
+        assert_eq!(w.buy_side_table(), 1);
+        assert!(w.enter_cottage());
+        assert_eq!(w.arrange_cottage(1), 1);
+        let seat = 66;
+        let table = 18;
+        let cells = [Some((0, 2)), Some((0, 0)), Some((0, 1))];
+        assert!(solids_fit(1, cells));
+        assert!(!seat_has_approach(1, cells));
+        assert_eq!(w.change_window_seat(1, seat), 1);
+        let before = w.clone();
+        assert_eq!(w.side_table_preview(1, table), 2);
+        assert_eq!(w.change_side_table(1, table), 2);
+        assert_eq!(w, before);
+        // Legacy portable state is intentionally still valid and recoverable.
+        w.side_table = table as u8;
+        let mut historic = World::load(&w.save()).unwrap();
+        assert_eq!(historic, w);
+        assert_eq!(historic.change_window_seat(seat, 1), 2);
+        assert_eq!(historic.change_side_table(table, 1), 1);
+        assert_eq!(historic.window_seat(), seat);
+        // Reach the once-blocked approach using only cardinal walking from the doorway.
+        for _ in 0..45 {
+            historic.step(-100, 0, true);
+        }
+        for _ in 0..45 {
+            historic.step(0, -100, true);
+        }
+        assert_eq!(historic.context_hint(), 13);
+        assert_eq!(historic.use_furniture(), 1);
+        assert_eq!(historic.use_furniture(), 2);
+        // Restore original doorway position for subsequent arrangement checks.
+        historic.room = Some(Room::new(1));
+        assert_eq!(historic.balance(), 520);
+        assert_eq!(historic.change_window_seat(seat, 1), 1);
+        assert_eq!(historic.change_side_table(1, table), 2);
+        assert_eq!(historic.change_window_seat(1, seat), 1);
+        assert_eq!(historic.change_window_seat(seat, 1), 1);
+        assert_eq!(historic.window_seat(), 1);
     }
     #[test]
     fn two_tile_window_seat_can_rotate_and_rest_without_blocking_other_furniture() {

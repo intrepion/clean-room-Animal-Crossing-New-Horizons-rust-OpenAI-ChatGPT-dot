@@ -1318,15 +1318,14 @@ impl World {
         }
         if len >= V57_LEN {
             w.side_table = bytes[V56_LEN - 4];
-            if !w.valid_side_table(w.side_table(), w.room_layout()) {
-                return Err(SaveError::Room);
-            }
         }
         if len >= V58_LEN {
             w.window_seat = bytes[V57_LEN - 4];
-            if !w.valid_window_seat(w.window_seat(), w.room_layout()) {
-                return Err(SaveError::Room);
-            }
+        }
+        if !w.valid_side_table(w.side_table(), w.room_layout())
+            || !w.valid_window_seat(w.window_seat(), w.room_layout())
+        {
+            return Err(SaveError::Room);
         }
         if len >= V60_LEN
             && !w.decode_cultivars(bytes[V59_LEN - 4..V60_LEN - 4].try_into().unwrap())

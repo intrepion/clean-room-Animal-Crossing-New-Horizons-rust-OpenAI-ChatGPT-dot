@@ -1477,3 +1477,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - Shared authoritative read-only review preserves precedence for all six original specimen kinds and the checked commit operations. Mobile and desktop no longer clone an entire world for each preview.
 - Current and migrated fixture states run equivalent review/commit checks and identical canonical save checksums. Paired optimized Rust CPU measurements are recorded in benchmarks.md.
+
+## v0.275.0 — combined furnishing restore and reachable seat approaches
+
+- Validate the completed combined furniture snapshot, not an invalid intermediate load. New placements, rearrangements, and stows require connected floor and at least one cardinal seat approach; old valid combined states can be recovered without losing ownership. Actual cardinal movement reaches the freed seat.

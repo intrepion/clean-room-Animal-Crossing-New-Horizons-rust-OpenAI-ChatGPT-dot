@@ -386,3 +386,12 @@ export async function atFurnishedExpansionCounter(){
  if(w.change_side_table(1,6)!==1||!w.leave_cottage())throw Error('table overlaps future chest');
  return encodeSnapshot(w);
 }
+
+export async function atCultivarParent(){
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ w.reset(42);w.clock_set(2027,1,1,5,0);w.refresh_day();walkTo(w,14,16,false);w.step(0,100,0);
+ if(w.plant_cultivar(0)!==1||w.tend_garden()!==2)throw Error('coral parent');
+ walkTo(w,17,16,false);w.step(0,100,0);
+ if(w.context_hint()!==8)throw Error('cream parent bed');
+ return encodeSnapshot(w);
+}

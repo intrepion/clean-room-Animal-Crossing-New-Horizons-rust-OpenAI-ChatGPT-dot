@@ -1259,3 +1259,8 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - SwiftUI market sheet, immutable quote and bounded quantity stepper, explicit purchase/sale, safe no-trade and stale handling. Actual hosted iOS SDK compilation required.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 78 Node tests, and 135 browser tests per route passed.
+
+## v0.232.0 — original dawnbell cultivars, hybrid propagation, and DW60
+
+- Coral and cream primary seed strains; two watered neighboring strains propagate a violet or seaglass seed into an empty bed; water and bloom unlocks discovery. Sparse 42-byte color record with strict validation and DW59 migration. Exact cross-client interchange.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 79 Node tests, and 135 browser tests per route passed.

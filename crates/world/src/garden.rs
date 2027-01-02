@@ -1,6 +1,7 @@
 //! Four starter flower plots; the civil day, not simulation ticks, governs flowering.
 use super::{Feature, Ground, SIZE, TILE, World};
 pub const MAX_CUSTOM_BEDS: usize = 16;
+pub(super) const CULTIVAR_BYTES: usize = 2 + 2 * (MAX_CUSTOM_BEDS + 4);
 pub const PLOTS: [(i32, i32); 4] = [(15, 17), (14, 17), (17, 17), (17, 18)];
 pub fn plot_index(x: i32, z: i32) -> Option<usize> {
     PLOTS.iter().position(|&(px, pz)| px == x && pz == z)
@@ -26,6 +27,134 @@ impl Plot {
     }
 }
 impl World {
+    /// Original dawnbell cultivars: coral, cream, violet, and seaglass.
+    /// Coral/cream seed strains are freely available at an established empty bed.
+    pub fn cultivar_at(&self, x: i32, z: i32) -> u32 {
+        if !(0..SIZE).contains(&x) || !(0..SIZE).contains(&z) {
+            return 0;
+        }
+        u32::from(self.cultivars[(z * SIZE + x) as usize])
+    }
+    pub fn cultivar_mask(&self) -> u32 {
+        3 | u32::from(self.hybrid_unlocks)
+    }
+    /// 0 not a bed, 1 planted, 2 occupied, 3 unavailable, 4 undiscovered strain.
+    pub fn plant_cultivar(&mut self, design: u32) -> u32 {
+        if self.room.is_some() || self.active_tool() != 0 || self.path_mode || self.daily_key == 0 {
+            return 3;
+        }
+        if design > 3 || self.cultivar_mask() & (1 << design) == 0 {
+            return 4;
+        }
+        let x = (self.x + self.facing.0 * 750).div_euclid(TILE);
+        let z = (self.z + self.facing.1 * 750).div_euclid(TILE);
+        let Some(plot) = Plot::decode(self.garden_at(x, z) as u8) else {
+            return 0;
+        };
+        if plot != Plot::Empty {
+            return 2;
+        }
+        self.set_plot(x, z, Plot::Sprout);
+        self.cultivars[(z * SIZE + x) as usize] = design as u8;
+        1
+    }
+    /// Only original watered coral/cream within two grid steps pollinate an existing
+    /// empty plot. New sprouts cannot be parents until a subsequent forward day.
+    fn propagate_cultivars(&mut self, day: u32) {
+        for z in 0..SIZE {
+            for x in 0..SIZE {
+                if self.garden_at(x, z) != Plot::Empty as u32 {
+                    continue;
+                }
+                let mut parents = 0u32;
+                for (dx, dz) in [
+                    (-2, 0),
+                    (-1, -1),
+                    (-1, 0),
+                    (-1, 1),
+                    (0, -2),
+                    (0, -1),
+                    (0, 1),
+                    (0, 2),
+                    (1, -1),
+                    (1, 0),
+                    (1, 1),
+                    (2, 0),
+                ] {
+                    let (a, b) = (x + dx, z + dz);
+                    if self.garden_at(a, b) != Plot::Watered as u32 {
+                        continue;
+                    }
+                    parents |= 1 << self.cultivar_at(a, b);
+                }
+                if parents & 3 == 3 {
+                    let i = (z * SIZE + x) as usize;
+                    self.set_plot(x, z, Plot::Sprout);
+                    self.cultivars[i] = 2
+                        + ((self
+                            .seed
+                            .wrapping_add(super::calendar::day_ordinal(day))
+                            .wrapping_add(i as u32))
+                            & 1) as u8;
+                }
+            }
+        }
+    }
+    /// Fixed 42 bytes: unlocked hybrid bits, count, then sorted 12-bit tile/color words.
+    /// Only non-coral living plants consume entries; ordinary legacy gardens use zero bytes.
+    pub(super) fn encode_cultivars(&self) -> [u8; CULTIVAR_BYTES] {
+        let mut out = [0u8; CULTIVAR_BYTES];
+        out[0] = self.hybrid_unlocks;
+        let mut count = 0usize;
+        for (i, color) in self.cultivars.iter().copied().enumerate() {
+            if color == 0 {
+                continue;
+            }
+            let word = i as u16 | (u16::from(color) << 10);
+            out[2 + 2 * count..4 + 2 * count].copy_from_slice(&word.to_le_bytes());
+            count += 1;
+        }
+        out[1] = count as u8;
+        out
+    }
+    pub(super) fn decode_cultivars(&mut self, data: &[u8; CULTIVAR_BYTES]) -> bool {
+        let count = usize::from(data[1]);
+        let unlock = data[0];
+        if unlock & !12 != 0 || count > MAX_CUSTOM_BEDS + 4 {
+            return false;
+        }
+        if self.daily_key == 0 && (unlock != 0 || count != 0) {
+            return false;
+        }
+        let mut colors = [0u8; (SIZE * SIZE) as usize];
+        let mut last = None;
+        for entry in 0..MAX_CUSTOM_BEDS + 4 {
+            let word = u16::from_le_bytes([data[2 + entry * 2], data[3 + entry * 2]]);
+            if entry >= count {
+                if word != 0 {
+                    return false;
+                }
+                continue;
+            }
+            let i = usize::from(word & 1023);
+            let color = (word >> 10) as u8;
+            if !(1..=3).contains(&color) || last.is_some_and(|prior| i <= prior) {
+                return false;
+            }
+            let stage = self.garden_at(i as i32 % SIZE, i as i32 / SIZE);
+            if stage < Plot::Sprout as u32
+                || (stage == Plot::Bloom as u32 && color >= 2 && unlock & (1 << color) == 0)
+            {
+                return false;
+            }
+            colors[i] = color;
+            last = Some(i);
+        }
+        self.cultivars = colors;
+        self.hybrid_unlocks = unlock;
+        true
+    }
+
     pub fn custom_garden_stage(&self, x: i32, z: i32) -> u8 {
         if !(0..SIZE).contains(&x) || !(0..SIZE).contains(&z) {
             return 0;
@@ -151,6 +280,9 @@ impl World {
         )
     }
     fn set_plot(&mut self, x: i32, z: i32, stage: Plot) {
+        if stage == Plot::Empty {
+            self.cultivars[(z * SIZE + x) as usize] = 0;
+        }
         if let Some(i) = plot_index(x, z) {
             self.garden[i] = stage;
         } else {
@@ -224,7 +356,10 @@ impl World {
         }
         count
     }
-    pub(super) fn advance_garden(&mut self) {
+    pub(super) fn advance_garden(&mut self, day: u32) {
+        if self.daily_key != 0 {
+            self.propagate_cultivars(day);
+        }
         for plot in &mut self.garden {
             if *plot == Plot::Watered {
                 *plot = Plot::Bloom;
@@ -235,12 +370,133 @@ impl World {
                 *plot = Plot::Bloom as u8;
             }
         }
+        for i in 0..self.cultivars.len() {
+            let color = self.cultivars[i];
+            if color >= 2 && self.garden_at(i as i32 % SIZE, i as i32 / SIZE) == Plot::Bloom as u32
+            {
+                self.hybrid_unlocks |= 1 << color;
+            }
+        }
     }
 }
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::{Action, Feature, calendar::CivilTime};
+    fn face_bed(w: &mut World, x: i32, z: i32) {
+        w.x = x * TILE + 500;
+        w.z = z * TILE - 750;
+        w.facing = (0, 1);
+    }
+    #[test]
+    fn two_watered_primary_strains_propagate_and_unlock_original_hybrids() {
+        for seed in [42, 43] {
+            let mut w = World::new(seed);
+            assert_eq!(w.cultivar_mask(), 3);
+            assert_eq!(w.cultivar_at(-1, 0), 0);
+            assert_eq!(w.cultivar_at(0, 32), 0);
+            assert_eq!(w.plant_cultivar(0), 3);
+            let day1 = CivilTime::new(2027, 1, 1, 5, 0).unwrap();
+            let day2 = CivilTime::new(2027, 1, 2, 5, 0).unwrap();
+            let day3 = CivilTime::new(2027, 1, 3, 5, 0).unwrap();
+            w.refresh_day(day1);
+            w.path_mode = true;
+            assert_eq!(w.plant_cultivar(0), 3);
+            w.path_mode = false;
+            w.can_equipped = true;
+            assert_eq!(w.plant_cultivar(0), 3);
+            w.can_equipped = false;
+            w.x = 13500;
+            w.z = 14250;
+            w.facing = (0, -1);
+            assert!(w.enter_cottage());
+            assert_eq!(w.plant_cultivar(0), 3);
+            assert!(w.leave_cottage());
+            w.x = 16500;
+            w.z = 16500;
+            w.facing = (0, 1);
+            assert_eq!(w.plant_cultivar(5), 4);
+            assert_eq!(w.plant_cultivar(2), 4);
+            assert_eq!(w.plant_cultivar(0), 0);
+            face_bed(&mut w, 14, 17);
+            assert_eq!(w.plant_cultivar(0), 1);
+            assert_eq!(w.plant_cultivar(1), 2);
+            assert_eq!(w.tend_garden(), 2);
+            face_bed(&mut w, 17, 17);
+            assert_eq!(w.plant_cultivar(1), 1);
+            assert_eq!(w.cultivar_at(17, 17), 1);
+            assert_eq!(w.tend_garden(), 2);
+            let before = w.clone();
+            assert!(!w.refresh_day(day1));
+            assert_eq!(w, before);
+            assert!(w.refresh_day(day2));
+            assert_eq!(w.garden_at(14, 17), 4);
+            assert_eq!(w.garden_at(17, 17), 4);
+            assert_eq!(w.garden_at(15, 17), 2);
+            let hybrid = w.cultivar_at(15, 17);
+            assert_eq!(
+                hybrid,
+                2 + ((seed
+                    .wrapping_add(super::super::calendar::day_ordinal(20270102))
+                    .wrapping_add(17 * 32 + 15))
+                    & 1)
+            );
+            assert_eq!(w.cultivar_mask(), 3);
+            assert_eq!(World::load(&w.save()), Ok(w.clone()));
+            face_bed(&mut w, 15, 17);
+            assert_eq!(w.tend_garden(), 2);
+            assert!(w.refresh_day(day3));
+            assert_eq!(w.garden_at(15, 17), 4);
+            assert_eq!(w.cultivar_mask(), 3 | (1 << hybrid));
+            assert_eq!(World::load(&w.save()), Ok(w.clone()));
+            assert_eq!(w.pickup(), crate::Pickup::CollectedFlower);
+            assert_eq!(w.cultivar_at(15, 17), 0);
+            assert_eq!(w.pockets.flowers(), 1);
+            assert_eq!(w.plant_cultivar(hybrid), 1);
+            assert_eq!(w.cultivar_at(15, 17), hybrid);
+        }
+    }
+    #[test]
+    fn rejects_cultivar_records_outside_living_beds_or_without_discovery() {
+        let mut w = World::new(42);
+        let d = CivilTime::new(2027, 1, 1, 5, 0).unwrap();
+        let mut data = [0u8; CULTIVAR_BYTES];
+        data[0] = 1;
+        assert!(!w.decode_cultivars(&data));
+        data[0] = 4;
+        assert!(!w.decode_cultivars(&data));
+        data[0] = 0;
+        data[1] = 21;
+        assert!(!w.decode_cultivars(&data));
+        data[1] = 1;
+        assert!(!w.decode_cultivars(&data));
+        w.refresh_day(d);
+        assert!(!w.decode_cultivars(&data));
+        data[2..4].copy_from_slice(&(1024u16 + 15 + 17 * 32).to_le_bytes());
+        assert!(!w.decode_cultivars(&data));
+        face_bed(&mut w, 15, 17);
+        assert_eq!(w.plant_cultivar(1), 1);
+        let real = w.encode_cultivars();
+        assert!(w.decode_cultivars(&real));
+        let mut bad = real;
+        bad[1] = 2;
+        bad[4..6].copy_from_slice(&real[2..4]);
+        assert!(!w.decode_cultivars(&bad));
+        bad = real;
+        bad[4] = 1;
+        assert!(!w.decode_cultivars(&bad));
+        assert_eq!(w.tend_garden(), 2);
+        w.refresh_day(CivilTime::new(2027, 1, 2, 5, 0).unwrap());
+        bad = real;
+        bad[2..4].copy_from_slice(&(2048u16 + 15 + 17 * 32).to_le_bytes());
+        assert!(!w.decode_cultivars(&bad));
+        bad[0] = 4;
+        assert!(w.decode_cultivars(&bad));
+        assert_eq!(w.cultivar_at(15, 17), 2);
+        assert_eq!(w.pickup(), crate::Pickup::CollectedFlower);
+        assert_eq!(w.cultivar_at(15, 17), 0);
+        assert_eq!(w.plant_cultivar(2), 1);
+    }
     #[test]
     fn shovel_removes_empty_custom_bed_but_not_living_flowers() {
         let mut w = World::new(42);

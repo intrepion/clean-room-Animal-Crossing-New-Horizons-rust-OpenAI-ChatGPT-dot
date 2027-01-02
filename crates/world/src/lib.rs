@@ -170,6 +170,8 @@ pub struct World {
     seed: u32,
     garden: [garden::Plot; 4],
     custom_garden: [u8; (SIZE * SIZE) as usize],
+    cultivars: [u8; (SIZE * SIZE) as usize],
+    hybrid_unlocks: u8,
     flowers_planted: u32,
     beds_removed: u32,
     bench_location: u16,
@@ -267,6 +269,8 @@ impl World {
             seed,
             garden: [garden::Plot::Empty; 4],
             custom_garden: [0; (SIZE * SIZE) as usize],
+            cultivars: [0; (SIZE * SIZE) as usize],
+            hybrid_unlocks: 0,
             flowers_planted: 0,
             beds_removed: 0,
             bench_location: 0,
@@ -319,7 +323,7 @@ impl World {
                 }
             }
         }
-        self.advance_garden();
+        self.advance_garden(day);
         self.tree_drops.fill(0);
         self.holes.fill(false);
         self.excavated.fill(false);

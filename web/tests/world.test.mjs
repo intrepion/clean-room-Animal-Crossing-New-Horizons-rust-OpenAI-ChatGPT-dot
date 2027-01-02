@@ -950,3 +950,16 @@ test('original avatar appearance palette and silhouette change only the actor me
  assert.notDeepEqual(changed,actor);assert.deepEqual(buildIslandMesh(w,0),before);
  const save=encodeSnapshot(w);assert.ok(restoreSnapshot(w,save));assert.deepEqual(buildExplorerMesh(0,false,false,false,0,appearanceVisual(w,w.appearance_code())),changed);
 });
+
+test('island review uses shared bounded scores and updates only after a genuine contribution',async()=>{
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ const {restoreSnapshot,encodeSnapshot}=await import('../src/save.js');
+ const {readIslandReview}=await import('../src/island-review.js');
+ w.reset(42);const fresh=readIslandReview(w);assert.equal(fresh.total,0);assert.equal(fresh.rating,1);assert.equal(fresh.measures.length,5);
+ const file=(await readFile(new URL('./fixtures/dw21-fossil-counter.hex',import.meta.url),'utf8')).trim();
+ assert.ok(restoreSnapshot(w,file));const saved=encodeSnapshot(w),before=readIslandReview(w);
+ assert.equal(encodeSnapshot(w),saved);assert.equal(w.donate_fossil(),1);
+ assert.equal(w.island_review_word(2),before.total);
+ const updated=readIslandReview(w);assert.equal(updated.total,before.total+3);assert.equal(updated.measures[3].score,before.measures[3].score+3);
+ assert.ok(restoreSnapshot(w,encodeSnapshot(w)));assert.deepEqual(readIslandReview(w),updated);
+});

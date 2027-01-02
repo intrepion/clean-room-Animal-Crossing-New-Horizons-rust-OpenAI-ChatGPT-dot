@@ -1199,6 +1199,33 @@ pub extern "C" fn trail_station_text_byte(station: u32, index: u32) -> i32 {
 pub extern "C" fn trail_stamp(day: u32, station: u32) -> u32 {
     CLOCK.with(|c| WORLD.with(|w| w.borrow_mut().stamp_trail(*c.borrow(), day, station)))
 }
+thread_local! {static ISLAND_REVIEW:std::cell::Cell<[u32;8]>=const{std::cell::Cell::new([1,1,0,0,0,0,0,0])};}
+/// Prepare one bounded read-only review; subsequent word calls never scan the island.
+#[unsafe(no_mangle)]
+pub extern "C" fn island_review_prepare() {
+    WORLD.with(|w| ISLAND_REVIEW.with(|r| r.set(w.borrow().island_review().words())));
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn island_review_word(index: u32) -> u32 {
+    ISLAND_REVIEW.with(|r| r.get().get(index as usize).copied().unwrap_or(u32::MAX))
+}
+fn island_review_text(index: u32, part: u32) -> Option<&'static str> {
+    match part {
+        0 => driftwillow_world::island_review::measure_name(index),
+        1 => driftwillow_world::island_review::suggestion(index),
+        _ => None,
+    }
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn island_review_text_len(index: u32, part: u32) -> u32 {
+    island_review_text(index, part).map_or(0, |s| s.len() as u32)
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn island_review_text_byte(index: u32, part: u32, byte: u32) -> i32 {
+    island_review_text(index, part)
+        .and_then(|s| s.as_bytes().get(byte as usize))
+        .map_or(-1, |&b| i32::from(b))
+}
 #[unsafe(no_mangle)]
 pub extern "C" fn appearance_code() -> u32 {
     WORLD.with(|w| u32::from(w.borrow().appearance_code()))
@@ -1379,6 +1406,29 @@ mod tests {
         }
         assert_eq!(wildlife_text_len(6, 0), 0);
         assert_eq!(wildlife_text_byte(0, 2, 0), -1);
+    }
+    #[test]
+    fn island_review_snapshot_is_bounded_consistent_and_read_only() {
+        reset(42);
+        island_review_prepare();
+        assert_eq!(
+            (0..8).map(|i| island_review_word(i)).collect::<Vec<_>>(),
+            [1, 1, 0, 0, 0, 0, 0, 0]
+        );
+        assert_eq!(island_review_word(8), u32::MAX);
+        for i in 0..5 {
+            for part in 0..2 {
+                let n = island_review_text_len(i, part);
+                let bytes = (0..n)
+                    .map(|k| island_review_text_byte(i, part, k) as u8)
+                    .collect::<Vec<_>>();
+                assert_eq!(bytes, island_review_text(i, part).unwrap().as_bytes());
+                assert_eq!(island_review_text_byte(i, part, n), -1);
+            }
+        }
+        assert_eq!(island_review_text_len(5, 0), 0);
+        assert_eq!(island_review_text_len(5, 1), 0);
+        assert_eq!(island_review_text_byte(0, 2, 0), -1);
     }
     #[test]
     fn appearance_exports_use_reviewed_shared_palette_and_catalog() {

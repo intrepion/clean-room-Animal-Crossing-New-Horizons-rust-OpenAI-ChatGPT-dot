@@ -1715,3 +1715,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.333.0 — original island flourishing review
 
 - Five equally weighted scores reflect flourishing gardens, placed paths and furnishings, neighbor relationships, exhibits, and care. Real portable fossil donation increases the score without any new save fields.
+
+## v0.334.0 — shared WASM island review snapshot
+
+- One bounded read-only snapshot and original catalog; genuine WASM donation and portable reload reproduce the score.

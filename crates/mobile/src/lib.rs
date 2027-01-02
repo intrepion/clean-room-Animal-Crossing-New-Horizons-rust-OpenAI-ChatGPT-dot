@@ -599,6 +599,21 @@ impl Sessions {
     }
     /// A menu preview is read-only; purchase rechecks the counter and balance.
     /// Nine words: version, available, slot, side, price, held, limit, coins, spoiled.
+    /// Five bounded words: version, available, discovered mask, target x/z.
+    pub fn cultivar_review(&self, id: Handle) -> Option<[u32; 5]> {
+        self.world(id).map(|w| {
+            let mask = w.cultivar_mask();
+            w.cultivar_target()
+                .map_or([1, 0, mask, 0, 0], |(x, z)| [1, 1, mask, x, z])
+        })
+    }
+    pub fn plant_cultivar(&mut self, id: Handle, x: u32, z: u32, design: u32) -> Option<u32> {
+        let i = self.index(id)?;
+        let slot = self.slots.get_mut(i)?.as_mut()?;
+        let result = slot.world.plant_cultivar_reviewed(x, z, design);
+        slot.static_dirty |= result == 1;
+        Some(result)
+    }
     pub fn market_review(&self, id: Handle) -> Option<[u64; 9]> {
         let slot = self.slots.get(self.index(id)?)?.as_ref()?;
         let w = &slot.world;
@@ -1195,6 +1210,29 @@ mod tests {
             s.errand_reviewed(id, review.day, 1, review.errand_kind),
             Some(2)
         );
+    }
+    #[test]
+    fn native_cultivar_target_review_and_plant_only_update_terrain() {
+        let mut s = Sessions::default();
+        let id = s.create(42).unwrap();
+        assert_eq!(s.cultivar_review(0), None);
+        assert_eq!(s.plant_cultivar(0, 0, 0, 0), None);
+        assert_eq!(s.cultivar_review(id), Some([1, 0, 3, 0, 0]));
+        assert_eq!(s.plant_cultivar(id, 0, 0, 0), Some(5));
+        let fixture = include_str!("../../../web/tests/fixtures/cultivar-parent.hex");
+        assert!(s.restore(id, fixture.trim()));
+        let day = CivilTime::new(2027, 1, 1, 12, 0).unwrap();
+        assert!(s.sync_clock(id, day).is_some());
+        assert_eq!(s.cultivar_review(id), Some([1, 1, 3, 17, 17]));
+        let g = s.prepare_geometry(id).unwrap();
+        let before = s.snapshot(id);
+        assert_eq!(s.plant_cultivar(id, 16, 17, 1), Some(5));
+        assert_eq!(s.plant_cultivar(id, 17, 17, 2), Some(4));
+        assert_eq!(s.snapshot(id), before);
+        assert_eq!(s.refresh_geometry(id), Some((g, 0)));
+        assert_eq!(s.plant_cultivar(id, 17, 17, 1), Some(1));
+        assert_eq!(s.refresh_geometry(id).unwrap().1, 1);
+        assert_eq!(s.cultivar_review(id), Some([1, 0, 3, 0, 0]));
     }
     #[test]
     fn native_market_review_is_bounded_and_trade_keeps_geometry() {

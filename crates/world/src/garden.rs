@@ -38,6 +38,21 @@ impl World {
     pub fn cultivar_mask(&self) -> u32 {
         3 | u32::from(self.hybrid_unlocks)
     }
+    pub fn cultivar_target(&self) -> Option<(u32, u32)> {
+        if self.context_hint() != 8 || self.daily_key == 0 {
+            return None;
+        }
+        let x = (self.x + self.facing.0 * 750).div_euclid(TILE);
+        let z = (self.z + self.facing.1 * 750).div_euclid(TILE);
+        Some((x as u32, z as u32))
+    }
+    /// 5 means the target changed after the selection was opened.
+    pub fn plant_cultivar_reviewed(&mut self, x: u32, z: u32, design: u32) -> u32 {
+        if self.cultivar_target() != Some((x, z)) {
+            return 5;
+        }
+        self.plant_cultivar(design)
+    }
     /// 0 not a bed, 1 planted, 2 occupied, 3 unavailable, 4 undiscovered strain.
     pub fn plant_cultivar(&mut self, design: u32) -> u32 {
         if self.room.is_some() || self.active_tool() != 0 || self.path_mode || self.daily_key == 0 {
@@ -396,6 +411,11 @@ mod tests {
             assert_eq!(w.cultivar_at(-1, 0), 0);
             assert_eq!(w.cultivar_at(0, 32), 0);
             assert_eq!(w.plant_cultivar(0), 3);
+            assert_eq!(w.cultivar_target(), None);
+            assert_eq!(w.plant_cultivar_reviewed(0, 0, 0), 5);
+            face_bed(&mut w, 14, 17);
+            assert_eq!(w.context_hint(), 8);
+            assert_eq!(w.cultivar_target(), None);
             let day1 = CivilTime::new(2027, 1, 1, 5, 0).unwrap();
             let day2 = CivilTime::new(2027, 1, 2, 5, 0).unwrap();
             let day3 = CivilTime::new(2027, 1, 3, 5, 0).unwrap();
@@ -419,7 +439,9 @@ mod tests {
             assert_eq!(w.plant_cultivar(2), 4);
             assert_eq!(w.plant_cultivar(0), 0);
             face_bed(&mut w, 14, 17);
-            assert_eq!(w.plant_cultivar(0), 1);
+            assert_eq!(w.cultivar_target(), Some((14, 17)));
+            assert_eq!(w.plant_cultivar_reviewed(15, 17, 0), 5);
+            assert_eq!(w.plant_cultivar_reviewed(14, 17, 0), 1);
             assert_eq!(w.plant_cultivar(1), 2);
             assert_eq!(w.tend_garden(), 2);
             face_bed(&mut w, 17, 17);

@@ -278,6 +278,13 @@ struct SwiftHost {
         let reviewedMarket=NativeMarketMenu.read(b)!
         precondition(reviewedMarket.open&&reviewedMarket.held==2&&reviewedMarket.detail.contains("Buy")&&reviewedMarket.total(1).contains("Total cost")&&reviewedMarket.summary.contains("2 held"))
         precondition(b.restore(marketBefore))
+        let cultivarBefore=b.snapshot()!;let cultivarFixture=try! String(contentsOfFile:"web/tests/fixtures/cultivar-parent.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
+        precondition(b.restore(Data(cultivarFixture.utf8))&&b.setClock(year:2027,month:1,day:1,hour:12,minute:0) != nil)
+        var cultivar=[UInt32](repeating:99,count:6)
+        precondition(b.fillCultivarReview(&cultivar)&&cultivar==[1,1,3,17,17,99])
+        let seedBaseline=b.snapshot()!;precondition(b.plantCultivar(x:16,z:17,design:1)==5&&b.snapshot()==seedBaseline)
+        precondition(b.plantCultivar(x:17,z:17,design:1)==1&&b.fillCultivarReview(&cultivar)&&cultivar[1]==0)
+        precondition(b.restore(cultivarBefore))
         precondition(a.camera(view:0,width:720,height:1280)?.valid==1)
         precondition(a.camera(view:3,width:720,height:1280)==nil)
         guard let g=a.prepareGeometry() else { fatalError("geometry") }

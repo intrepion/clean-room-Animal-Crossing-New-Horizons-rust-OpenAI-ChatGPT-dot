@@ -305,6 +305,35 @@ pub extern "C" fn dw_mobile_improvement_cost(item: u32) -> u32 {
         .get(item as usize)
         .map_or(u32::MAX, |&cost| cost as u32)
 }
+/// Five u32 words: version, available, unlocked strains, and target coordinates.
+/// # Safety
+/// A sufficient non-null output must point to five aligned writable u32 words.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dw_mobile_cultivar_review(
+    id: u64,
+    out: *mut u32,
+    capacity: usize,
+) -> usize {
+    access(0, |s| {
+        let Some(fields) = s.cultivar_review(id) else {
+            return 0;
+        };
+        if out.is_null() || capacity < 5 {
+            return 5;
+        }
+        // SAFETY: the caller guarantees writable storage.
+        unsafe {
+            std::ptr::copy_nonoverlapping(fields.as_ptr(), out, 5);
+        }
+        5
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_plant_cultivar(id: u64, x: u32, z: u32, design: u32) -> u32 {
+    access(u32::MAX, |s| {
+        s.plant_cultivar(id, x, z, design).unwrap_or(u32::MAX)
+    })
+}
 /// Nine aligned u64 words. Short/null buffers report the required length without writing.
 /// # Safety
 /// A non-null buffer of sufficient capacity must be valid for nine writable u64 values.
@@ -1122,6 +1151,19 @@ mod tests {
         assert_eq!(dw_mobile_improvement_cost(10), u32::MAX);
         assert_eq!(dw_mobile_sale_quote(a, 0), 0);
         assert_eq!(dw_mobile_sell_reviewed(a, 0, 0), 2);
+        let mut cultivar = [99u32; 6];
+        // SAFETY: actual aligned output or count query.
+        unsafe {
+            assert_eq!(dw_mobile_cultivar_review(a, std::ptr::null_mut(), 0), 5);
+            assert_eq!(dw_mobile_cultivar_review(a, cultivar.as_mut_ptr(), 4), 5);
+            assert_eq!(cultivar, [99; 6]);
+            assert_eq!(dw_mobile_cultivar_review(a, cultivar.as_mut_ptr(), 6), 5);
+            assert_eq!(cultivar[0], 1);
+            assert_eq!(cultivar[5], 99);
+            assert_eq!(dw_mobile_cultivar_review(0, cultivar.as_mut_ptr(), 6), 0);
+        }
+        assert_eq!(dw_mobile_plant_cultivar(a, 0, 0, 0), 5);
+        assert_eq!(dw_mobile_plant_cultivar(0, 0, 0, 0), u32::MAX);
         let mut market = [99u64; 10];
         // SAFETY: real writable array or explicit size query.
         unsafe {

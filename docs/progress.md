@@ -1279,3 +1279,8 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - Raw-wgpu L seed menu, authoritative discovery mask, explicit checked planting and terrain-only rebuild, no speculative mutation.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 79 Node tests, and 136 browser tests per route passed.
+
+## v0.236.0 — bounded native seed selection target review
+
+- Five-word C/JNI/Swift review locks exact garden tile and discovery mask; rejects stale target or undiscovered cultivar, changes only terrain on successful planting.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 79 Node tests, and 136 browser tests per route passed.

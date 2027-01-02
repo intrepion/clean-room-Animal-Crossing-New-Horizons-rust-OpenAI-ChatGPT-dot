@@ -1,6 +1,6 @@
 //! Explicit review of real retained finds before a fictional island coin transaction.
 use driftwillow_world::{Action, World};
-const N: usize = 10;
+const N: usize = 11;
 const LABELS: [&str; N] = [
     "SHELL",
     "SILVERFIN",
@@ -12,6 +12,7 @@ const LABELS: [&str; N] = [
     "AMBERMOTH",
     "STONE",
     "WOOD",
+    "COPPERWAKE",
 ];
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TradePanel {
@@ -39,6 +40,7 @@ impl TradePanel {
             p.moths(),
             p.stones(),
             p.wood(),
+            p.copperwake(),
         ];
         let prices = std::array::from_fn(|i| world.sale_quote(1 << i));
         let allowed = prices
@@ -100,6 +102,19 @@ impl TradePanel {
 mod tests {
     use super::*;
     #[test]
+    fn original_copperwake_trade_quotes_real_retained_species() {
+        let mut w = World::load_hex(
+            include_str!("../../../web/tests/fixtures/copperwake-counter.hex").trim(),
+        )
+        .unwrap();
+        let panel = TradePanel::new(&w, 10, 1024);
+        assert_eq!(panel.quote, 520);
+        assert!(panel.lines()[11].contains("COPPERWAKE"));
+        assert_eq!(panel.activate(&mut w), 1);
+        assert_eq!(w.balance(), 520);
+        assert_eq!(w.pockets.copperwake(), 0);
+    }
+    #[test]
     fn explicit_review_only_sells_retained_selected_items() {
         let mut w = World::load_hex(
             include_str!("../../../web/tests/fixtures/v0.22-sold-retained.hex").trim(),
@@ -110,7 +125,7 @@ mod tests {
         w.facing = (0, -1);
         assert!(TradePanel::can_open(&w));
         let empty = TradePanel::new(&w, 99, 0);
-        assert_eq!(empty.cursor, 9);
+        assert_eq!(empty.cursor, 10);
         assert_eq!(empty.moved(1), 0);
         assert_eq!(empty.toggled(), 0);
         assert_eq!(empty.activate(&mut w), 3);
@@ -120,7 +135,7 @@ mod tests {
         let review = TradePanel::new(&w, 0, p.toggled());
         assert_eq!(review.quote, 40);
         assert!(review.lines()[1].contains("YES"));
-        assert_eq!(review.lines().len(), 14);
+        assert_eq!(review.lines().len(), 15);
         let stale = TradePanel {
             quote: 41,
             ..review

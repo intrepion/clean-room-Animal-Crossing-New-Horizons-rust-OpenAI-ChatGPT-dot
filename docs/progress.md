@@ -1437,3 +1437,8 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - Original copper-toned fish art, summer dawn catch, release, field guide, separate sale/collection, and exact reload.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 88 Node tests, and 144 browser tests per route passed.
+
+## v0.267.0 — desktop copperwake inventory trade exhibit and chest
+
+- Native pocket release at shore, 11-kind trade, sixth exhibit, 12-kind chest, plus actual browser deposit/withdraw/reload proof.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 88 Node tests, and 145 browser tests per route passed.

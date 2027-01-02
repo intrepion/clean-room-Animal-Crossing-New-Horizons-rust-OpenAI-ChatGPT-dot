@@ -429,3 +429,17 @@ export async function atCopperwakeCounter(){
  w.toggle_rod();walkTo(w,13,14,false);w.step(0,-100,0);if(w.interact()!==4)throw Error('copperwake counter');
  return encodeSnapshot(w);
 }
+
+export async function atCopperwakeShore(){
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ if(!restoreSnapshot(w,await atCopperwakeCounter()))throw Error('copperwake shore');
+ walkTo(w,16,29,false);w.step(0,100,0);return encodeSnapshot(w);
+}
+export async function atCopperwakeChest(){
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ if(!restoreSnapshot(w,await atExpansionCounter())||w.buy_cottage_expansion()!==1)throw Error('copperwake chest expansion');
+ walkTo(w,16,29,false);w.step(0,100,0);w.clock_set(2027,6,1,5,30);w.refresh_day();w.toggle_rod();
+ if(w.fish_action()!==2)throw Error('chest cast');for(let t=0;t<300&&w.fishing_status()!==2;t++)w.step(0,0,0);if(w.fish_action()!==7)throw Error('chest catch');
+ w.toggle_rod();walkTo(w,13,14,false);w.step(0,-100,0);if(!w.enter_cottage())throw Error('chest entrance');
+ for(let i=0;i<80;i++)w.step(0,-100,0);if(w.context_hint()!==44)throw Error('chest reach');return encodeSnapshot(w);
+}

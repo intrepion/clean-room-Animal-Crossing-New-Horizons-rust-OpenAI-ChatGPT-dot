@@ -1,5 +1,5 @@
 import {readFile} from 'node:fs/promises';
-import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod,atCounterWithGoods,atAlder,atAlderWithShell,besideBed,atGarden,atBloom,atTree,atFullWorkbench,atCanGarden,atShoreCaught,atFruitRecipient,atFlowerRecipient,atDigSite,atFossilSite,atCedarwing,atAmbermoth,besideCollection,atOrchardHole,atCustomFlowerHole,atLandscapeCounter,atLandscapeSite,atBenchSite,atPlacedBench,atExpansionCounter,atStorageChest,atGardenStorageChest,atWildlifeChest,atMiraCounter,atMira,atMiraWithShell,atMiraWithTwig,atRockSite,atStoneCounter,atAxeWorkbench,atWoodSite,atWoodCounter,atLanternWorkbench,atFurnishedExpansionCounter,atCultivarParent,atCareLastShell,atFenceSite,atCopperwakeCounter} from './fixtures.mjs';
+import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod,atCounterWithGoods,atAlder,atAlderWithShell,besideBed,atGarden,atBloom,atTree,atFullWorkbench,atCanGarden,atShoreCaught,atFruitRecipient,atFlowerRecipient,atDigSite,atFossilSite,atCedarwing,atAmbermoth,besideCollection,atOrchardHole,atCustomFlowerHole,atLandscapeCounter,atLandscapeSite,atBenchSite,atPlacedBench,atExpansionCounter,atStorageChest,atGardenStorageChest,atWildlifeChest,atMiraCounter,atMira,atMiraWithShell,atMiraWithTwig,atRockSite,atStoneCounter,atAxeWorkbench,atWoodSite,atWoodCounter,atLanternWorkbench,atFurnishedExpansionCounter,atCultivarParent,atCareLastShell,atFenceSite,atCopperwakeCounter,atCopperwakeChest} from './fixtures.mjs';
 import {test,expect} from '@playwright/test';
 const path=process.env.PAGES==='1'?'/clean-room-Animal-Crossing-New-Horizons-rust-OpenAI-ChatGPT-dot/':'/';
 test('world loads and renders; keyboard movement and interaction work',async({page})=>{
@@ -1771,4 +1771,14 @@ test('copperwake unique exhibit and sale ledger persist independently',async({pa
  await expect(page.locator('#balance')).toHaveText('260');await expect(page.locator('#fish-count')).toHaveText('0');await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');
  await page.keyboard.press('e');await page.getByRole('button',{name:'View island collection'}).click();await expect(page.locator('#collection-total')).toHaveText('1 / 6 exhibits donated');
  await expect(page.getByRole('img',{name:'Original copperwake illustration'})).toBeVisible();
+});
+
+test('copperwake home chest transfer conserves caught fish and persists independently',async({page})=>{
+ const save=await atCopperwakeChest();await page.clock.setFixedTime(new Date(2027,5,1,5,30));
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('e');
+ const chest=page.getByRole('dialog',{name:'Home storage'});
+ await chest.getByRole('button',{name:'Store 1 copperwake',exact:true}).click();await expect(chest.locator('#storage-copperwake')).toHaveText('Pockets: 0 · Chest: 1');
+ await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('e');await expect(chest.locator('#storage-copperwake')).toHaveText('Pockets: 0 · Chest: 1');
+ await chest.getByRole('button',{name:'Take 1 copperwake',exact:true}).click();await expect(chest.locator('#storage-copperwake')).toHaveText('Pockets: 1 · Chest: 0');
 });

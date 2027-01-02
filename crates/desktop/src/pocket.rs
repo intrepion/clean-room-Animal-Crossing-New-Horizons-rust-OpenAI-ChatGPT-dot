@@ -45,6 +45,7 @@ impl PocketPanel {
         }
         let action = match self.slots[self.cursor].map(|(item, _)| item) {
             Some(Item::Bench | Item::Lantern) => "ENTER PLACE",
+            Some(Item::Copperwake) => "ENTER RELEASE AT SHORE",
             Some(Item::PottedSapling | Item::Sunpear | Item::DawnBell) => "ENTER PLANT",
             Some(Item::Rod | Item::WateringCan | Item::Shovel | Item::Net | Item::Axe) => {
                 "ENTER EQUIP/STOW"
@@ -65,6 +66,7 @@ impl PocketPanel {
             Some(Item::Axe) => world.toggle_axe() != 0,
             Some(Item::Bench) => world.place_bench() == 1,
             Some(Item::Lantern) => world.place_lantern() == 1,
+            Some(Item::Copperwake) => world.release_fish(20) == 1,
             Some(Item::Sunpear) => world.plant_fruit() == 1,
             Some(Item::DawnBell) => world.plant_flower() == 1,
             Some(Item::PottedSapling) => world.replant_sapling() == 1,
@@ -108,6 +110,26 @@ fn tool_name(tool: u32) -> &'static str {
 }
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn native_copperwake_pocket_release_keeps_discovery() {
+        let mut w = World::load_hex(
+            include_str!("../../../web/tests/fixtures/copperwake-shore.hex").trim(),
+        )
+        .unwrap();
+        let slot = (0..w.pockets.capacity())
+            .find(|&i| w.pockets.slot(i) == Some((Item::Copperwake, 1)))
+            .unwrap();
+        assert!(
+            PocketPanel::new(&w, slot)
+                .lines()
+                .iter()
+                .any(|l| l.contains("ENTER RELEASE AT SHORE"))
+        );
+        assert!(PocketPanel::activate(&mut w, slot));
+        assert_eq!(w.pockets.copperwake(), 1);
+        assert_eq!(w.copperwake_caught(), 2);
+    }
+
     use super::*;
     use driftwillow_world::crafting::Craft;
     #[test]

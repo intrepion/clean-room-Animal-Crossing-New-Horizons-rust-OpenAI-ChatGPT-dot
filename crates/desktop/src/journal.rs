@@ -13,12 +13,13 @@ const LABELS: [&str; N] = [
     "TIMBER TENDER",
     "HELPING HAND",
 ];
-const SPECIES: [&str; 5] = [
+const SPECIES: [&str; 6] = [
     "SILVERFIN",
     "MOONSTRIPE",
     "FOSSIL",
     "CEDARWING",
     "AMBERMOTH",
+    "COPPERWAKE",
 ];
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct JournalPanel {
@@ -28,10 +29,10 @@ pub struct JournalPanel {
     eligible: u32,
     claimed: u32,
     stamps: u32,
-    discovery: [u32; 5],
+    discovery: [u32; 6],
     exhibits: u32,
-    retained: [u16; 5],
-    donation: [u32; 5],
+    retained: [u16; 6],
+    donation: [u32; 6],
 }
 impl JournalPanel {
     pub fn new(w: &World, cursor: usize, museum: bool) -> Self {
@@ -48,6 +49,7 @@ impl JournalPanel {
                 w.fossils_gathered(),
                 w.insects_caught(),
                 w.moths_caught(),
+                w.copperwake_caught(),
             ],
             exhibits: w.collection_mask(),
             retained: [
@@ -56,11 +58,12 @@ impl JournalPanel {
                 w.pockets.fossils(),
                 w.pockets.insects(),
                 w.pockets.moths(),
+                w.pockets.copperwake(),
             ],
             donation: if museum {
                 std::array::from_fn(|i| Self::donate(&mut w.clone(), i))
             } else {
-                [0; 5]
+                [0; 6]
             },
         }
     }
@@ -128,6 +131,7 @@ impl JournalPanel {
             2 => w.donate_fossil(),
             3 => w.donate_insect(),
             4 => w.donate_moth(),
+            5 => w.donate_fish(20),
             _ => 6,
         }
     }
@@ -135,6 +139,21 @@ impl JournalPanel {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn native_copperwake_journal_preserves_discovery_and_unique_exhibit() {
+        let mut w = World::load_hex(
+            include_str!("../../../web/tests/fixtures/copperwake-counter.hex").trim(),
+        )
+        .unwrap();
+        let panel = JournalPanel::new(&w, 5, true);
+        assert!(panel.lines()[7].contains("COPPERWAKE"));
+        assert!(panel.lines()[7].contains("DONATE ONE"));
+        assert_eq!(panel.activate(&mut w), 1);
+        assert_eq!(w.balance(), 0);
+        assert_eq!(w.collection_mask(), 32);
+        assert!(JournalPanel::new(&w, 5, true).lines()[7].contains("DISPLAYED"));
+        assert_eq!(panel.activate(&mut w), 4);
+    }
     #[test]
     fn native_journal_claims_once_and_collections_use_actual_donations() {
         let mut w = World::new(42);
@@ -171,7 +190,7 @@ mod tests {
             calendar::CivilTime, crafting::Craft, fishing::FishAction, pockets::Item,
         };
         let mut w = World::new(42);
-        assert_eq!(JournalPanel::donate(&mut w, 5), 6);
+        assert_eq!(JournalPanel::donate(&mut w, 6), 6);
         assert_eq!(JournalPanel::new(&w, 99, true).moved(1), 0);
         assert!(JournalPanel::new(&w, 0, true).lines()[2].contains("VISIT COUNTER"));
         w.x = 13500;

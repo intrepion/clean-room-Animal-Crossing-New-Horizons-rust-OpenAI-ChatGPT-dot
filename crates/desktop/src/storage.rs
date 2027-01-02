@@ -1,6 +1,6 @@
 //! Native home chest: explicitly review one real material and transfer quantity.
 use driftwillow_world::{World, storage::STORAGE_LIMIT};
-const KINDS: [u32; 11] = [1, 2, 6, 8, 4, 5, 10, 12, 13, 16, 18];
+const KINDS: [u32; 12] = [1, 2, 6, 8, 4, 5, 10, 12, 13, 16, 18, 20];
 const N: usize = KINDS.len();
 const LABELS: [&str; N] = [
     "SHELL",
@@ -14,6 +14,7 @@ const LABELS: [&str; N] = [
     "AMBERMOTH",
     "STONE",
     "WOOD",
+    "COPPERWAKE",
 ];
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StoragePanel {
@@ -45,6 +46,7 @@ impl StoragePanel {
                 p.moths(),
                 p.stones(),
                 p.wood(),
+                p.copperwake(),
             ],
             stored: KINDS.map(|kind| w.stored_material(kind)),
             status: w.clone().storage_transfer(KINDS[cursor], amount, deposit),
@@ -98,14 +100,28 @@ fn status(code: u32) -> &'static str {
 mod tests {
     use super::*;
     #[test]
+    fn native_copperwake_chest_keeps_exact_material_count() {
+        let mut w = World::load_hex(
+            include_str!("../../../web/tests/fixtures/copperwake-chest.hex").trim(),
+        )
+        .unwrap();
+        let panel = StoragePanel::new(&w, 11, 1, true);
+        assert!(panel.lines()[13].contains("COPPERWAKE"));
+        assert_eq!(panel.activate(&mut w), 1);
+        assert_eq!(w.stored_material(20), 1);
+        assert_eq!(w.pockets.copperwake(), 0);
+        assert_eq!(StoragePanel::new(&w, 11, 1, false).activate(&mut w), 1);
+        assert_eq!(w.pockets.copperwake(), 1);
+    }
+    #[test]
     fn stored_shells_and_wildlife_are_real_and_review_never_mutates_save() {
         let w = World::new(42);
         let p = StoragePanel::new(&w, 99, 0, true);
-        assert_eq!(p.cursor, 10);
+        assert_eq!(p.cursor, 11);
         assert_eq!(p.moved(1), 0);
         assert_eq!(p.quantity(-1), 1);
         assert_eq!(p.quantity(200), 100);
-        assert!(p.lines()[13].contains("AT CHEST ONLY"));
+        assert!(p.lines()[14].contains("AT CHEST ONLY"));
         for code in 0..=6 {
             assert!(!status(code).is_empty());
         }
@@ -133,7 +149,7 @@ mod tests {
             let withdraw = StoragePanel::new(&w, cursor, 1, false);
             assert_eq!(w, before);
             assert_eq!(withdraw.status, 1);
-            assert!(withdraw.lines()[13].contains("WITHDRAW 1  READY"));
+            assert!(withdraw.lines()[14].contains("WITHDRAW 1  READY"));
             let stored = w.stored_material(KINDS[cursor]);
             assert_eq!(withdraw.activate(&mut w), 1);
             assert_eq!(w.stored_material(KINDS[cursor]), stored - 1);

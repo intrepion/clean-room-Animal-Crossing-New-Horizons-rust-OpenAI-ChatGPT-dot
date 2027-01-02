@@ -180,6 +180,13 @@ fun main() {
             check(weather.outlook.size==2&&weather.outlook.first().label().startsWith("2027-12-01 00:00"))
             check(weather.detail().contains("Island weather outlook")&&weather.detail().contains("2027-12-01 03:00"))
             check(b.restore(guideOriginal))
+            val appearanceOriginal=b.snapshot()!!
+            val looksFixture=java.io.File("web/tests/fixtures/side-table-counter.hex").readText().trim().toByteArray()
+            check(b.restore(looksFixture));val looks=IntArray(3){99};check(!b.fillAppearanceReview(IntArray(1))&&b.fillAppearanceReview(looks))
+            check(looks.contentEquals(intArrayOf(0,1,99))&&b.appearanceText(3,3)=="Short bun"&&b.appearancePalette(0,0)==0xe6b997)
+            val looksMesh=LongArray(5);check(b.prepareGeometry(looksMesh));check(b.changeAppearance(1,804)==4&&b.changeAppearance(0,804)==1)
+            check(b.refreshGeometry(looksMesh)&&looksMesh[4]==2L&&b.fillAppearanceReview(looks)&&looks[0]==804)
+            check(b.restore(appearanceOriginal))
             val trailOriginal=b.snapshot()!!
             val trailFixture=java.io.File("web/tests/fixtures/trail-final-station.hex").readText().trim().toByteArray()
             check(b.restore(trailFixture)&&b.observeLocalClock(guideClock,LocalDateTime.of(2027,1,2,12,0)))

@@ -169,6 +169,23 @@ JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_weatherOutloo
     jint values[6];for(size_t i=0;i<6;i++)values[i]=words[i]==UINT32_MAX?-1:(jint)words[i];
     (*env)->SetIntArrayRegion(env,out,0,6,values);return 1;
 }
+JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_fillAppearanceReview(JNIEnv *env,jclass cls,jlong handle,jintArray out){
+    (void)cls;if(!out||(*env)->GetArrayLength(env,out)<2)return JNI_FALSE;
+    uint32_t words[2];if(dw_mobile_appearance_review((uint64_t)handle,words,2)!=2)return JNI_FALSE;
+    jint values[2];for(size_t i=0;i<2;i++)values[i]=(jint)words[i];
+    (*env)->SetIntArrayRegion(env,out,0,2,values);return (*env)->ExceptionCheck(env)?JNI_FALSE:JNI_TRUE;
+}
+JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_changeAppearance(JNIEnv *env,jclass cls,jlong handle,jint expected,jint desired){
+    (void)env;(void)cls;uint32_t r=dw_mobile_appearance_change((uint64_t)handle,(uint32_t)expected,(uint32_t)desired);return r==UINT32_MAX?-1:(jint)r;
+}
+JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_appearancePalette(JNIEnv *env,jclass cls,jint code,jint index){
+    (void)env;(void)cls;uint32_t r=dw_mobile_appearance_palette((uint32_t)code,(uint32_t)index);return r==UINT32_MAX?-1:(jint)r;
+}
+JNIEXPORT jstring JNICALL Java_org_intrepion_driftwillow_NativeIsland_appearanceText(JNIEnv *env,jclass cls,jint group,jint index){
+    (void)cls;uint8_t bytes[65];size_t n=dw_mobile_appearance_text((uint32_t)group,(uint32_t)index,bytes,64);
+    if(!n||n>64)return NULL;
+    bytes[n]=0;return (*env)->NewStringUTF(env,(const char*)bytes);
+}
 JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_fillTrailReview(JNIEnv *env,jclass cls,jlong handle,jintArray out){
     (void)cls;if(!out||(*env)->GetArrayLength(env,out)<5)return JNI_FALSE;
     uint32_t words[5];if(dw_mobile_trail_review((uint64_t)handle,words,5)!=5)return JNI_FALSE;

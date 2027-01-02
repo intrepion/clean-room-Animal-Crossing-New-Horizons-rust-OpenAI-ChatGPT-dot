@@ -169,6 +169,22 @@ public final class IslandSession {
         guard out.count>=6 else{return false}
         return out.withUnsafeMutableBufferPointer{dw_mobile_weather_outlook(handle,$0.baseAddress,$0.count)==6}
     }
+    public func fillAppearanceReview(_ out:inout [UInt32])->Bool{
+        guard out.count>=2 else{return false}
+        return out.withUnsafeMutableBufferPointer{dw_mobile_appearance_review(handle,$0.baseAddress,$0.count)==2}
+    }
+    public func changeAppearance(expected:UInt32,desired:UInt32)->UInt32?{
+        let r=dw_mobile_appearance_change(handle,expected,desired);return r==UInt32.max ? nil:r
+    }
+    public func appearancePalette(code:UInt32,index:UInt32)->UInt32?{
+        let r=dw_mobile_appearance_palette(code,index);return r==UInt32.max ? nil:r
+    }
+    public func appearanceText(group:UInt32,index:UInt32)->String?{
+        var bytes=[UInt8](repeating:0,count:64)
+        let n=bytes.withUnsafeMutableBufferPointer{dw_mobile_appearance_text(group,index,$0.baseAddress,$0.count)}
+        guard n>0,n<=bytes.count else{return nil}
+        return String(bytes:bytes.prefix(n),encoding:.utf8)
+    }
     public func fillTrailReview(_ out:inout [UInt32])->Bool{
         guard out.count>=5 else{return false}
         return out.withUnsafeMutableBufferPointer{dw_mobile_trail_review(handle,$0.baseAddress,$0.count)==5}

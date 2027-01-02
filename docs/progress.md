@@ -1699,3 +1699,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.329.0 — native desktop appearance editing
 
 - F9 raw-wgpu appearance panel reviews and cycles four cosmetic fields, applies only checked changes, and preserves the island on cancel.
+
+## v0.330.0 — shared mobile appearance review
+
+- Rust C ABI, JNI, and Swift bridge validate the same appearance catalog; portable saves and actor-only refresh are tested using a migrated cottage fixture.

@@ -210,6 +210,18 @@ impl Sessions {
         let slot = self.slots.get(self.index(id)?)?.as_ref()?;
         Some(ClockFrame::of(&slot.world, slot.time, false, 0))
     }
+    pub fn appearance_review(&self, id: Handle) -> Option<[u32; 2]> {
+        let slot = self.slots.get(self.index(id)?)?.as_ref()?;
+        Some([
+            u32::from(slot.world.appearance_code()),
+            u32::from(slot.world.appearance_available()),
+        ])
+    }
+    pub fn change_appearance(&mut self, id: Handle, expected: u32, desired: u32) -> Option<u32> {
+        let i = self.index(id)?;
+        let slot = self.slots.get_mut(i)?.as_mut()?;
+        Some(slot.world.change_appearance(expected, desired))
+    }
     pub fn trail_review(&self, id: Handle) -> Option<[u32; 5]> {
         let slot = self.slots.get(self.index(id)?)?.as_ref()?;
         let r = slot.world.trail_review(slot.time);
@@ -1396,6 +1408,31 @@ mod tests {
             s.errand_reviewed(id, review.day, 1, review.errand_kind),
             Some(2)
         );
+    }
+    #[test]
+    fn native_appearance_changes_only_actor_geometry() {
+        let mut s = Sessions::default();
+        assert_eq!(s.appearance_review(0), None);
+        assert_eq!(s.change_appearance(0, 0, 1), None);
+        let id = s.create(42).unwrap();
+        assert_eq!(s.appearance_review(id), Some([0, 0]));
+        assert_eq!(s.change_appearance(id, 0, 1), Some(2));
+        let fixture = include_str!("../../../web/tests/fixtures/side-table-counter.hex").trim();
+        assert!(s.restore(id, fixture));
+        let before = s.snapshot(id);
+        assert_eq!(s.appearance_review(id), Some([0, 1]));
+        let mesh = s.prepare_geometry(id).unwrap();
+        assert_eq!(s.change_appearance(id, 1, 2), Some(4));
+        assert_eq!(s.change_appearance(id, 0, 1024), Some(3));
+        assert_eq!(s.change_appearance(id, 0, 0), Some(5));
+        assert_eq!(s.snapshot(id), before);
+        assert_eq!(s.refresh_geometry(id), Some((mesh, 0)));
+        assert_eq!(s.change_appearance(id, 0, 804), Some(1));
+        assert_eq!(s.appearance_review(id), Some([804, 1]));
+        assert_eq!(s.refresh_geometry(id).unwrap().1, 2);
+        let saved = s.snapshot(id).unwrap();
+        assert!(s.restore(id, &saved));
+        assert_eq!(s.appearance_review(id), Some([804, 1]));
     }
     #[test]
     fn native_trail_review_and_stamp_preserve_geometry() {

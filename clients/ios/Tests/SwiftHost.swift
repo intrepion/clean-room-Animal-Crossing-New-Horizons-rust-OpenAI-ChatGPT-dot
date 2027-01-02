@@ -156,6 +156,16 @@ struct SwiftHost {
         precondition(weather.outlook[0].label.hasPrefix("2027-12-01 00:00"))
         precondition(weather.outlook[1].label.hasPrefix("2027-12-01 03:00"))
         precondition(b.restore(guideOriginal))
+        let appearanceOriginal=b.snapshot()!
+        let looksFixture=try! String(contentsOfFile:"web/tests/fixtures/side-table-counter.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
+        precondition(b.restore(Data(looksFixture.utf8)))
+        var looks=[UInt32](repeating:99,count:3),shortLooks=[UInt32](repeating:99,count:1)
+        precondition(!b.fillAppearanceReview(&shortLooks)&&b.fillAppearanceReview(&looks))
+        precondition(looks==[0,1,99]&&b.appearanceText(group:3,index:3)=="Short bun"&&b.appearancePalette(code:0,index:0)==0xe6b997)
+        precondition(b.prepareGeometry() != nil)
+        precondition(b.changeAppearance(expected:1,desired:804)==4&&b.changeAppearance(expected:0,desired:804)==1)
+        precondition(b.refreshGeometry()?.changed==2&&b.fillAppearanceReview(&looks)&&looks[0]==804)
+        precondition(b.restore(appearanceOriginal))
         let trailOriginal=b.snapshot()!
         let trailFixture=try! String(contentsOfFile:"web/tests/fixtures/trail-final-station.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
         precondition(b.restore(Data(trailFixture.utf8)))

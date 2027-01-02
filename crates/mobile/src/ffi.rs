@@ -421,6 +421,66 @@ pub unsafe extern "C" fn dw_mobile_weather_outlook(
         6
     })
 }
+/// Two words: current appearance code and at-home availability.
+/// # Safety
+/// Sufficient non-null output must point to two writable words.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dw_mobile_appearance_review(
+    id: u64,
+    out: *mut u32,
+    capacity: usize,
+) -> usize {
+    access(0, |s| {
+        let Some(fields) = s.appearance_review(id) else {
+            return 0;
+        };
+        if out.is_null() || capacity < 2 {
+            return 2;
+        }
+        // SAFETY: caller supplies sufficient writable capacity.
+        unsafe {
+            std::ptr::copy_nonoverlapping(fields.as_ptr(), out, 2);
+        }
+        2
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_appearance_change(id: u64, expected: u32, desired: u32) -> u32 {
+    access(u32::MAX, |s| {
+        s.change_appearance(id, expected, desired)
+            .unwrap_or(u32::MAX)
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_appearance_palette(code: u32, index: u32) -> u32 {
+    u16::try_from(code)
+        .ok()
+        .and_then(driftwillow_world::appearance::Appearance::decode)
+        .and_then(|a| a.palette().get(index as usize).copied())
+        .unwrap_or(u32::MAX)
+}
+/// ASCII option name; null and short buffers query size.
+/// # Safety
+/// Sufficient non-null output must be writable for the returned size.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dw_mobile_appearance_text(
+    group: u32,
+    index: u32,
+    out: *mut u8,
+    capacity: usize,
+) -> usize {
+    let Some(text) = driftwillow_world::appearance::option_name(group, index) else {
+        return 0;
+    };
+    let n = text.len();
+    if !out.is_null() && capacity >= n {
+        // SAFETY: caller guarantees writable capacity.
+        unsafe {
+            std::ptr::copy_nonoverlapping(text.as_ptr(), out, n);
+        }
+    }
+    n
+}
 /// Five words: open day, standing station, visit bits, keepsake bits, completed trails.
 /// # Safety
 /// With sufficient capacity, non-null output must point to five writable u32 words.
@@ -1553,6 +1613,30 @@ mod tests {
             assert_eq!(&text[..n], b"West shell cove");
             assert_eq!(dw_mobile_trail_text(5, text.as_mut_ptr(), 65), 0);
         }
+        // SAFETY: exact writable arrays or explicit query.
+        unsafe {
+            let mut words = [99u32; 3];
+            assert_eq!(dw_mobile_appearance_review(0, words.as_mut_ptr(), 3), 0);
+            assert_eq!(dw_mobile_appearance_review(a, std::ptr::null_mut(), 0), 2);
+            assert_eq!(dw_mobile_appearance_review(a, words.as_mut_ptr(), 1), 2);
+            assert_eq!(words, [99; 3]);
+            assert_eq!(dw_mobile_appearance_review(a, words.as_mut_ptr(), 3), 2);
+            assert_eq!(words[2], 99);
+            let mut text = [99u8; 65];
+            let n = dw_mobile_appearance_text(3, 3, std::ptr::null_mut(), 0);
+            assert_eq!(dw_mobile_appearance_text(3, 3, text.as_mut_ptr(), n - 1), n);
+            assert_eq!(text, [99; 65]);
+            assert_eq!(dw_mobile_appearance_text(3, 3, text.as_mut_ptr(), 65), n);
+            assert_eq!(text[n], 99);
+            assert_eq!(&text[..n], b"Short bun");
+            assert_eq!(dw_mobile_appearance_text(4, 0, text.as_mut_ptr(), 65), 0);
+        }
+        assert_eq!(dw_mobile_appearance_change(0, 0, 0), u32::MAX);
+        assert_ne!(dw_mobile_appearance_change(a, 0, 0), u32::MAX);
+        assert_eq!(dw_mobile_appearance_palette(0, 0), 0xE6B997);
+        assert_eq!(dw_mobile_appearance_palette(0, 3), u32::MAX);
+        assert_eq!(dw_mobile_appearance_palette(65536, 0), u32::MAX);
+        assert_eq!(dw_mobile_appearance_palette(7, 0), u32::MAX);
         assert_eq!(dw_mobile_trail_tile(0), 0);
         assert_eq!(dw_mobile_trail_tile(1), 80);
         assert_eq!(dw_mobile_trail_stamp(a, 0, 0), 0);

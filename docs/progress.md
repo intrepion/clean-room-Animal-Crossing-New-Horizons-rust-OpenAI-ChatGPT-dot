@@ -1319,3 +1319,8 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - Original four roof finishes, review/cancel/apply, Canvas and WebGL palettes, and exact reload.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 83 Node tests, and 138 browser tests per route passed.
+
+## v0.244.0 — shared native original cottage roof palettes
+
+- Native geometry preserves vertex positions and recolors only the original roof geometry.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 83 Node tests, and 138 browser tests per route passed.

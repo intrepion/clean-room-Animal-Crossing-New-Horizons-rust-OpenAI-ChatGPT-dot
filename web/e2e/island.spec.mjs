@@ -1912,3 +1912,23 @@ test('earned Tideglass keepsake is physically displayed in the cottage and survi
  await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await expect.poll(count).toBe(original);
  await page.keyboard.press('j');await expect(page.locator('[data-keepsake="0"]')).toContainText('Collected');
 });
+
+test('free reviewed explorer appearance previews without mutation, commits only actor geometry, and persists',async({page})=>{
+ const save=await atCounterWithGoods();
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.getByRole('button',{name:'3D preview'}).click();const gl=page.locator('#world-3d');await expect(gl).toBeVisible();
+ await expect.poll(async()=>Number(await gl.getAttribute('data-actor-uploads'))).toBeGreaterThan(0);
+ const uploads=await gl.getAttribute('data-actor-uploads'),terrain=await gl.getAttribute('data-geometry-uploads');
+ await page.getByRole('button',{name:'Save island'}).click();const before=await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'));
+ const open=page.getByRole('button',{name:'Explorer appearance'});await open.click();const menu=page.getByRole('dialog',{name:'Explorer appearance'});
+ await menu.getByRole('button',{name:'Rich umber'}).click();await menu.getByRole('button',{name:'Short bun'}).click();
+ await expect(menu.locator('#preview-skin')).toHaveAttribute('fill','#634135');await expect(gl).toHaveAttribute('data-actor-uploads',uploads);
+ await page.keyboard.press('Escape');expect(await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'))).toBe(before);
+ await open.click();await menu.getByRole('button',{name:'Rich umber'}).click();await menu.getByRole('button',{name:'Honey'}).click();await menu.getByRole('button',{name:'Short bun'}).click();
+ await menu.getByRole('button',{name:'Apply appearance'}).click();await expect(menu).not.toBeVisible();
+ await expect(gl).toHaveAttribute('data-actor-uploads',String(Number(uploads)+1));await expect(gl).toHaveAttribute('data-geometry-uploads',terrain);
+ await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await open.click();
+ await expect(menu.getByRole('button',{name:'Rich umber'})).toHaveAttribute('aria-pressed','true');
+ await expect(menu.getByRole('button',{name:'Short bun'})).toHaveAttribute('aria-pressed','true');
+});

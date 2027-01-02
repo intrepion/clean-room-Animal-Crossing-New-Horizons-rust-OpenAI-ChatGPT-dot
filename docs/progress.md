@@ -1675,3 +1675,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.323.0 — original explorer appearance catalog
 
 - Five skin tones, five hair colors, three eye colors, and four hairstyles: 300 validated original combinations.
+
+## v0.324.0 — portable reviewed explorer appearance
+
+- Free appearance changes at home, with stale/invalid review protection. DW67 stores two bytes and migrates earlier saves with unchanged trail, mail, and inventory.

@@ -201,7 +201,7 @@ fun main() {
             check(postMenu.available&&postMenu.unread==1&&postMenu.cards.single().date=="2027-01-03")
             val row=postMenu.cards.single();check(!row.read&&row.sender=="Alder Finch"&&row.text==b.mailText(row.kind))
             val postKind=postFields[5];val postText=b.mailText(postKind)!!
-            check(postText.length>40&&b.mailText(0)==null&&b.snapshot()!!.contentEquals(java.io.File("web/tests/fixtures/dw66-mail-counter.hex").readText().trim().toByteArray()))
+            check(postText.length>40&&b.mailText(0)==null&&b.snapshot()!!.contentEquals(java.io.File("web/tests/fixtures/dw67-mail-counter.hex").readText().trim().toByteArray()))
             check(b.readMail(20270103,postKind)==1&&b.readMail(20270103,postKind)==4)
             check(b.fillMailReview(postFields)&&postFields[2]==0&&postFields[5]==postKind or 128)
             val readMenu=MailMenu.from(b)!!
@@ -255,7 +255,7 @@ fun main() {
             System.getenv("DRIFTWILLOW_INTERCHANGE")?.let{directory->
                 val folder=java.io.File(directory)
                 val document=java.io.File(folder,"desktop.driftwillow").inputStream().use{PortableBackup.read(it)}!!
-                val expected=java.io.File("web/tests/fixtures/dw66-developed-interchange.hex").readText().trim().toByteArray()
+                val expected=java.io.File("web/tests/fixtures/dw67-developed-interchange.hex").readText().trim().toByteArray()
                 check(document.contentEquals(expected))
                 val original=b.snapshot()!!
                 val durable=java.io.File(folder,"android-review-durable.hex")

@@ -65,9 +65,79 @@ pub fn option_name(group: u32, index: u32) -> Option<&'static str> {
     };
     names.get(index as usize).copied()
 }
+impl super::World {
+    pub fn appearance_code(&self) -> u16 {
+        self.appearance
+    }
+    pub fn appearance(&self) -> Appearance {
+        Appearance::decode(self.appearance).unwrap_or_default()
+    }
+    pub fn appearance_available(&self) -> bool {
+        self.room().is_some() || self.interact() == super::Action::House
+    }
+    /// 1 changed, 2 not at home, 3 invalid, 4 stale, 5 already selected.
+    pub fn change_appearance(&mut self, expected: u32, desired: u32) -> u32 {
+        if !self.appearance_available() {
+            return 2;
+        }
+        let Ok(code) = u16::try_from(desired) else {
+            return 3;
+        };
+        if Appearance::decode(code).is_none() {
+            return 3;
+        }
+        if expected != u32::from(self.appearance) {
+            return 4;
+        }
+        if code == self.appearance {
+            return 5;
+        }
+        self.appearance = code;
+        1
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn reviewed_appearance_changes_only_cosmetics_and_survives_save() {
+        let mut w = super::super::World::new(42);
+        let initial = w.save_hex();
+        assert_eq!(w.appearance_code(), 0);
+        assert_eq!(w.appearance(), Appearance::default());
+        assert!(!w.appearance_available());
+        assert_eq!(w.change_appearance(0, 1), 2);
+        assert_eq!(w.save_hex(), initial);
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        assert!(w.appearance_available());
+        let before = w.save_hex();
+        assert_eq!(w.change_appearance(0, u32::MAX), 3);
+        assert_eq!(w.change_appearance(0, 1024), 3);
+        assert_eq!(w.change_appearance(1, 2), 4);
+        assert_eq!(w.change_appearance(0, 0), 5);
+        assert_eq!(w.save_hex(), before);
+        let choice = Appearance {
+            skin: 4,
+            hair: 2,
+            eyes: 1,
+            style: 3,
+        };
+        let code = choice.encode().unwrap();
+        let coins = w.balance();
+        let pockets = w.pockets;
+        assert_eq!(w.change_appearance(0, u32::from(code)), 1);
+        assert_eq!(w.appearance(), choice);
+        assert_eq!(w.balance(), coins);
+        assert_eq!(w.pockets, pockets);
+        assert_eq!(w.wardrobe(), 0);
+        assert_eq!(super::super::World::load(&w.save()).unwrap(), w);
+        assert!(w.enter_cottage());
+        assert!(w.appearance_available());
+        assert_eq!(w.change_appearance(u32::from(code), 0), 1);
+        assert_eq!(w.appearance(), Appearance::default());
+    }
     #[test]
     fn every_original_appearance_has_unique_canonical_code_and_palette() {
         let mut count = 0;

@@ -169,6 +169,17 @@ JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_weatherOutloo
     jint values[6];for(size_t i=0;i<6;i++)values[i]=words[i]==UINT32_MAX?-1:(jint)words[i];
     (*env)->SetIntArrayRegion(env,out,0,6,values);return 1;
 }
+JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_fillIslandReview(JNIEnv *env,jclass cls,jlong handle,jintArray out){
+    (void)cls;if(!out||(*env)->GetArrayLength(env,out)<8)return JNI_FALSE;
+    uint32_t words[8];if(dw_mobile_island_review((uint64_t)handle,words,8)!=8)return JNI_FALSE;
+    jint values[8];for(size_t i=0;i<8;i++)values[i]=(jint)words[i];
+    (*env)->SetIntArrayRegion(env,out,0,8,values);return (*env)->ExceptionCheck(env)?JNI_FALSE:JNI_TRUE;
+}
+JNIEXPORT jstring JNICALL Java_org_intrepion_driftwillow_NativeIsland_islandReviewText(JNIEnv *env,jclass cls,jint index,jint part){
+    (void)cls;uint8_t bytes[129];size_t n=dw_mobile_island_review_text((uint32_t)index,(uint32_t)part,bytes,128);
+    if(!n||n>128)return NULL;
+    bytes[n]=0;return (*env)->NewStringUTF(env,(const char*)bytes);
+}
 JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_fillAppearanceReview(JNIEnv *env,jclass cls,jlong handle,jintArray out){
     (void)cls;if(!out||(*env)->GetArrayLength(env,out)<2)return JNI_FALSE;
     uint32_t words[2];if(dw_mobile_appearance_review((uint64_t)handle,words,2)!=2)return JNI_FALSE;

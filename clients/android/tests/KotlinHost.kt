@@ -180,6 +180,14 @@ fun main() {
             check(weather.outlook.size==2&&weather.outlook.first().label().startsWith("2027-12-01 00:00"))
             check(weather.detail().contains("Island weather outlook")&&weather.detail().contains("2027-12-01 03:00"))
             check(b.restore(guideOriginal))
+            val reviewOriginal=b.snapshot()!!
+            val reviewFixture=java.io.File("web/tests/fixtures/dw21-fossil-counter.hex").readText().trim().toByteArray()
+            check(b.restore(reviewFixture))
+            val reviewFields=IntArray(9){99};check(!b.fillIslandReview(IntArray(7))&&b.fillIslandReview(reviewFields))
+            check(reviewFields[0]==1&&reviewFields[8]==99&&b.islandReviewText(3,0)=="Nature exhibits")
+            val reviewBaseline=b.snapshot()!!;check(b.fillIslandReview(reviewFields)&&b.snapshot()!!.contentEquals(reviewBaseline))
+            val oldNature=reviewFields[6];check(b.donate(10)==1&&b.fillIslandReview(reviewFields)&&reviewFields[6]==oldNature+3)
+            check(b.restore(reviewOriginal))
             val appearanceOriginal=b.snapshot()!!
             val looksFixture=java.io.File("web/tests/fixtures/side-table-counter.hex").readText().trim().toByteArray()
             check(b.restore(looksFixture));val looks=IntArray(3){99};check(!b.fillAppearanceReview(IntArray(1))&&b.fillAppearanceReview(looks))

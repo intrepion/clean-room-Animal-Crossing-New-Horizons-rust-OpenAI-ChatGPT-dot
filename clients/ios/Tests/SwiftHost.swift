@@ -156,6 +156,17 @@ struct SwiftHost {
         precondition(weather.outlook[0].label.hasPrefix("2027-12-01 00:00"))
         precondition(weather.outlook[1].label.hasPrefix("2027-12-01 03:00"))
         precondition(b.restore(guideOriginal))
+        let reviewOriginal=b.snapshot()!
+        let reviewFixture=try! String(contentsOfFile:"web/tests/fixtures/dw21-fossil-counter.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
+        precondition(b.restore(Data(reviewFixture.utf8)))
+        var reviewFields=[UInt32](repeating:99,count:9),shortReview=[UInt32](repeating:99,count:7)
+        precondition(!b.fillIslandReview(&shortReview)&&b.fillIslandReview(&reviewFields))
+        precondition(reviewFields[0]==1&&reviewFields[8]==99&&b.islandReviewText(index:3,part:0)=="Nature exhibits")
+        let reviewBaseline=b.snapshot()!
+        precondition(b.fillIslandReview(&reviewFields)&&b.snapshot()==reviewBaseline)
+        let oldNature=reviewFields[6]
+        precondition(b.donate(10)==1&&b.fillIslandReview(&reviewFields)&&reviewFields[6]==oldNature+3)
+        precondition(b.restore(reviewOriginal))
         let appearanceOriginal=b.snapshot()!
         let looksFixture=try! String(contentsOfFile:"web/tests/fixtures/side-table-counter.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
         precondition(b.restore(Data(looksFixture.utf8)))

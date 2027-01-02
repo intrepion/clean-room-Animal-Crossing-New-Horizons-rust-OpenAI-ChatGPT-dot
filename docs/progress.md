@@ -1727,3 +1727,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.336.0 — native desktop island flourishing panel
 
 - F10 renders the shared score and original guidance with raw wgpu; Tab refresh, close, and no geometry or save mutation.
+
+## v0.337.0 — bounded native island review bridge
+
+- One eight-word C/JNI/Swift review, original shared title and suggestion catalog, and genuine fossil donation test with actor and terrain unchanged during review.

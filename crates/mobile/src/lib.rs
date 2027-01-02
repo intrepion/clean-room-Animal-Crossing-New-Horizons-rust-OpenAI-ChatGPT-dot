@@ -210,6 +210,9 @@ impl Sessions {
         let slot = self.slots.get(self.index(id)?)?.as_ref()?;
         Some(ClockFrame::of(&slot.world, slot.time, false, 0))
     }
+    pub fn island_review(&self, id: Handle) -> Option<[u32; 8]> {
+        self.world(id).map(|w| w.island_review().words())
+    }
     pub fn appearance_review(&self, id: Handle) -> Option<[u32; 2]> {
         let slot = self.slots.get(self.index(id)?)?.as_ref()?;
         Some([
@@ -1408,6 +1411,25 @@ mod tests {
             s.errand_reviewed(id, review.day, 1, review.errand_kind),
             Some(2)
         );
+    }
+    #[test]
+    fn native_island_review_is_read_only_and_tracks_exhibits() {
+        let mut s = Sessions::default();
+        assert_eq!(s.island_review(0), None);
+        let id = s.create(42).unwrap();
+        assert_eq!(s.island_review(id), Some([1, 1, 0, 0, 0, 0, 0, 0]));
+        let fixture = include_str!("../../../web/tests/fixtures/dw21-fossil-counter.hex").trim();
+        assert!(s.restore(id, fixture));
+        let before = s.snapshot(id);
+        let review = s.island_review(id).unwrap();
+        let mesh = s.prepare_geometry(id).unwrap();
+        assert_eq!(s.island_review(id), Some(review));
+        assert_eq!(s.snapshot(id), before);
+        assert_eq!(s.refresh_geometry(id), Some((mesh, 0)));
+        assert_eq!(s.donate(id, 10), Some(1));
+        let updated = s.island_review(id).unwrap();
+        assert_eq!(updated[2], review[2] + 3);
+        assert_eq!(updated[6], review[6] + 3);
     }
     #[test]
     fn native_appearance_changes_only_actor_geometry() {

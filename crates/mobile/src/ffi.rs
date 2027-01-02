@@ -421,6 +421,52 @@ pub unsafe extern "C" fn dw_mobile_weather_outlook(
         6
     })
 }
+/// Eight words: version, rating, total, five measures. Read-only.
+/// # Safety
+/// Sufficient non-null output points to eight aligned writable u32 words.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dw_mobile_island_review(id: u64, out: *mut u32, capacity: usize) -> usize {
+    access(0, |s| {
+        let Some(fields) = s.island_review(id) else {
+            return 0;
+        };
+        if out.is_null() || capacity < 8 {
+            return 8;
+        }
+        // SAFETY: caller supplies sufficient writable capacity.
+        unsafe {
+            std::ptr::copy_nonoverlapping(fields.as_ptr(), out, 8);
+        }
+        8
+    })
+}
+/// Bounded ASCII measure title or guidance.
+/// # Safety
+/// Sufficient non-null output must be writable for the returned size.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dw_mobile_island_review_text(
+    index: u32,
+    part: u32,
+    out: *mut u8,
+    capacity: usize,
+) -> usize {
+    let text = match part {
+        0 => driftwillow_world::island_review::measure_name(index),
+        1 => driftwillow_world::island_review::suggestion(index),
+        _ => None,
+    };
+    let Some(text) = text else {
+        return 0;
+    };
+    let n = text.len();
+    if !out.is_null() && capacity >= n {
+        // SAFETY: caller guarantees writable capacity.
+        unsafe {
+            std::ptr::copy_nonoverlapping(text.as_ptr(), out, n);
+        }
+    }
+    n
+}
 /// Two words: current appearance code and at-home availability.
 /// # Safety
 /// Sufficient non-null output must point to two writable words.
@@ -1630,6 +1676,38 @@ mod tests {
             assert_eq!(text[n], 99);
             assert_eq!(&text[..n], b"Short bun");
             assert_eq!(dw_mobile_appearance_text(4, 0, text.as_mut_ptr(), 65), 0);
+        }
+        // SAFETY: real writable arrays or explicit size queries.
+        unsafe {
+            let mut review = [99u32; 9];
+            assert_eq!(dw_mobile_island_review(0, review.as_mut_ptr(), 9), 0);
+            assert_eq!(dw_mobile_island_review(a, std::ptr::null_mut(), 0), 8);
+            assert_eq!(dw_mobile_island_review(a, review.as_mut_ptr(), 7), 8);
+            assert_eq!(review, [99; 9]);
+            assert_eq!(dw_mobile_island_review(a, review.as_mut_ptr(), 9), 8);
+            assert_eq!(review[8], 99);
+            let mut text = [99u8; 129];
+            let n = dw_mobile_island_review_text(0, 0, std::ptr::null_mut(), 0);
+            assert_eq!(
+                dw_mobile_island_review_text(0, 0, text.as_mut_ptr(), n - 1),
+                n
+            );
+            assert_eq!(text, [99; 129]);
+            assert_eq!(
+                dw_mobile_island_review_text(0, 0, text.as_mut_ptr(), 129),
+                n
+            );
+            assert_eq!(&text[..n], b"Growing spaces");
+            assert_eq!(text[n], 99);
+            assert!(dw_mobile_island_review_text(0, 1, text.as_mut_ptr(), 129) > 0);
+            assert_eq!(
+                dw_mobile_island_review_text(5, 0, text.as_mut_ptr(), 129),
+                0
+            );
+            assert_eq!(
+                dw_mobile_island_review_text(0, 2, text.as_mut_ptr(), 129),
+                0
+            );
         }
         assert_eq!(dw_mobile_appearance_change(0, 0, 0), u32::MAX);
         assert_ne!(dw_mobile_appearance_change(a, 0, 0), u32::MAX);

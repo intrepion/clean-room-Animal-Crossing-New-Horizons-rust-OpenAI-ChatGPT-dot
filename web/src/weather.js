@@ -1,5 +1,16 @@
 import {tileHash} from './terrain-art.js';
+import {clockLabel} from './calendar.js';
 export const WEATHER=['Clear','Cloudy','Rain','Snow'];
+// Shared Rust weather slots; the browser never invents a separate prediction.
+export function outlookRows(world){
+ const rows=[];
+ for(let i=0;i<2;i++){
+  const day=world.weather_outlook_word(i,0),minute=world.weather_outlook_word(i,1),kind=world.weather_outlook_word(i,2);
+  if(day<0||minute<0||!WEATHER[kind])continue;
+  rows.push({day,minute,kind,label:clockLabel(day,minute)+' · '+WEATHER[kind]});
+ }
+ return rows;
+}
 const tints=[null,'rgba(126,145,157,.16)','rgba(66,90,124,.18)','rgba(184,208,229,.14)'];
 export function weatherTint(kind){return tints[kind]??null;}
 export function drawWeather(ctx,kind,width,height){

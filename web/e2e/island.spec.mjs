@@ -1858,3 +1858,16 @@ test('wildlife calendar switches summer dawn and evening windows live without ex
  await page.clock.setFixedTime(new Date(2027,10,1,18,0));await expect(guide.locator('[data-specimen="1"]')).toHaveAttribute('data-active','true',{timeout:5000});
  await expect(guide.locator('[data-specimen="4"]')).toHaveAttribute('data-active','false');
 });
+
+test('weather outlook crosses midnight and forecasts the actual next island condition',async({page})=>{
+ await page.clock.setFixedTime(new Date(2027,10,30,23,59));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.locator('#weather-outlook summary').click();
+ const rows=page.getByRole('list',{name:'Upcoming island weather'}).locator('li');
+ await expect(rows).toHaveCount(2);await expect(rows.first()).toContainText('Dec 1, 2027 · 00:00');
+ await expect(rows.last()).toContainText('Dec 1, 2027 · 03:00');
+ const incoming=(await rows.first().innerText()).split(' · ').at(-1);
+ await page.clock.setFixedTime(new Date(2027,11,1,0,0));
+ await expect(page.locator('#island-weather')).toHaveText(incoming,{timeout:5000});
+ await expect(rows.first()).toContainText('Dec 1, 2027 · 03:00');
+ await expect(rows.last()).toContainText('Dec 1, 2027 · 06:00');
+});

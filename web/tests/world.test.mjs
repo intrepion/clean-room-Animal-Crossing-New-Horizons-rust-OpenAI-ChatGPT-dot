@@ -881,3 +881,11 @@ test('wildlife guide uses actual Rust hour and season rules and protects undisco
  w.clock_set(2027,7,1,8,0);w.refresh_day();assert.deepEqual(guideRows(w).map(row=>row.active),[true,false,true,true,true,false]);
  w.clock_set(2027,11,1,18,0);w.refresh_day();assert.deepEqual(guideRows(w).map(row=>row.active),[false,true,true,true,false,false]);
 });
+
+test('weather outlook is the exact next civil intervals from real Rust and truncates at the final date',async()=>{
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ const {outlookRows,WEATHER}=await import('../src/weather.js');w.reset(42);w.clock_set(2027,11,30,23,59);
+ const rows=outlookRows(w);assert.deepEqual(rows.map(r=>[r.day,r.minute]),[[20271201,0],[20271201,180]]);
+ w.clock_set(2027,12,1,0,0);assert.equal(rows[0].kind,w.clock_weather());assert.ok(rows[0].label.endsWith(WEATHER[w.clock_weather()]));
+ w.clock_set(9999,12,31,23,59);assert.deepEqual(outlookRows(w),[]);
+});

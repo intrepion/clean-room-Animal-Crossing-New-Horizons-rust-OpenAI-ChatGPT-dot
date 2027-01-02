@@ -20,7 +20,7 @@ import {FrameGate} from './frame-gate.js';
 import {updateClock} from './calendar.js';
 import {PATH_COLORS,PATH_NAMES,nextPathMaterial} from './path-art.js';
 import {lightPalette} from './light.js';
-import {WEATHER,drawWeather} from './weather.js';
+import {WEATHER,drawWeather,outlookRows} from './weather.js';
 import {ALDER_LINES,MIRA_LINES} from './resident.js';
 import {drawRoom,decorNames,rugNames,decodeRugPose,encodeRugPose,centeredRugPose,rugFootprint,adjustedRugPose} from './room-art.js';
 import {createIslandRenderer} from './webgl-island.js';
@@ -71,12 +71,20 @@ export async function start(root) {
   addEventListener('pagehide',()=>{flush();lease.release();});
   addEventListener('pageshow',event=>{if(event.persisted)void lease.acquire();});
   const islandClock=root.querySelector('#island-clock'),marketHeld=root.querySelector('#market-held');
-  const weatherLabel=root.querySelector('#island-weather');
+  const weatherLabel=root.querySelector('#island-weather'),weatherOutlook=root.querySelector('#weather-outlook-list');
+  let lastWeatherPeriod=-1;
   let gardenRevision=0,sceneRevision=0,landscapeRevision=0;
   let onCareDayChange=()=>{},onMailDayChange=()=>{},onWildlifeClock=()=>{};
   const refreshClock=()=>{
     if(!updateClock(world,islandClock))return;
     const text=WEATHER[world.clock_weather()];if(weatherLabel.textContent!==text)weatherLabel.textContent=text;
+    const period=world.clock_date()*8+Math.floor(world.clock_minute()/180);
+    if(period!==lastWeatherPeriod){
+      lastWeatherPeriod=period;
+      weatherOutlook.replaceChildren(...outlookRows(world).map(row=>{
+        const li=document.createElement('li');li.dataset.weather=String(row.kind);li.textContent=row.label;return li;
+      }));
+    }
     const previousDay=world.gameplay_day(),spoiled=world.market_spoiled();
     if(world.refresh_day()===1){landscapeRevision++;gardenRevision++;persist();onCareDayChange();onMailDayChange();if(previousDay!==0)message.textContent='A new island day! Fresh shells have washed ashore.';const lost=world.market_spoiled()-spoiled;if(lost>0)message.textContent=lost+' saltroot basket'+(lost===1?' spoiled.':'s spoiled.')+' A new market week has begun.';}
     onWildlifeClock();
@@ -170,7 +178,7 @@ export async function start(root) {
     cx=world.x()/1000;cz=world.z()/1000;phase=0;moving=false;lastFishing=0;lastFled=world.insect_fled_count();lastFledDay=world.gameplay_day();viewportRevision++;
     ground=groundCache(world);mapUpdate=makeMap(world,minimap.querySelector('canvas'),minimap.querySelector('figcaption'),()=>landscapeRevision,root.querySelector('#landscape-map-summary'));mapUpdate();
     shells.textContent=String(world.shells());twigs.textContent=String(world.twigs());fishCount.textContent=String(world.fish_count()+world.moonstripe_count()+world.copperwake_count());balance.textContent=String(world.balance());
-    craftButton.hidden=true;sellOptions.hidden=true;enterButton.hidden=true;refreshRecipe();syncScene();refreshRod();saveAllowed=true;sceneRevision++;refreshClock();persist(true);
+    craftButton.hidden=true;sellOptions.hidden=true;enterButton.hidden=true;refreshRecipe();syncScene();refreshRod();saveAllowed=true;sceneRevision++;lastWeatherPeriod=-1;refreshClock();persist(true);
     if(message.textContent==='Island saved on this device.')message.textContent='Backup restored and saved on this device.';
     closeBackup();
   });

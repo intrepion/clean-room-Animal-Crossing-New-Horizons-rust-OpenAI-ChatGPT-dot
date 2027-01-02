@@ -30,7 +30,7 @@ class IslandRenderer(
     private val cultivarRequested:(CultivarMenu)->Unit,
     private val roofRequested:(RoofMenu)->Unit,
     private val careRequested:(CareMenu)->Unit,
-    private val natureRequested:(NatureMenu)->Unit,
+    private val natureMenuRequested:(NatureMenu)->Unit,
     private val fenceRequested:(FenceMenu)->Unit,
     private val milestonesRequested:(List<MilestoneOption>,Int)->Unit,
     private val neighborRequested:(NeighborMenu)->Unit,
@@ -342,7 +342,7 @@ class IslandRenderer(
         val s=island?:return
         if(paused||modal||graphicsFailed)return
         val menu=NatureMenu.from(s)?:return
-        modal=true;resetInput();natureRequested(menu)
+        modal=true;resetInput();natureMenuRequested(menu)
     }
     fun requestCare(){
         val s=island?:return

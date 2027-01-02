@@ -171,6 +171,9 @@ fun main() {
             check(summer.rows[5].active&&summer.rows[5].window.contains("June-August")&& !summer.rows[0].active)
             check(b.observeLocalClock(guideClock,LocalDateTime.of(2027,7,1,8,0)))
             check(!NatureMenu.from(b)!!.rows[5].active&&NatureMenu.from(b)!!.rows[0].active)
+            check(b.observeLocalClock(guideClock,LocalDateTime.of(2027,11,30,23,59)))
+            val forecast=IntArray(7){123};check(!b.fillWeatherOutlook(IntArray(5)));check(b.fillWeatherOutlook(forecast))
+            check(forecast[0]==20271201&&forecast[1]==0&&forecast[3]==20271201&&forecast[4]==180&&forecast[6]==123)
             check(b.restore(guideOriginal))
             val postOriginal=b.snapshot()!!
             val postDoc=java.io.File("web/tests/fixtures/mail-counter.hex").readText().trim().toByteArray()

@@ -210,6 +210,13 @@ impl Sessions {
         let slot = self.slots.get(self.index(id)?)?.as_ref()?;
         Some(ClockFrame::of(&slot.world, slot.time, false, 0))
     }
+    pub fn weather_outlook(
+        &self,
+        id: Handle,
+    ) -> Option<[Option<driftwillow_world::weather::ForecastSlot>; 2]> {
+        let slot = self.slots.get(self.index(id)?)?.as_ref()?;
+        Some(slot.world.weather_outlook(slot.time))
+    }
     pub fn wildlife_mask(&self, id: Handle) -> Option<u32> {
         let slot = self.slots.get(self.index(id)?)?.as_ref()?;
         Some(slot.world.wildlife_window_mask(slot.time))
@@ -1375,6 +1382,22 @@ mod tests {
             s.errand_reviewed(id, review.day, 1, review.errand_kind),
             Some(2)
         );
+    }
+    #[test]
+    fn native_weather_outlook_matches_session_time_without_mutation() {
+        let mut s = Sessions::default();
+        assert_eq!(s.weather_outlook(0), None);
+        let id = s.create(42).unwrap();
+        s.sync_clock(id, CivilTime::new(2027, 11, 30, 23, 59).unwrap());
+        let before = s.snapshot(id);
+        let slots = s.weather_outlook(id).unwrap();
+        assert_eq!(slots[0].unwrap().day, 20271201);
+        assert_eq!(slots[0].unwrap().minute, 0);
+        assert_eq!(s.snapshot(id), before);
+        let clock = s
+            .sync_clock(id, CivilTime::new(2027, 12, 1, 0, 0).unwrap())
+            .unwrap();
+        assert_eq!(clock.weather, slots[0].unwrap().weather as u32);
     }
     #[test]
     fn native_field_schedule_uses_session_time_and_does_not_mutate() {

@@ -143,6 +143,11 @@ struct SwiftHost {
         let summerLate=guideCalendar.date(from:DateComponents(year:2027,month:7,day:1,hour:8,minute:0))!
         precondition(b.observeLocalClock(summerLate,timeZone:guideCalendar.timeZone) != nil)
         precondition(!NativeNatureMenu.read(b)!.rows[5].active&&NativeNatureMenu.read(b)!.rows[0].active)
+        let winterEve=guideCalendar.date(from:DateComponents(year:2027,month:11,day:30,hour:23,minute:59))!
+        precondition(b.observeLocalClock(winterEve,timeZone:guideCalendar.timeZone) != nil)
+        var forecast=[UInt32](repeating:123,count:7);var shortForecast=[UInt32](repeating:0,count:5)
+        precondition(!b.fillWeatherOutlook(&shortForecast)&&b.fillWeatherOutlook(&forecast))
+        precondition(forecast[0]==20271201&&forecast[1]==0&&forecast[3]==20271201&&forecast[4]==180&&forecast[6]==123)
         precondition(b.restore(guideOriginal))
         let postOriginal=b.snapshot()!
         let postDoc=try! String(contentsOfFile:"web/tests/fixtures/mail-counter.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)

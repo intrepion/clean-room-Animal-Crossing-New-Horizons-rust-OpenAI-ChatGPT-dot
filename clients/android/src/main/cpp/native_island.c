@@ -163,6 +163,12 @@ JNIEXPORT jstring JNICALL Java_org_intrepion_driftwillow_NativeIsland_mailText(J
     if(!n||n>128)return NULL;
     bytes[n]=0;return (*env)->NewStringUTF(env,(const char*)bytes);
 }
+JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_weatherOutlook(JNIEnv *env,jclass cls,jlong handle,jintArray out){
+    (void)cls;if(!out||(*env)->GetArrayLength(env,out)<6)return 0;
+    uint32_t words[6];if(dw_mobile_weather_outlook((uint64_t)handle,words,6)!=6)return 0;
+    jint values[6];for(size_t i=0;i<6;i++)values[i]=words[i]==UINT32_MAX?-1:(jint)words[i];
+    (*env)->SetIntArrayRegion(env,out,0,6,values);return 1;
+}
 JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_wildlifeMask(JNIEnv *env,jclass cls,jlong handle){
     (void)env;(void)cls;uint32_t r=dw_mobile_wildlife_mask((uint64_t)handle);return r==UINT32_MAX?-1:(jint)r;
 }

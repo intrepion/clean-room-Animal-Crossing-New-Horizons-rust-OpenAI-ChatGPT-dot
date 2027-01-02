@@ -1575,3 +1575,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.298.0 — native desktop weather outlook
 
 - F6 read-only raw-wgpu text panel uses exact shared future conditions; menu ownership and mesh checks preserve the world.
+
+## v0.299.0 — shared mobile weather outlook ABI
+
+- Six bounded words across C, JNI, and Swift, preserving canonical island state; invalid and unavailable slots and midnight tested.

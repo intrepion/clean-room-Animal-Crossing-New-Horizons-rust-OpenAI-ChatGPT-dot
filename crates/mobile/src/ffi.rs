@@ -387,6 +387,40 @@ pub unsafe extern "C" fn dw_mobile_mail_text(kind: u32, out: *mut u8, capacity: 
     }
     length
 }
+/// Six words: upcoming date, minute, condition, twice. Unavailable slots are
+/// all u32::MAX. Invalid handles and short or null buffers do not write.
+/// # Safety
+/// A non-null output with capacity >= 6 must point to six writable u32 words.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dw_mobile_weather_outlook(
+    id: u64,
+    out: *mut u32,
+    capacity: usize,
+) -> usize {
+    access(0, |s| {
+        let Some(slots) = s.weather_outlook(id) else {
+            return 0;
+        };
+        if out.is_null() || capacity < 6 {
+            return 6;
+        }
+        let mut words = [u32::MAX; 6];
+        for (i, slot) in slots.into_iter().enumerate() {
+            if let Some(slot) = slot {
+                words[i * 3..i * 3 + 3].copy_from_slice(&[
+                    slot.day,
+                    slot.minute,
+                    slot.weather as u32,
+                ]);
+            }
+        }
+        // SAFETY: caller guarantees writable capacity.
+        unsafe {
+            std::ptr::copy_nonoverlapping(words.as_ptr(), out, 6);
+        }
+        6
+    })
+}
 #[unsafe(no_mangle)]
 pub extern "C" fn dw_mobile_wildlife_mask(id: u64) -> u32 {
     access(u32::MAX, |s| s.wildlife_mask(id).unwrap_or(u32::MAX))
@@ -1407,6 +1441,21 @@ mod tests {
             assert_eq!(text[length], 99);
             assert_eq!(dw_mobile_mail_text(0, text.as_mut_ptr(), 129), 0);
         }
+        // SAFETY: writable buffers supplied for exact capacity; null only queries.
+        unsafe {
+            let mut weather = [123u32; 7];
+            assert_eq!(dw_mobile_weather_outlook(0, weather.as_mut_ptr(), 7), 0);
+            assert_eq!(dw_mobile_weather_outlook(a, std::ptr::null_mut(), 0), 6);
+            assert_eq!(dw_mobile_weather_outlook(a, weather.as_mut_ptr(), 5), 6);
+            assert_eq!(weather, [123; 7]);
+            assert_eq!(dw_mobile_weather_outlook(a, weather.as_mut_ptr(), 7), 6);
+            assert_eq!(weather[6], 123);
+            assert_eq!(
+                (weather[0], weather[1], weather[3], weather[4]),
+                (20000101, 900, 20000101, 1080)
+            );
+            assert!(weather[2] < 4);
+        }
         assert_eq!(dw_mobile_wildlife_mask(a), 1);
         assert_eq!(dw_mobile_wildlife_mask(0), u32::MAX);
         let mut guide = [99u8; 65];
@@ -1698,6 +1747,13 @@ mod tests {
         assert_eq!(dw_mobile_destroy(a), 0);
         assert_eq!(dw_mobile_frame(a), MobileFrameV1::default());
         assert_eq!(dw_mobile_step(a, 0, 0, 1), 0);
+        dw_mobile_set_clock(b, 9999, 12, 31, 23, 59);
+        let mut last = [0u32; 6];
+        // SAFETY: last is six writable words.
+        unsafe {
+            assert_eq!(dw_mobile_weather_outlook(b, last.as_mut_ptr(), 6), 6);
+        }
+        assert_eq!(last, [u32::MAX; 6]);
         assert_eq!(dw_mobile_destroy(b), 1);
         let handles = std::array::from_fn::<_, { super::super::MAX_SESSIONS }, _>(|i| {
             dw_mobile_create(i as u32)

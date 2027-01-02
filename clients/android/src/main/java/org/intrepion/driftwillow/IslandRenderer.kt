@@ -30,6 +30,7 @@ class IslandRenderer(
     private val cultivarRequested:(CultivarMenu)->Unit,
     private val roofRequested:(RoofMenu)->Unit,
     private val careRequested:(CareMenu)->Unit,
+    private val natureRequested:(NatureMenu)->Unit,
     private val fenceRequested:(FenceMenu)->Unit,
     private val milestonesRequested:(List<MilestoneOption>,Int)->Unit,
     private val neighborRequested:(NeighborMenu)->Unit,
@@ -221,6 +222,9 @@ class IslandRenderer(
                     val menu=IslandMenus.neighbor(s)
                     if(menu!=null){modal=true;resetInput();neighborRequested(menu)}
                 }
+                else if(buttonResult[8]==0&&buttonResult[9]==4&&buttonResult[10]==5){
+                    requestNature()
+                }
                 else if(buttonResult[8]==0&&buttonResult[9]==4&&buttonResult[10]==6){
                     val menu=IslandMenus.chest(s)
                     if(menu!=null){modal=true;resetInput();chestRequested(menu)}
@@ -333,6 +337,12 @@ class IslandRenderer(
         val result=if(menu.canApply(design))s.changeFence(menu.target,menu.expected,design)?:0 else 0
         notify(when(result){1->"Cedar fence placed.";2->"Cedar fence lifted to stock.";3->"Tile blocked.";4->"No free segments.";5->"Target changed. Review again.";6->"Would disconnect reachable land.";else->"Fence unavailable."})
         finishMenu(s)
+    }
+    fun requestNature(){
+        val s=island?:return
+        if(paused||modal||graphicsFailed)return
+        val menu=NatureMenu.from(s)?:return
+        modal=true;resetInput();natureRequested(menu)
     }
     fun requestCare(){
         val s=island?:return

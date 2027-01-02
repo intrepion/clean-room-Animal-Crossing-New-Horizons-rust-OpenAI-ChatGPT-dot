@@ -1462,3 +1462,8 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - Added allocation-free bounded 20-word collection review with six lifetime discovery counts, retained pocket and chest counts, and the exhibit mask.
 - Read-only C/JNI/Swift bridge tested actual Copperwake fixture before and after donation and stored fish. Old save format and geometry remain unchanged.
+
+## v0.272.0 — Android nature journal and cabinet
+
+- Native journal shows discovery, held and stored counts, and six independently donated exhibits. Open from Nature utility or by facing the collection cabinet.
+- Kotlin JNI host checks read-only review, one donated specimen while discovery remains, and unsigned lifetime counts. Actual hosted Android SDK required.

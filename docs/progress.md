@@ -1972,3 +1972,7 @@ outdoor p50_ns=256 p99_ns=308 checksum=8519680
 ## v0.390.0 — friendship portrait rewards
 
 - Two original portrait rewards derive from twelve independent monotonic friendship points. Actual daily greetings, repeated-greeting refusal, persistence, and bounded shared colors verified; no new save fields.
+
+## v0.391.0 — friendship portrait journal and dialogue
+
+- Browser journal and resident conversation surface the actual friendship reward progress. Real twelfth greeting earns Mira's portrait without granting Alder's, and offline reload preserves progress.

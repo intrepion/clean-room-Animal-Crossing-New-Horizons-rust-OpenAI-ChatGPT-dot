@@ -511,3 +511,11 @@ export async function atMatureTransplantTree(){
  w.clock_set(2027,1,7,5,0);w.refresh_day();if(w.toggle_shovel()!==1||w.context_hint()!==55)throw Error('mature transplant setup');
  return encodeSnapshot(w);
 }
+
+export async function beforeMiraPortrait(){
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ if(!restoreSnapshot(w,await atMira()))throw Error('Mira portrait setup');
+ for(let day=1;day<=11;day++){w.clock_set(2027,2,day,5,0);w.refresh_day();if(w.greet_mira()!==1||w.greet_mira()!==2)throw Error('independent daily greeting');}
+ if(w.mira_friendship()!==11||w.friendship_mementos()!==0)throw Error('portrait not yet earned');
+ return encodeSnapshot(w);
+}

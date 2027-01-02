@@ -1,4 +1,4 @@
-import {atFinalTrailStation,atTrailGallery,atNorthlightPier,atFishingPennantGallery,atStorageUpgradeCounter,atMatureTransplantTree} from "./fixtures.mjs";
+import {atFinalTrailStation,atTrailGallery,atNorthlightPier,atFishingPennantGallery,atStorageUpgradeCounter,atMatureTransplantTree,beforeMiraPortrait} from "./fixtures.mjs";
 import {readFile} from 'node:fs/promises';
 import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod,atCounterWithGoods,atAlder,atAlderWithShell,besideBed,atGarden,atBloom,atTree,atFullWorkbench,atCanGarden,atShoreCaught,atFruitRecipient,atFlowerRecipient,atDigSite,atFossilSite,atCedarwing,atAmbermoth,besideCollection,atOrchardHole,atCustomFlowerHole,atLandscapeCounter,atLandscapeSite,atBenchSite,atPlacedBench,atExpansionCounter,atStorageChest,atGardenStorageChest,atWildlifeChest,atMiraCounter,atMira,atMiraWithShell,atMiraWithTwig,atRockSite,atStoneCounter,atAxeWorkbench,atWoodSite,atWoodCounter,atLanternWorkbench,atFurnishedExpansionCounter,atCultivarParent,atCareLastShell,atFenceSite,atCopperwakeCounter,atCopperwakeChest} from './fixtures.mjs';
 import {test,expect} from '@playwright/test';
@@ -2156,4 +2156,14 @@ test('tool ring offers only owned tools and supports fresh controller selection 
  await expect(ring).not.toBeVisible();await expect(page.locator('#pause-screen')).toBeVisible();
  await page.getByRole('button',{name:'Resume island'}).click();await expect(page.locator('#pause-screen')).not.toBeVisible();
 
+});
+
+test('friendship portrait unlocks after a real twelfth daily greeting and persists offline',async({page,context})=>{
+ const save=await beforeMiraPortrait();await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.setFixedTime(new Date(2027,1,12,12,0));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('j');const row=page.locator('#memento-list li').filter({hasText:'Mira Sedge'});await expect(row).toContainText('11 / 12');
+ await page.keyboard.press('Escape');await page.keyboard.press('e');const talk=page.getByRole('dialog',{name:'Mira Sedge'});await expect(talk.locator('#resident-memento-status')).toContainText('portrait earned');
+ await page.keyboard.press('Escape');await page.keyboard.press('j');await expect(row).toContainText('Portrait earned');await expect(page.locator('#memento-list li').filter({hasText:'Alder Finch'})).toContainText('0 / 12');
+ await page.keyboard.press('Escape');await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);await context.setOffline(true);await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('j');await expect(row).toContainText('Portrait earned');
 });

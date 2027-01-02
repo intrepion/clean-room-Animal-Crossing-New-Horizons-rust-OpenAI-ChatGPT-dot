@@ -276,11 +276,25 @@ export async function start(root) {
   function closeConversation(){clearInput();previous=performance.now();conversation.close();if(!paused)root.querySelector('#action').focus();}
   conversation.querySelector('button').addEventListener('click',closeConversation);
   const giftReplies={1:['Alder: Thank you! I’ll put this on my windowsill.','Mira: What a lovely shell. I’ll sketch its little ridges.'],6:['Alder: You grew this? It will brighten my kitchen.','Mira: I can’t wait to see how it looks on my table.'],8:['Alder: A sunpear! I was saving an afternoon snack.','Mira: Oh, sunpears are my favorite! Thank you.']};
+  function drawResidentMemento(){
+    const mira=world.facing_resident()===2,name=mira?'Mira':'Alder';
+    const points=mira?world.mira_friendship():world.alder_friendship(),goal=world.memento_threshold();
+    root.querySelector('#resident-memento-status').textContent=world.friendship_mementos()&(mira?2:1)?name+'’s friendship portrait earned.':Math.min(points,goal)+' / '+goal+' toward '+name+'’s friendship portrait.';
+  }
+  function drawFriendshipMementos(){
+    const rows=[['Alder Finch',world.alder_friendship()],['Mira Sedge',world.mira_friendship()]],goal=world.memento_threshold(),mask=world.friendship_mementos(),list=root.querySelector('#memento-list');
+    list.replaceChildren();
+    for(const [index,[name,points]] of rows.entries()){
+      const row=document.createElement('li'),label=document.createElement('span'),status=document.createElement('strong'),bar=document.createElement('progress');
+      label.textContent=name;status.textContent=mask&(1<<index)?'Portrait earned':Math.min(points,goal)+' / '+goal;
+      bar.max=goal;bar.value=Math.min(points,goal);bar.setAttribute('aria-label',name+' friendship portrait progress');row.append(label,status,bar);list.append(row);
+    }
+  }
   function giveResident(kind){
     const mira=world.facing_resident()===2,name=mira?'Mira':'Alder';
     const result=mira?world.gift_mira(kind):kind===1?world.gift_alder_shell():kind===6?world.gift_alder_flower():world.gift_alder_fruit();
     root.querySelector('#gift-feedback').textContent=['',giftReplies[kind][Number(mira)],name+': One gift is plenty for today.','You have no '+({1:'shell',6:'dawnbell',8:'sunpear'}[kind])+' to give.','Say hello to '+name+' first.',name+': Your company is enough.','Choose a valid gift.'][result];
-    root.querySelector('#resident-friendship').textContent='Friendship: '+(mira?world.mira_friendship():world.alder_friendship())+' / 100';
+    root.querySelector('#resident-friendship').textContent='Friendship: '+(mira?world.mira_friendship():world.alder_friendship())+' / 100';drawResidentMemento();
     if(result===1){shells.textContent=String(world.shells());persist();}
   }
   root.querySelector('#gift-alder').addEventListener('click',()=>giveResident(1));
@@ -310,7 +324,7 @@ export async function start(root) {
     for(const id of ['#gift-alder','#gift-fruit','#gift-flower'])root.querySelector(id).hidden=false;
     root.querySelector('#resident-dialogue').textContent=conversationText(world,mira?2:1,line);
     const result=mira?world.greet_mira():world.greet_alder();root.querySelector('#gift-feedback').textContent='';
-    root.querySelector('#resident-friendship').textContent='Friendship: '+(mira?world.mira_friendship():world.alder_friendship())+' / 100';
+    root.querySelector('#resident-friendship').textContent='Friendship: '+(mira?world.mira_friendship():world.alder_friendship())+' / 100';drawResidentMemento();
     root.querySelector('#resident-greeting').textContent=result===1?'First hello today: +1 friendship.':result===2?'You have already greeted '+name+' today.':result===3?'Your friendship is at its current maximum.':'Say hello as the island day begins.';
     if(result===1||result===3){persist();viewportRevision++;}root.querySelector("#mira-errand-feedback").textContent="";refreshMiraErrand();conversation.showModal();
   }
@@ -669,7 +683,7 @@ export async function start(root) {
       name.textContent=entry.name+' dawnbell';status.textContent=entry.primary?'Starter seeds':entry.unlocked?'Discovered · seeds available':'Not yet discovered';
       row.append(swatch,name,status);cultivarList.append(row);
     }
-    drawCareBoard();drawMilestones();
+    drawCareBoard();drawMilestones();drawFriendshipMementos();
     journal.showModal();flush();
   }
   function drawMilestones(){

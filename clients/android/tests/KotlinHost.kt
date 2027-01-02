@@ -238,6 +238,9 @@ fun main() {
             check(b.purchaseImprovement(12)==1&&b.purchaseImprovement(12)==3&&b.islandStamps()==0)
             val expandedDoc=java.io.File("web/tests/fixtures/dw72-expanded-chest.hex").readText().trim().toByteArray()
             check(b.restore(expandedDoc));val capacity=IntArray(28){99}
+            val expandedMenu=IslandMenus.chest(b)!!;check(expandedMenu.total==120&&expandedMenu.capacity==200&&expandedMenu.rows[0].stored==120)
+            check(IslandFeedback.improvementName(12)=="Home chest expansion"&&IslandFeedback.improvementPrice(12,3)=="3 island stamps")
+            check(IslandFeedback.improvement(12,4)=="Need more island stamps"&&IslandFeedback.improvement(12,5)=="Expand your cottage first")
             check(!b.fillStorageReviewV3(IntArray(26))&&b.fillStorageReviewV3(capacity))
             check(capacity[0]==1&&capacity[1]==120&&capacity[14]==120&&capacity[26]==200&&capacity[27]==99)
             check(b.storageTransferReviewed(1,120,false,IslandStorageV2.expectation(capacity,0)!!)==1)

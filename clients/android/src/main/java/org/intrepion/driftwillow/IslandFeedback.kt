@@ -46,14 +46,14 @@ object IslandFeedback {
     fun recipe(code:Int):String=when(code){
         1->"Ready to craft";2->"Already owned";3->"Missing ingredients";4->"Face the cottage workbench";5->"Pockets full";else->"Recipe unavailable"
     }
-    fun improvementName(id:Int):String=pick(listOf("Cedar bench","Cottage expansion","Decor palettes","Landscape permit","Wardrobe","Pocket expansion","Invite Mira","Woven rug","Cedar side table","Window seat","Cedar fence kit","Northlight pier"),id)
+    fun improvementName(id:Int):String=pick(listOf("Cedar bench","Cottage expansion","Decor palettes","Landscape permit","Wardrobe","Pocket expansion","Invite Mira","Woven rug","Cedar side table","Window seat","Cedar fence kit","Northlight pier","Home chest expansion"),id)
     fun improvementPrice(id:Int,cost:Int):String=when(id){
-        in 0..3,7,8,9,10,11->"$cost coins";4,5->"$cost island stamps";6->"Free";else->"Unavailable"
+        in 0..3,7,8,9,10,11->"$cost coins";4,5,12->"$cost island stamps";6->"Free";else->"Unavailable"
     }
     fun improvement(id:Int,code:Int):String=when(code){
         1->"Ready";2->"Face the cottage counter";3->"Already owned"
-        4->if(id==6)"No suitable site" else if(id in 4..5)"Need more island stamps" else "Need more coins"
-        5->if(id==6)"Expand your cottage first" else "Pockets full"
+        4->if(id==6)"No suitable site" else if(id in 4..5||id==12)"Need more island stamps" else "Need more coins"
+        5->if(id==6||id==12)"Expand your cottage first" else "Pockets full"
         else->"Unavailable"
     }
     fun saleName(kind:Int):String=when(kind){
@@ -113,7 +113,7 @@ data class MilestoneOption(val id:Int,val goal:Int,val progress:Int,val status:S
 data class NeighborOption(val item:Int,val ready:Boolean,val label:String,val errand:Boolean=false)
 data class NeighborMenu(val who:Int,val day:Int,val line:String,val friendship:Int,val errand:Int,val kind:Int,val reward:Int,val options:List<NeighborOption>)
 data class ChestRow(val kind:Int,val held:Int,val stored:Int,val expected:Long)
-data class ChestMenu(val total:Int,val rows:List<ChestRow>)
+data class ChestMenu(val total:Int,val capacity:Int,val rows:List<ChestRow>)
 data class HomeStyleOption(val kind:Int,val expected:Int,val ready:Boolean,val label:String)
 object IslandMenus {
     fun style(session:IslandSession):List<HomeStyleOption>?{
@@ -133,11 +133,11 @@ object IslandMenus {
         )
     }
     fun chest(session:IslandSession):ChestMenu?{
-        val f=IntArray(IslandStorageV2.SIZE)
-        if(!session.fillStorageReviewV2(f)||f[IslandStorageV2.AT_CHEST]==0)return null
+        val f=IntArray(27)
+        if(!session.fillStorageReviewV3(f)||f[IslandStorageV2.AT_CHEST]==0||f[26] !in listOf(100,200)||f[1] !in 0..f[26])return null
         val kinds=IslandStorageV2.kinds
         val rows=kinds.indices.map{i->ChestRow(kinds[i],f[IslandStorageV2.HELD+i],f[IslandStorageV2.STORED+i],IslandStorageV2.expectation(f,i)!!)}
-        return ChestMenu(f[IslandStorageV2.TOTAL],rows)
+        return ChestMenu(f[IslandStorageV2.TOTAL],f[26],rows)
     }
     fun neighbor(session:IslandSession):NeighborMenu?{
         val fields=IntArray(IslandResident.SIZE)

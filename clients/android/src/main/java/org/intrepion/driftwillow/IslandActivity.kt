@@ -444,13 +444,13 @@ class IslandActivity:Activity() {
     }
     private fun showChest(menu:ChestMenu){
         val labels=menu.rows.map{row->IslandFeedback.itemName(row.kind)+" — Held "+row.held+" • Stored "+row.stored}.toTypedArray()
-        AlertDialog.Builder(this).setTitle("Home chest • "+menu.total+"/100").setItems(labels){_,index->
+        AlertDialog.Builder(this).setTitle("Home chest • "+menu.total+"/"+menu.capacity).setItems(labels){_,index->
             val row=menu.rows[index]
-            val depositMax=minOf(row.held,100-menu.total)
+            val depositMax=minOf(row.held,menu.capacity-menu.total)
             val withdrawMax=row.stored
             val choices=listOfNotNull(if(depositMax>0)true else null,if(withdrawMax>0)false else null)
             if(choices.isEmpty()){
-                status.text=if(menu.total==100&&row.held>0)"The chest is full." else "Nothing to transfer."
+                status.text=if(menu.total==menu.capacity&&row.held>0)"The chest is full." else "Nothing to transfer."
                 surface.queueEvent{renderer.closeModal()}
             }else{
                 AlertDialog.Builder(this).setTitle(IslandFeedback.itemName(row.kind))

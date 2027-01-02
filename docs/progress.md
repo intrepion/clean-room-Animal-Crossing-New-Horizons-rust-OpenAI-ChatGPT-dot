@@ -1884,3 +1884,7 @@ outdoor p50_ns=256 p99_ns=308 checksum=8519680
 ## v0.368.0 — coherent native expanded chest review bridge
 
 - Add a versioned 27-word ABI preserving v2 fields and appending authoritative capacity. Bounded native C/JNI/Swift calls and actual browser-authored 120-shell expanded-chest fixture verify exact conservation and stale reviewed transfer rejection.
+
+## v0.369.0 — Android expanded chest and redemption controls
+
+- Native Kotlin improvements list and chest quantity dialogs use actual capacity and stamp pricing. Genuine browser-authored expanded-chest fixture and native extraction checked.

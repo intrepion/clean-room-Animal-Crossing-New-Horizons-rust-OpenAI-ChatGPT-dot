@@ -1124,7 +1124,7 @@ export async function start(root) {
       const style=world.path_style(x,z),isPath=!!style,color=isPath?PATH_COLORS[style]:groundColor(n,x,z,season),hash=tileHash(x,z);
       poly([p(x,z),p(x+1.015,z),p(x+1.015,z+1.015),p(x,z+1.015)],color);
       if(style===2){for(const [a,b]of [[.5,0],[.5,.5]])poly([p(x+a-.015,z+b),p(x+a+.015,z+b),p(x+a+.015,z+b+.5),p(x+a-.015,z+b+.5)],'#858d88');poly([p(x,z+.48),p(x+1,z+.48),p(x+1,z+.52),p(x,z+.52)],'#858d88');}
-      if(style===3){for(const o of [.24,.49,.74])poly([p(x,z+o),p(x+1,z+o),p(x+1,z+o+.028),p(x,z+o+.028)],'#8c6244');}
+      if(style===3||n===3){for(const o of [.24,.49,.74])poly([p(x,z+o),p(x+1,z+o),p(x+1,z+o+.028),p(x,z+o+.028)],'#8c6244');}
       if(world.hole_at(x,z)){const [hx,hy,hs]=p(x+.5,z+.5),hu=viewUnit(width,height)*hs;ellipse(hx,hy,hu*.43,hu*.29,'#98704e');ellipse(hx,hy+hu*.025,hu*.30,hu*.18,'#524638');}
       else if(world.buried_at(x,z)){const [hx,hy,hs]=p(x+.5,z+.5),hu=viewUnit(width,height)*hs;poly([[hx,hy-hu*.22],[hx+hu*.09,hy-hu*.06],[hx+hu*.23,hy],[hx+hu*.09,hy+hu*.06],[hx,hy+hu*.22],[hx-hu*.09,hy+hu*.06],[hx-hu*.23,hy],[hx-hu*.09,hy-hu*.06]],'#896e4e');}
       else if(!isPath&&n===2&&hash%4===0){

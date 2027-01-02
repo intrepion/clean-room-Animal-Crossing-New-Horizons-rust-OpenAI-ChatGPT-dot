@@ -26,6 +26,7 @@ enum Tile {
     Bench,
     Lantern,
     Fence,
+    Pier,
 }
 impl Tile {
     fn of(w: &World, x: i32, z: i32) -> Self {
@@ -55,6 +56,7 @@ impl Tile {
                     Ground::Sea => Self::Sea,
                     Ground::Sand => Self::Sand,
                     Ground::Grass => Self::Grass,
+                    Ground::Pier => Self::Pier,
                 },
             },
         }
@@ -79,6 +81,7 @@ impl Tile {
             Self::Bench => "BENCH",
             Self::Lantern => "LANTERN",
             Self::Fence => "CEDAR FENCE",
+            Self::Pier => "NORTHLIGHT PIER",
         }
     }
     fn color(self) -> Color {
@@ -101,6 +104,7 @@ impl Tile {
             Self::Bench => [0.65, 0.40, 0.23],
             Self::Lantern => [0.94, 0.82, 0.22],
             Self::Fence => [0.64, 0.42, 0.26],
+            Self::Pier => [0.66, 0.45, 0.29],
         }
     }
 }
@@ -235,6 +239,22 @@ impl Atlas {
 }
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn northlight_pier_has_distinct_original_atlas_tile() {
+        let mut w = World::load_hex(
+            include_str!("../../../web/tests/fixtures/side-table-counter.hex").trim(),
+        )
+        .unwrap();
+        assert_eq!(Tile::of(&w, 15, 0), Tile::Sea);
+        assert_eq!(w.build_pier(), 1);
+        for x in [15, 16] {
+            let tile = Tile::of(&w, x, 0);
+            assert_eq!(tile, Tile::Pier);
+            assert_eq!(tile.name(), "NORTHLIGHT PIER");
+            assert_eq!(tile.color(), [0.66, 0.45, 0.29]);
+        }
+        assert!(Atlas::new(&w, (15, 0)).lines()[1].contains("NORTHLIGHT PIER"));
+    }
     #[test]
     fn fence_atlas_has_original_label_and_color() {
         let mut w = World::load_hex(

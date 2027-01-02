@@ -243,7 +243,7 @@ object AtlasPresentation{
             feature==9->"Cedar bench facing "+listOf("north","east","south","west")[(word ushr 14)and 3]
             feature==10->"Coastal lantern • "+if((word ushr 16)and 1==1)"lit" else "unlit"
             feature!=0->listOf("","Coastal tree","Weathered stone","Shell","Your cottage","Fallen twig","Neighbor","Dawnbell garden","Young sunpear tree").getOrElse(feature){"Island feature"}
-            else->listOf("Open sea","Sandy shore","Grass").getOrElse(word and 7){"Unknown terrain"}
+            else->listOf("Open sea","Sandy shore","Grass","Northlight pier").getOrElse(word and 7){"Unknown terrain"}
         }
         return sector(index)+" • "+label
     }
@@ -257,7 +257,7 @@ object AtlasPresentation{
             feature==6->if((word ushr 12)and 3==2)0xff9879a3.toInt() else 0xff597f83.toInt()
             orchard==4||feature==1->0xff355d4a.toInt();orchard>0->0xffa8cb83.toInt()
             feature==2->0xffa7aaa2.toInt();feature==3->0xfffff1c7.toInt()
-            else->when(word and 7){1->0xffefd39a.toInt();2->0xff7fad6c.toInt();else->0xff9bcace.toInt()}
+            else->when(word and 7){1->0xffefd39a.toInt();2->0xff7fad6c.toInt();3->0xffa8734a.toInt();else->0xff9bcace.toInt()}
         }
     }
     fun landmarks(snapshot:AtlasSnapshot):List<AtlasPlace>{

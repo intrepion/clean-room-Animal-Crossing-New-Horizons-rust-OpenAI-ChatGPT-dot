@@ -262,7 +262,7 @@ struct NativeAtlasSnapshot{
             label=labels.indices.contains(Int(feature)) ? labels[Int(feature)]:"Island feature"
         } else {
             let terrain=word&7
-            label=terrain<3 ? ["Open sea","Sandy shore","Grass"][Int(terrain)]:"Unknown terrain"
+            label=terrain<4 ? ["Open sea","Sandy shore","Grass","Northlight pier"][Int(terrain)]:"Unknown terrain"
         }
         return sector(index)+" • "+label
     }
@@ -281,7 +281,7 @@ struct NativeAtlasSnapshot{
         }
         if orchard==4 || feature==1{return 0x355d4a}
         if orchard>0{return 0xa8cb83}
-        switch word&7{case 1:return 0xefd39a;case 2:return 0x7fad6c;default:return 0x9bcace}
+        switch word&7{case 1:return 0xefd39a;case 2:return 0x7fad6c;case 3:return 0xa8734a;default:return 0x9bcace}
     }
     var landmarks:[NativeAtlasPlace]{
         var result=[NativeAtlasPlace]()

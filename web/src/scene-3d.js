@@ -63,6 +63,7 @@ export function buildIslandMesh(world,season){
     const style=world.path_style(x,z),isPath=!!style,groundY=ground?.01:-.10,color=isPath?PATH_COLORS[style]:ground?groundColor(ground,x,z,season):'#79bac5';
     m.quad([x,groundY,z],[x+1,groundY,z],[x+1,groundY,z+1],[x,groundY,z+1],color);
     if(!ground)continue;
+    if(ground===3){for(const o of [.24,.49,.74])m.quad([x,.02,z+o],[x+1,.02,z+o],[x+1,.02,z+o+.03],[x,.02,z+o+.03],"#6e452b");continue;}
     if(style===2){m.quad([x+.48,.018,z],[x+.52,.018,z],[x+.52,.018,z+1],[x+.48,.018,z+1],'#858d88');m.quad([x,.019,z+.48],[x+1,.019,z+.48],[x+1,.019,z+.52],[x,.019,z+.52],'#858d88');}
     if(style===3)for(const o of [.24,.49,.74])m.quad([x,.018,z+o],[x+1,.018,z+o],[x+1,.018,z+o+.03],[x,.018,z+o+.03],'#8c6244');
     const px=x+.5,pz=z+.5;

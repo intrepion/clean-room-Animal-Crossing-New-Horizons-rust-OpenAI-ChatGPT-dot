@@ -18,7 +18,7 @@ export const treePalettes=[
  Object.freeze({trunk:'#906245',base:'#a86d3d',left:'#c68d49',right:'#bb8341',top:'#e3ae57',accent:'#f3c58b',blade:'#9a975d'})
 ];
 export function seasonalTree(season){return treePalettes[season]??treePalettes[2];}
-export function groundColor(kind,x,z,season=2){return (kind===1?sand:(grass[season]??grass[2]))[tileHash(x,z)%6];}
+export function groundColor(kind,x,z,season=2){if(kind===3)return "#a8734a";return (kind===1?sand:(grass[season]??grass[2]))[tileHash(x,z)%6];}
 // Clockwise edges of a land cell, in world coordinates.
 const edges=Object.freeze([[0,0,1,0,0,-1],[1,0,1,1,1,0],[1,1,0,1,0,1],[0,1,0,0,-1,0]]);
 export function shoreEdges(x,z,ground,visit){

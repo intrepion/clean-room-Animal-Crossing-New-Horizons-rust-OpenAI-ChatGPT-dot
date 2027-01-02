@@ -125,10 +125,11 @@ impl World {
     }
     pub(super) fn shore_target(&self) -> Option<(i32, i32)> {
         if self.room().is_some()
-            || self
-                .cell(self.x.div_euclid(TILE), self.z.div_euclid(TILE))
-                .ground
-                != Ground::Sand
+            || !matches!(
+                self.cell(self.x.div_euclid(TILE), self.z.div_euclid(TILE))
+                    .ground,
+                Ground::Sand | Ground::Pier
+            )
         {
             return None;
         }

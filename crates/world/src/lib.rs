@@ -25,6 +25,7 @@ pub mod mail;
 pub mod market;
 pub mod orchard;
 pub mod paths;
+pub mod pier;
 pub mod pockets;
 pub mod resident;
 pub mod rocks;
@@ -44,6 +45,7 @@ pub enum Ground {
     Sea = 0,
     Sand = 1,
     Grass = 2,
+    Pier = 3,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(i32)]
@@ -202,6 +204,7 @@ pub struct World {
     appearance: u16,
     bench_orientation: u8,
     bench_resting: bool,
+    north_pier: bool,
     path_permit: bool,
     path_mode: bool,
     paths: [u8; (SIZE * SIZE) as usize],
@@ -314,6 +317,7 @@ impl World {
             appearance: 0,
             bench_orientation: 0,
             bench_resting: false,
+            north_pier: false,
             path_permit: false,
             path_mode: false,
             paths: [0; (SIZE * SIZE) as usize],
@@ -385,6 +389,12 @@ impl World {
         u32::from(self.pockets.count())
     }
     pub fn cell(&self, x: i32, z: i32) -> Cell {
+        if self.pier_at(x, z) {
+            return Cell {
+                ground: Ground::Pier,
+                feature: Feature::Empty,
+            };
+        }
         let mut c = self.base_cell(x, z);
         if self.custom_garden_stage(x, z) != 0 {
             c.feature = Feature::Garden;

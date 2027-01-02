@@ -7,11 +7,11 @@ export function sector(x,z){
  return String.fromCharCode(65+col)+(row+1);
 }
 export function terrainColor(code){
- return ['#9bcace','#efd39a','#7fad6c'][code%8]||'#9bcace';
+ return ['#9bcace','#efd39a','#7fad6c','#a8734a'][code%8]||'#9bcace';
 }
 export function describeMapTile(world,x,z){
  const code=world.cell(x,z),stage=world.orchard_stage(x,z),style=world.path_style(x,z);
- const land=['Open sea','Sandy shore','Grass'][code%8]||'Unknown terrain';
+ const land=['Open sea','Sandy shore','Grass','Northlight pier'][code%8]||'Unknown terrain';
  const feature=['','Coastal tree','Weathered stone','Shell','Your cottage','Fallen twig','Alder Finch','Dawnbell garden','Young sunpear tree','Cedar bench','Coastal lantern','Cedar fence'][Math.floor(code/8)]||'';
  return sector(x*1000,z*1000)+' · '+(style?['','Packed-earth path','Flagstone path','Boardwalk'][style]:stage===4?'Planted sunpear tree':Math.floor(code/8)===6&&world.resident_at(x,z)===2?'Mira Sedge':Math.floor(code/8)===9?'Cedar bench facing '+benchFacing(world.bench_orientation()):Math.floor(code/8)===10?'Coastal lantern · '+(world.lantern_lit()?'lit':'unlit'):Math.floor(code/8)===11?'Cedar fence · '+(world.fence_style_at(x,z)===2?'north–south':'east–west'):feature||land);
 }

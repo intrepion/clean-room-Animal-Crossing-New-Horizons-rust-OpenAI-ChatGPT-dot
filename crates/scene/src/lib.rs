@@ -297,6 +297,7 @@ pub fn terrain_season(world: &World, season: driftwillow_world::calendar::Season
             let (y, color) = match cell.ground {
                 Ground::Sea => (-0.1, [0.42, 0.69, 0.73]),
                 Ground::Sand => (0., [0.88, 0.77, 0.53]),
+                Ground::Pier => (0., [0.66, 0.45, 0.29]),
                 Ground::Grass => (
                     0.,
                     [
@@ -319,6 +320,20 @@ pub fn terrain_season(world: &World, season: driftwillow_world::calendar::Season
                 ],
                 color,
             );
+            if cell.ground == Ground::Pier {
+                for o in [0.24, 0.49, 0.74] {
+                    mesh.quad(
+                        [
+                            [x, 0.02, z + o],
+                            [x + 1., 0.02, z + o],
+                            [x + 1., 0.02, z + o + 0.03],
+                            [x, 0.02, z + o + 0.03],
+                        ],
+                        [0.43, 0.27, 0.17],
+                    );
+                }
+                continue;
+            }
             if cell.feature == Feature::Bench {
                 mesh.bench(x + 0.5, z + 0.5, world.bench_orientation());
             } else if cell.feature == Feature::House {
@@ -547,6 +562,19 @@ impl Motion {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn northlight_pier_emits_original_plank_bands_only_on_two_water_tiles() {
+        let mut w = World::load_hex(
+            include_str!("../../../web/tests/fixtures/side-table-counter.hex").trim(),
+        )
+        .unwrap();
+        let before = terrain(&w);
+        assert_eq!(w.build_pier(), 1);
+        let after = terrain(&w);
+        assert_eq!(after.count(), before.count() + 36);
+        assert_ne!(after.bytes, before.bytes);
+        assert_eq!(terrain(&World::load(&w.save()).unwrap()).bytes, after.bytes);
+    }
     #[test]
     fn model_rotation_uses_only_two_bounded_uniform_values() {
         let base = View::Island.uniform(256, 192, [0., 0.], [0., 0., 0.]);

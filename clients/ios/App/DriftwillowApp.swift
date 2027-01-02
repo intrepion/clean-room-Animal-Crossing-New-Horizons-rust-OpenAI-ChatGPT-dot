@@ -451,7 +451,7 @@ struct IslandContent:View {
                 HoldControl(title:model.paused ? "Resume":"Pause"){model.press(128,$0)}
             }
             ScrollView(.horizontal,showsIndicators:false){HStack{
-                ForEach([IslandUtility.workbench,.improvements,.landscape,.trade,.market,.seeds,.roof,.care,.fence,.nature,.milestones]){menu in
+                ForEach([IslandUtility.workbench,.improvements,.landscape,.trade,.market,.seeds,.roof,.care,.fence,.mail,.nature,.milestones]){menu in
                     let label: String = switch menu{
                         case .workbench:"Craft"
                         case .improvements:"Home"
@@ -463,6 +463,7 @@ struct IslandContent:View {
                         case .care:"Care"
                         case .fence:"Fence"
                         case .nature:"Nature"
+                        case .mail:"Mail"
                         default:"Journal"
                     }
                     Button(label){directions=0;model.openUtility(menu)}
@@ -484,9 +485,24 @@ struct IslandContent:View {
                 }.navigationTitle("Pockets")
             }
         }
-        .sheet(item:$model.utility,onDismiss:{pendingChoice=nil;model.neighborMenu=nil;model.chestMenu=nil;model.atlasSnapshot=nil;model.natureGuide=nil;model.rugPoseMenu=nil;model.tablePoseMenu=nil;model.seatPoseMenu=nil;model.marketMenu=nil;model.cultivarMenu=nil;model.roofMenu=nil;model.careMenu=nil;model.fenceMenu=nil;model.natureMenu=nil;model.acceptNeutral()}){menu in
+        .sheet(item:$model.utility,onDismiss:{pendingChoice=nil;model.neighborMenu=nil;model.chestMenu=nil;model.atlasSnapshot=nil;model.natureGuide=nil;model.rugPoseMenu=nil;model.tablePoseMenu=nil;model.seatPoseMenu=nil;model.marketMenu=nil;model.cultivarMenu=nil;model.roofMenu=nil;model.careMenu=nil;model.fenceMenu=nil;model.natureMenu=nil;model.mailMenu=nil;model.acceptNeutral()}){menu in
             NavigationStack{
-                if menu == .nature,let nature=model.natureMenu{
+                if menu == .mail,let mail=model.mailMenu{
+                    List{
+                        Section{Text(String(mail.unread)+" unread · "+String(mail.cards.count)+" / 7 postcards")}
+                        if mail.cards.isEmpty{Text("No postcards yet. Check again on a new island day.")}
+                        ForEach(mail.cards){card in
+                            VStack(alignment:.leading,spacing:8){
+                                Text(card.sender).font(.headline)
+                                Text(card.date+(card.read ? " · Read" : " · New")).font(.caption)
+                                Text(card.text)
+                                Button(card.read ? "Read" : "Mark as read"){model.markMailRead(card)}
+                                    .disabled(card.read).accessibilityLabel("Read postcard from "+card.sender+", "+card.date)
+                            }.padding(.vertical,6)
+                        }
+                    }.navigationTitle("Island mail")
+                    .toolbar{ToolbarItem(placement:.cancellationAction){Button("Close"){model.utility=nil}}}
+                }else if menu == .nature,let nature=model.natureMenu{
                     List{
                         Section{Text(nature.summary)}
                         ForEach(nature.rows){row in

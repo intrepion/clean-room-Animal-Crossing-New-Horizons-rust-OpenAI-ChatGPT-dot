@@ -138,10 +138,16 @@ struct SwiftHost {
         var postFields=[UInt32](repeating:99,count:19),shortPost=[UInt32](repeating:99,count:17)
         precondition(!b.fillMailReview(&shortPost)&&shortPost.allSatisfy{$0==99})
         precondition(b.restore(Data(postDoc.utf8))&&b.fillMailReview(&postFields)&&postFields[18]==99&&postFields[2]==1&&postFields[4]==20270103)
+        let postMenu=NativeMailMenu.read(b)!
+        precondition(postMenu.available&&postMenu.unread==1&&postMenu.cards.count==1)
+        let card=postMenu.cards[0]
+        precondition(card.sender=="Alder Finch"&&card.date=="2027-01-03" && !card.read && card.text==b.mailText(card.kind))
         let postKind=postFields[5],postText=b.mailText(postFields[5])!
         precondition(postText.count>40&&b.mailText(0)==nil&&b.snapshot()==Data(postDoc.utf8))
         precondition(b.readMail(day:20270103,kind:postKind)==1&&b.readMail(day:20270103,kind:postKind)==4)
         precondition(b.fillMailReview(&postFields)&&postFields[2]==0&&postFields[5]==postKind|128)
+        let readMenu=NativeMailMenu.read(b)!
+        precondition(readMenu.unread==0&&readMenu.cards[0].read&&readMenu.cards[0].text==postText)
         precondition(b.restore(postOriginal))
         let furnitureOriginal=b.snapshot()!
         let corner=try! String(contentsOfFile:"web/tests/fixtures/corner-seat.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)

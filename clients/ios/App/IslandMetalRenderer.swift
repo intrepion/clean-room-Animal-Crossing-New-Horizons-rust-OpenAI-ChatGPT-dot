@@ -20,6 +20,7 @@ final class IslandModel:ObservableObject {
     @Published var roofMenu:NativeRoofMenu?
     @Published var careMenu:NativeCareMenu?
     @Published var natureMenu:NativeNatureMenu?
+    @Published var mailMenu:NativeMailMenu?
     @Published var fenceMenu:NativeFenceMenu?
     @Published var atlasSnapshot:NativeAtlasSnapshot?
     @Published var natureGuide:NativeFieldGuide?
@@ -50,7 +51,9 @@ final class IslandModel:ObservableObject {
     private var previousMinute:DateComponents?
     private var lastCivilCheck:UInt64=0
     private var lastHint:UInt32?
-    private var lastHud:(UInt64,UInt32,UInt32,UInt32)?
+    private var lastHud:(UInt64,UInt32,UInt32,UInt32,UInt32)?
+    private var mailFields=[UInt32](repeating:0,count:18)
+    private var unreadMail:UInt32=0
     private var saveURL:URL? {
         let root=FileManager.default.urls(for:.applicationSupportDirectory,in:.userDomainMask).first
         return root?.appendingPathComponent("Driftwillow/island.hex")
@@ -131,7 +134,7 @@ final class IslandModel:ObservableObject {
         touchMask=0;padMask=0;x=0;z=0;padX=0;padZ=0;running=false;lastTime=0;lastCivilCheck=0;padNeedsNeutral=true;_=island?.resetDriver()
     }
     func acceptNeutral(){resetInput();_=island?.controls(mask:0)}
-    func focusLost(){resetInput();showPockets=false;utility=nil;neighborMenu=nil;chestMenu=nil;rugPoseMenu=nil;tablePoseMenu=nil;atlasSnapshot=nil;natureGuide=nil;seatPoseMenu=nil;marketMenu=nil;cultivarMenu=nil;roofMenu=nil;careMenu=nil;fenceMenu=nil;natureMenu=nil;backupMenu=false;if showingImportReview{backupRequest=nil;backupReview=nil;showingImportReview=false};paused=true;status="Paused. Press Pause to resume.";save()}
+    func focusLost(){resetInput();showPockets=false;utility=nil;neighborMenu=nil;chestMenu=nil;rugPoseMenu=nil;tablePoseMenu=nil;atlasSnapshot=nil;natureGuide=nil;seatPoseMenu=nil;marketMenu=nil;cultivarMenu=nil;roofMenu=nil;careMenu=nil;fenceMenu=nil;natureMenu=nil;mailMenu=nil;backupMenu=false;if showingImportReview{backupRequest=nil;backupReview=nil;showingImportReview=false};paused=true;status="Paused. Press Pause to resume.";save()}
     func motion(_ dx:Int32,_ dz:Int32){x=dx;z=dz}
     func press(_ bit:UInt32,_ pressed:Bool){
         touchMask=pressed ? touchMask|bit : touchMask & ~bit
@@ -193,6 +196,11 @@ final class IslandModel:ObservableObject {
     }
     func openUtility(_ selected:IslandUtility){
         guard !paused,!modal,let island else{return}
+        if selected == .mail {
+            _=island.observeLocalClock()
+            guard let menu=NativeMailMenu.read(island),menu.available else{status="Face the cottage counter to check island mail.";return}
+            mailMenu=menu;unreadMail=menu.unread;choices=[];utility = .mail;resetInput();return
+        }
         if selected == .nature {
             guard let nature=NativeNatureMenu.read(island) else{return}
             natureMenu=nature;choices=[];utility = .nature;resetInput();return
@@ -234,7 +242,7 @@ final class IslandModel:ObservableObject {
                 let updated=IslandMenus.style(island)?.first{$0.id==id}
                 status=updated.map{$0.title+": "+$0.detail} ?? "Cottage style changed."
             }else{status=id==3 ? IslandMenus.rugStatus(result):IslandMenus.styleStatus(result)}
-        case .chest,.market,.seeds,.roof,.care,.fence,.nature:return
+        case .chest,.market,.seeds,.roof,.care,.fence,.nature,.mail:return
         case .atlas:return
         case .neighbor:
             guard let menu=neighborMenu else{return}
@@ -277,6 +285,21 @@ final class IslandModel:ObservableObject {
         let result=island.changeFence(target:menu.target,expected:menu.expected,desired:design) ?? 0
         switch result{case 1:status="Cedar fence placed.";case 2:status="Cedar fence lifted to stock.";case 3:status="Tile blocked.";case 4:status="No free segments.";case 5:status="Target changed. Review again.";case 6:status="Would disconnect reachable land.";default:status="Fence unavailable."}
         utility=nil;fenceMenu=nil;acceptNeutral();renderer?.requestVisual()
+    }
+    func markMailRead(_ card:NativeMailCard){
+        guard !paused,utility == .mail,let island,!card.read else{return}
+        _=island.observeLocalClock()
+        let result=island.readMail(day:card.day,kind:card.kind) ?? 0
+        switch result{
+        case 1:status="Postcard marked as read.";save()
+        case 2:status="Face the cottage counter."
+        case 3:status="The postcard changed. Review again."
+        case 4:status="Already read."
+        default:status="Mail unavailable."
+        }
+        if let updated=NativeMailMenu.read(island),updated.available{mailMenu=updated;unreadMail=updated.unread}
+        else{mailMenu=nil;utility=nil;acceptNeutral()}
+        renderer?.requestVisual()
     }
     func commitCare(_ menu:NativeCareMenu){
         guard !paused,utility == .care,let island,menu.ready else{return}
@@ -365,7 +388,11 @@ final class IslandModel:ObservableObject {
         if lastCivilCheck==0 || now<lastCivilCheck || now-lastCivilCheck>=1_000_000_000{
             let current=Calendar.current.dateComponents([.year,.month,.day,.hour,.minute],from:Date())
             if current != previousMinute{
-                if island.observeLocalClock() != nil {previousMinute=current}
+                if island.observeLocalClock() != nil {
+                    previousMinute=current
+                    if island.fillMailReview(&mailFields){unreadMail=mailFields[2]}
+                    if utility == .mail{mailMenu=NativeMailMenu.read(island)}
+                }
             }
             lastCivilCheck=now
         }
@@ -377,9 +404,9 @@ final class IslandModel:ObservableObject {
         }
         let frame=island.frame
         let stamps=island.islandStamps() ?? 0
-        if lastHud?.0 != frame.coins || lastHud?.1 != frame.pockets || lastHud?.2 != frame.capacity || lastHud?.3 != stamps{
-            lastHud=(frame.coins,frame.pockets,frame.capacity,stamps)
-            hud="Coins "+String(frame.coins)+" • Stamps "+String(stamps)+" • Pockets "+String(frame.pockets)+"/"+String(frame.capacity)
+        if lastHud?.0 != frame.coins || lastHud?.1 != frame.pockets || lastHud?.2 != frame.capacity || lastHud?.3 != stamps || lastHud?.4 != unreadMail{
+            lastHud=(frame.coins,frame.pockets,frame.capacity,stamps,unreadMail)
+            hud="Coins "+String(frame.coins)+" • Stamps "+String(stamps)+" • Pockets "+String(frame.pockets)+"/"+String(frame.capacity)+" • Mail "+String(unreadMail)
         }
         if island.contextHint != lastHint{
             lastHint=island.contextHint

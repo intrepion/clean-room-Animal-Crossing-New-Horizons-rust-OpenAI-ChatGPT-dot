@@ -1,7 +1,7 @@
 import Foundation
 
 enum IslandUtility:String,Identifiable {
-    case workbench="Workbench", improvements="Improvements", landscape="Landscape", trade="Cottage counter", milestones="Island journal", neighbor="Neighbor", chest="Home chest", style="Cottage style", market="Saltroot market", seeds="Dawnbell seeds", roof="Cottage roof", care="Daily island care", fence="Cedar fence", nature="Nature journal", atlas="Island atlas"
+    case workbench="Workbench", improvements="Improvements", landscape="Landscape", trade="Cottage counter", milestones="Island journal", neighbor="Neighbor", chest="Home chest", style="Cottage style", market="Saltroot market", seeds="Dawnbell seeds", roof="Cottage roof", care="Daily island care", fence="Cedar fence", nature="Nature journal", mail="Island mail", atlas="Island atlas"
     var id:String{rawValue}
 }
 struct NativeMenuChoice:Identifiable {
@@ -124,7 +124,7 @@ enum IslandMenus {
         var rows:[NativeMenuChoice]=[]
         switch selected{
         case .neighbor:return neighbor(island)?.choices
-        case .chest,.market,.seeds,.roof,.care,.fence,.nature:return nil
+        case .chest,.market,.seeds,.roof,.care,.fence,.nature,.mail:return nil
         case .style:return style(island)
         case .atlas:return nil
         case .workbench:
@@ -524,5 +524,35 @@ struct NativeNatureMenu{
             rows.append(NativeNatureRow(id:ids[i],name:names[i],found:f[2+i],held:f[8+i],stored:f[14+i],exhibited:exhibited))
         }
         return NativeNatureMenu(rows:rows)
+    }
+}
+
+
+struct NativeMailCard:Identifiable{
+    let day:UInt32,kind:UInt32
+    let read:Bool
+    let text:String
+    var id:UInt32{day}
+    var sender:String{kind<7 ? "Alder Finch" : "Mira Sedge"}
+    var date:String{
+        let value=String(format:"%08u",day)
+        return String(value.prefix(4))+"-"+String(value.dropFirst(4).prefix(2))+"-"+String(value.suffix(2))
+    }
+}
+struct NativeMailMenu{
+    let available:Bool
+    let unread:UInt32
+    let cards:[NativeMailCard]
+    static func read(_ island:IslandSession)->NativeMailMenu?{
+        var fields=[UInt32](repeating:0,count:18)
+        guard island.fillMailReview(&fields),fields[0]==1,fields[1]<=1,fields[3]<=7,fields[2]<=fields[3] else{return nil}
+        var cards:[NativeMailCard]=[]
+        for index in 0..<Int(fields[3]){
+            let day=fields[4+index*2],code=fields[5+index*2],kind=code&127
+            guard (10101...99991231).contains(day),(1...12).contains(kind),code<=140,let text=island.mailText(kind) else{return nil}
+            cards.append(NativeMailCard(day:day,kind:kind,read:(code&128) != 0,text:text))
+        }
+        guard cards.filter({!$0.read}).count==Int(fields[2]) else{return nil}
+        return NativeMailMenu(available:fields[1]==1,unread:fields[2],cards:cards)
     }
 }

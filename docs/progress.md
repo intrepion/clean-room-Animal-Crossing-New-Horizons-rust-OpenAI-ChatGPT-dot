@@ -1522,3 +1522,8 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - Native scrollable postcard archive at the cottage counter, shared authored text, dates, unread badges, explicit read, and immediate local save. Modal input stays neutral; the HUD refreshes the unread count only at clock or read updates.
 - Kotlin JNI host checked the real mailbox fixture before and after reading. Actual Android SDK compilation required before counting.
+
+## v0.286.0 — iOS original island mailbox
+
+- Native SwiftUI mail archive, shared original postcards, checked date/kind read, immediate save, and cached unread HUD. Swift host verified the genuine mailbox fixture and preserved letter text after marking read.
+- Actual hosted iOS SDK compilation required before counting.

@@ -184,11 +184,11 @@ final class IslandModel:ObservableObject {
         guard !paused,let selected=utility,let island,let choice=choices.first(where:{$0.id==id && $0.ready}) else{return}
         switch selected{
         case .style:
-            let result=island.changeStyle(kind:id,expected:choice.expected) ?? 0
+            let result:UInt32=id==3 ? (island.changeRug(expected:choice.expected,design:choice.expected%3+1) ?? 0) : (island.changeStyle(kind:id,expected:choice.expected) ?? 0)
             if result==1{
                 let updated=IslandMenus.style(island)?.first{$0.id==id}
                 status=updated.map{$0.title+": "+$0.detail} ?? "Cottage style changed."
-            }else{status=IslandMenus.styleStatus(result)}
+            }else{status=id==3 ? IslandMenus.rugStatus(result):IslandMenus.styleStatus(result)}
         case .chest,.atlas:return
         case .neighbor:
             guard let menu=neighborMenu else{return}

@@ -224,7 +224,12 @@ struct SwiftHost {
         precondition(b.interact()?.code==1)
         precondition(b.purchaseImprovement(7)==1 && b.purchaseImprovement(7)==3)
         precondition(b.interact()?.code==1 && b.rugStyle()==1)
+        let rugOption=IslandMenus.style(b)!.first{$0.id==3}!
+        precondition(rugOption.ready && rugOption.title=="Woven rug" && rugOption.detail=="Tidegrass")
+        precondition(IslandMenus.improvementLabel(7)=="Woven rug" && IslandMenus.improvementStatus(7,4)=="Need more coins")
+        precondition(IslandMenus.rugStatus(3).contains("Review again"))
         precondition(b.changeRug(expected:2,design:3)==3 && b.changeRug(expected:1,design:2)==1 && b.rugStyle()==2)
+        precondition(IslandMenus.style(b)!.first{$0.id==3}!.detail=="Sunset")
         precondition(b.restore(b.snapshot()!)&&b.rugStyle()==2)
         precondition(b.restore(rugBefore))
         precondition(a.camera(view:0,width:720,height:1280)?.valid==1)

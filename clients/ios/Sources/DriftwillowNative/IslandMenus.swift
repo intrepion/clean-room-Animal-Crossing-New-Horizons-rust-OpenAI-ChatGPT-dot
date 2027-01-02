@@ -37,14 +37,14 @@ struct NativeChestMenu{
 /// Presentation-only quotes and journal rows built from the same live native session.
 enum IslandMenus {
     static func improvementLabel(_ id:UInt32)->String{
-        ["Cedar bench","Cottage expansion","Decor palettes","Landscape permit","Wardrobe","Pocket expansion","Invite Mira"][Int(id)]
+        ["Cedar bench","Cottage expansion","Decor palettes","Landscape permit","Wardrobe","Pocket expansion","Invite Mira","Woven rug"][Int(id)]
     }
     static func improvementStatus(_ id:UInt32,_ code:UInt32)->String{
         switch code{
         case 1:return "Ready"
         case 2:return "Face the cottage counter"
         case 3:return "Already owned"
-        case 4:return id==6 ? "No suitable site" : id>=4 ? "Need more island stamps" : "Need more coins"
+        case 4:return id==6 ? "No suitable site" : (4...5).contains(id) ? "Need more island stamps" : "Need more coins"
         case 5:return id==6 ? "Expand your cottage first" : "Pockets full"
         default:return "Unavailable"
         }
@@ -99,19 +99,25 @@ enum IslandMenus {
         case 0:names=["By the walls","Framed window"]
         case 1:names=["Locked","Original","Sea glass","Evening ochre"]
         case 2:names=["Locked","Original","Kelp green","Berry","Twilight"]
+        case 3:names=["Locked","Tidegrass","Sunset","Storm"]
         default:return "Unavailable"
         }
         return names.indices.contains(Int(value)) ? names[Int(value)] : "Unavailable"
+    }
+    static func rugStatus(_ code:UInt32)->String{
+        switch code{case 0:return "Enter the cottage with an owned rug.";case 2:return "Invalid rug pattern.";case 3:return "Rug changed. Review again.";default:return "Rug unavailable."}
     }
     static func styleStatus(_ code:UInt32)->String{
         switch code{case 0:return "Not available in the cottage.";case 2:return "Invalid style.";case 3:return "Step clear of the new furniture first.";case 4:return "Style changed. Review again.";default:return "Style unavailable."}
     }
     static func style(_ island:IslandSession)->[NativeMenuChoice]?{
         guard let r=island.styleReview(),r.indoors==1 else{return nil}
+        let rug=island.rugStyle() ?? 0
         return [
             NativeMenuChoice(id:0,title:"Furniture",detail:styleName(0,r.layout)+(r.next_layout_status==1 ? "" : " • Step clear first"),ready:r.next_layout_status==1,expected:r.layout),
             NativeMenuChoice(id:1,title:"Wallpaper",detail:styleName(1,r.decor),ready:r.decor != 0,expected:r.decor),
             NativeMenuChoice(id:2,title:"Outfit",detail:styleName(2,r.outfit),ready:r.outfit != 0,expected:r.outfit),
+            NativeMenuChoice(id:3,title:"Woven rug",detail:styleName(3,rug),ready:rug != 0,expected:rug),
         ]
     }
     static func choices(_ selected:IslandUtility,_ island:IslandSession)->[NativeMenuChoice]?{
@@ -129,10 +135,10 @@ enum IslandMenus {
                 return NativeMenuChoice(id:id,title:name,detail:Int(code)<detail.count ? detail[Int(code)] : "Unavailable",ready:code==1)
             }
         case .improvements:
-            rows=(0...6).map{index in
+            rows=(0...7).map{index in
                 let id=UInt32(index),cost=island.improvementCost(UInt32(index)) ?? 0
                 let code=island.improvementPreview(id) ?? 0
-                let price=id==6 ? "Free" : String(cost)+(id<4 ? " coins" : " island stamps")
+                let price=id==6 ? "Free" : String(cost)+(id<4 || id==7 ? " coins" : " island stamps")
                 return NativeMenuChoice(id:id,title:improvementLabel(id),detail:price+" • "+improvementStatus(id,code),ready:code==1)
             }
         case .trade:

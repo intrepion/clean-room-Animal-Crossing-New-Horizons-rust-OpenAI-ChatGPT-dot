@@ -1084,3 +1084,8 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 
 - Android cottage counter and Home menu display the original woven rug and current design, with stale guard and actual hosted SDK assembly required.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 71 Node tests, and 130 browser tests per route passed.
+
+## v0.201.0 — native iOS woven rug purchasing and styling
+
+- SwiftUI cottage counter and Home menu display the same original rug, reviewed design, and correct coin price. Actual hosted iOS SDK compile required.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 71 Node tests, and 130 browser tests per route passed.

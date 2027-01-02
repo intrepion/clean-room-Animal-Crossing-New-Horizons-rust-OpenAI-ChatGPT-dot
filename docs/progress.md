@@ -1607,3 +1607,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.306.0 — mobile shared original conversation bridge
 
 - Add bounded C/JNI/Swift dialogue text and session conversation code without breaking existing review fields, tested with portable fixtures.
+
+## v0.307.0 — Android original neighbor conversations
+
+- Android conversation panel reads the shared reviewed code and original text from Rust, with no separate content table.

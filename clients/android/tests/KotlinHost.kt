@@ -110,7 +110,7 @@ fun main() {
             val reviewed=checkNotNull(IslandMenus.neighbor(b))
             check(reviewed.who==2&&reviewed.errand==2&&reviewed.options.last().errand)
             check(reviewed.options.last().label.contains("Deliver"))
-            check(IslandFeedback.neighborLine(2,1).contains("notebook"))
+            check(reviewed.line==b.dialogueText(2,b.conversationCode()!!)&&reviewed.line.length>20)
             check(b.dialogueText(2,1)!!.contains("notebook")&&b.dialogueText(2,19)==null)
             check((1..18).map{b.dialogueText(1,it)}.toSet().size==18)
             check(b.restore(socialOriginal))

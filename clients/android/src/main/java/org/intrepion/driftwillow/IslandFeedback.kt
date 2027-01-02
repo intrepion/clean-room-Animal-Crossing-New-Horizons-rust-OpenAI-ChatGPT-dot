@@ -66,11 +66,6 @@ object IslandFeedback {
         1->"Ready to donate";2->"Face the cottage counter";3->"No retained specimen";4->"Already exhibited";5->"Island ledger unavailable";else->"Donation unavailable"
     }
     fun neighborName(id:Int):String=when(id){1->"Alder Finch";2->"Mira Sedge";else->"Neighbor"}
-    fun neighborLine(id:Int,line:Int):String{
-        val alder=listOf("","Rain makes everything smell like cedar.","The beach is so quiet in the snow.","The early light on the water was worth it.","Hello, neighbor. I'm planning a garden.","The sky is turning peach.","The waves seem louder at night.")
-        val mira=listOf("","Raindrops make funny marks in my notebook.","Every familiar path looks new in snow.","Good morning! I'm learning bird names.","I found a quiet place to sketch the dunes.","The light on the grass is beautiful.","I'm listening to the tide before heading home.")
-        return pick(if(id==2)mira else alder,line)
-    }
     fun giftStatus(code:Int):String=when(code){
         1->"Ready to offer";2->"Already gifted today";3->"No retained item";4->"Greet your neighbor first";5->"Friendship is full";else->"Unavailable"
     }
@@ -116,7 +111,7 @@ object IslandFeedback {
 data class TradeOption(val id:Int,val donation:Boolean,val quote:Int,val result:Int)
 data class MilestoneOption(val id:Int,val goal:Int,val progress:Int,val status:String,val ready:Boolean)
 data class NeighborOption(val item:Int,val ready:Boolean,val label:String,val errand:Boolean=false)
-data class NeighborMenu(val who:Int,val day:Int,val line:Int,val friendship:Int,val errand:Int,val kind:Int,val reward:Int,val options:List<NeighborOption>)
+data class NeighborMenu(val who:Int,val day:Int,val line:String,val friendship:Int,val errand:Int,val kind:Int,val reward:Int,val options:List<NeighborOption>)
 data class ChestRow(val kind:Int,val held:Int,val stored:Int,val expected:Long)
 data class ChestMenu(val total:Int,val rows:List<ChestRow>)
 data class HomeStyleOption(val kind:Int,val expected:Int,val ready:Boolean,val label:String)
@@ -156,7 +151,8 @@ object IslandMenus {
         val reward=fields[IslandResident.REWARD]
         val who=fields[IslandResident.RESIDENT]
         val options=if(who==2)gifts+NeighborOption(0,errand==1||errand==2,IslandFeedback.errandLabel(errand,kind,reward),true) else gifts
-        return NeighborMenu(who,fields[IslandResident.DAY],fields[IslandResident.LINE],fields[IslandResident.FRIENDSHIP],errand,kind,reward,options)
+        val line=session.dialogueText(who,session.conversationCode()?:return null)?:return null
+        return NeighborMenu(who,fields[IslandResident.DAY],line,fields[IslandResident.FRIENDSHIP],errand,kind,reward,options)
     }
     fun trade(session:IslandSession):List<TradeOption>? {
         val counter=session.donationPreview(4)?:return null

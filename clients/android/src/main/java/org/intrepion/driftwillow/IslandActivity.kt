@@ -468,7 +468,7 @@ class IslandActivity:Activity() {
         val content=LinearLayout(this).apply{
             orientation=LinearLayout.VERTICAL
             setPadding(24,12,24,8)
-            addView(TextView(this@IslandActivity).apply{text=IslandFeedback.neighborLine(menu.who,menu.line);textSize=18f})
+            addView(TextView(this@IslandActivity).apply{text=menu.line;textSize=18f})
             addView(TextView(this@IslandActivity).apply{text="Friendship "+menu.friendship+"/100";textSize=14f})
         }
         AlertDialog.Builder(this).setTitle(IslandFeedback.neighborName(menu.who)).setView(content)

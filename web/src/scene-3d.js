@@ -4,6 +4,8 @@ import {outfitPalette} from './outfit-art.js';
 import {cultivarColor} from './garden-art.js';
 import {roofPalette} from './roof-art.js';
 import {mailboxParts} from './mailbox-art.js';
+import {trailMarkerParts} from './trail-art.js';
+import {trailStations} from './trail.js';
 import {fenceParts} from './fence-art.js';
 import {lanternParts} from './lantern-art.js';
 import {benchParts} from './bench-art.js';
@@ -109,6 +111,12 @@ export function buildIslandMesh(world,season){
       const stage=world.garden_at(x,z);m.box(px,.012,pz,.83,.04,.76,stage===3?'#68503e':'#96704e');
       if(stage>=2){m.box(px,.05,pz,.055,.39,.06,'#53784e');m.crown(px-.09,.12,pz,.23,.16,.16,'#78a657');}
       if(stage===4)m.crown(px,.36,pz,.29,.26,.27,cultivarColor(world.cultivar_at(x,z)));
+    }
+  }
+  for(const station of trailStations(world)){
+    for(const [dx,dz,w,d,color] of trailMarkerParts){
+      const x=station.x+.5+dx,z=station.z+.5+dz;
+      m.quad([x-w/2,.03,z-d/2],[x+w/2,.03,z-d/2],[x+w/2,.03,z+d/2],[x-w/2,.03,z+d/2],color);
     }
   }
   // Layered strips hug the actual coast; sea lies below land, so the foam

@@ -909,3 +909,15 @@ test('Tideglass Trail catalog and reviewed stamps follow actual shared Rust stat
  const snapshot=encodeSnapshot(w);assert.ok(restoreSnapshot(w,snapshot));assert.equal(trailReview(w).badges,1);
  w.clock_set(2027,1,3,12,0);w.refresh_day();assert.equal(trailStatus(trailReview(w)),'Tideglass Trail · Saturday');
 });
+
+test('Tideglass trail original inlays occupy all four shores without a mesh rebuild on stamping',async()=>{
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ const {restoreSnapshot}=await import('../src/save.js');const {buildIslandMesh,rgb}=await import('../src/scene-3d.js');const {trailStations}=await import('../src/trail.js');const {trailMarkerParts}=await import('../src/trail-art.js');
+ const {atFinalTrailStation}=await import('../e2e/fixtures.mjs');assert.ok(restoreSnapshot(w,await atFinalTrailStation()));w.clock_set(2027,1,2,12,0);
+ const mesh=buildIslandMesh(w,0);for(const station of trailStations(w))for(const [dx,dz,ww,dd,color]of trailMarkerParts){
+  const x=station.x+.5+dx-ww/2,z=station.z+.5+dz-dd/2,c=rgb(color);
+  let found=false;for(let i=0;i<mesh.length;i+=6)if(Math.abs(mesh[i]-x)<.001&&Math.abs(mesh[i+1]-.03)<.001&&Math.abs(mesh[i+2]-z)<.001&&c.every((v,j)=>Math.abs(mesh[i+3+j]-v)<.001)){found=true;break;}
+  assert.ok(found);
+ }
+ assert.equal(w.trail_stamp(20270102,4),2);assert.deepEqual(buildIslandMesh(w,0),mesh);
+});

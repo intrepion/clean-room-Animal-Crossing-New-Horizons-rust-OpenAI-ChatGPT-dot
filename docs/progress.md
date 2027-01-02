@@ -1635,3 +1635,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.313.0 — browser Tideglass Trail journal
 
 - Original weekly trail journal and keepsake album use actual movement and reviewed stamps. Browser verifies final station, offline reload, and fresh following Saturday.
+
+## v0.314.0 — original shore inlay art in both browser renderers
+
+- Eight flat teal and brass inlays per station drawn in Canvas and WebGL, no collision or stamp-time mesh change.

@@ -1,6 +1,7 @@
 import {postcardRows,mailBadge} from './mail.js';
 import {guideRows} from './wildlife-guide.js';
 import {trailStations,trailReview,trailStatus,KEEPSAKES} from './trail.js';
+import {trailMarkerParts} from './trail-art.js';
 import {MAILBOX_BODY,MAILBOX_CAP,MAILBOX_SLOT,MAILBOX_BRASS} from './mailbox-art.js';
 import {portablePayload,PORTABLE_DOCUMENT_LIMIT,SAVE_KEY,encodeSnapshot,restoreSnapshot,validateSnapshot} from './save.js';
 import {createSaveLease,saveIssue} from './save-lease.js';
@@ -1067,6 +1068,13 @@ export async function start(root) {
       }
     }
     // Draw an original layered foam trim along the actual coast after ground tiles.
+    for(const station of stations){
+      if(station.x<x0||station.x>=x1||station.z<z0||station.z>=z1)continue;
+      for(const [dx,dz,w,d,color] of trailMarkerParts){
+        const x=station.x+.5+dx,z=station.z+.5+dz;
+        poly([p(x-w/2,z-d/2,.03),p(x+w/2,z-d/2,.03),p(x+w/2,z+d/2,.03),p(x-w/2,z+d/2,.03)],color);
+      }
+    }
     for(let z=z0;z<z1;z++)for(let x=x0;x<x1;x++)if(ground(x,z)!==0){
       shoreEdges(x,z,ground,(x0,z0,x1,z1,dx,dz)=>{
         for(const [offset,color,weight]of [[.15,'#99d8d2',.16],[.055,'#d8f0da',.04]]){

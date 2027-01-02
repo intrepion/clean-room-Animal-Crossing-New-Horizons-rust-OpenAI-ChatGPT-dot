@@ -1405,3 +1405,9 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - F3 review with cached placement result, explicit apply, stock recovery, original catalog item in all native menus. Hosted Android assembly required.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 87 Node tests, and 142 browser tests per route passed.
+
+## v0.261.0 — bounded reviewed native fence bridge
+
+- Seven-word C/JNI/Swift review with one connectivity check per new target, actual portable fixture, checked direction and terrain refresh.
+- Fixed fence-before-invitation save roundtrip: Mira skips a fenced south approach; both invitation/fence orderings verified.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 87 Node tests, and 142 browser tests per route passed.

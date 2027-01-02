@@ -71,6 +71,10 @@ int main(void) {
     assert(dw_mobile_care_review(a,care,7)==8&&care[0]==99);
     assert(dw_mobile_care_review(a,care,9)==8&&care[0]==1&&care[8]==99);
     assert(dw_mobile_claim_care_reward(a,0)==0);
+    uint32_t fence[8];for(size_t i=0;i<8;i++)fence[i]=99;
+    assert(dw_mobile_fence_review(a,fence,6)==7&&fence[0]==99);
+    assert(dw_mobile_fence_review(a,fence,8)==7&&fence[0]==1&&fence[7]==99);
+    assert(dw_mobile_change_fence(a,0,0,1)==0);
     uint32_t roof[4]={99,99,99,99};
     assert(dw_mobile_roof_review(a,roof,2)==3&&roof[0]==99);
     assert(dw_mobile_roof_review(a,roof,4)==3&&roof[0]==1&&roof[3]==99);

@@ -297,6 +297,15 @@ struct SwiftHost {
         precondition(b.changeRoofFinish(expected:1,design:2)==3)
         precondition(b.changeRoofFinish(expected:0,design:2)==1&&b.fillRoofReview(&roof)&&roof[2]==2)
         precondition(b.restore(roofBefore))
+        let fenceBefore=b.snapshot()!
+        let fenceFixture=try! String(contentsOfFile:"web/tests/fixtures/fence-site.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
+        precondition(b.restore(Data(fenceFixture.utf8)));var fence=[UInt32](repeating:99,count:8)
+        precondition(b.fillFenceReview(&fence));let target=fence[1]
+        precondition(fence==[1,target,0,8,0,1,1,99])
+        precondition(b.changeFence(target:target+1,expected:0,desired:1)==5)
+        precondition(b.changeFence(target:target,expected:0,desired:1)==1&&b.fillFenceReview(&fence))
+        precondition(fence==[1,target,1,7,2,0,1,99])
+        precondition(b.changeFence(target:target,expected:1,desired:0)==2&&b.restore(fenceBefore))
         let careBefore=b.snapshot()!
         let careFixture=try! String(contentsOfFile:"web/tests/fixtures/care-last-shell.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
         precondition(b.restore(Data(careFixture.utf8)));var care=[UInt32](repeating:99,count:9)

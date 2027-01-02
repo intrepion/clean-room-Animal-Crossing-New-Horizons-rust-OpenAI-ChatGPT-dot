@@ -50,7 +50,10 @@ impl World {
         self.resident_at(x, z)
     }
     pub(super) fn mira_site_valid(&self, x: i32, z: i32) -> bool {
-        MIRA_SITES.contains(&(x, z)) && self.pathable_tile(x, z) && !self.path_at(x, z)
+        MIRA_SITES.contains(&(x, z))
+            && self.pathable_tile(x, z)
+            && !self.path_at(x, z)
+            && self.fence_style_at(x, z + 1) == 0
     }
     /// Invite a second original resident after the cottage grows.
     pub fn invite_mira(&mut self) -> u32 {

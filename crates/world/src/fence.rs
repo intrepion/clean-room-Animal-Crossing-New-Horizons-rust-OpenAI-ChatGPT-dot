@@ -269,6 +269,34 @@ mod tests {
         w
     }
     #[test]
+    fn fence_and_invitation_order_preserves_a_loadable_accessible_mira_site() {
+        let mut w = World::new(42);
+        counter(&mut w);
+        w.sold_shells = 20;
+        w.shells_gathered = 20;
+        assert_eq!(w.buy_cottage_expansion(), 1);
+        assert_eq!(w.buy_fence_kit(), 1);
+        let mut before = w.clone();
+        w.x = 20500;
+        w.z = 16500;
+        w.facing = (0, -1);
+        let target = w.fence_target();
+        assert_eq!(target, 1 + 15 * 32 + 20);
+        assert_eq!(w.change_fence(target, 0, 1), 1);
+        counter(&mut w);
+        assert_eq!(w.invite_mira(), 1);
+        assert_eq!(World::load(&w.save()), Ok(w.clone()));
+        assert!(!w.mira_at(20, 14));
+        assert!(!w.mira_at(20, 15));
+        assert_eq!(before.invite_mira(), 1);
+        assert!(before.mira_at(20, 14));
+        before.x = 20500;
+        before.z = 16500;
+        before.facing = (0, -1);
+        assert_eq!(before.change_fence(target, 0, 1), 3);
+        assert_eq!(World::load(&before.save()), Ok(before));
+    }
+    #[test]
     fn kit_purchase_placement_rotation_lift_and_review_are_conserved() {
         let mut w = World::new(42);
         assert_eq!(w.fence_stock(), 0);

@@ -319,6 +319,13 @@ fun main() {
             val roofMenu=checkNotNull(RoofMenu.from(b));check(!roofMenu.canApply(0)&&roofMenu.canApply(2)&&!roofMenu.canApply(4))
             check(b.changeRoofFinish(1,2)==3&&b.changeRoofFinish(0,2)==1&&b.fillRoofReview(roof)&&roof[2]==2)
             check(b.restore(roofBefore))
+            val fenceBefore=b.snapshot()!!;val fenceFixture=java.io.File("web/tests/fixtures/fence-site.hex").readText().trim().toByteArray()
+            check(b.restore(fenceFixture));val fence=IntArray(8){99}
+            check(b.fillFenceReview(fence));val target=fence[1]
+            check(fence.contentEquals(intArrayOf(1,target,0,8,0,1,1,99)))
+            check(b.changeFence(target+1,0,1)==5&&b.changeFence(target,0,1)==1)
+            check(b.fillFenceReview(fence)&&fence.contentEquals(intArrayOf(1,target,1,7,2,0,1,99)))
+            check(b.changeFence(target,1,0)==2&&b.restore(fenceBefore))
             val careBefore=b.snapshot()!!;val careFixture=java.io.File("web/tests/fixtures/care-last-shell.hex").readText().trim().toByteArray()
             check(b.restore(careFixture));val care=IntArray(9){99}
             check(b.fillCareReview(care)&&care.contentEquals(intArrayOf(1,20270101,1,1,1,1,0,0,99)))

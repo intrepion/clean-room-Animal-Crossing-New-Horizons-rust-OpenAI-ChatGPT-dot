@@ -37,6 +37,8 @@ uint32_t dw_mobile_improvement_cost(uint32_t item);
 /* Single-kind sale IDs 0..9; expected is the reviewed total. Donation uses stable pocket item IDs. */
 size_t dw_mobile_care_review(uint64_t id,uint32_t *out,size_t capacity);
 uint32_t dw_mobile_claim_care_reward(uint64_t id,uint32_t day);
+size_t dw_mobile_fence_review(uint64_t id,uint32_t *out,size_t capacity);
+uint32_t dw_mobile_change_fence(uint64_t id,uint32_t target,uint32_t expected,uint32_t desired);
 size_t dw_mobile_roof_review(uint64_t id,uint32_t *out,size_t capacity);
 uint32_t dw_mobile_change_roof_finish(uint64_t id,uint32_t expected,uint32_t design);
 size_t dw_mobile_cultivar_review(uint64_t id,uint32_t *out,size_t capacity);

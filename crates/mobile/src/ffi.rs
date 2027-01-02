@@ -330,6 +330,32 @@ pub extern "C" fn dw_mobile_claim_care_reward(id: u64, day: u32) -> u32 {
         s.claim_care_reward(id, day).unwrap_or(u32::MAX)
     })
 }
+/// Seven aligned u32 review values for the facing fence tile.
+/// # Safety
+/// A sufficient non-null output must point to seven aligned writable u32 words.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dw_mobile_fence_review(id: u64, out: *mut u32, capacity: usize) -> usize {
+    access(0, |s| {
+        let Some(fields) = s.fence_review(id) else {
+            return 0;
+        };
+        if out.is_null() || capacity < 7 {
+            return 7;
+        }
+        // SAFETY: the caller guarantees writable storage.
+        unsafe {
+            std::ptr::copy_nonoverlapping(fields.as_ptr(), out, 7);
+        }
+        7
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_change_fence(id: u64, target: u32, expected: u32, desired: u32) -> u32 {
+    access(u32::MAX, |s| {
+        s.change_fence(id, target, expected, desired)
+            .unwrap_or(u32::MAX)
+    })
+}
 /// Three aligned u32 words: version, availability, roof finish.
 /// # Safety
 /// A sufficient non-null output must point to three aligned writable u32 words.
@@ -1216,6 +1242,19 @@ mod tests {
         }
         assert_eq!(dw_mobile_claim_care_reward(a, 0), 0);
         assert_eq!(dw_mobile_claim_care_reward(0, 0), u32::MAX);
+        let mut fence = [99u32; 8];
+        // SAFETY: aligned output or count-only query.
+        unsafe {
+            assert_eq!(dw_mobile_fence_review(a, std::ptr::null_mut(), 0), 7);
+            assert_eq!(dw_mobile_fence_review(a, fence.as_mut_ptr(), 6), 7);
+            assert_eq!(fence, [99; 8]);
+            assert_eq!(dw_mobile_fence_review(a, fence.as_mut_ptr(), 8), 7);
+            assert_eq!(fence[0], 1);
+            assert_eq!(fence[7], 99);
+            assert_eq!(dw_mobile_fence_review(0, fence.as_mut_ptr(), 8), 0);
+        }
+        assert_eq!(dw_mobile_change_fence(a, 0, 0, 1), 0);
+        assert_eq!(dw_mobile_change_fence(0, 0, 0, 1), u32::MAX);
         let mut roof = [99u32; 4];
         // SAFETY: aligned array or count-only query.
         unsafe {

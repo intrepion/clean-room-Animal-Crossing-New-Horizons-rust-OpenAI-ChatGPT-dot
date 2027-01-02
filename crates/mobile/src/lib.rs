@@ -625,6 +625,41 @@ impl Sessions {
         let slot = self.slots.get_mut(i)?.as_mut()?;
         Some(slot.world.claim_care_reward(day))
     }
+    /// Seven words: version, reviewed target, current direction, stock,
+    /// lift/east-west/north-south preview codes. Compute the solid placement
+    /// reachability check once, not on every rendered frame.
+    pub fn fence_review(&self, id: Handle) -> Option<[u32; 7]> {
+        self.world(id).map(|w| {
+            let target = w.fence_target();
+            let stock = w.fence_stock();
+            if target == 0 {
+                return [1, 0, 0, stock, 0, 0, 0];
+            }
+            let tile = (target - 1) as i32;
+            let current = w.fence_style_at(tile % 32, tile / 32);
+            let lift = w.fence_preview(target, current, 0);
+            let east = w.fence_preview(target, current, 1);
+            let north = if current == 0 {
+                east
+            } else {
+                w.fence_preview(target, current, 2)
+            };
+            [1, target, current, stock, lift, east, north]
+        })
+    }
+    pub fn change_fence(
+        &mut self,
+        id: Handle,
+        target: u32,
+        expected: u32,
+        desired: u32,
+    ) -> Option<u32> {
+        let i = self.index(id)?;
+        let slot = self.slots.get_mut(i)?.as_mut()?;
+        let result = slot.world.change_fence(target, expected, desired);
+        slot.static_dirty |= matches!(result, 1 | 2);
+        Some(result)
+    }
     pub fn roof_review(&self, id: Handle) -> Option<[u32; 3]> {
         self.world(id).map(|w| {
             [
@@ -1276,6 +1311,33 @@ mod tests {
         s.sync_clock(id, next);
         assert_eq!(s.claim_care_reward(id, 20270101), Some(4));
         assert_eq!(s.care_review(id), Some([1, 20270102, 1, 0, 0, 0, 0, 1]));
+    }
+    #[test]
+    fn reviewed_native_fence_geometry_and_stock_conservation() {
+        let mut s = Sessions::default();
+        let id = s.create(42).unwrap();
+        assert_eq!(s.fence_review(0), None);
+        assert_eq!(s.change_fence(0, 0, 0, 1), None);
+        assert_eq!(s.fence_review(id), Some([1, 0, 0, 0, 0, 0, 0]));
+        assert!(s.restore(
+            id,
+            include_str!("../../../web/tests/fixtures/fence-site.hex").trim()
+        ));
+        let review = s.fence_review(id).unwrap();
+        let target = review[1];
+        assert_eq!(review, [1, target, 0, 8, 0, 1, 1]);
+        let g = s.prepare_geometry(id).unwrap();
+        let before = s.snapshot(id);
+        assert_eq!(s.change_fence(id, target + 1, 0, 1), Some(5));
+        assert_eq!(s.snapshot(id), before);
+        assert_eq!(s.refresh_geometry(id), Some((g, 0)));
+        assert_eq!(s.change_fence(id, target, 0, 1), Some(1));
+        assert_eq!(s.refresh_geometry(id).unwrap().1, 1);
+        assert_eq!(s.fence_review(id), Some([1, target, 1, 7, 2, 0, 1]));
+        assert_eq!(s.change_fence(id, target, 1, 2), Some(1));
+        assert_eq!(s.fence_review(id), Some([1, target, 2, 7, 2, 1, 0]));
+        assert_eq!(s.change_fence(id, target, 2, 0), Some(2));
+        assert_eq!(s.fence_review(id), Some(review));
     }
     #[test]
     fn native_roof_review_requires_expansion_and_refreshes_terrain_only() {

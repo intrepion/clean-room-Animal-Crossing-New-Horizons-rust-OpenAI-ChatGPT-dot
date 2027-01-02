@@ -1299,3 +1299,8 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - Browser uses the same frozen tile review as native clients; stale and locked choices cannot mutate the world.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 80 Node tests, and 136 browser tests per route passed.
+
+## v0.240.0 — dawnbell discovery collection in the nature journal
+
+- Original collection swatches, starter-versus-discovered seed status, and persistent hybrid unlocks in the nature journal.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 81 Node tests, and 137 browser tests per route passed.

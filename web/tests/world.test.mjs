@@ -745,3 +745,13 @@ test('reviewed browser seed planting targets only the displayed garden bed',asyn
  assert.equal(w.cultivar_target(),0);
  assert.equal(w.cultivar_at(17,17),1);
 });
+
+test('garden collection status distinguishes available primary seeds and discovered hybrids',async()=>{
+ const {cultivarCollection}=await import('../src/garden-art.js');
+ for(const mask of [3,7,11,15]){
+   const entries=cultivarCollection(mask);
+   assert.deepEqual(entries.map(e=>e.primary),[true,true,false,false]);
+   assert.deepEqual(entries.map(e=>e.unlocked),[true,true,!!(mask&4),!!(mask&8)]);
+   assert.equal(new Set(entries.map(e=>e.color)).size,4);
+ }
+});

@@ -5,7 +5,7 @@ export {project} from './camera.js';
 // Original procedural art; all world rules are in Rust.
 import {InputGate,ToolCycleGate,PanelGate,inputVector,controllerProfile,rolePressed,standardPad} from './input.js';
 import {photoFilename,photoData} from './photo.js';
-import {CULTIVAR_NAMES,cultivarColor} from './garden-art.js';
+import {CULTIVAR_NAMES,cultivarColor,cultivarCollection} from './garden-art.js';
 import {outfitPalette,OUTFIT_NAMES} from './outfit-art.js';
 import {lanternParts,lanternLight} from './lantern-art.js';
 import {benchParts,benchFacing,benchSeat} from './bench-art.js';
@@ -338,6 +338,15 @@ export async function start(root) {
     root.querySelector('#moth-exhibit').textContent=world.moth_donated()?'Island collection: on display':'Island collection: not donated';
     root.querySelector('#silverfin-exhibit').textContent=world.fish_donated(4)?'Island collection: on display':'Island collection: not donated';
     root.querySelector('#moonstripe-exhibit').textContent=world.fish_donated(5)?'Island collection: on display':'Island collection: not donated';
+    const cultivarEntries=cultivarCollection(world.cultivar_mask());
+    const cultivarList=root.querySelector('#cultivar-journal-list');cultivarList.replaceChildren();
+    root.querySelector('#cultivar-journal-total').textContent=cultivarEntries.filter(entry=>entry.unlocked).length+' / 4 strains available';
+    for(const entry of cultivarEntries){
+      const row=document.createElement('li'),swatch=document.createElement('span'),name=document.createElement('span'),status=document.createElement('strong');
+      row.dataset.locked=String(!entry.unlocked);swatch.className='cultivar-swatch';swatch.style.background=entry.color;swatch.setAttribute('aria-hidden','true');
+      name.textContent=entry.name+' dawnbell';status.textContent=entry.primary?'Starter seeds':entry.unlocked?'Discovered · seeds available':'Not yet discovered';
+      row.append(swatch,name,status);cultivarList.append(row);
+    }
     drawMilestones();
     journal.showModal();flush();
   }

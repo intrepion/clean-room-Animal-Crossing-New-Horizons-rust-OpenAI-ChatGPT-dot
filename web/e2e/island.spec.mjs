@@ -1655,4 +1655,18 @@ test('choose cream seeds, water, discover a hybrid on a forward day and unlock a
  const hybrid=w.cultivar_at(15,17);expect([2,3]).toContain(hybrid);expect(w.cultivar_mask()&(1<<hybrid)).not.toBe(0);
  await page.keyboard.press('f');await choose.click();
  await expect(dialog.getByRole('button',{name:'Plant '+(hybrid===2?'Violet':'Seaglass')+' dawnbell'})).toBeEnabled();
+ await dialog.getByRole('button',{name:'Close seed selection'}).click();
+ await page.getByRole('button',{name:'Nature journal'}).click();
+ await expect(page.locator('#cultivar-journal-total')).toHaveText('3 / 4 strains available');
+ await expect(page.locator('#cultivar-journal-list li').filter({hasText:hybrid===2?'Violet dawnbell':'Seaglass dawnbell'})).toContainText('Discovered · seeds available');
+ await page.getByRole('button',{name:'Close journal'}).click();await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.getByRole('button',{name:'Nature journal'}).click();await expect(page.locator('#cultivar-journal-total')).toHaveText('3 / 4 strains available');
+});
+
+test('nature journal shows two starter seeds and two locked hybrids for a new island',async({page})=>{
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.getByRole('button',{name:'Nature journal'}).click();
+ await expect(page.locator('#cultivar-journal-total')).toHaveText('2 / 4 strains available');
+ await expect(page.locator('#cultivar-journal-list li').filter({hasText:'Starter seeds'})).toHaveCount(2);
+ await expect(page.locator('#cultivar-journal-list li').filter({hasText:'Not yet discovered'})).toHaveCount(2);
 });

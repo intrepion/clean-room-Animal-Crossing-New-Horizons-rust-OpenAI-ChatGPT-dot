@@ -388,6 +388,32 @@ pub unsafe extern "C" fn dw_mobile_mail_text(kind: u32, out: *mut u8, capacity: 
     length
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_wildlife_mask(id: u64) -> u32 {
+    access(u32::MAX, |s| s.wildlife_mask(id).unwrap_or(u32::MAX))
+}
+/// ASCII field-guide text. Null and short buffers query required length.
+/// # Safety
+/// Sufficient non-null output must point to the returned writable byte count.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dw_mobile_wildlife_text(
+    index: u32,
+    part: u32,
+    out: *mut u8,
+    capacity: usize,
+) -> usize {
+    let Some(text) = driftwillow_world::wildlife::field_guide_text(index, part) else {
+        return 0;
+    };
+    let n = text.len();
+    if !out.is_null() && capacity >= n {
+        // SAFETY: caller guarantees capacity; immutable catalog storage.
+        unsafe {
+            std::ptr::copy_nonoverlapping(text.as_ptr(), out, n);
+        }
+    }
+    n
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn dw_mobile_claim_care_reward(id: u64, day: u32) -> u32 {
     access(u32::MAX, |s| {
         s.claim_care_reward(id, day).unwrap_or(u32::MAX)
@@ -1380,6 +1406,24 @@ mod tests {
             );
             assert_eq!(text[length], 99);
             assert_eq!(dw_mobile_mail_text(0, text.as_mut_ptr(), 129), 0);
+        }
+        assert_eq!(dw_mobile_wildlife_mask(a), 1);
+        assert_eq!(dw_mobile_wildlife_mask(0), u32::MAX);
+        let mut guide = [99u8; 65];
+        // SAFETY: callers provide writable buffers or null for a size query.
+        unsafe {
+            let n = dw_mobile_wildlife_text(5, 1, std::ptr::null_mut(), 0);
+            assert!(n > 0);
+            assert!(n <= 64);
+            assert_eq!(dw_mobile_wildlife_text(5, 1, guide.as_mut_ptr(), n - 1), n);
+            assert_eq!(guide, [99; 65]);
+            assert_eq!(dw_mobile_wildlife_text(5, 1, guide.as_mut_ptr(), 65), n);
+            assert_eq!(guide[n], 99);
+            assert_eq!(
+                &guide[..n],
+                driftwillow_world::wildlife::SPECIMEN_WINDOWS[5].as_bytes()
+            );
+            assert_eq!(dw_mobile_wildlife_text(6, 0, guide.as_mut_ptr(), 65), 0);
         }
         assert_eq!(dw_mobile_read_mail(a, 0, 0), 2);
         assert_eq!(dw_mobile_read_mail(0, 0, 0), u32::MAX);

@@ -1547,3 +1547,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.291.0 — desktop live field-guide schedule
 
 - Native journal selection displays shared time and season window, open/closed status, and reminder that a catch is not guaranteed. Read-only tests and same save bytes.
+
+## v0.292.0 — mobile shared field-guide schedule and text bridge
+
+- Native bounded C/JNI/Swift shared schedule mask follows each session clock and static ASCII field labels. Read-only state and output buffer safety verified.

@@ -163,6 +163,7 @@ fun main() {
             check(IslandFeedback.pocket(20,1)=="Released the copperwake.")
             check(IslandFeedback.context(true,1,7)=="Caught a copperwake!")
             check(b.restore(copperOriginal))
+            check(b.wildlifeText(5,0)=="Copperwake"&&b.wildlifeText(5,1)!!.contains("June-August")&&b.wildlifeText(6,0)==null)
             val postOriginal=b.snapshot()!!
             val postDoc=java.io.File("web/tests/fixtures/mail-counter.hex").readText().trim().toByteArray()
             val postFields=IntArray(19){99};val shortPost=IntArray(17){99}

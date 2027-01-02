@@ -163,6 +163,14 @@ JNIEXPORT jstring JNICALL Java_org_intrepion_driftwillow_NativeIsland_mailText(J
     if(!n||n>128)return NULL;
     bytes[n]=0;return (*env)->NewStringUTF(env,(const char*)bytes);
 }
+JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_wildlifeMask(JNIEnv *env,jclass cls,jlong handle){
+    (void)env;(void)cls;uint32_t r=dw_mobile_wildlife_mask((uint64_t)handle);return r==UINT32_MAX?-1:(jint)r;
+}
+JNIEXPORT jstring JNICALL Java_org_intrepion_driftwillow_NativeIsland_wildlifeText(JNIEnv *env,jclass cls,jint index,jint part){
+    (void)cls;uint8_t bytes[65];size_t n=dw_mobile_wildlife_text((uint32_t)index,(uint32_t)part,bytes,64);
+    if(!n||n>64)return NULL;
+    bytes[n]=0;return (*env)->NewStringUTF(env,(const char*)bytes);
+}
 JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_claimCareReward(JNIEnv *env,jclass cls,jlong handle,jint day){
     (void)env;(void)cls;uint32_t code=dw_mobile_claim_care_reward((uint64_t)handle,(uint32_t)day);
     return code==UINT32_MAX?-1:(jint)code;

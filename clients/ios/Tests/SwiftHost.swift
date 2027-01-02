@@ -133,6 +133,7 @@ struct SwiftHost {
         let copperSlot=copperSlots.firstIndex{$0&65535==20}!
         precondition(b.activatePocket(index:copperSlot,expected:copperSlots[copperSlot])==1)
         precondition(b.restore(copperOriginal))
+        precondition(b.wildlifeText(index:5,part:0)=="Copperwake"&&b.wildlifeText(index:5,part:1)!.contains("June-August")&&b.wildlifeText(index:6,part:0)==nil)
         let postOriginal=b.snapshot()!
         let postDoc=try! String(contentsOfFile:"web/tests/fixtures/mail-counter.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
         var postFields=[UInt32](repeating:99,count:19),shortPost=[UInt32](repeating:99,count:17)

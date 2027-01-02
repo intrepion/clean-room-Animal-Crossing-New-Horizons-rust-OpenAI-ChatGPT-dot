@@ -40,6 +40,8 @@ size_t dw_mobile_collection_review(uint64_t id,uint32_t *out,size_t capacity);
 size_t dw_mobile_mail_review(uint64_t id,uint32_t *out,size_t capacity);
 uint32_t dw_mobile_read_mail(uint64_t id,uint32_t day,uint32_t kind);
 size_t dw_mobile_mail_text(uint32_t kind,uint8_t *out,size_t capacity);
+uint32_t dw_mobile_wildlife_mask(uint64_t id);
+size_t dw_mobile_wildlife_text(uint32_t index,uint32_t part,uint8_t *out,size_t capacity);
 uint32_t dw_mobile_claim_care_reward(uint64_t id,uint32_t day);
 size_t dw_mobile_fence_review(uint64_t id,uint32_t *out,size_t capacity);
 uint32_t dw_mobile_change_fence(uint64_t id,uint32_t target,uint32_t expected,uint32_t desired);

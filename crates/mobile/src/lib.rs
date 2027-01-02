@@ -210,6 +210,10 @@ impl Sessions {
         let slot = self.slots.get(self.index(id)?)?.as_ref()?;
         Some(ClockFrame::of(&slot.world, slot.time, false, 0))
     }
+    pub fn wildlife_mask(&self, id: Handle) -> Option<u32> {
+        let slot = self.slots.get(self.index(id)?)?.as_ref()?;
+        Some(slot.world.wildlife_window_mask(slot.time))
+    }
     pub fn sync_clock(&mut self, id: Handle, time: CivilTime) -> Option<ClockFrame> {
         let i = self.index(id)?;
         let slot = self.slots.get_mut(i)?.as_mut()?;
@@ -1371,6 +1375,20 @@ mod tests {
             s.errand_reviewed(id, review.day, 1, review.errand_kind),
             Some(2)
         );
+    }
+    #[test]
+    fn native_field_schedule_uses_session_time_and_does_not_mutate() {
+        let mut s = Sessions::default();
+        assert_eq!(s.wildlife_mask(0), None);
+        let id = s.create(42).unwrap();
+        assert_eq!(s.wildlife_mask(id), Some(1));
+        let t = CivilTime::new(2027, 7, 1, 7, 59).unwrap();
+        s.sync_clock(id, t);
+        let before = s.snapshot(id);
+        assert_eq!(s.wildlife_mask(id), Some(60));
+        assert_eq!(s.snapshot(id), before);
+        s.sync_clock(id, CivilTime::new(2027, 7, 1, 8, 0).unwrap());
+        assert_eq!(s.wildlife_mask(id), Some(29));
     }
     #[test]
     fn native_mail_review_reads_real_postcard_without_geometry_rebuild() {

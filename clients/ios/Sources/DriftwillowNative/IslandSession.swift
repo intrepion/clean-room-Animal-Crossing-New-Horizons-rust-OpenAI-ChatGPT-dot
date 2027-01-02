@@ -165,6 +165,15 @@ public final class IslandSession {
         guard n>0,n<=bytes.count else{return nil}
         return String(bytes:bytes.prefix(n),encoding:.utf8)
     }
+    public func wildlifeMask()->UInt32?{
+        let value=dw_mobile_wildlife_mask(handle);return value==UInt32.max ? nil:value
+    }
+    public func wildlifeText(index:UInt32,part:UInt32)->String?{
+        var bytes=[UInt8](repeating:0,count:64)
+        let n=bytes.withUnsafeMutableBufferPointer{dw_mobile_wildlife_text(index,part,$0.baseAddress,$0.count)}
+        guard n>0,n<=bytes.count else{return nil}
+        return String(bytes:bytes.prefix(n),encoding:.utf8)
+    }
     public func claimCareReward(day:UInt32)->UInt32?{
         let code=dw_mobile_claim_care_reward(handle,day);return code==UInt32.max ? nil:code
     }

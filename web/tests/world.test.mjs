@@ -934,3 +934,19 @@ test('original seasonal keepsake gallery displays only earned shared colors and 
  const snapshot=encodeSnapshot(w);assert.ok(restoreSnapshot(w,snapshot));assert.deepEqual(keepsakeGallery(w,6),slots);
  assert.equal(keepsakeGallery(w,8)[0].x-slots[0].x,1);
 });
+
+test('original avatar appearance palette and silhouette change only the actor mesh',async()=>{
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ const {appearanceVisual,appearanceFields,appearanceWord,appearanceOptions}=await import('../src/appearance.js');
+ const {buildExplorerMesh,buildIslandMesh}=await import('../src/scene-3d.js');
+ const {restoreSnapshot,encodeSnapshot}=await import('../src/save.js');const {atCounterWithGoods}=await import('../e2e/fixtures.mjs');
+ assert.ok(restoreSnapshot(w,await atCounterWithGoods()));
+ const before=buildIslandMesh(w,0),actor=buildExplorerMesh(0,false,false,false,0,appearanceVisual(w,0));
+ const code=appearanceWord([4,2,1,3]);assert.deepEqual(appearanceFields(code),[4,2,1,3]);
+ assert.deepEqual(appearanceVisual(w,code),{skin:'#634135',hair:'#c2874d',eyes:'#456f70',style:3});
+ assert.equal(appearanceOptions(w,0).length,5);assert.equal(appearanceOptions(w,3).length,4);
+ assert.equal(w.appearance_change(0,code),1);
+ const changed=buildExplorerMesh(0,false,false,false,0,appearanceVisual(w,code));
+ assert.notDeepEqual(changed,actor);assert.deepEqual(buildIslandMesh(w,0),before);
+ const save=encodeSnapshot(w);assert.ok(restoreSnapshot(w,save));assert.deepEqual(buildExplorerMesh(0,false,false,false,0,appearanceVisual(w,w.appearance_code())),changed);
+});

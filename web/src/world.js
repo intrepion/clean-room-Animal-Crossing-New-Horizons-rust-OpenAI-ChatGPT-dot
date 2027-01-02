@@ -15,6 +15,7 @@ import {ROOF_NAMES,roofPalette} from './roof-art.js';
 import {fenceParts} from './fence-art.js';
 import {CARE_TASKS,decodeCareWord,careBadge} from './care-board.js';
 import {outfitPalette,OUTFIT_NAMES} from './outfit-art.js';
+import {appearanceVisual} from './appearance.js';
 import {lanternParts,lanternLight} from './lantern-art.js';
 import {benchParts,benchFacing,benchSeat} from './bench-art.js';
 import {makeMap,describeMapTile,mapTile,islandLandmarks,sector} from './map.js';
@@ -997,6 +998,7 @@ export async function start(root) {
   }
   function drawExplorer(px,py,u,fx,fz,moving,seated=false){
     const [coat,boots,satchel,trim]=outfitPalette(world.wardrobe());
+    const {skin,hair,eyes,style}=appearanceVisual(world,world.appearance_code());
     const bob=moving?Math.sin(phase)*u*.035:0;
     const back=fz<0,side=fx!==0&&fz===0,front=!back&&!side;
     ellipse(px,py+u*.05,u*.31,u*.12,'#315d4250');
@@ -1004,25 +1006,32 @@ export async function start(root) {
     ellipse(px-u*.11+(side?stride:0),py-u*(seated?.01:.09)+(side?0:stride),u*.10,u*.13,boots);
     ellipse(px+u*.11-(side?stride:0),py-u*.09-(side?0:stride),u*.10,u*.13,boots);
     ellipse(px,py-u*.34+bob,side?u*.21:u*.27,u*.31,coat);
-    ellipse(px-u*.24,py-u*.38+bob+(front?stride:0),u*.09,u*.18,'#e5b495');
-    ellipse(px+u*.24,py-u*.38+bob-(front?stride:0),u*.09,u*.18,'#e5b495');
-    ellipse(px,py-u*.76+bob,side?u*.27:u*.30,u*.30,'#e6b997');
+    ellipse(px-u*.24,py-u*.38+bob+(front?stride:0),u*.09,u*.18,skin);
+    ellipse(px+u*.24,py-u*.38+bob-(front?stride:0),u*.09,u*.18,skin);
+    ellipse(px,py-u*.76+bob,side?u*.27:u*.30,u*.30,skin);
+    if(style===3)ellipse(px,py-u*1.10+bob,u*.14,u*.15,hair);
     if(back){
-      ellipse(px,py-u*.81+bob,u*.32,u*.29,'#664a41');
-      ellipse(px-u*.12,py-u*.96+bob,u*.21,u*.15,'#79574b');
+      ellipse(px,py-u*.81+bob,u*.32,u*.29,hair);
+      ellipse(px-u*.12,py-u*.96+bob,u*.21,u*.15,hair);
+      if(style===1)ellipse(px-u*.14,py-u*.98+bob,u*.20,u*.12,hair);
+      else if(style===2)for(const dx of [-.20,0,.20])ellipse(px+u*dx,py-u*1.07+bob,u*.13,u*.13,hair);
+
       ellipse(px,py-u*.37+bob,u*.20,u*.25,satchel);
       ellipse(px,py-u*.45+bob,u*.13,u*.10,trim);
       ellipse(px,py-u*.36+bob,u*.035,u*.035,'#e4c78e');
     }else{
-      ellipse(px-fx*u*.06,py-u*.94+bob,u*.31,u*.23,'#664a41');
-      ellipse(px-fx*u*.1,py-u*.88+bob,u*.19,u*.15,'#79574b');
+      ellipse(px-fx*u*.06,py-u*.94+bob,u*.31,u*.23,hair);
+      ellipse(px-fx*u*.1,py-u*.88+bob,u*.19,u*.15,hair);
+      if(style===1)ellipse(px-u*.14,py-u*.97+bob,u*.20,u*.12,hair);
+      else if(style===2)for(const dx of [-.20,0,.20])ellipse(px+u*dx,py-u*1.07+bob,u*.13,u*.13,hair);
+
       if(side){
-        ellipse(px+fx*u*.20,py-u*.74+bob,u*.027,u*.038,'#423e36');
-        ellipse(px+fx*u*.26,py-u*.65+bob,u*.06,u*.038,'#f4c9a8');
+        ellipse(px+fx*u*.20,py-u*.74+bob,u*.027,u*.038,eyes);
+        ellipse(px+fx*u*.26,py-u*.65+bob,u*.06,u*.038,skin);
         ellipse(px-fx*u*.20,py-u*.37+bob,u*.15,u*.22,satchel);
       }else{
-        ellipse(px-u*.10+fx*u*.04,py-u*.75+bob,u*.025,u*.035,'#423e36');
-        ellipse(px+u*.10+fx*u*.04,py-u*.75+bob,u*.025,u*.035,'#423e36');
+        ellipse(px-u*.10+fx*u*.04,py-u*.75+bob,u*.025,u*.035,eyes);
+        ellipse(px+u*.10+fx*u*.04,py-u*.75+bob,u*.025,u*.035,eyes);
         ellipse(px+fx*u*.04,py-u*.64+bob,u*.075,u*.037,'#c17a66');
         // Front-facing diagonal satchel strap.
         poly([[px-u*.18,py-u*.60+bob],[px-u*.10,py-u*.61+bob],[px+u*.20,py-u*.21+bob],[px+u*.12,py-u*.18+bob]],satchel);

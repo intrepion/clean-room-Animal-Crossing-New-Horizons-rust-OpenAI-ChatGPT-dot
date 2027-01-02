@@ -1683,3 +1683,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.325.0 — bounded appearance WASM review and color catalog
 
 - Shared Rust names, palette, and checked appearance changes exposed through bounded words and byte APIs.
+
+## v0.326.0 — original explorer appearance in both browser renderers
+
+- Canvas and WebGL share Rust palette and four original silhouettes. Cached actor geometry changes without reuploading terrain.

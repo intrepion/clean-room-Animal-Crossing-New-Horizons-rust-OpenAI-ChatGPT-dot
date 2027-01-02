@@ -1,6 +1,7 @@
 // Original low-poly geometry. All island coordinates and interactive objects come from
 // the same Rust world; the renderer cannot mutate gameplay.
 import {outfitPalette} from './outfit-art.js';
+import {defaultAppearance} from './appearance.js';
 import {cultivarColor} from './garden-art.js';
 import {roofPalette} from './roof-art.js';
 import {mailboxParts} from './mailbox-art.js';
@@ -131,13 +132,18 @@ export function buildIslandMesh(world,season){
   }
   return m.finish();
 }
-export function buildExplorerMesh(tool=0,aiming=false,striking=false,seated=false,outfit=0){
+export function buildExplorerMesh(tool=0,aiming=false,striking=false,seated=false,outfit=0,appearance=defaultAppearance){
   const [coat,boots,satchel]=outfitPalette(outfit);
+  const {skin,hair,eyes,style}=appearance;
   const m=new Mesh();
   for(const dx of [-.11,.11]){if(seated){m.box(dx,-.18,.24,.16,.22,.22,boots);m.box(dx,.05,.13,.17,.15,.32,'#bd8054');}else m.box(dx,0,0,.16,.22,.22,boots);}
-  m.box(0,.2,0,.43,.53,.33,coat);m.box(-.29,.21,0,.12,.39,.15,'#e5b495');m.box(.29,.21,0,.12,.39,.15,'#e5b495');
-  m.ellipsoid(0,.97,0,.64,.67,.62,'#e6b997',6,12);m.ellipsoid(0,1.19,-.035,.69,.36,.65,'#664a41',4,10);
-  m.box(-.12,.91,.277,.065,.065,.035,'#423e36');m.box(.12,.91,.277,.065,.065,.035,'#423e36');
+  m.box(0,.2,0,.43,.53,.33,coat);m.box(-.29,.21,0,.12,.39,.15,skin);m.box(.29,.21,0,.12,.39,.15,skin);
+  m.ellipsoid(0,.97,0,.64,.67,.62,skin,6,12);
+  m.ellipsoid(0,1.19,-.035,.69,.36,.65,hair,4,10);
+  if(style===1)m.ellipsoid(-.15,1.28,.045,.40,.25,.44,hair,3,8);
+  else if(style===2)for(const dx of [-.21,0,.21])m.ellipsoid(dx,1.32,-.06,.29,.30,.32,hair,3,8);
+  else if(style===3)m.ellipsoid(0,1.42,-.21,.31,.30,.30,hair,4,8);
+  m.box(-.12,.91,.277,.065,.065,.035,eyes);m.box(.12,.91,.277,.065,.065,.035,eyes);
   m.box(0,.38,-.19,.34,.24,.13,satchel);
   if(tool===1){
     m.beam([.32,.36,.10],[.43,1.5,.68],.026,'#946a42');

@@ -1968,3 +1968,7 @@ outdoor p50_ns=256 p99_ns=308 checksum=8519680
 ## v0.389.0 — iOS original tool-ring menu
 
 - Native iOS uses the same reviewed tool palette, with SwiftUI sheet, explicit locked choices, fresh D-pad down, and focus-loss cancellation. Host verification checks actual availability and selected tool semantics.
+
+## v0.390.0 — friendship portrait rewards
+
+- Two original portrait rewards derive from twelve independent monotonic friendship points. Actual daily greetings, repeated-greeting refusal, persistence, and bounded shared colors verified; no new save fields.

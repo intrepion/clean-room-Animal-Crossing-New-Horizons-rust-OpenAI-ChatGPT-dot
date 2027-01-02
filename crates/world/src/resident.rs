@@ -19,6 +19,19 @@ pub const MIRA_SITES: [(i32, i32); 12] = [
     (23, 14),
     (23, 15),
 ];
+/// A small original wall portrait is earned from twelve monotonic friendship points.
+/// It is derived from existing saved friendship, so no new persistence fields are needed.
+pub const MEMENTO_THRESHOLD: u16 = 12;
+pub const MEMENTO_PALETTES: [[u32; 5]; 2] = [
+    [0x8c6745, 0xb7d2bd, 0xf0e1c5, 0x638d86, 0xc98542],
+    [0x795f72, 0xf1d0bd, 0xdca47b, 0x9879a3, 0x87a89a],
+];
+pub fn memento_color(resident: u32, part: u32) -> Option<u32> {
+    MEMENTO_PALETTES
+        .get(resident as usize)?
+        .get(part as usize)
+        .copied()
+}
 // Original lines, checked in as plain text and shared by every client.
 const ALDER_DIALOGUE: [&str; 18] = [
     "Rain makes everything smell like cedar. I don't mind getting a little damp.",
@@ -70,6 +83,10 @@ pub fn dialogue_text(resident: u32, code: u32) -> Option<&'static str> {
     lines.get(code.checked_sub(1)? as usize).copied()
 }
 impl World {
+    pub fn friendship_mementos(&self) -> u32 {
+        u32::from(self.alder_friendship >= MEMENTO_THRESHOLD)
+            | (u32::from(self.mira_friendship >= MEMENTO_THRESHOLD) << 1)
+    }
     pub fn mira_site(&self) -> u16 {
         self.mira_site
     }
@@ -299,6 +316,47 @@ impl World {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn friendship_portraits_are_earned_by_actual_independent_daily_greetings() {
+        let mut w = World::new(42);
+        assert_eq!(w.friendship_mementos(), 0);
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        w.sold_shells = 20;
+        w.shells_gathered = 20;
+        assert_eq!(w.buy_cottage_expansion(), 1);
+        assert_eq!(w.invite_mira(), 1);
+        let site = i32::from(w.mira_site()) - 1;
+        let (mx, mz) = (site % SIZE, site / SIZE);
+        for day in 1..=12 {
+            w.refresh_day(CivilTime::new(2027, 1, day, 5, 0).unwrap());
+            w.x = 18500;
+            w.z = 15250;
+            w.facing = (0, -1);
+            assert_eq!(w.greet_alder(), 1);
+            assert_eq!(w.greet_alder(), 2);
+            assert_eq!(w.friendship_mementos(), if day == 12 { 1 } else { 0 });
+            w.x = mx * TILE + 500;
+            w.z = mz * TILE + 1250;
+            assert_eq!(w.greet_mira(), 1);
+            assert_eq!(w.greet_mira(), 2);
+            assert_eq!(w.friendship_mementos(), if day == 12 { 3 } else { 0 });
+        }
+        assert_eq!(World::load(&w.save()).unwrap().friendship_mementos(), 3);
+        w.refresh_day(CivilTime::new(2027, 1, 1, 5, 0).unwrap());
+        assert_eq!(w.friendship_mementos(), 3);
+        for resident in 0..2 {
+            for part in 0..5 {
+                assert_eq!(
+                    memento_color(resident, part),
+                    Some(MEMENTO_PALETTES[resident as usize][part as usize])
+                );
+            }
+        }
+        assert_eq!(memento_color(2, 0), None);
+        assert_eq!(memento_color(0, 5), None);
+    }
     #[test]
     fn gift_review_matches_checked_commit_and_preserves_portable_state() {
         let fixtures = [

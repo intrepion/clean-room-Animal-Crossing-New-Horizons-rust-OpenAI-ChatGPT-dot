@@ -1145,6 +1145,18 @@ pub extern "C" fn gift_mira(kind: u32) -> u32 {
     WORLD.with(|w| w.borrow_mut().gift_mira(kind))
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn friendship_mementos() -> u32 {
+    WORLD.with(|w| w.borrow().friendship_mementos())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn memento_threshold() -> u32 {
+    u32::from(driftwillow_world::resident::MEMENTO_THRESHOLD)
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn memento_color(resident: u32, part: u32) -> u32 {
+    driftwillow_world::resident::memento_color(resident, part).unwrap_or(0)
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn mira_friendship() -> u32 {
     WORLD.with(|w| u32::from(w.borrow().mira_friendship()))
 }
@@ -1699,6 +1711,14 @@ mod tests {
         }
         assert_eq!(resident_dialogue_len(0, 1), 0);
         assert_eq!(resident_dialogue_byte(1, 0, 0), -1);
+    }
+    #[test]
+    fn friendship_memento_words_are_read_only_and_bounded() {
+        reset(42);
+        assert_eq!(friendship_mementos(), 0);
+        assert_eq!(memento_threshold(), 12);
+        assert_ne!(memento_color(0, 0), 0);
+        assert_eq!(memento_color(2, 0), 0);
     }
     #[test]
     fn explicit_tool_words_share_real_inventory() {

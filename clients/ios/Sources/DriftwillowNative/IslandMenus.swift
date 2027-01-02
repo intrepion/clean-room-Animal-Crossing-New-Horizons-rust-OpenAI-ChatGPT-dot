@@ -1,7 +1,7 @@
 import Foundation
 
 enum IslandUtility:String,Identifiable {
-    case workbench="Workbench", improvements="Improvements", landscape="Landscape", trade="Cottage counter", milestones="Island journal", neighbor="Neighbor", chest="Home chest", style="Cottage style", market="Saltroot market", seeds="Dawnbell seeds", roof="Cottage roof", care="Daily island care", atlas="Island atlas"
+    case workbench="Workbench", improvements="Improvements", landscape="Landscape", trade="Cottage counter", milestones="Island journal", neighbor="Neighbor", chest="Home chest", style="Cottage style", market="Saltroot market", seeds="Dawnbell seeds", roof="Cottage roof", care="Daily island care", fence="Cedar fence", atlas="Island atlas"
     var id:String{rawValue}
 }
 struct NativeMenuChoice:Identifiable {
@@ -124,7 +124,7 @@ enum IslandMenus {
         var rows:[NativeMenuChoice]=[]
         switch selected{
         case .neighbor:return neighbor(island)?.choices
-        case .chest,.market,.seeds,.roof,.care:return nil
+        case .chest,.market,.seeds,.roof,.care,.fence:return nil
         case .style:return style(island)
         case .atlas:return nil
         case .workbench:
@@ -478,5 +478,22 @@ struct NativeCareMenu{
     var detail:String{
         if kind==0{return "Next goals arrive at 5 AM."}
         return "Island day "+String(day)+" • resets at 5 AM"
+    }
+}
+
+struct NativeFenceMenu{
+    static let names=["Lift fence","East–west fence","North–south fence"]
+    static let feedback=["No change","Ready to place or rotate","Ready to lift","Tile blocked","No free segments","Target changed","Would disconnect reachable land","Invalid direction"]
+    let target:UInt32,expected:UInt32,stock:UInt32
+    let review:[UInt32]
+    static func read(_ island:IslandSession)->Self?{
+        var f=[UInt32](repeating:0,count:7)
+        guard island.fillFenceReview(&f),f[0]==1,(1...1024).contains(f[1]),f[2]<3,f[3]<9,f[4]<8,f[5]<8,f[6]<8 else{return nil}
+        return Self(target:f[1],expected:f[2],stock:f[3],review:Array(f[4...6]))
+    }
+    func canApply(_ design:UInt32)->Bool{design<3&&(review[Int(design)]==1||review[Int(design)]==2)}
+    func detail(_ design:UInt32)->String{
+        guard design<3 else{return Self.feedback[7]}
+        return Self.feedback[Int(review[Int(design)])]
     }
 }

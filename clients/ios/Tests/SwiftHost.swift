@@ -302,6 +302,8 @@ struct SwiftHost {
         precondition(b.restore(Data(fenceFixture.utf8)));var fence=[UInt32](repeating:99,count:8)
         precondition(b.fillFenceReview(&fence));let target=fence[1]
         precondition(fence==[1,target,0,8,0,1,1,99])
+        let fenceMenu=NativeFenceMenu.read(b)!;precondition(fenceMenu.canApply(1)&&fenceMenu.canApply(2) && !fenceMenu.canApply(0) && !fenceMenu.canApply(3))
+        precondition(IslandMenus.improvementLabel(10)=="Cedar fence kit")
         precondition(b.changeFence(target:target+1,expected:0,desired:1)==5)
         precondition(b.changeFence(target:target,expected:0,desired:1)==1&&b.fillFenceReview(&fence))
         precondition(fence==[1,target,1,7,2,0,1,99])

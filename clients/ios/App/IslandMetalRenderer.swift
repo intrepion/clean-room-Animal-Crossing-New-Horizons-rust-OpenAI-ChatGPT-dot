@@ -19,6 +19,7 @@ final class IslandModel:ObservableObject {
     @Published var cultivarMenu:NativeCultivarMenu?
     @Published var roofMenu:NativeRoofMenu?
     @Published var careMenu:NativeCareMenu?
+    @Published var fenceMenu:NativeFenceMenu?
     @Published var atlasSnapshot:NativeAtlasSnapshot?
     @Published var natureGuide:NativeFieldGuide?
     @Published var choices:[NativeMenuChoice]=[]
@@ -129,7 +130,7 @@ final class IslandModel:ObservableObject {
         touchMask=0;padMask=0;x=0;z=0;padX=0;padZ=0;running=false;lastTime=0;lastCivilCheck=0;padNeedsNeutral=true;_=island?.resetDriver()
     }
     func acceptNeutral(){resetInput();_=island?.controls(mask:0)}
-    func focusLost(){resetInput();showPockets=false;utility=nil;neighborMenu=nil;chestMenu=nil;rugPoseMenu=nil;tablePoseMenu=nil;atlasSnapshot=nil;natureGuide=nil;seatPoseMenu=nil;marketMenu=nil;cultivarMenu=nil;roofMenu=nil;careMenu=nil;backupMenu=false;if showingImportReview{backupRequest=nil;backupReview=nil;showingImportReview=false};paused=true;status="Paused. Press Pause to resume.";save()}
+    func focusLost(){resetInput();showPockets=false;utility=nil;neighborMenu=nil;chestMenu=nil;rugPoseMenu=nil;tablePoseMenu=nil;atlasSnapshot=nil;natureGuide=nil;seatPoseMenu=nil;marketMenu=nil;cultivarMenu=nil;roofMenu=nil;careMenu=nil;fenceMenu=nil;backupMenu=false;if showingImportReview{backupRequest=nil;backupReview=nil;showingImportReview=false};paused=true;status="Paused. Press Pause to resume.";save()}
     func motion(_ dx:Int32,_ dz:Int32){x=dx;z=dz}
     func press(_ bit:UInt32,_ pressed:Bool){
         touchMask=pressed ? touchMask|bit : touchMask & ~bit
@@ -179,6 +180,10 @@ final class IslandModel:ObservableObject {
     }
     func openUtility(_ selected:IslandUtility){
         guard !paused,!modal,let island else{return}
+        if selected == .fence {
+            guard let fence=NativeFenceMenu.read(island) else{status="Buy a fence kit and face outdoor grass with hands free.";return}
+            fenceMenu=fence;utility = .fence;resetInput();return
+        }
         if selected == .care {
             guard let care=NativeCareMenu.read(island) else{return}
             careMenu=care;utility = .care;resetInput();return
@@ -212,7 +217,7 @@ final class IslandModel:ObservableObject {
                 let updated=IslandMenus.style(island)?.first{$0.id==id}
                 status=updated.map{$0.title+": "+$0.detail} ?? "Cottage style changed."
             }else{status=id==3 ? IslandMenus.rugStatus(result):IslandMenus.styleStatus(result)}
-        case .chest,.market,.seeds,.roof,.care:return
+        case .chest,.market,.seeds,.roof,.care,.fence:return
         case .atlas:return
         case .neighbor:
             guard let menu=neighborMenu else{return}
@@ -249,6 +254,12 @@ final class IslandModel:ObservableObject {
             }
         }
         utility=nil;neighborMenu=nil;acceptNeutral();renderer?.requestVisual()
+    }
+    func commitFence(_ menu:NativeFenceMenu,_ design:UInt32){
+        guard !paused,utility == .fence,let island,menu.canApply(design) else{return}
+        let result=island.changeFence(target:menu.target,expected:menu.expected,desired:design) ?? 0
+        switch result{case 1:status="Cedar fence placed.";case 2:status="Cedar fence lifted to stock.";case 3:status="Tile blocked.";case 4:status="No free segments.";case 5:status="Target changed. Review again.";case 6:status="Would disconnect reachable land.";default:status="Fence unavailable."}
+        utility=nil;fenceMenu=nil;acceptNeutral();renderer?.requestVisual()
     }
     func commitCare(_ menu:NativeCareMenu){
         guard !paused,utility == .care,let island,menu.ready else{return}

@@ -1416,3 +1416,8 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - Native radio choice and reviewed Apply, invalid option disabled, original stock and feedback. Hosted Android assembly required.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 87 Node tests, and 142 browser tests per route passed.
+
+## v0.263.0 — iOS cedar fence review controls
+
+- Native SwiftUI direction picker and reviewed Apply, invalid options disabled; simpler typed utility labels. Hosted iOS compilation required.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 87 Node tests, and 142 browser tests per route passed.

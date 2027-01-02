@@ -1274,3 +1274,8 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - Shared raw-wgpu, Metal and GLES scene data contains actual world cultivar; four original palettes, identical geometry bounds and exact scene bytes after restore.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 79 Node tests, and 136 browser tests per route passed.
+
+## v0.235.0 — desktop original seed selection menu
+
+- Raw-wgpu L seed menu, authoritative discovery mask, explicit checked planting and terrain-only rebuild, no speculative mutation.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 79 Node tests, and 136 browser tests per route passed.

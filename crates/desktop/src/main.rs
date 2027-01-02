@@ -1072,7 +1072,8 @@ impl App {
                     | (Menu::Rug(..), KeyCode::KeyY)
                     | (Menu::Table(..), KeyCode::KeyK)
                     | (Menu::Seat(..), KeyCode::KeyZ)
-                    | (Menu::Market(..), KeyCode::KeyN) => Close,
+                    | (Menu::Market(..), KeyCode::KeyN)
+                    | (Menu::Cultivar(..), KeyCode::KeyL) => Close,
                     (_, KeyCode::ArrowUp) => Up,
                     (_, KeyCode::ArrowDown) => Down,
                     (_, KeyCode::ArrowLeft) => Left,
@@ -1151,6 +1152,15 @@ impl App {
                     .set_title(&format!("Draft exported: {}", path.display())),
                 Err(e) => g.window.set_title(&format!("Draft export failed: {e}")),
             },
+            KeyCode::KeyL
+                if pressed
+                    && !repeat
+                    && driftwillow_desktop::cultivar::CultivarPanel::can_open(&self.world) =>
+            {
+                self.menu = Menu::Cultivar(0);
+                self.motion = Motion::default();
+                g.window.request_redraw();
+            }
             KeyCode::KeyN
                 if pressed
                     && !repeat

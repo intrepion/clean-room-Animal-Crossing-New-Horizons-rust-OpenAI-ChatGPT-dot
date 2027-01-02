@@ -19,6 +19,7 @@ pub enum Menu {
     Rug(u32, u32),
     Table(u32, u32),
     Seat(u32, u32),
+    Cultivar(usize),
     Market(Option<driftwillow_world::market::Review>, u32, u32),
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -56,6 +57,7 @@ impl Menu {
         hud.table_panel = None;
         hud.seat_panel = None;
         hud.market_panel = None;
+        hud.cultivar_panel = None;
         match self {
             Self::None => {}
             Self::Pockets(c) => hud.pocket = Some(PocketPanel::new(w, c)),
@@ -66,6 +68,9 @@ impl Menu {
             Self::Storage(c, q, d) => hud.storage = Some(StoragePanel::new(w, c, q, d)),
             Self::Resident(c) => hud.resident = Some(ResidentPanel::new(w, time, c)),
             Self::Atlas(x, z) => hud.atlas = Some(crate::atlas::Atlas::new(w, (x, z))),
+            Self::Cultivar(c) => {
+                hud.cultivar_panel = Some(crate::cultivar::CultivarPanel::new(w, c))
+            }
             Self::Market(review, count, feedback) => {
                 hud.market_panel = Some(crate::market::MarketPanel::new(
                     w, time, review, count, feedback,
@@ -163,6 +168,21 @@ impl Menu {
                     PageDown => *self = Self::Storage(c, p.quantity(-10), d),
                     Tab => *self = Self::Storage(c, q, !d),
                     Activate => result.changed = p.activate(w) == 1,
+                    _ => {}
+                }
+            }
+            Self::Cultivar(c) => {
+                let panel = crate::cultivar::CultivarPanel::new(w, c);
+                match command {
+                    Up => *self = Self::Cultivar(panel.moved(-1)),
+                    Down => *self = Self::Cultivar(panel.moved(1)),
+                    Activate => {
+                        result.changed = crate::cultivar::CultivarPanel::activate(w, c) == 1;
+                        result.rebuild = result.changed;
+                        if result.changed {
+                            *self = Self::None;
+                        }
+                    }
                     _ => {}
                 }
             }
@@ -317,6 +337,7 @@ mod tests {
             Menu::Table(0, 0),
             Menu::Seat(0, 0),
             Menu::Market(None, 1, 0),
+            Menu::Cultivar(0),
         ];
         for m in menu_values {
             let hud = m.overlay(Hud::new(&w, t, crate::View::Island, false, false), &w, t);
@@ -333,7 +354,8 @@ mod tests {
                     hud.rug_panel.is_some(),
                     hud.table_panel.is_some(),
                     hud.seat_panel.is_some(),
-                    hud.market_panel.is_some()
+                    hud.market_panel.is_some(),
+                    hud.cultivar_panel.is_some()
                 ]
                 .into_iter()
                 .filter(|x| *x)
@@ -374,6 +396,50 @@ mod tests {
         assert_eq!(trade, Menu::Trade(0, 1));
         assert!(trade.apply(&mut w, t, MenuCommand::Activate).changed);
         assert_eq!(trade, Menu::Trade(0, 0));
+    }
+    #[test]
+    fn original_cultivar_panel_uses_discovery_and_checked_planting() {
+        let t = CivilTime::new(2027, 1, 1, 5, 0).unwrap();
+        let mut w = World::new(42);
+        assert!(!crate::cultivar::CultivarPanel::can_open(&w));
+        w.refresh_day(t);
+        w.x = 14500;
+        w.z = 16250;
+        w.facing = (0, 1);
+        assert!(crate::cultivar::CultivarPanel::can_open(&w));
+        assert_eq!(
+            crate::cultivar::CultivarPanel::activate(&mut w, usize::MAX),
+            4
+        );
+        assert!(Hud::new(&w, t, crate::View::Island, false, false).lines()[2].contains("L SEEDS"));
+        let mut m = Menu::Cultivar(0);
+        let before = w.clone();
+        assert!(!m.apply(&mut w, t, MenuCommand::Up).changed);
+        assert_eq!(m, Menu::Cultivar(3));
+        let h = m.overlay(Hud::new(&w, t, crate::View::Island, false, false), &w, t);
+        assert!(
+            h.cultivar_panel
+                .unwrap()
+                .lines()
+                .iter()
+                .any(|l| l.contains("SEAGLASS") && l.contains("DISCOVER"))
+        );
+        assert!(h.mesh(320, 240).count() > 0);
+        assert!(!m.apply(&mut w, t, MenuCommand::Activate).changed);
+        assert_eq!(w, before);
+        m.apply(&mut w, t, MenuCommand::Down);
+        m.apply(&mut w, t, MenuCommand::Down);
+        assert_eq!(m, Menu::Cultivar(1));
+        assert_eq!(
+            m.apply(&mut w, t, MenuCommand::Activate),
+            Change {
+                changed: true,
+                rebuild: true
+            }
+        );
+        assert_eq!(m, Menu::None);
+        assert_eq!(w.cultivar_at(14, 17), 1);
+        assert_eq!(w.garden_at(14, 17), 2);
     }
     #[test]
     fn desktop_market_freezes_exact_quote_and_preserves_currency_when_stale() {

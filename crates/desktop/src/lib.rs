@@ -2,6 +2,7 @@
 pub mod atlas;
 pub mod bench;
 pub mod benchmark;
+pub mod cultivar;
 pub mod gesture;
 pub mod hud;
 pub mod journal;

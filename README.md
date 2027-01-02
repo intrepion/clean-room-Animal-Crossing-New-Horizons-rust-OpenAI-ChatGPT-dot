@@ -60,6 +60,7 @@ The native preview uses the same authoritative world, local civil time, seasonal
 | K | Arrange owned cedar side table indoors: arrows select, Space stows, Page Up centers, Enter applies, Esc cancels |
 | Z | Arrange owned window seat: arrows select, Tab rotates, Space stows, Enter applies, Esc cancels |
 | N | Saltroot market at the cottage counter: Tab reviews, arrows select count, Enter confirms |
+| L | Facing an empty garden bed: choose an available dawnbell seed strain |
 | Escape | Close a menu, pause, or resume |
 | F5 / F12 | Save / export a separate draft |
 

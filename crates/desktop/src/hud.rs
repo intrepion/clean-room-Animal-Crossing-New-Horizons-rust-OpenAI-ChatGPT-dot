@@ -22,6 +22,7 @@ pub struct Hud {
     pub table_owned: bool,
     pub seat_panel: Option<crate::seat::SeatPanel>,
     pub market_panel: Option<crate::market::MarketPanel>,
+    pub cultivar_panel: Option<crate::cultivar::CultivarPanel>,
     pub seat_owned: bool,
     pub aiming: bool,
     pub controller: Option<super::pad::Profile>,
@@ -57,6 +58,7 @@ impl Hud {
             table_owned: world.room().is_some() && world.side_table() != 0,
             seat_panel: None,
             market_panel: None,
+            cultivar_panel: None,
             seat_owned: world.room().is_some() && world.window_seat() != 0,
             aiming: world.net_aiming(),
             controller: None,
@@ -108,7 +110,8 @@ impl Hud {
                 44 => "E HOME CHEST",
                 13 => "E REST",
                 14 => "E STAND",
-                8..=10 | 20 => "E TEND",
+                8 => "E PLANT CORAL  L SEEDS",
+                9..=10 | 20 => "E TEND",
                 38 | 39 | 41 => "E EDIT PATH  1/2/3 STYLE",
                 40 => "PATH BLOCKED",
                 29 => "E FILL HOLE",
@@ -159,7 +162,9 @@ impl Hud {
         if let Some(atlas) = self.atlas {
             return atlas.mesh(width, height);
         }
-        let lines = if let Some(p) = self.market_panel {
+        let lines = if let Some(p) = self.cultivar_panel {
+            p.lines()
+        } else if let Some(p) = self.market_panel {
             p.lines()
         } else if let Some(p) = self.seat_panel {
             p.lines()

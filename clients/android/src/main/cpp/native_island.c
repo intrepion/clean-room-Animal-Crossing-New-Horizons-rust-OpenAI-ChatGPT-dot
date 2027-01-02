@@ -211,6 +211,13 @@ JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_fillAtlas
     (*env)->SetIntArrayRegion(env,output,0,1030,fields);
     return (*env)->ExceptionCheck(env)?JNI_FALSE:JNI_TRUE;
 }
+JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_fillNatureReview(JNIEnv *env,jclass cls,jlong handle,jintArray output){
+    (void)cls;if(output==NULL||(*env)->GetArrayLength(env,output)<28)return JNI_FALSE;
+    uint32_t words[28];if(dw_mobile_nature_review((uint64_t)handle,words,28)!=28)return JNI_FALSE;
+    jint fields[28];for(size_t i=0;i<28;i++)fields[i]=(jint)words[i];
+    (*env)->SetIntArrayRegion(env,output,0,28,fields);
+    return (*env)->ExceptionCheck(env)?JNI_FALSE:JNI_TRUE;
+}
 JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_fillCamera(JNIEnv *env,jclass cls,jlong handle,jint view,jint width,jint height,jfloatArray output){
     (void)cls;if(output==NULL||(*env)->GetArrayLength(env,output)<35||width<0||height<0)return JNI_FALSE;
     DwMobileCameraV1 f=dw_mobile_camera((uint64_t)handle,(uint32_t)view,(uint32_t)width,(uint32_t)height);

@@ -510,6 +510,39 @@ pub unsafe extern "C" fn dw_mobile_atlas_review(id: u64, out: *mut u32, capacity
         N
     })
 }
+/// 28 words: day, discovery count, exhibit count, and five records
+/// (kind, lifetime, retained in pockets, retained in chest, exhibited).
+///
+/// # Safety
+/// Non-null sufficient output must point to 28 aligned writable u32 words.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dw_mobile_nature_review(id: u64, out: *mut u32, capacity: usize) -> usize {
+    access(0, |s| {
+        let Some(r) = s.nature_review(id) else {
+            return 0;
+        };
+        const N: usize = 28;
+        if out.is_null() || capacity < N {
+            return N;
+        }
+        let mut words = [0; N];
+        words[..3].copy_from_slice(&[r.day, r.discovered, r.exhibited]);
+        for (i, entry) in r.entries.into_iter().enumerate() {
+            words[3 + i * 5..8 + i * 5].copy_from_slice(&[
+                entry.kind,
+                entry.lifetime,
+                entry.held,
+                entry.stored,
+                u32::from(entry.donated),
+            ]);
+        }
+        // SAFETY: the caller guarantees the output allocation.
+        unsafe {
+            std::ptr::copy_nonoverlapping(words.as_ptr(), out, N);
+        }
+        N
+    })
+}
 /// 35 native floats: sky RGB, terrain uniform 16 floats, actor uniform 16 floats.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -982,6 +1015,22 @@ mod tests {
         assert_eq!(dw_mobile_style_review(0), MobileStyleV1::default());
         assert_eq!(dw_mobile_change_style(a, 0, 0), 0);
         assert_eq!(dw_mobile_change_style(0, 0, 0), u32::MAX);
+        let mut nature = [99u32; 29];
+        // SAFETY: caller buffers have their declared capacities.
+        unsafe {
+            assert_eq!(dw_mobile_nature_review(a, std::ptr::null_mut(), 0), 28);
+            assert_eq!(dw_mobile_nature_review(a, nature.as_mut_ptr(), 27), 28);
+            assert_eq!(nature, [99; 29]);
+            assert_eq!(dw_mobile_nature_review(a, nature.as_mut_ptr(), 29), 28);
+            assert_eq!(nature[28], 99);
+            assert_eq!(nature[1..3], [0, 0]);
+            assert_eq!(
+                [nature[3], nature[8], nature[13], nature[18], nature[23]],
+                [4, 5, 10, 12, 13]
+            );
+            assert_eq!(dw_mobile_nature_review(0, nature.as_mut_ptr(), 29), 0);
+        }
+
         let mut atlas = [99u32; 1031];
         // SAFETY: bounded real caller output or null count query.
         unsafe {

@@ -56,6 +56,8 @@ DwMobileStyleV1 dw_mobile_style_review(uint64_t id);
 uint32_t dw_mobile_change_style(uint64_t id,uint32_t kind,uint32_t expected);
 /* 1030 words: outdoor x,z, indoors, day, bench/lantern location, 1024 enhanced tiles. */
 size_t dw_mobile_atlas_review(uint64_t id,uint32_t *out,size_t capacity);
+/* 28 words: day, discovery/exhibit counts, five records (kind,lifetime,pockets,chest,exhibited). */
+size_t dw_mobile_nature_review(uint64_t id,uint32_t *out,size_t capacity);
 typedef struct DwMobileCameraV1 {uint32_t valid; float sky[3],terrain[16],actor[16];} DwMobileCameraV1;
 DwMobileCameraV1 dw_mobile_camera(uint64_t id,uint32_t view,uint32_t width,uint32_t height);
 typedef struct DwMobileGeometryV1 {uint64_t token;uint32_t terrain_bytes,actor_bytes,stride,reserved;} DwMobileGeometryV1;

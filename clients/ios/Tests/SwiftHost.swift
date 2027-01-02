@@ -197,6 +197,15 @@ struct SwiftHost {
         precondition(NativeAtlasSnapshot.sector(0)=="A1" && NativeAtlasSnapshot.sector(1023)=="D4")
         precondition(NativeAtlasSnapshot.shifted(0,-1,-1)==0 && NativeAtlasSnapshot.shifted(1023,1,1)==1023)
         precondition(b.restore(pureAtlasOriginal))
+        var nature=[UInt32](repeating:99,count:29)
+        precondition(a.fillNatureReview(&nature)&&nature[28]==99&&nature[1]==0&&nature[2]==0)
+        var shortNature=[UInt32](repeating:99,count:27)
+        precondition(!a.fillNatureReview(&shortNature)&&shortNature.allSatisfy{$0==99})
+        let natureBefore=b.snapshot()!
+        let mothNature=try! String(contentsOfFile:"web/tests/fixtures/dw27-moth-donation.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
+        precondition(b.restore(Data(mothNature.utf8))&&b.fillNatureReview(&nature))
+        precondition(nature[23]==13&&nature[24]>=1&&nature[27]==1&&nature[2]>=1)
+        precondition(b.restore(natureBefore))
         precondition(a.camera(view:0,width:720,height:1280)?.valid==1)
         precondition(a.camera(view:3,width:720,height:1280)==nil)
         guard let g=a.prepareGeometry() else { fatalError("geometry") }

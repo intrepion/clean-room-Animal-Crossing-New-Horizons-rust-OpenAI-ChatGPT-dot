@@ -213,6 +213,10 @@ public final class IslandSession {
         guard output.count>=1030 else{return false}
         return output.withUnsafeMutableBufferPointer{dw_mobile_atlas_review(handle,$0.baseAddress,$0.count)==1030}
     }
+    public func fillNatureReview(_ output:inout [UInt32])->Bool{
+        guard output.count>=28 else{return false}
+        return output.withUnsafeMutableBufferPointer{dw_mobile_nature_review(handle,$0.baseAddress,$0.count)==28}
+    }
     public func camera(view:UInt32,width:UInt32,height:UInt32)->DwMobileCameraV1? {
         let f=dw_mobile_camera(handle,view,width,height)
         return f.valid==1 ? f : nil

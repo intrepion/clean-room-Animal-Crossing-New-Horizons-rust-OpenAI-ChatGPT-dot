@@ -57,6 +57,10 @@ int main(void) {
     assert(dw_mobile_atlas_review(a,atlas,1029)==1030&&atlas[0]==99);
     assert(dw_mobile_atlas_review(a,atlas,1031)==1030&&atlas[1030]==99);
     assert(atlas[0]==(uint32_t)dw_mobile_frame(a).x);
+    uint32_t nature[29];for(size_t i=0;i<29;i++)nature[i]=99;
+    assert(dw_mobile_nature_review(a,nature,27)==28&&nature[0]==99);
+    assert(dw_mobile_nature_review(a,nature,29)==28&&nature[28]==99);
+    assert(nature[3]==4&&nature[23]==13);
     uint32_t pockets[30]={0};
     assert(dw_mobile_pockets(a,pockets,30)==30);
     assert(dw_mobile_activate_pocket(a,0,pockets[0])==0);

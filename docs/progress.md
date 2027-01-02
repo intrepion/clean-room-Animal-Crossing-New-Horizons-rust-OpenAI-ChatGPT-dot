@@ -1039,3 +1039,8 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 
 - Five original species/specimens, lifetime discoveries, pockets, storage, and permanent exhibition, with genuine save fixture read-only tests.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 69 Node tests, and 129 browser tests per route passed.
+
+## v0.192.0 — bounded C JNI Swift and Kotlin nature guide bridge
+
+- 28 words with bounded outputs and verified lifetime and permanent exhibit data after actual saved island restore.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 69 Node tests, and 129 browser tests per route passed.

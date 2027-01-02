@@ -226,6 +226,15 @@ fun main() {
             check(AtlasPresentation.landmarks(nativeAtlas).any{it.name=="Your cottage"})
             check(AtlasPresentation.sector(0)=="A1"&&AtlasPresentation.sector(1023)=="D4")
             check(b.restore(nativeAtlasOriginal))
+            val nature=IntArray(29){99}
+            check(a.fillNatureReview(nature)&&nature[28]==99&&nature[1]==0&&nature[2]==0)
+            val shortNature=IntArray(27){99}
+            check(!a.fillNatureReview(shortNature)&&shortNature.all{it==99})
+            val natureBefore=b.snapshot()!!
+            val mothNature=java.io.File("web/tests/fixtures/dw27-moth-donation.hex").readText().trim().toByteArray()
+            check(b.restore(mothNature)&&b.fillNatureReview(nature))
+            check(nature[23]==13&&nature[24]>=1&&nature[27]==1&&nature[2]>=1)
+            check(b.restore(natureBefore))
             val camera=FloatArray(35)
             check(a.fillCamera(0,720,1280,camera))
             check(camera[9]>0f)

@@ -1559,3 +1559,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.294.0 — iOS live nature journal seasonal windows
 
 - SwiftUI nature journal displays authoritative shared windows and refreshes while open on island clock changes. Swift host verifies summer dawn-to-day boundary.
+
+## v0.295.0 — civil weather interval rollover
+
+- Gregorian leap and year rollover, midnight cutover, and representable calendar end tested.

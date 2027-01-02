@@ -62,6 +62,22 @@ impl CivilTime {
     pub fn minute_of_day(self) -> u32 {
         self.hour * 60 + self.minute
     }
+    /// Start of the following three-hour civil-time weather interval.
+    /// Returns None when the calendar would exceed the representable year.
+    pub fn next_weather_interval(self) -> Option<Self> {
+        let next = (self.hour / 3 + 1) * 3;
+        if next < 24 {
+            return Self::new(self.year, self.month, self.day, next, 0);
+        }
+        if let Some(t) = Self::new(self.year, self.month, self.day + 1, 0, 0) {
+            return Some(t);
+        }
+        if self.month < 12 {
+            Self::new(self.year, self.month + 1, 1, 0, 0)
+        } else {
+            Self::new(self.year + 1, 1, 1, 0, 0)
+        }
+    }
     /// The gameplay day turns over at 05:00 local civil time, not midnight.
     /// Date key zero denotes the epoch's unrepresentable previous date.
     pub fn gameplay_day(self) -> u32 {
@@ -124,6 +140,39 @@ pub(super) fn day_ordinal(key: u32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn weather_intervals_cross_civil_midnight_and_calendar_boundaries() {
+        for hour in 0..21 {
+            for minute in [0, 59] {
+                let t = CivilTime::new(2027, 7, 3, hour, minute).unwrap();
+                let next = t.next_weather_interval().unwrap();
+                assert_eq!(next.date_key(), t.date_key());
+                assert_eq!(next.minute_of_day(), (hour / 3 + 1) * 180);
+            }
+        }
+        for (y, m, d, expected) in [
+            (2027, 7, 3, 20270704),
+            (2024, 2, 28, 20240229),
+            (2024, 2, 29, 20240301),
+            (2027, 2, 28, 20270301),
+            (2027, 4, 30, 20270501),
+            (2027, 12, 31, 20280101),
+        ] {
+            for hour in 21..24 {
+                let next = CivilTime::new(y, m, d, hour, 59)
+                    .unwrap()
+                    .next_weather_interval()
+                    .unwrap();
+                assert_eq!((next.date_key(), next.minute_of_day()), (expected, 0));
+            }
+        }
+        assert_eq!(
+            CivilTime::new(9999, 12, 31, 23, 59)
+                .unwrap()
+                .next_weather_interval(),
+            None
+        );
+    }
     #[test]
     fn validated_calendar_and_phases() {
         for invalid in [

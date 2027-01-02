@@ -256,6 +256,28 @@ impl Sessions {
         let slot = self.slots.get(self.index(id)?)?.as_ref()?;
         Some(slot.world.conversation_code(slot.time))
     }
+    /// Two five-word event windows from one session observation; MAX means no later date.
+    pub fn island_events(&self, id: Handle) -> Option<[u32; 10]> {
+        let slot = self.slots.get(self.index(id)?)?.as_ref()?;
+        let mut words = [u32::MAX; 10];
+        for (i, event) in slot
+            .world
+            .island_event_calendar(slot.time)
+            .into_iter()
+            .enumerate()
+        {
+            if let Some(e) = event {
+                words[i * 5..i * 5 + 5].copy_from_slice(&[
+                    e.date,
+                    e.opens,
+                    e.closes,
+                    u32::from(e.open_now),
+                    u32::from(e.unlocked),
+                ]);
+            }
+        }
+        Some(words)
+    }
     pub fn weather_outlook(
         &self,
         id: Handle,
@@ -1584,6 +1606,23 @@ mod tests {
         let code = s.conversation_code(id).unwrap();
         assert!((1..=18).contains(&code));
         assert_eq!(s.snapshot(id), before);
+    }
+    #[test]
+    fn native_event_calendar_is_bounded_read_only_and_coherent() {
+        let mut s = Sessions::default();
+        assert_eq!(s.island_events(0), None);
+        let id = s.create(42).unwrap();
+        s.sync_clock(id, CivilTime::new(2027, 1, 2, 5, 0).unwrap());
+        let before = s.snapshot(id);
+        assert_eq!(
+            s.island_events(id),
+            Some([20270102, 300, 1320, 1, 1, 20270117, 480, 1020, 0, 0])
+        );
+        assert_eq!(s.snapshot(id), before);
+        s.sync_clock(id, CivilTime::new(2027, 1, 2, 22, 0).unwrap());
+        assert_eq!(s.island_events(id).unwrap()[0], 20270109);
+        s.sync_clock(id, CivilTime::new(9999, 12, 31, 23, 59).unwrap());
+        assert_eq!(s.island_events(id), Some([u32::MAX; 10]));
     }
     #[test]
     fn native_weather_outlook_matches_session_time_without_mutation() {

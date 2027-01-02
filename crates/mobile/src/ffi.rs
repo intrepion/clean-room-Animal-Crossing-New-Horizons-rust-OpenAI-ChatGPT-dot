@@ -421,6 +421,25 @@ pub unsafe extern "C" fn dw_mobile_weather_outlook(
         6
     })
 }
+/// Two five-word event windows. Invalid handles and insufficient capacity never write.
+/// # Safety
+/// Non-null output with sufficient capacity must point to ten aligned writable u32 words.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dw_mobile_island_events(id: u64, out: *mut u32, capacity: usize) -> usize {
+    access(0, |s| {
+        let Some(fields) = s.island_events(id) else {
+            return 0;
+        };
+        if out.is_null() || capacity < 10 {
+            return 10;
+        }
+        // SAFETY: caller supplies sufficient writable capacity.
+        unsafe {
+            std::ptr::copy_nonoverlapping(fields.as_ptr(), out, 10);
+        }
+        10
+    })
+}
 /// Eight words: version, rating, total, five measures. Read-only.
 /// # Safety
 /// Sufficient non-null output points to eight aligned writable u32 words.
@@ -1656,6 +1675,19 @@ mod tests {
         }
         // SAFETY: writable buffers supplied for exact capacity; null only queries.
         unsafe {
+            let mut events = [123u32; 11];
+            assert_eq!(dw_mobile_island_events(0, events.as_mut_ptr(), 11), 0);
+            assert_eq!(dw_mobile_island_events(a, std::ptr::null_mut(), 0), 10);
+            assert_eq!(dw_mobile_island_events(a, events.as_mut_ptr(), 9), 10);
+            assert_eq!(events, [123; 11]);
+            assert_eq!(dw_mobile_island_events(a, events.as_mut_ptr(), 11), 10);
+            assert_eq!(events[10], 123);
+            assert_eq!(
+                (
+                    events[0], events[1], events[2], events[5], events[6], events[7]
+                ),
+                (20000101, 300, 1320, 20000116, 480, 1020)
+            );
             let mut weather = [123u32; 7];
             assert_eq!(dw_mobile_weather_outlook(0, weather.as_mut_ptr(), 7), 0);
             assert_eq!(dw_mobile_weather_outlook(a, std::ptr::null_mut(), 0), 6);

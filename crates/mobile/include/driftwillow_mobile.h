@@ -40,6 +40,7 @@ size_t dw_mobile_collection_review(uint64_t id,uint32_t *out,size_t capacity);
 size_t dw_mobile_mail_review(uint64_t id,uint32_t *out,size_t capacity);
 uint32_t dw_mobile_read_mail(uint64_t id,uint32_t day,uint32_t kind);
 size_t dw_mobile_mail_text(uint32_t kind,uint8_t *out,size_t capacity);
+size_t dw_mobile_island_events(uint64_t id,uint32_t *out,size_t capacity);
 size_t dw_mobile_weather_outlook(uint64_t id,uint32_t *out,size_t capacity);
 size_t dw_mobile_island_review(uint64_t id,uint32_t *out,size_t capacity);
 size_t dw_mobile_island_review_text(uint32_t index,uint32_t part,uint8_t *out,size_t capacity);

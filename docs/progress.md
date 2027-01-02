@@ -1816,3 +1816,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.358.0 — desktop island outlook with upcoming events
 
 - F6 now shows weather and the two shared original event dates, opening hours, current active state, and pier requirement. Raw-wgpu text panel, no mutation.
+
+## v0.359.0 — bounded C ABI and native event calendar bridge
+
+- Ten-word native session observation, explicit unavailable slots, capacity and handle checks, untouched sentinel, canonical save preservation, C/JNI/Swift host coverage.

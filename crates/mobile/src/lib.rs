@@ -6,6 +6,7 @@ pub mod driver;
 pub mod ffi;
 pub mod geometry;
 pub mod interaction;
+pub mod nature;
 pub mod pocket;
 pub mod resident;
 pub mod storage;
@@ -381,6 +382,9 @@ impl Sessions {
     pub fn craft_recipe(&mut self, id: Handle, recipe: u32) -> Option<u32> {
         self.world_mut(id).map(|w| workbench::craft(w, recipe))
     }
+    pub fn nature_review(&self, id: Handle) -> Option<nature::NatureReview> {
+        self.world(id).map(nature::NatureReview::of)
+    }
     pub fn atlas_review(&self, id: Handle) -> Option<atlas::AtlasReview> {
         self.world(id).map(atlas::AtlasReview::of)
     }
@@ -723,6 +727,21 @@ mod tests {
         assert_eq!(s.restore_reviewed(id, &before, &newer), 3);
         assert_eq!(s.restore_reviewed(id, &before, &current), 1);
         assert_eq!(s.snapshot(id).as_deref(), Some(before.as_str()));
+    }
+    #[test]
+    fn native_nature_guide_read_does_not_change_live_session() {
+        let mut s = Sessions::default();
+        let id = s.create(42).unwrap();
+        assert_eq!(s.nature_review(0), None);
+        assert!(s.restore(
+            id,
+            include_str!("../../../web/tests/fixtures/dw27-moth-donation.hex").trim()
+        ));
+        let baseline = s.snapshot(id);
+        let guide = s.nature_review(id).unwrap();
+        assert!(guide.entries[4].donated);
+        assert_eq!(s.nature_review(id), Some(guide));
+        assert_eq!(s.snapshot(id), baseline);
     }
     #[test]
     fn native_atlas_keeps_legacy_tiles_and_outdoor_anchor_byte_exact() {

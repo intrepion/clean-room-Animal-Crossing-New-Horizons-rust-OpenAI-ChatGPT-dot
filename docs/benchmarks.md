@@ -88,3 +88,13 @@ Uninstrumented optimized Rust on Omarchy ARM64. Three paired runs; 32 warmups, 1
 | mira_errand | 826 | 10 | 1028 | 11 | 82.60× |
 | mira_completed | 829 | 10 | 1024 | 11 | 82.90× |
 | not_near_resident | 850 | 5 | 1034 | 6 | 170.00× |
+
+## v0.340: clone-free cottage shop review
+
+Uninstrumented optimized Rust on Omarchy ARM64. Three paired runs; 32 warmups, 1,024 groups of 128 full eleven-item catalog reviews. Median run p50 and p99 in ns per eleven-item catalog review. Exact checksums, 33 independent purchase result/canonical-save digests, and read-only before/after saves matched. No GPU or full-frame claim. Run `bash scripts/bench-improvement-review.sh`.
+
+| Workload | Before p50 ns | After p50 ns | Before p99 ns | After p99 ns | p50 gain |
+|---|---:|---:|---:|---:|---:|
+| cottage_counter | 3218 | 124 | 3458 | 166 | 25.95× |
+| mail_counter | 3203 | 125 | 3446 | 152 | 25.62× |
+| outdoor | 3164 | 82 | 3395 | 118 | 38.59× |

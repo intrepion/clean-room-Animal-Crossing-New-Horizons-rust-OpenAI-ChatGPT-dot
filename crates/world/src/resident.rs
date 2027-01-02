@@ -107,23 +107,7 @@ impl World {
     }
     /// Invite a second original resident after the cottage grows.
     pub fn invite_mira(&mut self) -> u32 {
-        if self.interact() != Action::House {
-            return 2;
-        }
-        if self.mira_site != 0 {
-            return 3;
-        }
-        if !self.cottage_expanded() {
-            return 5;
-        }
-        let Some((x, z)) = MIRA_SITES
-            .into_iter()
-            .find(|&(x, z)| self.mira_site_valid(x, z))
-        else {
-            return 4;
-        };
-        self.mira_site = (z * SIZE + x) as u16 + 1;
-        1
+        crate::improvements::purchase(self, 6)
     }
     pub fn greet_mira(&mut self) -> u32 {
         if self.facing_resident() != 2 || self.daily_key == 0 {

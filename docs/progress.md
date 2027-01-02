@@ -1739,3 +1739,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.339.0 — iOS island flourishing guide
 
 - Native SwiftUI Island utility shows all five scores, progress bars, and original guidance without modifying the world.
+
+## v0.340.0 — clone-free shared cottage shop review
+
+- One immutable reviewed mutation plan replaces all eleven full-island clones. Paired uninstrumented measurements and all 33 commit digests match.

@@ -12,17 +12,7 @@ impl World {
         self.pockets.expanded()
     }
     pub fn redeem_pocket_upgrade(&mut self) -> u32 {
-        if self.interact() != super::Action::House {
-            return 2;
-        }
-        if self.pockets.expanded() {
-            return 3;
-        }
-        if self.island_stamps() < 2 {
-            return 4;
-        }
-        self.pockets.expand();
-        1
+        crate::improvements::purchase(self, 5)
     }
 
     /// 0 locked, 1 original, 2 kelp green, 3 berry, 4 twilight.
@@ -31,17 +21,7 @@ impl World {
     }
     /// 1 purchased, 2 not at the counter, 3 already owned, 4 insufficient stamps.
     pub fn redeem_wardrobe(&mut self) -> u32 {
-        if self.interact() != super::Action::House {
-            return 2;
-        }
-        if self.wardrobe != 0 {
-            return 3;
-        }
-        if self.island_stamps() < 1 {
-            return 4;
-        }
-        self.wardrobe = 1;
-        1
+        crate::improvements::purchase(self, 4)
     }
     pub fn cycle_outfit(&mut self) -> u32 {
         if self.room.is_none() || self.wardrobe == 0 {

@@ -1,6 +1,6 @@
 //! Original cedar fence kit: eight reusable segments, solid tile collision,
 //! checked placement, and a bounded connectivity check at explicit review time.
-use super::{Action, Feature, Ground, SIZE, TILE, World};
+use super::{Feature, Ground, SIZE, TILE, World};
 pub const COST: u64 = 100;
 pub const CAPACITY: usize = 8;
 pub(super) const RECORD_BYTES: usize = 1 + 2 * CAPACITY;
@@ -82,17 +82,7 @@ impl World {
     }
     /// 1 purchased, 2 not counter, 3 owned, 4 insufficient coins.
     pub fn buy_fence_kit(&mut self) -> u32 {
-        if self.interact() != Action::House {
-            return 2;
-        }
-        if self.fence_owned {
-            return 3;
-        }
-        if self.balance() < COST {
-            return 4;
-        }
-        self.fence_owned = true;
-        1
+        crate::improvements::purchase(self, 10)
     }
     pub fn fence_target(&self) -> u32 {
         if !self.fence_owned
@@ -260,6 +250,7 @@ impl World {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Action;
     fn counter(w: &mut World) {
         w.x = 13500;
         w.z = 14250;

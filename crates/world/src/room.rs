@@ -297,17 +297,7 @@ impl World {
     }
     /// Buy one solid furnishing with actual island coins.
     pub fn buy_side_table(&mut self) -> u32 {
-        if self.interact() != Action::House {
-            return 2;
-        }
-        if self.side_table != 0 {
-            return 3;
-        }
-        if self.balance() < TABLE_COST {
-            return 4;
-        }
-        self.side_table = 1;
-        1
+        crate::improvements::purchase(self, 8)
     }
     /// 1 ready, 0 unavailable, 2 invalid or blocks movement/access, 3 stale.
     /// Move only the proposed selector; an invalid floor cell can be inspected
@@ -397,17 +387,7 @@ impl World {
         self.valid_solids(layout, [self.side_table_position(), a, b])
     }
     pub fn buy_window_seat(&mut self) -> u32 {
-        if self.interact() != Action::House {
-            return 2;
-        }
-        if self.window_seat != 0 {
-            return 3;
-        }
-        if self.balance() < SEAT_COST {
-            return 4;
-        }
-        self.window_seat = 1;
-        1
+        crate::improvements::purchase(self, 9)
     }
     /// Inspect a bounded, possibly blocked two-cell anchor without changing the island.
     pub fn adjust_window_seat_pose(
@@ -547,17 +527,7 @@ impl World {
     }
     /// 1 purchased, 2 not at counter, 3 already owned, 4 insufficient coins.
     pub fn buy_woven_rug(&mut self) -> u32 {
-        if self.interact() != Action::House {
-            return 2;
-        }
-        if self.woven_rug != 0 {
-            return 3;
-        }
-        if self.balance() < RUG_COST {
-            return 4;
-        }
-        self.woven_rug = 1;
-        1
+        crate::improvements::purchase(self, 7)
     }
     /// A reviewed design change never spends coins or changes collision.
     /// 1 changed, 0 unavailable, 2 invalid design, 3 stale review.
@@ -579,17 +549,7 @@ impl World {
         self.room_decor
     }
     pub fn buy_decor(&mut self) -> u32 {
-        if self.interact() != Action::House {
-            return 2;
-        }
-        if self.room_decor != 0 {
-            return 3;
-        }
-        if self.balance() < DECOR_COST {
-            return 4;
-        }
-        self.room_decor = 1;
-        1
+        crate::improvements::purchase(self, 2)
     }
     pub fn cycle_room_decor(&mut self) -> u32 {
         if self.room.is_none() || self.room_decor == 0 {
@@ -627,15 +587,9 @@ impl World {
         Room::size(self.room_layout())
     }
     pub fn buy_cottage_expansion(&mut self) -> u32 {
-        if self.interact() != Action::House {
-            return 2;
-        }
-        if self.cottage_expanded {
-            return 3;
-        }
-        if self.balance() < EXPANSION_COST {
-            return 4;
-        }
+        crate::improvements::purchase(self, 1)
+    }
+    pub(super) fn apply_cottage_expansion(&mut self) {
         // The larger layout introduces a storage chest at (4, 0).
         // Retain legal placements; stow (never discard) an obstructing item.
         let expanded_layout = self.cottage_layout + 2;
@@ -647,7 +601,6 @@ impl World {
             self.window_seat = 1;
         }
         self.cottage_expanded = true;
-        1
     }
     pub fn cottage_layout(&self) -> u8 {
         self.cottage_layout

@@ -1,6 +1,6 @@
 //! Original landscape permit and packed-earth paths. Purchases debit only
 //! earned fictional island coins; paths alter presentation, never walk speed.
-use super::{Action, Feature, Ground, SIZE, TILE, World};
+use super::{Feature, Ground, SIZE, TILE, World};
 pub const PATH_PERMIT_COST: u64 = 300;
 impl World {
     pub fn path_permit(&self) -> bool {
@@ -11,17 +11,7 @@ impl World {
     }
     /// 1 purchased, 2 not at counter, 3 already owned, 4 insufficient coins.
     pub fn buy_path_permit(&mut self) -> u32 {
-        if self.interact() != Action::House {
-            return 2;
-        }
-        if self.path_permit {
-            return 3;
-        }
-        if self.balance() < PATH_PERMIT_COST {
-            return 4;
-        }
-        self.path_permit = true;
-        1
+        crate::improvements::purchase(self, 3)
     }
     pub fn toggle_path_mode(&mut self) -> u32 {
         if self.room().is_some() || !self.path_permit {

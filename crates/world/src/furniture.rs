@@ -129,20 +129,7 @@ impl World {
         self.bench_location == (z * SIZE + x) as u16 + 2
     }
     pub fn buy_bench(&mut self) -> u32 {
-        if self.interact() != Action::House {
-            return 2;
-        }
-        if self.bench_location != 0 {
-            return 3;
-        }
-        if self.balance() < BENCH_COST {
-            return 4;
-        }
-        if !self.pockets.store_bench() {
-            return 5;
-        }
-        self.bench_location = 1;
-        1
+        crate::improvements::purchase(self, 0)
     }
     pub(super) fn benchable_tile(&self, x: i32, z: i32) -> bool {
         self.pathable_tile(x, z) && !self.path_at(x, z)

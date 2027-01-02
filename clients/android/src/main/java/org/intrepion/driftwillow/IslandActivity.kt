@@ -102,6 +102,7 @@ class IslandActivity:Activity() {
             {state->runOnUiThread{if(alive)showLandscape(state)}},
             {options,coins->runOnUiThread{if(alive)showTrade(options,coins)}},
             {menu->runOnUiThread{if(alive)showMarket(menu)}},
+            {menu->runOnUiThread{if(alive)showCultivar(menu)}},
             {options,stamps->runOnUiThread{if(alive)showMilestones(options,stamps)}},
             {menu->runOnUiThread{if(alive)showNeighbor(menu)}},
             {menu->runOnUiThread{if(alive)showChest(menu)}},
@@ -140,10 +141,10 @@ class IslandActivity:Activity() {
         }
         root.addView(utilities)
         val menus=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
-        for((title,request) in listOf<Pair<String,()->Unit>>("Craft" to {renderer.requestRecipes()},"Home" to {renderer.requestImprovements()},"Paths" to {renderer.requestLandscape()},"Trade" to {renderer.requestTrade()},"Market" to {renderer.requestMarket()},"Journal" to {renderer.requestMilestones()},"Map" to {renderer.requestAtlas()})){
-            menus.addView(Button(this).apply{text=title;isAllCaps=false;minWidth=0;minimumWidth=0;setPadding(4,0,4,0);textSize=12f;setOnClickListener{surface.queueEvent{request()}}},LinearLayout.LayoutParams(0,-2,1f))
+        for((title,request) in listOf<Pair<String,()->Unit>>("Craft" to {renderer.requestRecipes()},"Home" to {renderer.requestImprovements()},"Paths" to {renderer.requestLandscape()},"Trade" to {renderer.requestTrade()},"Market" to {renderer.requestMarket()},"Seeds" to {renderer.requestCultivar()},"Journal" to {renderer.requestMilestones()},"Map" to {renderer.requestAtlas()})){
+            menus.addView(Button(this).apply{text=title;isAllCaps=false;minWidth=0;minimumWidth=0;setPadding(4,0,4,0);textSize=12f;setOnClickListener{surface.queueEvent{request()}}},LinearLayout.LayoutParams(-2,-2,1f))
         }
-        root.addView(menus)
+        root.addView(android.widget.HorizontalScrollView(this).apply{isFillViewport=true;isHorizontalScrollBarEnabled=false;addView(menus)})
         if(Build.VERSION.SDK_INT>=30){
             window.setDecorFitsSystemWindows(false)
             root.setOnApplyWindowInsetsListener{view,insets->
@@ -476,6 +477,14 @@ class IslandActivity:Activity() {
                 }
             }.setNegativeButton("Goodbye"){_,_->surface.queueEvent{renderer.closeModal()}}
             .setOnCancelListener{surface.queueEvent{renderer.closeModal()}}.show()
+    }
+    private fun showCultivar(menu:CultivarMenu){
+        val content=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(24,12,24,8)}
+        content.addView(TextView(this).apply{text="Water coral and cream dawnbells within two grid steps of an empty bed. Water the hybrid sprout to discover its seed strain."})
+        val labels=CultivarMenu.names.mapIndexed{i,name->(if(menu.ready(i))"Plant " else "Discover ")+name+" dawnbell"}.toTypedArray()
+        AlertDialog.Builder(this).setTitle("Dawnbell seeds").setView(content).setItems(labels){_,design->
+            if(menu.ready(design)){surface.queueEvent{renderer.commitCultivar(menu,design)}}else{status.text="Discover this hybrid first.";surface.queueEvent{renderer.closeModal()}}
+        }.setNegativeButton("Cancel"){_,_->surface.queueEvent{renderer.closeModal()}}.setOnCancelListener{surface.queueEvent{renderer.closeModal()}}.show()
     }
     private fun showMarket(menu:MarketMenu){
         val content=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(24,12,24,12)}

@@ -27,6 +27,7 @@ class IslandRenderer(
     private val landscapeRequested:(Int)->Unit,
     private val tradeRequested:(List<TradeOption>,Long)->Unit,
     private val marketRequested:(MarketMenu)->Unit,
+    private val cultivarRequested:(CultivarMenu)->Unit,
     private val milestonesRequested:(List<MilestoneOption>,Int)->Unit,
     private val neighborRequested:(NeighborMenu)->Unit,
     private val chestRequested:(ChestMenu)->Unit,
@@ -313,6 +314,21 @@ class IslandRenderer(
             val result=s.giftReviewed(menu.who,menu.day,option.item)?:0
             notify(if(result==1)IslandFeedback.neighborName(menu.who)+" accepted your gift." else IslandFeedback.giftStatus(result))
         }
+        finishMenu(s)
+    }
+    fun requestCultivar(){
+        val s=island?:return
+        if(paused||modal||graphicsFailed)return
+        val menu=CultivarMenu.from(s)
+        if(menu==null){notify("Face an empty garden bed with hands free.");return}
+        modal=true;resetInput();cultivarRequested(menu)
+    }
+    fun commitCultivar(menu:CultivarMenu,design:Int){
+        if(!modal)return
+        if(paused||graphicsFailed){closeModal();notify("Seed selection canceled.");return}
+        val s=island?:return
+        val result=s.plantCultivar(menu.x,menu.z,design)?:0
+        notify(when(result){1->CultivarMenu.names.getOrElse(design){"Dawnbell"}+" dawnbell planted. Water the sprout.";4->"Discover this hybrid first.";5->"The garden target changed. Reopen seed selection.";else->"Seed planting unavailable."})
         finishMenu(s)
     }
     fun requestMarket(){

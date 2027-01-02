@@ -307,6 +307,7 @@ fun main() {
             val cultivarBefore=b.snapshot()!!;val cultivarFixture=java.io.File("web/tests/fixtures/cultivar-parent.hex").readText().trim().toByteArray()
             check(b.restore(cultivarFixture)&&b.setClock(2027,1,1,12,0,IntArray(IslandClock.SIZE)))
             val cultivar=IntArray(6){99};check(b.fillCultivarReview(cultivar)&&cultivar.contentEquals(intArrayOf(1,1,3,17,17,99)))
+            val seeds=checkNotNull(CultivarMenu.from(b));check(seeds.ready(0)&&seeds.ready(1)&&!seeds.ready(2)&&!seeds.ready(4))
             val seedBaseline=b.snapshot()!!;check(b.plantCultivar(16,17,1)==5&&b.snapshot()!!.contentEquals(seedBaseline))
             check(b.plantCultivar(17,17,1)==1&&b.fillCultivarReview(cultivar)&&cultivar[1]==0)
             check(b.restore(cultivarBefore))

@@ -1284,3 +1284,8 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - Five-word C/JNI/Swift review locks exact garden tile and discovery mask; rejects stale target or undiscovered cultivar, changes only terrain on successful planting.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 79 Node tests, and 136 browser tests per route passed.
+
+## v0.237.0 — native Android original garden seed menu
+
+- Native seed selection and locked hybrid discovery; bounded exact target review, horizontal utility bar on narrow screens. Actual hosted Android SDK assembly required.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 79 Node tests, and 136 browser tests per route passed.

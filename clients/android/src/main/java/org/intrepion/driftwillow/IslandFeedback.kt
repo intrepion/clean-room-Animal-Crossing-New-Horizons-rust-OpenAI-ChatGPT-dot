@@ -382,3 +382,14 @@ data class MarketMenu(val open:Boolean,val slot:Int,val side:Int,val price:Int,v
     fun detail():String=if(!open)"Market closed or face the cottage counter." else (if(side==1)"Buy" else "Sell")+" · $price island coins per basket · up to $limit"
     fun total(count:Int):String=(if(side==1)"Total cost: " else "Total proceeds: ")+(count.toLong()*price)+" island coins"
 }
+
+data class CultivarMenu(val mask:Int,val x:Int,val z:Int){
+    companion object{
+        val names=listOf("Coral","Cream","Violet","Seaglass")
+        fun from(session:IslandSession):CultivarMenu?{
+            val f=IntArray(5)
+            return if(session.fillCultivarReview(f)&&f[0]==1&&f[1]==1&&f[2] in 3..15&&f[3] in 0..31&&f[4] in 0..31)CultivarMenu(f[2],f[3],f[4]) else null
+        }
+    }
+    fun ready(design:Int):Boolean=design in 0..3&&((mask ushr design)and 1)==1
+}

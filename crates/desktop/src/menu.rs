@@ -24,6 +24,7 @@ pub enum Menu {
     Care(u32),
     Mail(u32, u32),
     Weather,
+    Trail(u32, u32, u32),
     Fence(u32, u32, u32, u32),
     Market(Option<driftwillow_world::market::Review>, u32, u32),
 }
@@ -67,9 +68,15 @@ impl Menu {
         hud.care_panel = None;
         hud.mail_panel = None;
         hud.weather_panel = None;
+        hud.trail_panel = None;
         hud.fence_panel = None;
         match self {
             Self::None => {}
+            Self::Trail(day, station, feedback) => {
+                hud.trail_panel = Some(crate::trail::TrailPanel::new(
+                    w, time, day, station, feedback,
+                ))
+            }
             Self::Weather => hud.weather_panel = Some(crate::weather::WeatherPanel::new(w, time)),
             Self::Pockets(c) => hud.pocket = Some(PocketPanel::new(w, c)),
             Self::Bench(c) => hud.bench = Some(BenchPanel::new(w, c)),
@@ -122,6 +129,19 @@ impl Menu {
         }
         match *self {
             Self::None | Self::Weather => {}
+            Self::Trail(day, station, _) => match command {
+                Tab => {
+                    let (d, s) = crate::trail::TrailPanel::current(w, time);
+                    *self = Self::Trail(d, s, 0);
+                }
+                Activate => {
+                    let code = w.stamp_trail(time, day, station);
+                    result.changed = matches!(code, 1 | 2);
+                    *self = Self::Trail(day, station, code);
+                }
+                _ => {}
+            },
+
             Self::Pockets(c) => {
                 let p = PocketPanel::new(w, c);
                 match command {
@@ -405,6 +425,29 @@ impl Menu {
 mod tests {
     use super::*;
     #[test]
+    fn trail_menu_stamps_once_and_never_rebuilds_geometry() {
+        let mut w = World::new(42);
+        let t = CivilTime::new(2027, 1, 2, 12, 0).unwrap();
+        w.refresh_day(t);
+        let (x, z) = driftwillow_world::trail::STATIONS[0];
+        w.x = x * 1000 + 500;
+        w.z = z * 1000 + 500;
+        let mut menu = Menu::Trail(0, 0, 0);
+        let old = w.save_hex();
+        assert!(!menu.apply(&mut w, t, MenuCommand::Activate).changed);
+        assert_eq!(w.save_hex(), old);
+        menu.apply(&mut w, t, MenuCommand::Tab);
+        assert_eq!(
+            menu.apply(&mut w, t, MenuCommand::Activate),
+            Change {
+                changed: true,
+                rebuild: false
+            }
+        );
+        assert_eq!(w.trail_review(t).visits, 1);
+        assert!(!menu.apply(&mut w, t, MenuCommand::Activate).changed);
+    }
+    #[test]
     fn each_menu_owns_commands_and_cannot_open_another() {
         let mut w = World::new(42);
         let t = CivilTime::default_epoch();
@@ -427,6 +470,7 @@ mod tests {
             Menu::Care(0),
             Menu::Mail(0, 0),
             Menu::Weather,
+            Menu::Trail(0, 0, 0),
             Menu::Fence(0, 0, 0, 0),
         ];
         for m in menu_values {
@@ -450,6 +494,7 @@ mod tests {
                     hud.care_panel.is_some(),
                     hud.mail_panel.is_some(),
                     hud.weather_panel.is_some(),
+                    hud.trail_panel.is_some(),
                     hud.fence_panel.is_some()
                 ]
                 .into_iter()

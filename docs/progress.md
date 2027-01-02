@@ -1643,3 +1643,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.315.0 — native static Tideglass trail inlays
 
 - Shared native scene mesh renders the identical original non-solid four shore markers; exact save/stamp terrain invariant and GLES shader test.
+
+## v0.316.0 — native desktop Tideglass trail review
+
+- F7 raw-wgpu trail panel shows current station and four keepsakes. Enter stamps checked review, Tab refreshes. No geometry rebuild on stamp.

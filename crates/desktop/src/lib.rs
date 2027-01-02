@@ -22,5 +22,6 @@ pub mod shop;
 pub mod storage;
 pub mod table;
 pub mod trade;
+pub mod trail;
 pub mod weather;
 pub use driftwillow_scene::*;

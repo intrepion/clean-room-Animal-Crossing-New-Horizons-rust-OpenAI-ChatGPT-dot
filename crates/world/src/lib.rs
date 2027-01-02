@@ -141,6 +141,7 @@ pub struct World {
     woven_rug: u8,
     rug_pose: u8,
     side_table: u8,
+    window_seat: u8,
     home_storage: [u16; 11],
     fishing: fishing::Fishing,
     fish_caught: u32,
@@ -236,6 +237,7 @@ impl World {
             woven_rug: 0,
             rug_pose: 0,
             side_table: 0,
+            window_seat: 0,
             home_storage: [0; 11],
             fishing: fishing::Fishing::Idle,
             fish_caught: 0,
@@ -444,9 +446,9 @@ impl World {
         let norm = (floor + u32::from(floor * floor < square)).max(100) as i32;
         let (dx, dz) = (dx * speed / norm, dz * speed / norm);
         let room_layout = self.room_layout();
-        let table = self.side_table_position();
+        let solids = self.room_solids();
         if let Some(room) = self.room.as_mut() {
-            room.walk(dx, dz, facing, room_layout, table);
+            room.walk(dx, dz, facing, room_layout, solids);
             return;
         }
         self.facing = facing;

@@ -6,6 +6,8 @@ pub const EXPANSION_COST: u64 = 500;
 pub const DECOR_COST: u64 = 180;
 pub const RUG_COST: u64 = 80;
 pub const TABLE_COST: u64 = 120;
+pub const SEAT_COST: u64 = 160;
+type SolidCells = [Option<(i32, i32)>; 3];
 /// Floor-only rug footprint. Coordinates describe an integer tile anchor.
 /// The actual motif is inset inside the footprint and never changes collision.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -98,9 +100,9 @@ impl Room {
         0
     }
     fn passable(x: i32, z: i32, layout: u8) -> bool {
-        Self::passable_with_table(x, z, layout, None)
+        Self::passable_with_solids(x, z, layout, [None; 3])
     }
-    fn passable_with_table(x: i32, z: i32, layout: u8, table: Option<(i32, i32)>) -> bool {
+    fn passable_with_solids(x: i32, z: i32, layout: u8, solids: SolidCells) -> bool {
         let (width, depth) = Self::size(layout);
         [-180, 180].into_iter().all(|dx| {
             [-180, 180].into_iter().all(|dz| {
@@ -109,7 +111,7 @@ impl Room {
                 (0..width).contains(&tx)
                     && (0..depth).contains(&tz)
                     && Self::furniture(tx, tz, layout) == 0
-                    && table != Some((tx, tz))
+                    && !solids.contains(&Some((tx, tz)))
             })
         })
     }
@@ -119,14 +121,14 @@ impl Room {
         dz: i32,
         facing: (i32, i32),
         layout: u8,
-        table: Option<(i32, i32)>,
+        solids: SolidCells,
     ) {
         self.facing = facing;
         self.resting = false;
-        if Self::passable_with_table(self.x + dx, self.z, layout, table) {
+        if Self::passable_with_solids(self.x + dx, self.z, layout, solids) {
             self.x += dx;
         }
-        if Self::passable_with_table(self.x, self.z + dz, layout, table) {
+        if Self::passable_with_solids(self.x, self.z + dz, layout, solids) {
             self.z += dz;
         }
     }
@@ -138,16 +140,29 @@ impl Room {
 }
 /// A single original solid side-table footprint. Keep the entire door row clear
 /// and all walkable centers connected, with access to each fixed furnishing.
+#[cfg(test)]
 fn table_fits(layout: u8, table: (i32, i32)) -> bool {
+    solids_fit(layout, [Some(table), None, None])
+}
+/// Validate the complete occupied floor, not each furnishing in isolation.
+fn solids_fit(layout: u8, solids: SolidCells) -> bool {
     let (w, d) = Room::size(layout);
-    let (tx, tz) = table;
-    if !(0..w).contains(&tx) || !(0..d - 1).contains(&tz) || Room::furniture(tx, tz, layout) != 0 {
-        return false;
+    for (i, cell) in solids.iter().enumerate() {
+        let Some((x, z)) = *cell else {
+            continue;
+        };
+        if !(0..w).contains(&x)
+            || !(0..d - 1).contains(&z)
+            || Room::furniture(x, z, layout) != 0
+            || solids[..i].contains(cell)
+        {
+            return false;
+        }
     }
     let open = |x: i32, z: i32| {
         (0..w).contains(&x)
             && (0..d).contains(&z)
-            && (x, z) != table
+            && !solids.contains(&Some((x, z)))
             && Room::furniture(x, z, layout) == 0
     };
     let start = ((d - 1) * 8 + w / 2) as usize;
@@ -192,6 +207,16 @@ fn table_fits(layout: u8, table: (i32, i32)) -> bool {
         }
     }
     required == accessible
+}
+fn seat_cells(code: u32) -> [Option<(i32, i32)>; 2] {
+    if !(2..=129).contains(&code) {
+        return [None, None];
+    }
+    let n = code - 2;
+    let x = (n % 8) as i32;
+    let z = ((n / 8) % 8) as i32;
+    let (dx, dz) = if n >= 64 { (0, 1) } else { (1, 0) };
+    [Some((x, z)), Some((x + dx, z + dz))]
 }
 impl World {
     /// 0 unowned, 1 stowed, 2..65 are tile positions.
@@ -266,11 +291,67 @@ impl World {
         }
         let n = desired - 2;
         let table = ((n % 8) as i32, (n / 8) as i32);
-        if !table_fits(layout, table) {
+        let [a, b] = seat_cells(self.window_seat());
+        self.valid_solids(layout, [Some(table), a, b])
+    }
+    /// 0 unowned, 1 stowed, 2..129 packed two-tile seat anchors and rotation.
+    pub fn window_seat(&self) -> u32 {
+        u32::from(self.window_seat)
+    }
+    pub fn window_seat_cells(&self) -> [Option<(i32, i32)>; 2] {
+        seat_cells(self.window_seat())
+    }
+    pub(super) fn room_solids(&self) -> SolidCells {
+        let [a, b] = self.window_seat_cells();
+        [self.side_table_position(), a, b]
+    }
+    fn valid_solids(&self, layout: u8, solids: SolidCells) -> bool {
+        solids_fit(layout, solids)
+            && self
+                .room
+                .is_none_or(|r| Room::passable_with_solids(r.x, r.z, layout, solids))
+    }
+    pub(super) fn valid_window_seat(&self, desired: u32, layout: u8) -> bool {
+        if desired <= 1 {
+            return true;
+        }
+        if desired > 129 {
             return false;
         }
-        self.room
-            .is_none_or(|r| Room::passable_with_table(r.x, r.z, layout, Some(table)))
+        let [a, b] = seat_cells(desired);
+        self.valid_solids(layout, [self.side_table_position(), a, b])
+    }
+    pub fn buy_window_seat(&mut self) -> u32 {
+        if self.interact() != Action::House {
+            return 2;
+        }
+        if self.window_seat != 0 {
+            return 3;
+        }
+        if self.balance() < SEAT_COST {
+            return 4;
+        }
+        self.window_seat = 1;
+        1
+    }
+    pub fn window_seat_preview(&self, expected: u32, desired: u32) -> u32 {
+        if self.room.is_none() || self.window_seat == 0 {
+            return 0;
+        }
+        if expected != self.window_seat() {
+            return 3;
+        }
+        if desired == 0 || !self.valid_window_seat(desired, self.room_layout()) {
+            return 2;
+        }
+        1
+    }
+    pub fn change_window_seat(&mut self, expected: u32, desired: u32) -> u32 {
+        let result = self.window_seat_preview(expected, desired);
+        if result == 1 {
+            self.window_seat = desired as u8;
+        }
+        result
     }
     /// Stable portable reviewed position code, independent from the selected pattern.
     pub fn rug_pose(&self) -> u32 {
@@ -435,8 +516,12 @@ impl World {
         // The larger layout introduces a storage chest at (4, 0).
         // Retain legal placements; stow (never discard) an obstructing item.
         let expanded_layout = self.cottage_layout + 2;
-        if !self.valid_side_table(self.side_table(), expanded_layout) {
+        let table = self.side_table_position();
+        if !self.valid_solids(expanded_layout, [table, None, None]) {
             self.side_table = 1;
+        }
+        if !self.valid_window_seat(self.window_seat(), expanded_layout) {
+            self.window_seat = 1;
         }
         self.cottage_expanded = true;
         1
@@ -447,6 +532,8 @@ impl World {
     pub fn cottage_furniture(&self, x: i32, z: i32) -> u32 {
         if self.side_table_position() == Some((x, z)) {
             4
+        } else if self.window_seat_cells().contains(&Some((x, z))) {
+            5
         } else {
             Room::furniture(x, z, self.room_layout())
         }
@@ -469,6 +556,10 @@ impl World {
                 self.side_table(),
                 layout as u8 + 2 * u8::from(self.cottage_expanded),
             )
+            || !self.valid_window_seat(
+                self.window_seat(),
+                layout as u8 + 2 * u8::from(self.cottage_expanded),
+            )
         {
             return 3;
         }
@@ -480,6 +571,7 @@ impl World {
     pub fn use_furniture(&mut self) -> u32 {
         let has_collection = self.collection_mask() != 0;
         let layout = self.room_layout();
+        let seat = self.window_seat_cells();
         let Some(room) = self.room.as_mut() else {
             return 0;
         };
@@ -489,7 +581,12 @@ impl World {
         }
         let x = (room.x + room.facing.0 * 750).div_euclid(TILE);
         let z = (room.z + room.facing.1 * 750).div_euclid(TILE);
-        match Room::furniture(x, z, layout) {
+        let furniture = if seat.contains(&Some((x, z))) {
+            1
+        } else {
+            Room::furniture(x, z, layout)
+        };
+        match furniture {
             1 => {
                 room.resting = true;
                 1
@@ -713,6 +810,74 @@ mod tests {
         assert_eq!(w.cottage_furniture(7, 0), 2);
         assert_eq!(w.arrange_cottage(1), 1);
         assert_eq!(w.cottage_furniture(6, 0), 2);
+    }
+    #[test]
+    fn two_tile_window_seat_can_rotate_and_rest_without_blocking_other_furniture() {
+        let mut w = World::new(42);
+        assert_eq!(w.buy_window_seat(), 2);
+        assert_eq!(w.window_seat_cells(), [None, None]);
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        assert_eq!(w.buy_window_seat(), 4);
+        assert!(w.enter_cottage());
+        assert_eq!(w.window_seat_preview(0, 1), 0);
+        assert!(w.leave_cottage());
+        w.sold_shells = 16;
+        w.shells_gathered = 16;
+        assert_eq!(w.buy_window_seat(), 1);
+        assert_eq!(w.buy_window_seat(), 3);
+        assert_eq!(w.buy_side_table(), 1);
+        assert_eq!(w.balance(), 360);
+        assert_eq!(w.window_seat_preview(1, 2), 0);
+        assert!(w.enter_cottage());
+        assert_eq!(w.window_seat_preview(2, 1), 3);
+        assert_eq!(w.window_seat_preview(1, 0), 2);
+        assert_eq!(w.window_seat_preview(1, 130), 2);
+        assert_eq!(w.window_seat_preview(1, 2), 2);
+        assert_eq!(w.window_seat_preview(1, 2 + 7), 2);
+        assert_eq!(w.window_seat_preview(1, 2 + 8 * 4), 2);
+        let pose = 2 + 2 + 8 * 2;
+        assert_eq!(w.change_window_seat(1, pose), 1);
+        assert_eq!(w.window_seat_cells(), [Some((2, 2)), Some((3, 2))]);
+        assert_eq!(w.cottage_furniture(3, 2), 5);
+        assert_eq!(w.change_side_table(1, pose), 2);
+        assert_eq!(w.change_side_table(1, 2 + 4 + 8 * 2), 1);
+        assert_eq!(w.change_window_seat(pose, 2 + 3 + 8 * 2), 2);
+        for _ in 0..60 {
+            w.step(0, -100, true);
+        }
+        assert!(w.room().unwrap().z >= 3180);
+        assert_eq!(w.use_furniture(), 1);
+        assert_eq!(w.use_furniture(), 2);
+        let rotated = 2 + 2 + 8 + 64;
+        assert_eq!(w.change_window_seat(pose, rotated), 1);
+        assert_eq!(w.window_seat_cells(), [Some((2, 1)), Some((2, 2))]);
+        assert_eq!(World::load(&w.save()), Ok(w.clone()));
+        assert_eq!(w.change_window_seat(rotated, 1), 1);
+        assert_eq!(w.window_seat_cells(), [None, None]);
+        assert_eq!(w.balance(), 360);
+    }
+    #[test]
+    fn expansion_and_arrangement_never_overlap_a_two_tile_seat() {
+        let mut w = World::new(42);
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        w.sold_shells = 20;
+        w.shells_gathered = 20;
+        assert_eq!(w.buy_window_seat(), 1);
+        assert!(w.enter_cottage());
+        // Framed window layout moves the bed into column 1.
+        assert_eq!(w.change_window_seat(1, 3), 1);
+        assert_eq!(w.arrange_cottage(1), 3);
+        // The expanded chest will occupy (4,0).
+        assert_eq!(w.change_window_seat(3, 2 + 3), 1);
+        assert!(w.leave_cottage());
+        assert_eq!(w.buy_cottage_expansion(), 1);
+        assert_eq!(w.window_seat(), 1);
+        assert_eq!(w.balance(), 140);
+        assert_eq!(World::load(&w.save()), Ok(w.clone()));
     }
     #[test]
     fn expansion_preserves_every_legal_placement_or_stows_without_losing_ownership() {

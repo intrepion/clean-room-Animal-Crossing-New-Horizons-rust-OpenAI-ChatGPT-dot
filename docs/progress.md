@@ -1583,3 +1583,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.300.0 — Android nature journal island outlook
 
 - Original native nature journal shows the shared weather forecast at open; actual Kotlin host validates midnight labels.
+
+## v0.301.0 — iOS live nature journal island outlook
+
+- SwiftUI nature journal displays upcoming periods and refreshes with the native island clock; Swift host verifies two exact labels.

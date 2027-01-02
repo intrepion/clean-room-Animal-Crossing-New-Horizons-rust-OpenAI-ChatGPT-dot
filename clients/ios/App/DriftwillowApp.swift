@@ -505,6 +505,10 @@ struct IslandContent:View {
                 }else if menu == .nature,let nature=model.natureMenu{
                     List{
                         Section{Text(nature.summary)}
+                        Section("Island weather outlook"){
+                            ForEach(nature.outlook){slot in Text(slot.label)}
+                        }
+
                         ForEach(nature.rows){row in
                             VStack(alignment:.leading,spacing:4){
                                 Text(row.name).font(.headline)

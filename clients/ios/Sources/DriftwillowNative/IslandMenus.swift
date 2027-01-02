@@ -512,8 +512,30 @@ struct NativeNatureRow:Identifiable{
     let active:Bool
     var state:String{exhibited ? "Displayed" : found>0 ? "Discovered" : "Not yet discovered"}
 }
+struct NativeWeatherSlot:Identifiable{
+    let day:UInt32,minute:UInt32,condition:UInt32
+    var id:UInt64{UInt64(day)*1440+UInt64(minute)}
+    var label:String{
+        let date=String(format:"%08u",day)
+        let names=["Clear","Cloudy","Rain","Snow"]
+        return String(date.prefix(4))+"-"+String(date.dropFirst(4).prefix(2))+"-"+String(date.suffix(2))+" "+String(format:"%02u:00",minute/60)+" · "+names[Int(condition)]
+    }
+    static func read(_ island:IslandSession)->[NativeWeatherSlot]?{
+        var values=[UInt32](repeating:0,count:6)
+        guard island.fillWeatherOutlook(&values) else{return nil}
+        var rows:[NativeWeatherSlot]=[]
+        for i in 0..<2{
+            let day=values[i*3],minute=values[i*3+1],condition=values[i*3+2]
+            if day==UInt32.max && minute==UInt32.max && condition==UInt32.max{continue}
+            guard (10101...99991231).contains(day),minute<=1260,minute%180==0,condition<4 else{return nil}
+            rows.append(NativeWeatherSlot(day:day,minute:minute,condition:condition))
+        }
+        return rows
+    }
+}
 struct NativeNatureMenu{
     let rows:[NativeNatureRow]
+    let outlook:[NativeWeatherSlot]
     var summary:String{"\(rows.filter{$0.exhibited}.count) / \(rows.count) exhibits · \(rows.filter{$0.found>0}.count) discovered"}
     static func read(_ island:IslandSession)->NativeNatureMenu?{
         var f=[UInt32](repeating:0,count:20)
@@ -527,7 +549,8 @@ struct NativeNatureMenu{
             let active=(mask&(UInt32(1)<<i)) != 0
             rows.append(NativeNatureRow(id:ids[i],name:names[i],found:f[2+i],held:f[8+i],stored:f[14+i],exhibited:exhibited,window:window,active:active))
         }
-        return NativeNatureMenu(rows:rows)
+        guard let outlook=NativeWeatherSlot.read(island) else{return nil}
+        return NativeNatureMenu(rows:rows,outlook:outlook)
     }
 }
 

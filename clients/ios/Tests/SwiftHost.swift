@@ -148,6 +148,10 @@ struct SwiftHost {
         var forecast=[UInt32](repeating:123,count:7);var shortForecast=[UInt32](repeating:0,count:5)
         precondition(!b.fillWeatherOutlook(&shortForecast)&&b.fillWeatherOutlook(&forecast))
         precondition(forecast[0]==20271201&&forecast[1]==0&&forecast[3]==20271201&&forecast[4]==180&&forecast[6]==123)
+        let weather=NativeNatureMenu.read(b)!
+        precondition(weather.outlook.count==2)
+        precondition(weather.outlook[0].label.hasPrefix("2027-12-01 00:00"))
+        precondition(weather.outlook[1].label.hasPrefix("2027-12-01 03:00"))
         precondition(b.restore(guideOriginal))
         let postOriginal=b.snapshot()!
         let postDoc=try! String(contentsOfFile:"web/tests/fixtures/mail-counter.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)

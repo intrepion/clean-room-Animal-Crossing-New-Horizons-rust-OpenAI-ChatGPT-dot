@@ -276,7 +276,7 @@ struct SwiftHost {
         precondition(b.marketTrade(slot:UInt32(oldMarket[2]),price:UInt32(oldMarket[4]),held:0,balance:oldMarket[7],count:2)==3)
         precondition(b.fillMarketReview(&market)&&market[5]==2&&market[7]==oldMarket[7]-2*oldMarket[4])
         let reviewedMarket=NativeMarketMenu.read(b)!
-        precondition(reviewedMarket.open&&reviewedMarket.held==2&&reviewedMarket.detail.contains("Buy")&&reviewedMarket.total(1).contains("Total cost"))
+        precondition(reviewedMarket.open&&reviewedMarket.held==2&&reviewedMarket.detail.contains("Buy")&&reviewedMarket.total(1).contains("Total cost")&&reviewedMarket.summary.contains("2 held"))
         precondition(b.restore(marketBefore))
         precondition(a.camera(view:0,width:720,height:1280)?.valid==1)
         precondition(a.camera(view:3,width:720,height:1280)==nil)

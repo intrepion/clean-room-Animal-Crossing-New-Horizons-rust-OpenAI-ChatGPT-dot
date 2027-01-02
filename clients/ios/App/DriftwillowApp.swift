@@ -237,11 +237,11 @@ private struct NativeMarketView:View{
             Section("Saltroot baskets"){
                 Text("Sunday 5 AM–noon buy. Monday–Saturday 8 AM–10 PM sell; a new price at noon. Baskets spoil next Sunday.")
                 Text(menu.detail)
-                Text(String(menu.held)+" held · "+String(menu.spoiled)+" spoiled · "+String(menu.balance)+" coins")
+                Text(menu.summary)
             }
             if menu.open && menu.limit>0{
                 Section("Review quantity"){
-                    Stepper("Baskets: "+String(amount),value:$amount,in:1...menu.limit)
+                    Stepper("Baskets: \(amount)",value:$amount,in:1...menu.limit)
                     Text(menu.total(amount))
                     Button(menu.side==1 ? "Confirm purchase":"Confirm sale"){apply(amount)}.buttonStyle(.borderedProminent)
                 }

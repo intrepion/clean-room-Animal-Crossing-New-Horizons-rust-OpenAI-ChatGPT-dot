@@ -439,6 +439,7 @@ struct NativeMarketMenu{
         guard island.fillMarketReview(&f),f[0]==1,f[1]<=1,f[2]<=UInt64(UInt32.max),f[3]<=2,f[4]<=220,f[5]<=20,f[6]<=20 else{return nil}
         return Self(open:f[1]==1,slot:UInt32(f[2]),side:UInt32(f[3]),price:UInt32(f[4]),held:UInt32(f[5]),limit:UInt32(f[6]),balance:f[7],spoiled:f[8])
     }
+    var summary:String{"\(held) held · \(spoiled) spoiled · \(balance) coins"}
     var detail:String{open ? (side==1 ? "Buy":"Sell")+" · "+String(price)+" island coins per basket · up to "+String(limit):"Market closed or face the cottage counter."}
     func total(_ amount:UInt32)->String{(side==1 ? "Total cost: ":"Total proceeds: ")+String(UInt64(amount)*UInt64(price))+" island coins"}
 }

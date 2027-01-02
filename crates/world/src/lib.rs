@@ -14,6 +14,7 @@ pub mod daily_care;
 pub mod digging;
 pub mod economy;
 pub mod errands;
+pub mod events;
 pub mod fence;
 pub mod fishing;
 pub mod fruit;

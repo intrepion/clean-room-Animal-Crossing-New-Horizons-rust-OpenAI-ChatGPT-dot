@@ -4,6 +4,8 @@ use super::{
     calendar::{CivilTime, day_ordinal},
 };
 /// Coordinates are on the fixed sand ring for every island seed. No collision is added.
+pub const OPEN_MINUTE: u32 = 300;
+pub const CLOSE_MINUTE: u32 = 1320;
 pub const STATIONS: [(i32, i32); 4] = [(15, 2), (29, 15), (16, 29), (2, 16)];
 pub const STATION_NAMES: [&str; 4] = [
     "North tidepool",
@@ -23,7 +25,7 @@ impl World {
         let day = self.daily_key;
         (is_trail_day(day)
             && time.gameplay_day() == day
-            && (300..1320).contains(&time.minute_of_day()))
+            && (OPEN_MINUTE..CLOSE_MINUTE).contains(&time.minute_of_day()))
         .then_some(day)
     }
     /// Standing on a station, not merely pointing at it, counts as being there.

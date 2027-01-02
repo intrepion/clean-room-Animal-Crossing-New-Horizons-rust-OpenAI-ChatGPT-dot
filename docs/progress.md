@@ -1804,3 +1804,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.355.0 — responsive cottage wall framing and pennant visual proof
 
 - Fit the entire cottage back wall in the Canvas at wide and narrow sizes. A real earned pennant is visible after walking home, after an offline reload, and on a narrow touch viewport; in-memory pixel verification retains no images.
+
+## v0.356.0 — read-only original island event planner
+
+- Shared Rust planner computes the next or current Tideglass Trail and Northlight Catch Day using the authoritative Gregorian calendar, event windows, adopted island date, and pier prerequisite. Handles clock rollback, leap and century boundaries, and year 9999; no save mutation.

@@ -69,6 +69,10 @@ impl CivilTime {
         if next < 24 {
             return Self::new(self.year, self.month, self.day, next, 0);
         }
+        self.next_civil_date()
+    }
+    /// Midnight of the next Gregorian date, or None beyond year 9999.
+    pub fn next_civil_date(self) -> Option<Self> {
         if let Some(t) = Self::new(self.year, self.month, self.day + 1, 0, 0) {
             return Some(t);
         }

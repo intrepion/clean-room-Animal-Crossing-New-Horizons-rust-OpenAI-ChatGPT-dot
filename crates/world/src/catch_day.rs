@@ -4,6 +4,8 @@ use super::{
     TILE, World,
     calendar::{CivilTime, day_ordinal},
 };
+pub const OPEN_MINUTE: u32 = 480;
+pub const CLOSE_MINUTE: u32 = 1020;
 pub const REWARD: u64 = 120;
 pub const GOAL: u32 = 3;
 pub const PENNANT_COLORS: [u32; 4] = [0x365E80, 0xC46B79, 0xD4A743, 0x77568A];
@@ -44,7 +46,7 @@ impl World {
         if self.north_pier()
             && is_catch_day(self.daily_key)
             && t.gameplay_day() == self.daily_key
-            && (480..1020).contains(&t.minute_of_day())
+            && (OPEN_MINUTE..CLOSE_MINUTE).contains(&t.minute_of_day())
         {
             self.daily_key
         } else {

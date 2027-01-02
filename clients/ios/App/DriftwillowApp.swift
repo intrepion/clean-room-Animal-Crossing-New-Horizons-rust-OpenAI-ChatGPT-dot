@@ -358,6 +358,26 @@ private struct NativeAppearanceView:View{
     }
 }
 @MainActor
+private struct NativeCatchDayView:View{
+    let menu:NativeCatchDayMenu
+    let claim:@MainActor ()->Void
+    var body:some View{
+        List{
+            Section{
+                Text(menu.status)
+                Text("Land three fish at Northlight pier on the third Sunday monthly, 8 AM–5 PM. Keep your fish and earn 120 island coins.")
+                Text(menu.progress)
+                ProgressView(value:Double(menu.caught),total:3)
+                Button("Claim 120 coins",action:claim).disabled(!menu.canClaim)
+            }
+            Section("Seasonal pennants"){
+                ForEach(menu.pennantLabels,id:\.self){label in Text(label)}
+                Text(menu.completedLabel)
+            }
+        }.navigationTitle("Northlight Catch Day")
+    }
+}
+@MainActor
 private struct NativeTrailView:View{
     let menu:NativeTrailMenu
     let stamp:@MainActor ()->Void
@@ -531,7 +551,7 @@ struct IslandContent:View {
                 HoldControl(title:model.paused ? "Resume":"Pause"){model.press(128,$0)}
             }
             ScrollView(.horizontal,showsIndicators:false){HStack{
-                ForEach([IslandUtility.workbench,.improvements,.landscape,.trade,.market,.seeds,.roof,.care,.fence,.mail,.trail,.appearance,.flourishing,.nature,.milestones]){menu in
+                ForEach([IslandUtility.workbench,.improvements,.landscape,.trade,.market,.seeds,.roof,.care,.fence,.mail,.trail,.catchDay,.appearance,.flourishing,.nature,.milestones]){menu in
                     let label: String = switch menu{
                         case .workbench:"Craft"
                         case .improvements:"Home"
@@ -545,6 +565,7 @@ struct IslandContent:View {
                         case .nature:"Nature"
                         case .mail:"Mail"
                         case .trail:"Trail"
+                        case .catchDay:"Catch Day"
                         case .appearance:"Looks"
                         case .flourishing:"Island"
                         default:"Journal"
@@ -568,7 +589,7 @@ struct IslandContent:View {
                 }.navigationTitle("Pockets")
             }
         }
-        .sheet(item:$model.utility,onDismiss:{pendingChoice=nil;model.neighborMenu=nil;model.chestMenu=nil;model.atlasSnapshot=nil;model.natureGuide=nil;model.rugPoseMenu=nil;model.tablePoseMenu=nil;model.seatPoseMenu=nil;model.marketMenu=nil;model.cultivarMenu=nil;model.roofMenu=nil;model.careMenu=nil;model.fenceMenu=nil;model.natureMenu=nil;model.mailMenu=nil;model.trailMenu=nil;model.appearanceMenu=nil;model.flourishingMenu=nil;model.acceptNeutral()}){menu in
+        .sheet(item:$model.utility,onDismiss:{pendingChoice=nil;model.neighborMenu=nil;model.chestMenu=nil;model.atlasSnapshot=nil;model.natureGuide=nil;model.rugPoseMenu=nil;model.tablePoseMenu=nil;model.seatPoseMenu=nil;model.marketMenu=nil;model.cultivarMenu=nil;model.roofMenu=nil;model.careMenu=nil;model.fenceMenu=nil;model.natureMenu=nil;model.mailMenu=nil;model.trailMenu=nil;model.catchDayMenu=nil;model.appearanceMenu=nil;model.flourishingMenu=nil;model.acceptNeutral()}){menu in
             NavigationStack{
                 if menu == .flourishing,let flourishing=model.flourishingMenu{
                     NativeFlourishingView(menu:flourishing)
@@ -576,6 +597,9 @@ struct IslandContent:View {
                 }else if menu == .appearance,let appearance=model.appearanceMenu{
                     NativeAppearanceView(menu:appearance){model.changeAppearance(appearance,desired:$0)}
                         .toolbar{ToolbarItem(placement:.cancellationAction){Button("Cancel"){model.utility=nil}}}
+                }else if menu == .catchDay,let catchDay=model.catchDayMenu{
+                    NativeCatchDayView(menu:catchDay){model.claimCatchDay(catchDay)}
+                        .toolbar{ToolbarItem(placement:.cancellationAction){Button("Close"){model.utility=nil}}}
                 }else if menu == .trail,let trail=model.trailMenu{
                     NativeTrailView(menu:trail){model.stampTrail(trail)}
                         .toolbar{ToolbarItem(placement:.cancellationAction){Button("Close"){model.utility=nil}}}

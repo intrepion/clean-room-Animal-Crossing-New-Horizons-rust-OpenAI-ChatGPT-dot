@@ -1,7 +1,7 @@
 import Foundation
 
 enum IslandUtility:String,Identifiable {
-    case workbench="Workbench", improvements="Improvements", landscape="Landscape", trade="Cottage counter", milestones="Island journal", neighbor="Neighbor", chest="Home chest", style="Cottage style", market="Saltroot market", seeds="Dawnbell seeds", roof="Cottage roof", care="Daily island care", fence="Cedar fence", nature="Nature journal", mail="Island mail", trail="Tideglass Trail", appearance="Explorer appearance", flourishing="Island flourishing", atlas="Island atlas"
+    case workbench="Workbench", improvements="Improvements", landscape="Landscape", trade="Cottage counter", milestones="Island journal", neighbor="Neighbor", chest="Home chest", style="Cottage style", market="Saltroot market", seeds="Dawnbell seeds", roof="Cottage roof", care="Daily island care", fence="Cedar fence", nature="Nature journal", mail="Island mail", trail="Tideglass Trail", catchDay="Northlight Catch Day", appearance="Explorer appearance", flourishing="Island flourishing", atlas="Island atlas"
     var id:String{rawValue}
 }
 struct NativeMenuChoice:Identifiable {
@@ -121,7 +121,7 @@ enum IslandMenus {
         var rows:[NativeMenuChoice]=[]
         switch selected{
         case .neighbor:return neighbor(island)?.choices
-        case .chest,.market,.seeds,.roof,.care,.fence,.nature,.mail,.trail,.appearance,.flourishing:return nil
+        case .chest,.market,.seeds,.roof,.care,.fence,.nature,.mail,.trail,.appearance,.flourishing,.catchDay:return nil
         case .style:return style(island)
         case .atlas:return nil
         case .workbench:
@@ -679,5 +679,27 @@ struct NativeFlourishingMenu{
             measures.append(NativeFlourishingMeasure(id:UInt32(index),title:title,score:score,suggestion:score==20 ? "Flourishing!" : suggestion))
         }
         return NativeFlourishingMenu(rating:f[1],total:f[2],measures:measures)
+    }
+}
+
+struct NativeCatchDayMenu{
+    let day:UInt32,onPier:Bool,caught:UInt32,claimed:Bool,pennants:UInt32,completed:UInt32
+    var canClaim:Bool{day != 0&&onPier&&caught==3 && !claimed}
+    var status:String{
+        if day==0{return "Closed. Third Sunday monthly, 8 AM–5 PM."}
+        if claimed{return "Reward claimed."}
+        return onPier ? "Catch Day is open at the pier!" : "Walk onto Northlight pier."
+    }
+    var progress:String{"\(caught) / 3 fish landed"}
+    var completedLabel:String{"\(completed) completed catch days"}
+    var pennantLabels:[String]{
+        ["Winter","Spring","Summer","Autumn"].enumerated().map{i,name in
+            name+" pennant: "+(pennants & (UInt32(1)<<i) != 0 ? "Collected":"Not yet earned")
+        }
+    }
+    static func read(_ island:IslandSession)->NativeCatchDayMenu?{
+        var f=[UInt32](repeating:0,count:6)
+        guard island.fillCatchDayReview(&f),f[1]<=1,f[2]<=3,f[3]<=1,f[4]<=15 else{return nil}
+        return NativeCatchDayMenu(day:f[0],onPier:f[1]==1,caught:f[2],claimed:f[3]==1,pennants:f[4],completed:f[5])
     }
 }

@@ -22,6 +22,7 @@ final class IslandModel:ObservableObject {
     @Published var natureMenu:NativeNatureMenu?
     @Published var mailMenu:NativeMailMenu?
     @Published var trailMenu:NativeTrailMenu?
+    @Published var catchDayMenu:NativeCatchDayMenu?
     @Published var appearanceMenu:NativeAppearanceMenu?
     @Published var flourishingMenu:NativeFlourishingMenu?
     @Published var fenceMenu:NativeFenceMenu?
@@ -137,7 +138,7 @@ final class IslandModel:ObservableObject {
         touchMask=0;padMask=0;x=0;z=0;padX=0;padZ=0;running=false;lastTime=0;lastCivilCheck=0;padNeedsNeutral=true;_=island?.resetDriver()
     }
     func acceptNeutral(){resetInput();_=island?.controls(mask:0)}
-    func focusLost(){resetInput();showPockets=false;utility=nil;neighborMenu=nil;chestMenu=nil;rugPoseMenu=nil;tablePoseMenu=nil;atlasSnapshot=nil;natureGuide=nil;seatPoseMenu=nil;marketMenu=nil;cultivarMenu=nil;roofMenu=nil;careMenu=nil;fenceMenu=nil;natureMenu=nil;mailMenu=nil;trailMenu=nil;appearanceMenu=nil;flourishingMenu=nil;backupMenu=false;if showingImportReview{backupRequest=nil;backupReview=nil;showingImportReview=false};paused=true;status="Paused. Press Pause to resume.";save()}
+    func focusLost(){resetInput();showPockets=false;utility=nil;neighborMenu=nil;chestMenu=nil;rugPoseMenu=nil;tablePoseMenu=nil;atlasSnapshot=nil;natureGuide=nil;seatPoseMenu=nil;marketMenu=nil;cultivarMenu=nil;roofMenu=nil;careMenu=nil;fenceMenu=nil;natureMenu=nil;mailMenu=nil;trailMenu=nil;catchDayMenu=nil;appearanceMenu=nil;flourishingMenu=nil;backupMenu=false;if showingImportReview{backupRequest=nil;backupReview=nil;showingImportReview=false};paused=true;status="Paused. Press Pause to resume.";save()}
     func motion(_ dx:Int32,_ dz:Int32){x=dx;z=dz}
     func press(_ bit:UInt32,_ pressed:Bool){
         touchMask=pressed ? touchMask|bit : touchMask & ~bit
@@ -207,6 +208,10 @@ final class IslandModel:ObservableObject {
             guard let menu=NativeAppearanceMenu.read(island) else{return}
             appearanceMenu=menu;choices=[];utility = .appearance;resetInput();return
         }
+        if selected == .catchDay{
+            _=island.observeLocalClock();guard let menu=NativeCatchDayMenu.read(island) else{return}
+            catchDayMenu=menu;choices=[];utility = .catchDay;resetInput();return
+        }
         if selected == .trail {
             _=island.observeLocalClock()
             guard let menu=NativeTrailMenu.read(island) else{return}
@@ -259,7 +264,7 @@ final class IslandModel:ObservableObject {
                 let updated=IslandMenus.style(island)?.first{$0.id==id}
                 status=updated.map{$0.title+": "+$0.detail} ?? "Cottage style changed."
             }else{status=id==3 ? IslandMenus.rugStatus(result):IslandMenus.styleStatus(result)}
-        case .chest,.market,.seeds,.roof,.care,.fence,.nature,.mail,.trail,.appearance,.flourishing:return
+        case .chest,.market,.seeds,.roof,.care,.fence,.nature,.mail,.trail,.appearance,.flourishing,.catchDay:return
         case .atlas:return
         case .neighbor:
             guard let menu=neighborMenu else{return}
@@ -318,6 +323,19 @@ final class IslandModel:ObservableObject {
         default:status="Appearance unavailable."
         }
         utility=nil;appearanceMenu=nil;acceptNeutral();renderer?.requestVisual()
+    }
+    func claimCatchDay(_ menu:NativeCatchDayMenu){
+        guard !paused,utility == .catchDay,let island,menu.canClaim else{return}
+        _=island.observeLocalClock()
+        let result=island.claimCatchDay(day:menu.day) ?? 0
+        switch result{
+        case 1:status="120 island coins and a pennant earned!";save()
+        case 2:status="Land three fish first."
+        case 3:status="Already claimed."
+        case 4:status="Review changed. Return to the pier."
+        default:status="Catch Day is closed."
+        }
+        catchDayMenu=NativeCatchDayMenu.read(island);renderer?.requestVisual()
     }
     func stampTrail(_ menu:NativeTrailMenu){
         guard !paused,utility == .trail,let island,menu.canStamp else{return}
@@ -440,6 +458,7 @@ final class IslandModel:ObservableObject {
                     if island.fillMailReview(&mailFields){unreadMail=mailFields[2]}
                     if utility == .mail{mailMenu=NativeMailMenu.read(island)}
                     if utility == .trail{trailMenu=NativeTrailMenu.read(island)}
+                    if utility == .catchDay{catchDayMenu=NativeCatchDayMenu.read(island)}
                     if utility == .nature{natureMenu=NativeNatureMenu.read(island)}
                 }
             }

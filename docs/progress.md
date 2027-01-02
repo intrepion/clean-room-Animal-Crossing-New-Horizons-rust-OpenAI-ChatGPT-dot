@@ -1792,3 +1792,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.352.0 — Android Northlight Catch Day guide
 
 - Native Catch Day utility displays real progress, four pennants and one reviewed reward, with immediate save and refreshed menu.
+
+## v0.353.0 — iOS Northlight Catch Day guide
+
+- Native SwiftUI Catch Day utility displays real progress, seasonal pennants, explicit checked claim, immediate save, and civil-clock updates.

@@ -1,5 +1,5 @@
 import {readFile} from 'node:fs/promises';
-import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod,atCounterWithGoods,atAlder,atAlderWithShell,besideBed,atGarden,atBloom,atTree,atFullWorkbench,atCanGarden,atShoreCaught,atFruitRecipient,atFlowerRecipient,atDigSite,atFossilSite,atCedarwing,atAmbermoth,besideCollection,atOrchardHole,atCustomFlowerHole,atLandscapeCounter,atLandscapeSite,atBenchSite,atPlacedBench,atExpansionCounter,atStorageChest,atGardenStorageChest,atWildlifeChest,atMiraCounter,atMira,atMiraWithShell,atMiraWithTwig,atRockSite,atStoneCounter,atAxeWorkbench,atWoodSite,atWoodCounter,atLanternWorkbench,atFurnishedExpansionCounter,atCultivarParent,atCareLastShell,atFenceSite} from './fixtures.mjs';
+import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod,atCounterWithGoods,atAlder,atAlderWithShell,besideBed,atGarden,atBloom,atTree,atFullWorkbench,atCanGarden,atShoreCaught,atFruitRecipient,atFlowerRecipient,atDigSite,atFossilSite,atCedarwing,atAmbermoth,besideCollection,atOrchardHole,atCustomFlowerHole,atLandscapeCounter,atLandscapeSite,atBenchSite,atPlacedBench,atExpansionCounter,atStorageChest,atGardenStorageChest,atWildlifeChest,atMiraCounter,atMira,atMiraWithShell,atMiraWithTwig,atRockSite,atStoneCounter,atAxeWorkbench,atWoodSite,atWoodCounter,atLanternWorkbench,atFurnishedExpansionCounter,atCultivarParent,atCareLastShell,atFenceSite,atCopperwakeCounter} from './fixtures.mjs';
 import {test,expect} from '@playwright/test';
 const path=process.env.PAGES==='1'?'/clean-room-Animal-Crossing-New-Horizons-rust-OpenAI-ChatGPT-dot/':'/';
 test('world loads and renders; keyboard movement and interaction work',async({page})=>{
@@ -242,7 +242,7 @@ test('simulated island weather changes deterministically across forecast interva
 test('undiscovered journal entry hides original fish art and pauses controls',async({page})=>{
  await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
  await page.keyboard.press('j');const dialog=page.getByRole('dialog',{name:'Nature journal'});
- await expect(dialog).toBeVisible();await expect(page.locator('#journal-total')).toHaveText('0 / 2 species discovered');await expect(page.locator('#journal-art')).not.toBeVisible();
+ await expect(dialog).toBeVisible();await expect(page.locator('#journal-total')).toHaveText('0 / 3 species discovered');await expect(page.locator('#journal-art')).not.toBeVisible();
  await page.keyboard.down('d');await page.waitForTimeout(200);await page.keyboard.up('d');
  await page.keyboard.press('Escape');await page.getByRole('button',{name:'Save island'}).click();
  expect((await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'))).slice(16,32)).toBe('7440000074400000');
@@ -382,7 +382,7 @@ test('night fishing discovers distinct moonstripe and persists pockets and journ
  await expect(page.locator('#fish-count')).toHaveText('1');
  await page.reload();await expect(page.locator('#fish-count')).toHaveText('1');
  await page.keyboard.press('i');await expect(page.getByLabel('Slot 2: 1 moonstripe')).toBeVisible();await page.keyboard.press('Escape');
- await page.keyboard.press('j');await expect(page.locator('#journal-total')).toHaveText('1 / 2 species discovered');await expect(page.locator('#moonstripe-name')).toHaveText('Moonstripe');await expect(page.locator('#moonstripe-count')).toHaveText('Caught: 1 · In pockets: 1');await expect(page.locator('#moonstripe-art')).toBeVisible();await expect(page.locator('#journal-art')).not.toBeVisible();
+ await page.keyboard.press('j');await expect(page.locator('#journal-total')).toHaveText('1 / 3 species discovered');await expect(page.locator('#moonstripe-name')).toHaveText('Moonstripe');await expect(page.locator('#moonstripe-count')).toHaveText('Caught: 1 · In pockets: 1');await expect(page.locator('#moonstripe-art')).toBeVisible();await expect(page.locator('#journal-art')).not.toBeVisible();
 });
 
 test('moonstripe sale uses its own ledger and preserves discovery',async({page})=>{
@@ -980,16 +980,16 @@ test('collection cabinet displays only donated specimens and empty spaces',async
  const save=await besideCollection();
  await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
  await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');await expect(page.locator('#context-hint')).toContainText('View collection cabinet');
- await page.keyboard.press('e');const cabinet=page.getByRole('dialog',{name:'Island collection cabinet'});await expect(cabinet).toBeVisible();await expect(page.locator('#collection-total')).toHaveText('1 / 5 exhibits donated');
- await expect(cabinet.getByRole('img',{name:'Original coastal silverfin illustration'})).toBeVisible();await expect(cabinet.locator('.empty-exhibit')).toHaveCount(4);
+ await page.keyboard.press('e');const cabinet=page.getByRole('dialog',{name:'Island collection cabinet'});await expect(cabinet).toBeVisible();await expect(page.locator('#collection-total')).toHaveText('1 / 6 exhibits donated');
+ await expect(cabinet.getByRole('img',{name:'Original coastal silverfin illustration'})).toBeVisible();await expect(cabinet.locator('.empty-exhibit')).toHaveCount(5);
  await page.keyboard.press('Escape');await expect(cabinet).toBeHidden();await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('e');
- await expect(page.locator('#collection-total')).toHaveText('1 / 5 exhibits donated');
+ await expect(page.locator('#collection-total')).toHaveText('1 / 6 exhibits donated');
 });
 test('empty collection can be reviewed from cottage counter',async({page})=>{
  const save=await atWorkbenchWithTwigs();
  await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
  await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('e');
- await page.getByRole('button',{name:'View island collection'}).click();await expect(page.locator('#collection-total')).toHaveText('0 / 5 exhibits donated');await expect(page.locator('.empty-exhibit')).toHaveCount(5);
+ await page.getByRole('button',{name:'View island collection'}).click();await expect(page.locator('#collection-total')).toHaveText('0 / 6 exhibits donated');await expect(page.locator('.empty-exhibit')).toHaveCount(6);
 });
 
 test('review a mixed inventory sale and confirm only selected finds',async({page})=>{
@@ -1751,4 +1751,24 @@ test('cedar fence arrangement reviews direction and preserves placed and lifted 
  await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await open.click();await expect(dialog.locator('#fence-stock')).toHaveText('7 / 8 segments available');
  await dialog.getByRole('button',{name:'North–south fence'}).click();await apply.click();await open.click();await expect(dialog.getByRole('button',{name:'North–south fence'})).toHaveAttribute('aria-pressed','true');
  await dialog.getByRole('button',{name:'Lift fence'}).click();await apply.click();await open.click();await expect(dialog.locator('#fence-stock')).toHaveText('8 / 8 segments available');await expect(page.locator('#balance')).toHaveText('480');
+});
+
+test('a real summer-dawn cast discovers copperwake, then releases it without losing journal discovery',async({page})=>{
+ const save=await atShoreWithRod();await page.clock.setFixedTime(new Date(2027,5,1,5,30));
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');await page.getByRole('button',{name:'Equip rod'}).click();
+ await page.keyboard.press('e');await expect(page.locator('#message')).toHaveText('A bite! Reel in now.');await page.keyboard.press('e');await expect(page.locator('#message')).toHaveText('You caught a copperwake!');
+ await expect(page.locator('#fish-count')).toHaveText('1');await page.keyboard.press('i');
+ await expect(page.getByLabel('Slot 2: 1 copperwake')).toBeVisible();await page.getByRole('button',{name:'Release copperwake'}).click();await expect(page.locator('#release-status')).toContainText('Released!');
+ await page.keyboard.press('Escape');await page.reload();await expect(page.locator('#fish-count')).toHaveText('0');await page.keyboard.press('j');
+ await expect(page.locator('#journal-total')).toHaveText('1 / 3 species discovered');await expect(page.locator('#copperwake-art')).toBeVisible();await expect(page.locator('#copperwake-count')).toHaveText('Caught: 1 · In pockets: 0');
+});
+test('copperwake unique exhibit and sale ledger persist independently',async({page})=>{
+ const save=await atCopperwakeCounter();await page.clock.setFixedTime(new Date(2027,5,1,5,30));
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('e');await page.getByRole('button',{name:'Donate copperwake'}).click();
+ await expect(page.locator('#balance')).toHaveText('0');await page.getByRole('button',{name:'Sell copperwake · 260'}).click();
+ await expect(page.locator('#balance')).toHaveText('260');await expect(page.locator('#fish-count')).toHaveText('0');await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('e');await page.getByRole('button',{name:'View island collection'}).click();await expect(page.locator('#collection-total')).toHaveText('1 / 6 exhibits donated');
+ await expect(page.getByRole('img',{name:'Original copperwake illustration'})).toBeVisible();
 });

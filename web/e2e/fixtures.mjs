@@ -420,3 +420,12 @@ export async function atFenceSite(){
  if(w.fence_preview(target,0,1)!==1)throw Error('fence site unavailable '+target+' '+w.x()+','+w.z());
  return encodeSnapshot(w);
 }
+
+export async function atCopperwakeCounter(){
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ if(!restoreSnapshot(w,await atShoreWithRod()))throw Error('copperwake rod');
+ w.clock_set(2027,6,1,5,30);w.refresh_day();if(w.toggle_rod()!==1)throw Error('rod');
+ for(let i=0;i<2;i++){if(w.fish_action()!==2)throw Error('copperwake cast');for(let t=0;t<300&&w.fishing_status()!==2;t++)w.step(0,0,0);if(w.fish_action()!==7)throw Error('copperwake catch');}
+ w.toggle_rod();walkTo(w,13,14,false);w.step(0,-100,0);if(w.interact()!==4)throw Error('copperwake counter');
+ return encodeSnapshot(w);
+}

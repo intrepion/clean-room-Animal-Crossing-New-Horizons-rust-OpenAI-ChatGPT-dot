@@ -831,3 +831,14 @@ test('atlas and original WebGL mesh follow checked fence rotation and lift',asyn
  const vert=buildIslandMesh(w,1);assert.equal(vert.length,horiz.length);assert.notDeepEqual(vert,horiz);
  assert.equal(w.change_fence(t,2,0),2);assert.deepEqual(buildIslandMesh(w,1),empty);
 });
+
+test('original copperwake migrates separately and uses real seasonal catch, donation and sale',async()=>{
+ const {restoreSnapshot,encodeSnapshot}=await import('../src/save.js');const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ const old=(await readFile(new URL('./fixtures/dw63-developed-interchange.hex',import.meta.url),'utf8')).trim(),expected=(await readFile(new URL('./fixtures/dw64-developed-interchange.hex',import.meta.url),'utf8')).trim();
+ assert.ok(restoreSnapshot(w,old));assert.equal(encodeSnapshot(w),expected);assert.equal(w.copperwake_caught(),0);
+ const {atCopperwakeCounter}=await import('../e2e/fixtures.mjs');assert.ok(restoreSnapshot(w,await atCopperwakeCounter()));
+ assert.equal(w.copperwake_caught(),2);assert.equal(w.copperwake_count(),2);assert.equal(w.fish_count()+w.moonstripe_count(),0);
+ assert.equal(w.donate_fish(20),1);assert.equal(w.collection_mask(),32);assert.equal(w.donate_fish(20),4);assert.equal(w.sale_quote(1024),260);
+ assert.equal(w.sell_bundle(1024),1);assert.equal(w.copperwake_count(),0);assert.equal(w.balance(),260n);
+ const saved=encodeSnapshot(w);assert.ok(restoreSnapshot(w,saved));assert.equal(encodeSnapshot(w),saved);assert.equal(w.copperwake_caught(),2);
+});

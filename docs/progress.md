@@ -1432,3 +1432,8 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - Summer dawn species with fixed cast-time identity, separate pockets, release, sale, unique exhibit, chest, milestones, and validated DW63 migration.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 87 Node tests, and 142 browser tests per route passed.
+
+## v0.266.0 — browser seasonal copperwake fishing and exhibit
+
+- Original copper-toned fish art, summer dawn catch, release, field guide, separate sale/collection, and exact reload.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 88 Node tests, and 144 browser tests per route passed.

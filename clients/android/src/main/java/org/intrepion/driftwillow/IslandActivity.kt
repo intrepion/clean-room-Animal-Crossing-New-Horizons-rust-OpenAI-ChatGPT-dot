@@ -622,7 +622,7 @@ class IslandActivity:Activity() {
     }
     private fun showPockets(slots:IntArray){
         val occupied=slots.indices.filter{slots[it]!=0}
-        val labels=occupied.map{index->val code=slots[index];"${IslandFeedback.itemName(code and 65535)} ×${code ushr 16}"}.toTypedArray()
+        val labels=occupied.map{index->val code=slots[index];val name=IslandFeedback.itemName(code and 65535);if(code and 65535==20)"Release $name at shore" else "$name ×${code ushr 16}"}.toTypedArray()
         AlertDialog.Builder(this).setTitle("Pockets").setItems(labels){_,item->
             val index=occupied[item];val expected=slots[index]
             surface.queueEvent{renderer.selectPocket(index,expected)}

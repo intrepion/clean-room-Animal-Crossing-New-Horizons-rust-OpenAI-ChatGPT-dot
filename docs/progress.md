@@ -1447,3 +1447,8 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - Added reviewed sale, exhibit donation, and release in shared mobile dispatch, with versioned 26-word chest review. Legacy 24-word storage callers keep their exact field offsets.
 - Rust tests, bounded C ABI, Swift and Kotlin host tests exercise actual Copperwake caught-fish fixtures, stale reviewed quantities, and old/new layouts.
+
+## v0.269.0 — Android Copperwake menus
+
+- Copperwake appears in Android reviewed trade, donation, and chest menus, with a named catch and explicit shore release action.
+- Kotlin JNI host checks exercise actual catch fixtures, stale sale quotes, chest review, and the named release result.

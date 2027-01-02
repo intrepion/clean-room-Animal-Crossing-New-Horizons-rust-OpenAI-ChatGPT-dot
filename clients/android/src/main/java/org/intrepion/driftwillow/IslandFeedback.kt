@@ -5,7 +5,7 @@ object IslandFeedback {
     fun itemName(id:Int):String=when(id){
         1->"Shell";2->"Twig";3->"Fishing rod";4->"Silverfin";5->"Moonstripe";6->"Dawnbell"
         7->"Watering can";8->"Sunpear";9->"Shovel";10->"Fossil";11->"Net";12->"Cedarwing"
-        13->"Amber lantern moth";14->"Potted sapling";15->"Cedar bench";16->"Stone";17->"Axe";18->"Wood";19->"Coastal lantern"
+        13->"Amber lantern moth";14->"Potted sapling";15->"Cedar bench";16->"Stone";17->"Axe";18->"Wood";19->"Coastal lantern";20->"Copperwake"
         else->"Unknown island item"
     }
     private fun pick(items:List<String>,code:Int)=items.getOrElse(code){"Nothing changed."}
@@ -20,7 +20,7 @@ object IslandFeedback {
     fun tool(code:Int):String=pick(listOf("Hands free.","Fishing rod equipped.","Watering can equipped.","Shovel equipped.","Net equipped.","Axe equipped."),code)
     fun context(equipped:Boolean,kind:Int,code:Int):String=if(equipped){
         when(kind){
-            1->pick(listOf("Equip a fishing rod first.","Face the water.","Cast the line. Watch for a bite.","Too early.","Caught a silverfin!","Pockets full; fish released.","Caught a moonstripe!"),code)
+            1->pick(listOf("Equip a fishing rod first.","Face the water.","Cast the line. Watch for a bite.","Too early.","Caught a silverfin!","Pockets full; fish released.","Caught a moonstripe!","Caught a copperwake!"),code)
             2->if(code>0)"Watered $code garden ${if(code==1)"bed" else "beds"}." else "No thirsty plants in reach."
             3->pick(listOf("The shovel is not ready.","Dug a hole.","Filled the hole.","That ground cannot be dug.","Found a fossil!","Pockets full; fossil remains.","Lifted a sapling.","Cannot carry another sapling.","Cleared an empty flower bed.","A plant is still growing here.","Loosened a stone.","Pick up the loose stone first.","This rock is finished for today."),code)
             4->if(code!=0)"Net ready. Release to swing." else "Hold to ready your net."
@@ -57,7 +57,7 @@ object IslandFeedback {
         else->"Unavailable"
     }
     fun saleName(kind:Int):String=when(kind){
-        0->"Shells";1->"Silverfin";2->"Moonstripe";3->"Dawnbells";4->"Sunpears";5->"Fossils";6->"Cedarwings";7->"Amber lantern moths";8->"Stones";9->"Wood";else->"Unknown find"
+        0->"Shells";1->"Silverfin";2->"Moonstripe";3->"Dawnbells";4->"Sunpears";5->"Fossils";6->"Cedarwings";7->"Amber lantern moths";8->"Stones";9->"Wood";10->"Copperwake";else->"Unknown find"
     }
     fun saleResult(code:Int):String=when(code){
         1->"Sale complete.";2->"Face the cottage counter.";3->"No retained finds of this kind.";4->"Island ledger could not confirm these finds.";5->"Sale unavailable.";6->"Your quote changed. Review again.";else->"Sale unavailable."
@@ -107,6 +107,7 @@ object IslandFeedback {
     fun pocket(item:Int,code:Int):String=when(item){
         3,7,9,11,17->when(code){1->"${itemName(item)} equipped.";2->"${itemName(item)} stowed.";else->"That tool is unavailable."}
         15,19->if(code==1)"Placed the ${itemName(item).lowercase()}." else "Cannot place that item here."
+        20->when(code){1->"Released the copperwake.";2->"Face water at the shore to release.";3->"No retained copperwake.";else->"That pocket selection is unavailable."}
         6,8,14->if(code==1)"Planted the ${itemName(item).lowercase()}." else "Cannot plant that item here."
         else->"That pocket selection is unavailable."
     }
@@ -137,11 +138,11 @@ object IslandMenus {
         )
     }
     fun chest(session:IslandSession):ChestMenu?{
-        val f=IntArray(IslandStorage.SIZE)
-        if(!session.fillStorageReview(f)||f[IslandStorage.AT_CHEST]==0)return null
-        val kinds=IslandStorage.kinds
-        val rows=kinds.indices.map{i->ChestRow(kinds[i],f[IslandStorage.HELD+i],f[IslandStorage.STORED+i],IslandStorage.expectation(f,i)!!)}
-        return ChestMenu(f[IslandStorage.TOTAL],rows)
+        val f=IntArray(IslandStorageV2.SIZE)
+        if(!session.fillStorageReviewV2(f)||f[IslandStorageV2.AT_CHEST]==0)return null
+        val kinds=IslandStorageV2.kinds
+        val rows=kinds.indices.map{i->ChestRow(kinds[i],f[IslandStorageV2.HELD+i],f[IslandStorageV2.STORED+i],IslandStorageV2.expectation(f,i)!!)}
+        return ChestMenu(f[IslandStorageV2.TOTAL],rows)
     }
     fun neighbor(session:IslandSession):NeighborMenu?{
         val fields=IntArray(IslandResident.SIZE)
@@ -160,8 +161,8 @@ object IslandMenus {
     fun trade(session:IslandSession):List<TradeOption>? {
         val counter=session.donationPreview(4)?:return null
         if(counter==2)return null
-        val sales=(0..9).map{kind->val quote=session.saleQuote(kind)?:0;TradeOption(kind,false,quote,if(quote>0)1 else 3)}
-        val donations=listOf(4,5,10,12,13).map{item->TradeOption(item,true,0,session.donationPreview(item)?:0)}
+        val sales=(0..10).map{kind->val quote=session.saleQuote(kind)?:0;TradeOption(kind,false,quote,if(quote>0)1 else 3)}
+        val donations=listOf(4,5,10,12,13,20).map{item->TradeOption(item,true,0,session.donationPreview(item)?:0)}
         return sales+donations
     }
     fun milestones(session:IslandSession):List<MilestoneOption>? {

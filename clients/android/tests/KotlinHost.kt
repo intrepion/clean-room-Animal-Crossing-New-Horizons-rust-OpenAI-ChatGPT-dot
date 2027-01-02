@@ -134,7 +134,10 @@ fun main() {
             val shortExpanded=IntArray(25){99}
             check(!a.fillStorageReviewV2(shortExpanded)&&shortExpanded.all{it==99})
             check(b.restore(copperChest)&&b.fillStorageReviewV2(expandedChest)&&expandedChest[26]==99&&expandedChest[13]==1)
+            val copperRow=IslandMenus.chest(b)!!.rows.single{it.kind==20}
+            check(copperRow.held==1&&copperRow.stored==0)
             val copperExpected=IslandStorageV2.expectation(expandedChest,11)!!
+            check(copperRow.expected==copperExpected)
             check(b.storageTransferReviewed(20,1,true,copperExpected)==1)
             check(b.fillStorageReview(chest)&&chest[1]==1&&chest[24]==99)
             check(b.fillStorageReviewV2(expandedChest)&&expandedChest[13]==0&&expandedChest[25]==1)
@@ -142,7 +145,17 @@ fun main() {
             check(b.storageTransferReviewed(20,1,false,IslandStorageV2.expectation(expandedChest,11)!!)==1)
             val copperCounter=java.io.File("web/tests/fixtures/copperwake-counter.hex").readText().trim().toByteArray()
             check(b.restore(copperCounter)&&b.saleQuote(10)==520&&b.donationPreview(20)==1)
+            val copperTrade=IslandMenus.trade(b)!!
+            check(copperTrade.single{!it.donation&&it.id==10}.quote==520)
+            check(copperTrade.single{it.donation&&it.id==20}.result==1)
             check(b.donate(20)==1&&b.sellReviewed(10,520)==6&&b.sellReviewed(10,260)==1)
+            val copperShore=java.io.File("web/tests/fixtures/copperwake-shore.hex").readText().trim().toByteArray()
+            check(b.restore(copperShore))
+            val copperSlots=IntArray(30);check(b.fillPockets(copperSlots))
+            val copperSlot=copperSlots.indexOfFirst{it and 65535==20}
+            check(copperSlot>=0&&b.activatePocket(copperSlot,copperSlots[copperSlot])==1)
+            check(IslandFeedback.pocket(20,1)=="Released the copperwake.")
+            check(IslandFeedback.context(true,1,7)=="Caught a copperwake!")
             check(b.restore(copperOriginal))
             check(IslandMenus.chest(a)==null)
             val storageOriginal=b.snapshot()!!
@@ -402,7 +415,7 @@ fun main() {
             planner.invalidate()
             check(planner.needsDraw(drawCamera,0,720,1280))
             check(a.fillFrame(frame))
-            check((1..19).map(IslandFeedback::itemName).toSet().size==19)
+            check((1..20).map(IslandFeedback::itemName).toSet().size==20)
             check(IslandFeedback.pickup(2)=="Your pockets are full.")
             check(IslandFeedback.netCatch(4).contains("amber lantern moth"))
             check(IslandFeedback.context(true,1,4).contains("silverfin"))

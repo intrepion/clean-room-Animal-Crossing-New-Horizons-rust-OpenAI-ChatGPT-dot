@@ -769,3 +769,16 @@ test('cottage roof remains original on DW60 migration and paid expansion permits
  assert.equal(encodeSnapshot(w),before);assert.equal(w.change_roof_finish(0,3),1);assert.equal(w.roof_finish(),3);
  assert.equal(w.balance(),coins);const saved=encodeSnapshot(w);assert.ok(restoreSnapshot(w,saved));assert.equal(encodeSnapshot(w),saved);
 });
+
+test('original roof finish mesh keeps all positions and changes only the palette',async()=>{
+ const {roofPalette,ROOF_NAMES}=await import('../src/roof-art.js');const {buildIslandMesh}=await import('../src/scene-3d.js');
+ assert.equal(ROOF_NAMES.length,4);assert.deepEqual(roofPalette(99),roofPalette(0));
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ const {restoreSnapshot}=await import('../src/save.js');const {atExpansionCounter}=await import('../e2e/fixtures.mjs');
+ assert.ok(restoreSnapshot(w,await atExpansionCounter()));assert.equal(w.buy_cottage_expansion(),1);
+ const original=buildIslandMesh(w,1);for(let n=1;n<4;n++){
+   assert.equal(w.change_roof_finish(n-1,n),1);const painted=buildIslandMesh(w,1);
+   assert.equal(painted.length,original.length);assert.notDeepEqual(painted,original);
+   for(let i=0;i<painted.length;i+=6)assert.deepEqual(painted.slice(i,i+3),original.slice(i,i+3));
+ }
+});

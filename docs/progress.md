@@ -1314,3 +1314,8 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - Free reviewed cottage roof finishes unlock after paid expansion; exact DW60 migration, inventory, position, and currency conservation.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 82 Node tests, and 137 browser tests per route passed.
+
+## v0.243.0 — browser cottage roof customization
+
+- Original four roof finishes, review/cancel/apply, Canvas and WebGL palettes, and exact reload.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 83 Node tests, and 138 browser tests per route passed.

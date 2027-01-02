@@ -2,6 +2,7 @@
 // the same Rust world; the renderer cannot mutate gameplay.
 import {outfitPalette} from './outfit-art.js';
 import {cultivarColor} from './garden-art.js';
+import {roofPalette} from './roof-art.js';
 import {lanternParts} from './lantern-art.js';
 import {benchParts} from './bench-art.js';
 import {PATH_COLORS} from './path-art.js';
@@ -87,7 +88,7 @@ export function buildIslandMesh(world,season){
       m.box(px,0,pz,1.27,1.15,1.17,'#f4dfad');
       const a=[px-.8,1.08,pz-.72],b=[px+.8,1.08,pz-.72],c=[px+.8,1.08,pz+.72],d=[px-.8,1.08,pz+.72];
       const e=[px,1.79,pz-.72],f=[px,1.79,pz+.72];
-      m.triangle(a,b,e,'#bf7658');m.triangle(c,d,f,'#b56c50');m.quad(a,d,f,e,'#c68060',.82);m.quad(b,c,f,e,'#c68060');
+      const [,front,back,side]=roofPalette(world.roof_finish());m.triangle(a,b,e,front);m.triangle(c,d,f,back);m.quad(a,d,f,e,side,.82);m.quad(b,c,f,e,side);
       m.box(px,.01,pz+.60,.35,.72,.07,'#749b89');m.box(px+.39,.55,pz+.60,.27,.27,.07,'#e8c982');
     }else if(feature===5)m.box(px,.025,pz,.6,.08,.10,'#97704d');
     else if(feature===6&&world.resident_at(x,z)===2){

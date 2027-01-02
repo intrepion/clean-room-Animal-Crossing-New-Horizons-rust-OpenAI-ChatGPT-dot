@@ -1678,3 +1678,23 @@ test('nature journal shows two starter seeds and two locked hybrids for a new is
  await expect(page.locator('#cultivar-journal-list li').filter({hasText:'Starter seeds'})).toHaveCount(2);
  await expect(page.locator('#cultivar-journal-list li').filter({hasText:'Not yet discovered'})).toHaveCount(2);
 });
+
+test('expanded cottage roof shows original finish choices, applies free paint, and preserves both views and reload',async({page})=>{
+ const save=await atExpansionCounter();await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.setFixedTime(new Date(2027,0,1,12,0));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('e');const open=page.getByRole('button',{name:'Customize cottage roof'});await expect(open).toBeHidden();
+ await page.getByRole('button',{name:'Expand cottage · 500'}).click();await expect(open).toBeVisible();
+ await open.click();const dialog=page.getByRole('dialog',{name:'Customize cottage roof'});await expect(dialog.getByRole('button',{name:'Apply roof finish'})).toBeDisabled();
+ await dialog.getByRole('button',{name:'Juniper'}).click();await expect(dialog.locator('#roof-review')).toHaveText('Clay → Juniper · no additional cost');
+ await dialog.getByRole('button',{name:'Close roof customization'}).click();
+ await open.click();await expect(dialog.getByRole('button',{name:'Clay'})).toHaveAttribute('aria-pressed','true');
+ await dialog.getByRole('button',{name:'Juniper'}).click();
+ const before=await page.locator('#world').evaluate(c=>c.toDataURL());await dialog.getByRole('button',{name:'Apply roof finish'}).click();
+ await expect(page.locator('#message')).toContainText('Juniper cottage roof applied');await expect.poll(()=>page.locator('#world').evaluate(c=>c.toDataURL())).not.toBe(before);
+ await expect(page.locator('#balance')).toHaveText('80');
+ await page.getByRole('button',{name:'3D preview'}).click();const gpu=page.locator('#world-3d');await expect(gpu).toHaveAttribute('data-renderer','webgl2');
+ await open.click();await dialog.getByRole('button',{name:'Seaglass'}).click();await dialog.getByRole('button',{name:'Apply roof finish'}).click();
+ await expect(page.locator('#message')).toContainText('Seaglass cottage roof applied');
+ await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('e');await open.click();
+ await expect(dialog.getByRole('button',{name:'Seaglass'})).toHaveAttribute('aria-pressed','true');await expect(page.locator('#balance')).toHaveText('80');
+});

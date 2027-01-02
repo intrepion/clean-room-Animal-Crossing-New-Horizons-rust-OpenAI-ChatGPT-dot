@@ -1924,3 +1924,7 @@ outdoor p50_ns=256 p99_ns=308 checksum=8519680
 ## v0.378.0 — original sunpear snack and grown orchard relocation
 
 - Eating retained sunpears grants up to three persistent original landscaping charges; an adult planted tree can be transplanted only when fully rested, consuming exactly one. New fruit ledger conserves sales, gifts, planting, storage, snacks, and charges; mature potted trees regrow naturally after relocation. DW73 compatible ledger migration.
+
+## v0.379.0 — browser sunpear snack and mature-tree relocation
+
+- Browser pockets explicitly offer eating a sunpear, live landscaping charges and mature-tree labeling. Real fruit growth, consumption, shovel lift, offline restore and replanted mature tree with three-day cooldown checked using actual WASM.

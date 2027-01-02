@@ -1,4 +1,4 @@
-import {atFinalTrailStation,atTrailGallery,atNorthlightPier,atFishingPennantGallery,atStorageUpgradeCounter} from "./fixtures.mjs";
+import {atFinalTrailStation,atTrailGallery,atNorthlightPier,atFishingPennantGallery,atStorageUpgradeCounter,atMatureTransplantTree} from "./fixtures.mjs";
 import {readFile} from 'node:fs/promises';
 import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod,atCounterWithGoods,atAlder,atAlderWithShell,besideBed,atGarden,atBloom,atTree,atFullWorkbench,atCanGarden,atShoreCaught,atFruitRecipient,atFlowerRecipient,atDigSite,atFossilSite,atCedarwing,atAmbermoth,besideCollection,atOrchardHole,atCustomFlowerHole,atLandscapeCounter,atLandscapeSite,atBenchSite,atPlacedBench,atExpansionCounter,atStorageChest,atGardenStorageChest,atWildlifeChest,atMiraCounter,atMira,atMiraWithShell,atMiraWithTwig,atRockSite,atStoneCounter,atAxeWorkbench,atWoodSite,atWoodCounter,atLanternWorkbench,atFurnishedExpansionCounter,atCultivarParent,atCareLastShell,atFenceSite,atCopperwakeCounter,atCopperwakeChest} from './fixtures.mjs';
 import {test,expect} from '@playwright/test';
@@ -2112,4 +2112,19 @@ test('reviewed maximum chest movement transfers 120 items in one click and rejec
  await expect(store).toHaveText('Store maximum (120)');await store.click();await expect(chest.locator('#storage-shells')).toHaveText('Pockets: 0 · Chest: 120');
  await page.keyboard.press('Escape');await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);await context.setOffline(true);await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('e');
  await expect(take).toHaveText('Take maximum (120)');await expect(chest.locator('#storage-capacity')).toHaveText('120 / 200 items stored');
+});
+
+test('eat a sunpear to lift a rested adult orchard tree, then replant and retain its maturity offline',async({page,context})=>{
+ const save=await atMatureTransplantTree();await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.setFixedTime(new Date(2027,0,7,12,0));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('g');await expect(page.locator('#context-hint')).toContainText('Eat a sunpear');await page.keyboard.press('i');
+ await page.getByRole('button',{name:'Eat sunpear',exact:true}).click();await expect(page.locator('#snack-charges')).toContainText('1 / 3');
+ await page.keyboard.press('Escape');await expect(page.locator('#context-hint')).toContainText('Move adult sunpear');await page.keyboard.press('e');
+ await expect(page.locator('#message')).toContainText('One landscaping charge used');
+ await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);await context.setOffline(true);await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('i');await expect(page.getByLabel(/1 potted mature tree/)).toBeVisible();
+ await page.getByRole('button',{name:'Replant mature tree'}).click();await expect(page.locator('#plant-status')).toContainText('three island days');
+ const after=await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'));
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ const {restoreSnapshot}=await import('../src/save.js');expect(restoreSnapshot(w,after)).toBe(true);expect(w.orchard_stage(16,15)).toBe(4);expect(w.fruit_status(16,15)).toBe(2);expect(w.transplant_charges()).toBe(0);expect(w.fruit_count()).toBe(0);
 });

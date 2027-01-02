@@ -503,3 +503,11 @@ export async function atStorageUpgradeCounter(){
  walkTo(w,13,14);w.step(0,-100,0);if(w.interact()!==4)throw Error('storage upgrade counter');
  return encodeSnapshot(w);
 }
+
+export async function atMatureTransplantTree(){
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ if(!restoreSnapshot(w,await atOrchardHole())||w.plant_fruit()!==1)throw Error('plant mature fixture');
+ w.clock_set(2027,1,4,5,0);w.refresh_day();if(w.orchard_stage(16,15)!==4||w.shake_tree()!==5||w.pickup()!==5)throw Error('grown fruit fixture');
+ w.clock_set(2027,1,7,5,0);w.refresh_day();if(w.toggle_shovel()!==1||w.context_hint()!==55)throw Error('mature transplant setup');
+ return encodeSnapshot(w);
+}

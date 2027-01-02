@@ -38,6 +38,14 @@ pub extern "C" fn room_fz() -> i32 {
     WORLD.with(|w| w.borrow().room().map_or(0, |r| r.facing.1))
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn transplant_charges() -> u32 {
+    WORLD.with(|w| w.borrow().transplant_charges())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn eat_sunpear() -> u32 {
+    WORLD.with(|w| w.borrow_mut().eat_sunpear())
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn upgraded_chest_color(index: u32) -> u32 {
     driftwillow_world::storage::UPGRADED_CHEST_PALETTE
         .get(index as usize)
@@ -1679,6 +1687,12 @@ mod tests {
         }
         assert_eq!(resident_dialogue_len(0, 1), 0);
         assert_eq!(resident_dialogue_byte(1, 0, 0), -1);
+    }
+    #[test]
+    fn snack_words_use_shared_inventory() {
+        reset(42);
+        assert_eq!(transplant_charges(), 0);
+        assert_eq!(eat_sunpear(), 2);
     }
     #[test]
     fn storage_capacity_and_preview_are_bounded_and_use_current_world() {

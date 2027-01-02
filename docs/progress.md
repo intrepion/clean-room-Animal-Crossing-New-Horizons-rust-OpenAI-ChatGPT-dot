@@ -1497,3 +1497,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.279.0 — iOS authoritative stow readiness and recovery guidance
 
 - SwiftUI uses the same checked stow readiness, labels blocked stows, and preserves the recovery path. Swift host tests the actual legacy fixture.
+
+## v0.280.0 — bounded daily local postcard archive and DW65 migration
+
+- One original postcard per forward adopted island day, seven-entry newest-first archive, persistent read state, exact reviewed identity, and strict canonical save validation. Older DW64 data migrates with an empty mailbox, while existing wildlife and other progress are preserved.

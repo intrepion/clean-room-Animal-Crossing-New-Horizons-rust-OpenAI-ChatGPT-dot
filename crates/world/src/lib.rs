@@ -19,6 +19,7 @@ pub mod furniture;
 pub mod garden;
 pub mod improvements;
 pub mod insects;
+pub mod mail;
 pub mod market;
 pub mod orchard;
 pub mod paths;
@@ -161,6 +162,7 @@ pub struct World {
     daily_key: u32,
     market: market::Ledger,
     care: daily_care::Ledger,
+    mail: [mail::Postcard; mail::CAPACITY],
     alder_friendship: u16,
     mira_site: u16,
     mira_friendship: u16,
@@ -268,6 +270,7 @@ impl World {
             daily_key: 0,
             market: market::Ledger::default(),
             care: daily_care::Ledger::default(),
+            mail: [mail::Postcard::default(); mail::CAPACITY],
             alder_friendship: 0,
             mira_site: 0,
             mira_friendship: 0,
@@ -354,6 +357,7 @@ impl World {
         self.market.advance(day);
         self.daily_key = day;
         self.begin_care_day();
+        self.begin_mail_day();
         true
     }
     pub fn copperwake_caught(&self) -> u32 {

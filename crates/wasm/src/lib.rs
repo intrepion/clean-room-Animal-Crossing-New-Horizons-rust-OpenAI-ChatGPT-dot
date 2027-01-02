@@ -1069,6 +1069,30 @@ pub extern "C" fn gift_alder_shell() -> u32 {
 pub extern "C" fn gift_alder_flower() -> u32 {
     WORLD.with(|w| w.borrow_mut().gift_alder_flower())
 }
+#[unsafe(no_mangle)]
+pub extern "C" fn mail_unread() -> u32 {
+    WORLD.with(|w| w.borrow().unread_mail())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn mail_at_counter() -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().at_mailbox()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn mail_day(index: u32) -> u32 {
+    WORLD.with(|w| w.borrow().postcard(index as usize).map_or(0, |c| c.day))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn mail_code(index: u32) -> u32 {
+    WORLD.with(|w| {
+        w.borrow()
+            .postcard(index as usize)
+            .map_or(0, |c| u32::from(c.kind) | (u32::from(c.read) << 7))
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn mail_read(day: u32, kind: u32) -> u32 {
+    WORLD.with(|w| w.borrow_mut().read_postcard(day, kind))
+}
 // Copy through indexed bytes, avoiding unchecked host pointers or variable lengths.
 use driftwillow_world::save::{
     OLD_LEN, SAVE_LEN, V3_LEN, V4_LEN, V5_LEN, V6_LEN, V7_LEN, V8_LEN, V9_LEN, V10_LEN, V11_LEN,
@@ -1077,7 +1101,7 @@ use driftwillow_world::save::{
     V32_LEN, V33_LEN, V34_LEN, V35_LEN, V36_LEN, V37_LEN, V38_LEN, V39_LEN, V40_LEN, V41_LEN,
     V42_LEN, V43_LEN, V44_LEN, V45_LEN, V46_LEN, V47_LEN, V48_LEN, V49_LEN, V50_LEN, V51_LEN,
     V52_LEN, V53_LEN, V54_LEN, V55_LEN, V56_LEN, V57_LEN, V58_LEN, V59_LEN, V60_LEN, V61_LEN,
-    V62_LEN, V63_LEN,
+    V62_LEN, V63_LEN, V64_LEN,
 };
 thread_local! { static SNAPSHOT: RefCell<[u8; SAVE_LEN]> = const { RefCell::new([0; SAVE_LEN]) }; static SNAPSHOT_LEN: std::cell::Cell<usize> = const { std::cell::Cell::new(SAVE_LEN) }; }
 #[unsafe(no_mangle)]
@@ -1102,6 +1126,7 @@ pub extern "C" fn save_byte(index: u32) -> i32 {
 pub extern "C" fn restore_prepare(len: u32) -> u32 {
     let n = len as usize;
     if n != SAVE_LEN
+        && n != V64_LEN
         && n != V63_LEN
         && n != V62_LEN
         && n != V61_LEN
@@ -1197,6 +1222,38 @@ pub extern "C" fn restore_commit() -> u32 {
 }
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn mailbox_exports_read_real_postcards_without_touching_other_ledgers() {
+        reset(42);
+        assert_eq!(mail_unread(), 0);
+        assert_eq!(mail_day(0), 0);
+        assert_eq!(mail_code(u32::MAX), 0);
+        assert_eq!(clock_set(2027, 1, 1, 5, 0), 1);
+        refresh_day();
+        assert_eq!(mail_unread(), 1);
+        assert_eq!(mail_day(0), 20270101);
+        let kind = mail_code(0);
+        assert!((1..=6).contains(&kind));
+        assert_eq!(mail_at_counter(), 0);
+        assert_eq!(mail_read(20270101, kind), 2);
+        WORLD.with(|w| {
+            let mut w = w.borrow_mut();
+            w.x = 13500;
+            w.z = 14250;
+            w.facing = (0, -1);
+        });
+        assert_eq!(mail_at_counter(), 1);
+        assert_eq!(mail_read(20270101, kind), 1);
+        assert_eq!(mail_code(0), kind | 128);
+        assert_eq!(mail_unread(), 0);
+        assert_eq!(mail_read(20270101, kind), 4);
+        assert_eq!(clock_set(2027, 1, 3, 5, 0), 1);
+        refresh_day();
+        assert_eq!(mail_day(0), 20270103);
+        assert_eq!(mail_day(1), 20270101);
+        assert_eq!(mail_day(2), 0);
+    }
+
     use super::*;
     use driftwillow_world::Pickup;
     #[test]
@@ -1347,6 +1404,7 @@ mod tests {
         assert_eq!(restore_prepare(V61_LEN as u32), 1);
         assert_eq!(restore_prepare(V62_LEN as u32), 1);
         assert_eq!(restore_prepare(V63_LEN as u32), 1);
+        assert_eq!(restore_prepare(V64_LEN as u32), 1);
         assert_eq!(restore_prepare(V3_LEN as u32), 1);
         assert_eq!(restore_prepare(V4_LEN as u32), 1);
         assert_eq!(restore_prepare(V5_LEN as u32), 1);

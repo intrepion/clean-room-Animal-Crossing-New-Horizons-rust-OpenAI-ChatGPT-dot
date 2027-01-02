@@ -394,7 +394,10 @@ struct IslandContent:View {
         }
         .sheet(item:$model.utility,onDismiss:{pendingChoice=nil;model.neighborMenu=nil;model.chestMenu=nil;model.atlasSnapshot=nil;model.natureGuide=nil;model.rugPoseMenu=nil;model.tablePoseMenu=nil;model.seatPoseMenu=nil;model.marketMenu=nil;model.acceptNeutral()}){menu in
             NavigationStack{
-                if menu == .atlas,let atlas=model.atlasSnapshot{
+                if menu == .market,let market=model.marketMenu{
+                    NativeMarketView(menu:market){count in model.commitMarket(market,count)}
+                        .toolbar{ToolbarItem(placement:.cancellationAction){Button("Close"){model.utility=nil}}}
+                }else if menu == .atlas,let atlas=model.atlasSnapshot{
                     NativeAtlasView(atlas:atlas)
                         .toolbar{ToolbarItem(placement:.cancellationAction){Button("Close"){model.utility=nil}}}
                 }else if menu == .chest,let chest=model.chestMenu{

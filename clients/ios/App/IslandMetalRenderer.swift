@@ -126,7 +126,7 @@ final class IslandModel:ObservableObject {
         touchMask=0;padMask=0;x=0;z=0;padX=0;padZ=0;running=false;lastTime=0;lastCivilCheck=0;padNeedsNeutral=true;_=island?.resetDriver()
     }
     func acceptNeutral(){resetInput();_=island?.controls(mask:0)}
-    func focusLost(){resetInput();showPockets=false;utility=nil;neighborMenu=nil;chestMenu=nil;rugPoseMenu=nil;tablePoseMenu=nil;atlasSnapshot=nil;natureGuide=nil;backupMenu=false;if showingImportReview{backupRequest=nil;backupReview=nil;showingImportReview=false};paused=true;status="Paused. Press Pause to resume.";save()}
+    func focusLost(){resetInput();showPockets=false;utility=nil;neighborMenu=nil;chestMenu=nil;rugPoseMenu=nil;tablePoseMenu=nil;atlasSnapshot=nil;natureGuide=nil;seatPoseMenu=nil;marketMenu=nil;backupMenu=false;if showingImportReview{backupRequest=nil;backupReview=nil;showingImportReview=false};paused=true;status="Paused. Press Pause to resume.";save()}
     func motion(_ dx:Int32,_ dz:Int32){x=dx;z=dz}
     func press(_ bit:UInt32,_ pressed:Bool){
         touchMask=pressed ? touchMask|bit : touchMask & ~bit
@@ -178,7 +178,7 @@ final class IslandModel:ObservableObject {
         guard !paused,!modal,let island else{return}
         if selected == .market {
             guard let market=NativeMarketMenu.read(island) else{return}
-            marketMenu=market;utility = .market;resetInput();return
+            marketMenu=market;choices=[];utility = .market;resetInput();return
         }
         if selected == .improvements,let rows=IslandMenus.style(island){rugPoseMenu=NativeRugPoseMenu.read(island);tablePoseMenu=NativeTablePoseMenu.read(island);seatPoseMenu=NativeSeatPoseMenu.read(island);choices=rows;utility = .style;resetInput();return}
         guard let rows=IslandMenus.choices(selected,island) else{
@@ -197,7 +197,8 @@ final class IslandModel:ObservableObject {
                 let updated=IslandMenus.style(island)?.first{$0.id==id}
                 status=updated.map{$0.title+": "+$0.detail} ?? "Cottage style changed."
             }else{status=id==3 ? IslandMenus.rugStatus(result):IslandMenus.styleStatus(result)}
-        case .chest,.atlas:return
+        case .chest,.market:return
+        case .atlas:return
         case .neighbor:
             guard let menu=neighborMenu else{return}
             if id==100{

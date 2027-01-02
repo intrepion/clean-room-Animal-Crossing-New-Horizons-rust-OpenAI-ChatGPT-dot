@@ -106,7 +106,10 @@ struct SwiftHost {
         var expandedChest=[UInt32](repeating:99,count:27),shortExpanded=[UInt32](repeating:99,count:25)
         precondition(!a.fillStorageReviewV2(&shortExpanded)&&shortExpanded.allSatisfy{$0==99})
         precondition(b.restore(Data(copperChest.utf8))&&b.fillStorageReviewV2(&expandedChest)&&expandedChest[26]==99&&expandedChest[13]==1)
+        let copperRow=IslandMenus.chest(b)!.rows.first{$0.id==20}!
+        precondition(copperRow.name=="Copperwake"&&copperRow.held==1&&copperRow.stored==0)
         let copperExpected=IslandSession.storageExpectationV2(expandedChest,index:11)!
+        precondition(copperRow.expected==copperExpected)
         precondition(b.storageTransferReviewed(kind:20,count:1,deposit:true,expected:copperExpected)==1)
         precondition(b.fillStorageReview(&chest)&&chest[1]==1&&chest[24]==99)
         precondition(b.fillStorageReviewV2(&expandedChest)&&expandedChest[13]==0&&expandedChest[25]==1)
@@ -114,7 +117,15 @@ struct SwiftHost {
         precondition(b.storageTransferReviewed(kind:20,count:1,deposit:false,expected:IslandSession.storageExpectationV2(expandedChest,index:11)!)==1)
         let copperCounter=try! String(contentsOfFile:"web/tests/fixtures/copperwake-counter.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
         precondition(b.restore(Data(copperCounter.utf8))&&b.saleQuote(10)==520&&b.donationPreview(20)==1)
+        let copperTrade=IslandMenus.choices(.trade,b)!
+        precondition(copperTrade.first{$0.id==10}!.quote==520&&copperTrade.first{$0.id==120}!.ready)
         precondition(b.donate(20)==1&&b.sellReviewed(10,520)==6&&b.sellReviewed(10,260)==1)
+        let copperShore=try! String(contentsOfFile:"web/tests/fixtures/copperwake-shore.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
+        precondition(b.restore(Data(copperShore.utf8)))
+        var copperSlots=[UInt32](repeating:0,count:30)
+        precondition(b.fillPockets(&copperSlots))
+        let copperSlot=copperSlots.firstIndex{$0&65535==20}!
+        precondition(b.activatePocket(index:copperSlot,expected:copperSlots[copperSlot])==1)
         precondition(b.restore(copperOriginal))
         precondition(IslandMenus.chest(a)==nil)
         let chestOriginal=b.snapshot()!

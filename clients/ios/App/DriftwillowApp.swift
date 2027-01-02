@@ -413,7 +413,7 @@ struct IslandContent:View {
         model.motion(x,z)
     }
     private func itemName(_ id:UInt32)->String{
-        let names=["","Shell","Twig","Fishing rod","Silverfin","Moonstripe","Dawnbell","Watering can","Sunpear","Shovel","Fossil","Net","Cedarwing","Amber lantern moth","Potted sapling","Cedar bench","Stone","Axe","Wood","Coastal lantern"]
+        let names=["","Shell","Twig","Fishing rod","Silverfin","Moonstripe","Dawnbell","Watering can","Sunpear","Shovel","Fossil","Net","Cedarwing","Amber lantern moth","Potted sapling","Cedar bench","Stone","Axe","Wood","Coastal lantern","Copperwake"]
         return Int(id)<names.count ? names[Int(id)] : "Island item"
     }
     private var playSurface:some View{
@@ -476,7 +476,10 @@ struct IslandContent:View {
         .sheet(isPresented:$model.showPockets,onDismiss:{model.acceptNeutral()}){
             NavigationStack{
                 List(model.pocketItems.indices.filter{model.pocketItems[$0] != 0},id:\.self){index in
-                    Button("\(itemName(model.pocketItems[index]&65535)) ×\(model.pocketItems[index]>>16)"){model.selectPocket(index)}
+                    let word=model.pocketItems[index]
+                    let kind=word&65535
+                    let title=kind==20 ? "Release Copperwake at shore" : itemName(kind)+" ×"+String(word>>16)
+                    Button(title){model.selectPocket(index)}
                 }.navigationTitle("Pockets")
             }
         }

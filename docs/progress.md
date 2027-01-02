@@ -1452,3 +1452,8 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - Copperwake appears in Android reviewed trade, donation, and chest menus, with a named catch and explicit shore release action.
 - Kotlin JNI host checks exercise actual catch fixtures, stale sale quotes, chest review, and the named release result.
+
+## v0.270.0 — iOS Copperwake menus
+
+- Native SwiftUI pocket, trade, donated specimen, and home chest interfaces expose the original Copperwake species with catch and release feedback.
+- Swift host checks use actual season-caught portable fixtures and old/new ABI compatibility; actual iOS SDK compilation required before counting.

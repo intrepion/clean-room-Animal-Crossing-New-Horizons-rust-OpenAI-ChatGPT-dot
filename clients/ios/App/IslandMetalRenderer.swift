@@ -149,7 +149,7 @@ final class IslandModel:ObservableObject {
             }
             if feedback.camera != 0 {view=(view+1)%3}
             if feedback.action_valid != 0 {
-                status="Interacted with the island."
+                status=feedback.action_tool != 0 && feedback.action_kind==1 && feedback.action_code==7 ? "Caught a copperwake!" : "Interacted with the island."
                 if feedback.action_tool==0 && (feedback.action_kind==7 || feedback.action_kind==8) && feedback.action_code != 0,
                    let island,let menu=IslandMenus.neighbor(island){
                     neighborMenu=menu;choices=menu.choices;utility = .neighbor;resetInput()
@@ -170,8 +170,17 @@ final class IslandModel:ObservableObject {
     func selectPocket(_ index:Int){
         guard pocketItems.indices.contains(index) else{return}
         let expected=pocketItems[index]
-        if let result=island?.activatePocket(index:index,expected:expected),result==1{status="Pocket item used."}
-        else {status="Pocket selection changed or is unavailable."}
+        let result=island?.activatePocket(index:index,expected:expected) ?? 0
+        if expected&65535==20{
+            switch result{
+            case 1:status="Released the copperwake."
+            case 2:status="Face water at the shore to release."
+            case 3:status="No retained copperwake."
+            default:status="Pocket selection changed or is unavailable."
+            }
+        }else{
+            status=result==1 ? "Pocket item used." : "Pocket selection changed or is unavailable."
+        }
         showPockets=false;acceptNeutral();renderer?.requestVisual()
     }
     func openAtlas(){

@@ -50,7 +50,7 @@ enum IslandMenus {
         }
     }
     static var saleNames:[String]{
-        ["Shells","Silverfin","Moonstripe","Dawnbells","Sunpears","Fossils","Cedarwings","Amber lantern moths","Stones","Wood"]
+        ["Shells","Silverfin","Moonstripe","Dawnbells","Sunpears","Fossils","Cedarwings","Amber lantern moths","Stones","Wood","Copperwake"]
     }
     static var milestoneNames:[String]{
         ["Shore Walker","Patient Angler","Garden Keeper","Orchard Planter","Collection Maker","Room to Grow","Good Neighbor","Stone Gatherer","Timber Tender","Helping Hand"]
@@ -85,11 +85,11 @@ enum IslandMenus {
         switch code{case 1:return "Transfer complete.";case 2:return "Face the home chest.";case 3:return "Invalid transfer.";case 4:return "Not enough items.";case 5:return "The chest is full.";case 6:return "Your pockets are full.";case 7:return "Storage contents changed. Review again.";default:return "Storage unavailable."}
     }
     static func chest(_ island:IslandSession)->NativeChestMenu?{
-        var fields=Array(repeating:UInt32(0),count:24)
-        guard island.fillStorageReview(&fields),fields[0]==1 else{return nil}
-        let names=["Shell","Twig","Dawnbell","Sunpear","Silverfin","Moonstripe","Fossil","Cedarwing","Amber lantern moth","Stone","Wood"]
-        let rows=IslandSession.storageKinds.enumerated().map{index,kind in
-            NativeChestRow(id:kind,name:names[index],held:fields[2+index],stored:fields[13+index],expected:IslandSession.storageExpectation(fields,index:index)!)
+        var fields=Array(repeating:UInt32(0),count:26)
+        guard island.fillStorageReviewV2(&fields),fields[0]==1 else{return nil}
+        let names=["Shell","Twig","Dawnbell","Sunpear","Silverfin","Moonstripe","Fossil","Cedarwing","Amber lantern moth","Stone","Wood","Copperwake"]
+        let rows=IslandSession.storageKindsV2.enumerated().map{index,kind in
+            NativeChestRow(id:kind,name:names[index],held:fields[2+index],stored:fields[14+index],expected:IslandSession.storageExpectationV2(fields,index:index)!)
         }
         return NativeChestMenu(total:fields[1],rows:rows)
     }
@@ -147,7 +147,7 @@ enum IslandMenus {
                 let id=UInt32(index),quote=island.saleQuote(UInt32(index)) ?? 0
                 return NativeMenuChoice(id:id,title:"Sell "+name,detail:quote>0 ? String(quote)+" coins for all retained" : "None retained",ready:quote>0,quote:quote)
             }
-            let specimens:[(UInt32,String)]=[(4,"Silverfin"),(5,"Moonstripe"),(10,"Fossil"),(12,"Cedarwing"),(13,"Amber lantern moth")]
+            let specimens:[(UInt32,String)]=[(4,"Silverfin"),(5,"Moonstripe"),(10,"Fossil"),(12,"Cedarwing"),(13,"Amber lantern moth"),(20,"Copperwake")]
             for (id,name) in specimens{
                 let code=island.donationPreview(id) ?? 0
                 rows.append(NativeMenuChoice(id:100+id,title:"Donate "+name,detail:donationStatus(code)+" • No coin reward",ready:code==1))

@@ -17,6 +17,7 @@ pub enum Menu {
     Resident(usize),
     Atlas(i32, i32),
     Rug(u32, u32),
+    Table(u32, u32),
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MenuCommand {
@@ -50,6 +51,7 @@ impl Menu {
         hud.resident = None;
         hud.atlas = None;
         hud.rug_panel = None;
+        hud.table_panel = None;
         match self {
             Self::None => {}
             Self::Pockets(c) => hud.pocket = Some(PocketPanel::new(w, c)),
@@ -60,6 +62,9 @@ impl Menu {
             Self::Storage(c, q, d) => hud.storage = Some(StoragePanel::new(w, c, q, d)),
             Self::Resident(c) => hud.resident = Some(ResidentPanel::new(w, time, c)),
             Self::Atlas(x, z) => hud.atlas = Some(crate::atlas::Atlas::new(w, (x, z))),
+            Self::Table(expected, candidate) => {
+                hud.table_panel = Some(crate::table::TablePanel::new(w, expected, candidate))
+            }
             Self::Rug(expected, candidate) => {
                 hud.rug_panel = Some(crate::rug::RugPanel::new(w, expected, candidate))
             }
@@ -149,6 +154,28 @@ impl Menu {
                     _ => {}
                 }
             }
+            Self::Table(expected, candidate) => {
+                let next = match command {
+                    Up => w.adjust_side_table_pose(candidate, 0, -1),
+                    Down => w.adjust_side_table_pose(candidate, 0, 1),
+                    Left => w.adjust_side_table_pose(candidate, -1, 0),
+                    Right => w.adjust_side_table_pose(candidate, 1, 0),
+                    Mark => Some(1),
+                    PageUp => w.adjust_side_table_pose(1, 0, 0),
+                    Activate => {
+                        if w.change_side_table(expected, candidate) == 1 {
+                            result.changed = expected != candidate;
+                            result.rebuild = result.changed;
+                            *self = Self::Table(candidate, candidate);
+                        }
+                        None
+                    }
+                    _ => None,
+                };
+                if let Some(next) = next {
+                    *self = Self::Table(expected, next);
+                }
+            }
             Self::Rug(expected, candidate) => {
                 let next = match command {
                     Up => w.adjust_rug_pose(candidate, 0, -1, false),
@@ -214,6 +241,7 @@ mod tests {
             Menu::Resident(0),
             Menu::Atlas(0, 0),
             Menu::Rug(0, 0),
+            Menu::Table(0, 0),
         ];
         for m in menu_values {
             let hud = m.overlay(Hud::new(&w, t, crate::View::Island, false, false), &w, t);
@@ -227,7 +255,8 @@ mod tests {
                     hud.storage.is_some(),
                     hud.resident.is_some(),
                     hud.atlas.is_some(),
-                    hud.rug_panel.is_some()
+                    hud.rug_panel.is_some(),
+                    hud.table_panel.is_some()
                 ]
                 .into_iter()
                 .filter(|x| *x)
@@ -268,6 +297,83 @@ mod tests {
         assert_eq!(trade, Menu::Trade(0, 1));
         assert!(trade.apply(&mut w, t, MenuCommand::Activate).changed);
         assert_eq!(trade, Menu::Trade(0, 0));
+    }
+    #[test]
+    fn table_panel_reviews_solid_placement_and_uses_shared_catalog() {
+        let t = CivilTime::default_epoch();
+        let mut w = World::new(42);
+        for z in 0..32 {
+            for x in 0..32 {
+                if w.cell(x, z).feature == driftwillow_world::Feature::Shell {
+                    w.x = x * 1000 + 500;
+                    w.z = z * 1000 + 500;
+                    assert_eq!(w.pickup(), driftwillow_world::Pickup::Collected);
+                }
+            }
+        }
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        assert_eq!(w.sell_bundle(1), 1);
+        let balance = w.balance();
+        assert!(!crate::table::TablePanel::can_open(&w));
+        let shop = crate::shop::ShopPanel::new(&w, 8);
+        assert!(shop.lines()[10].contains("CEDAR SIDE TABLE"));
+        assert_eq!(crate::shop::ShopPanel::activate(&mut w, 8), 1);
+        assert_eq!(w.balance(), balance - 120);
+        assert_eq!(crate::shop::ShopPanel::activate(&mut w, 8), 3);
+        assert!(!crate::table::TablePanel::can_open(&w));
+        assert!(w.enter_cottage());
+        assert!(crate::table::TablePanel::can_open(&w));
+        let mut m = Menu::Table(1, 1);
+        let before = w.clone();
+        assert!(!m.apply(&mut w, t, MenuCommand::PageUp).changed);
+        assert_eq!(w, before);
+        let h = m.overlay(Hud::new(&w, t, crate::View::Island, false, false), &w, t);
+        assert!(
+            h.table_panel
+                .unwrap()
+                .lines()
+                .iter()
+                .any(|l| l == "READY - ENTER APPLY")
+        );
+        assert!(h.mesh(320, 240).count() > 0);
+        assert!(h.lines()[1].contains("K TABLE"));
+        assert!(m.apply(&mut w, t, MenuCommand::Activate).rebuild);
+        assert_eq!(w.side_table(), 2 + 3 + 8 * 2);
+        assert_eq!(w.cottage_furniture(3, 2), 4);
+        assert_eq!(
+            w.adjust_side_table_pose(w.side_table(), 1, 0),
+            Some(2 + 4 + 8 * 2)
+        );
+        assert!(!m.apply(&mut w, t, MenuCommand::Activate).changed);
+        let mut stale = Menu::Table(1, 1);
+        assert!(!stale.apply(&mut w, t, MenuCommand::Activate).changed);
+        let blocked = crate::table::TablePanel::new(&w, w.side_table(), 2);
+        assert!(blocked.lines().iter().any(|l| l == "POSITION BLOCKED"));
+        assert!(
+            crate::table::TablePanel::new(&w, 1, 1)
+                .lines()
+                .iter()
+                .any(|l| l == "ARRANGEMENT CHANGED")
+        );
+        assert!(
+            crate::table::TablePanel::new(&World::new(42), 0, 1)
+                .lines()
+                .iter()
+                .any(|l| l == "UNAVAILABLE")
+        );
+        assert!(!m.apply(&mut w, t, MenuCommand::Mark).changed);
+        assert!(m.apply(&mut w, t, MenuCommand::Activate).changed);
+        assert_eq!(w.side_table(), 1);
+        assert_eq!(w.adjust_side_table_pose(99, 1, 0), None);
+        let mut empty = World::new(42);
+        assert_eq!(empty.adjust_side_table_pose(1, 1, 0), None);
+        empty.x = 13500;
+        empty.z = 14250;
+        empty.facing = (0, -1);
+        assert!(empty.enter_cottage());
+        assert_eq!(empty.adjust_side_table_pose(1, 1, 0), None);
     }
     #[test]
     fn rug_menu_preview_confirm_stale_and_stow_use_shared_authority() {

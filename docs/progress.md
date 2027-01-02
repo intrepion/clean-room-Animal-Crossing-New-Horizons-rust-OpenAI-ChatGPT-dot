@@ -1141,3 +1141,8 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 
 - Original solid table with wood legs, slab, and runner; shared collision tile, exact geometry relocation and stow.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 74 Node tests, and 132 browser tests per route passed.
+
+## v0.212.0 — desktop side table improvement catalog and placement panel
+
+- Original catalog item 8 for 120 coins, raw-wgpu K floor plan, shared reviewed selector and blocked-cell map, explicit apply and HUD.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 74 Node tests, and 132 browser tests per route passed.

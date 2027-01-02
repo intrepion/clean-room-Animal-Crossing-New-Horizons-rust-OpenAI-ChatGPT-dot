@@ -13,5 +13,6 @@ pub mod rug;
 pub mod savefile;
 pub mod shop;
 pub mod storage;
+pub mod table;
 pub mod trade;
 pub use driftwillow_scene::*;

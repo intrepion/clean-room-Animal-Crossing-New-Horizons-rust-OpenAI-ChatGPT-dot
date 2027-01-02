@@ -1024,7 +1024,7 @@ mod tests {
         assert_eq!(dw_mobile_toggle_landscape(0), u32::MAX);
         assert_eq!(dw_mobile_select_landscape_material(0, 1), u32::MAX);
         assert_eq!(dw_mobile_improvement_cost(3), 300);
-        assert_eq!(dw_mobile_improvement_cost(8), u32::MAX);
+        assert_eq!(dw_mobile_improvement_cost(9), u32::MAX);
         assert_eq!(dw_mobile_sale_quote(a, 0), 0);
         assert_eq!(dw_mobile_sell_reviewed(a, 0, 0), 2);
         assert_eq!(dw_mobile_donation_preview(a, 10), 2);

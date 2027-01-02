@@ -13,6 +13,7 @@ const LABELS: [&str; N] = [
     "POCKET EXPANSION",
     "INVITE MIRA",
     "WOVEN RUG",
+    "CEDAR SIDE TABLE",
 ];
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ShopPanel {
@@ -42,7 +43,7 @@ impl ShopPanel {
             format!("COINS {}  STAMPS {}", self.balance, self.stamps),
         ];
         for (i, label) in LABELS.iter().enumerate() {
-            let unit = if i < 4 || i == 7 {
+            let unit = if i < 4 || i == 7 || i == 8 {
                 "COINS"
             } else if i == 6 {
                 "FREE"
@@ -83,7 +84,7 @@ mod tests {
     fn real_earned_coins_spent_once_and_preview_never_changes_state() {
         let mut w = World::new(42);
         assert!(!ShopPanel::can_open(&w));
-        assert_eq!(ShopPanel::activate(&mut w, 8), 0);
+        assert_eq!(ShopPanel::activate(&mut w, 9), 0);
         assert_eq!(ShopPanel::activate(&mut w, usize::MAX), 0);
         assert_eq!(ShopPanel::activate(&mut w, 0), 2);
         w.x = 13500;
@@ -91,7 +92,7 @@ mod tests {
         w.facing = (0, -1);
         assert!(ShopPanel::can_open(&w));
         let poor = ShopPanel::new(&w, 99);
-        assert_eq!(poor.cursor, 7);
+        assert_eq!(poor.cursor, 8);
         assert_eq!(poor.moved(1), 0);
         assert!(poor.lines()[2].contains("NEED FUNDS"));
         assert!(poor.lines()[8].contains("EXPAND FIRST"));
@@ -195,7 +196,7 @@ mod tests {
         );
         assert!(hud.lines()[1].contains("G RUG STORM"));
         let mut synthetic = ShopPanel::new(&w, 0);
-        synthetic.status = [0, 2, 5, 1, 3, 4, 4, 1];
-        assert_eq!(synthetic.lines().len(), 11);
+        synthetic.status = [0, 2, 5, 1, 3, 4, 4, 1, 4];
+        assert_eq!(synthetic.lines().len(), 12);
     }
 }

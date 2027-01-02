@@ -18,6 +18,8 @@ pub struct Hud {
     pub inside: bool,
     pub rug: u8,
     pub rug_panel: Option<crate::rug::RugPanel>,
+    pub table_panel: Option<crate::table::TablePanel>,
+    pub table_owned: bool,
     pub aiming: bool,
     pub controller: Option<super::pad::Profile>,
     pub path: u8,
@@ -48,6 +50,8 @@ impl Hud {
                 0
             },
             rug_panel: None,
+            table_panel: None,
+            table_owned: world.room().is_some() && world.side_table() != 0,
             aiming: world.net_aiming(),
             controller: None,
             path: if world.path_mode() {
@@ -117,7 +121,7 @@ impl Hud {
                 self.balance
             ),
             format!(
-                "POCKET {}/{}  {view}{}{}",
+                "POCKET {}/{}  {view}{}{}{}",
                 self.pockets,
                 self.capacity,
                 match self.path {
@@ -131,7 +135,8 @@ impl Hud {
                     2 => "  G RUG SUNSET Y ARRANGE",
                     3 => "  G RUG STORM Y ARRANGE",
                     _ => "",
-                }
+                },
+                if self.table_owned { "  K TABLE" } else { "" }
             ),
             format!(
                 "{action}  {save}  I POCKETS  J JOURNAL{}",
@@ -147,44 +152,53 @@ impl Hud {
         if let Some(atlas) = self.atlas {
             return atlas.mesh(width, height);
         }
-        let lines = self.rug_panel.map_or_else(
+        let lines = self.table_panel.map_or_else(
             || {
-                self.resident.map_or_else(
+                self.rug_panel.map_or_else(
                     || {
-                        self.storage.map_or_else(
+                        self.resident.map_or_else(
                             || {
-                                self.journal.map_or_else(
+                                self.storage.map_or_else(
                                     || {
-                                        self.shop.map_or_else(
+                                        self.journal.map_or_else(
                                             || {
-                                                self.trade.map_or_else(
+                                                self.shop.map_or_else(
                                                     || {
-                                                        self.bench.map_or_else(
+                                                        self.trade.map_or_else(
                                                             || {
-                                                                self.pocket.map_or_else(
-                                                                    || Vec::from(self.lines()),
-                                                                    PocketPanel::lines,
+                                                                self.bench.map_or_else(
+                                                                    || {
+                                                                        self.pocket.map_or_else(
+                                                                            || {
+                                                                                Vec::from(
+                                                                                    self.lines(),
+                                                                                )
+                                                                            },
+                                                                            PocketPanel::lines,
+                                                                        )
+                                                                    },
+                                                                    BenchPanel::lines,
                                                                 )
                                                             },
-                                                            BenchPanel::lines,
+                                                            TradePanel::lines,
                                                         )
                                                     },
-                                                    TradePanel::lines,
+                                                    ShopPanel::lines,
                                                 )
                                             },
-                                            ShopPanel::lines,
+                                            JournalPanel::lines,
                                         )
                                     },
-                                    JournalPanel::lines,
+                                    StoragePanel::lines,
                                 )
                             },
-                            StoragePanel::lines,
+                            ResidentPanel::lines,
                         )
                     },
-                    ResidentPanel::lines,
+                    crate::rug::RugPanel::lines,
                 )
             },
-            crate::rug::RugPanel::lines,
+            crate::table::TablePanel::lines,
         );
         let columns = lines.iter().map(String::len).max().unwrap_or(0) as f32;
         let w = width.max(1) as f32;

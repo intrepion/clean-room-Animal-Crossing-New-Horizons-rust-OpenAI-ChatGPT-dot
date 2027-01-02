@@ -221,6 +221,23 @@ impl World {
         1
     }
     /// 1 ready, 0 unavailable, 2 invalid or blocks movement/access, 3 stale.
+    /// Move only the proposed selector; an invalid floor cell can be inspected
+    /// but cannot be committed. The last row remains the door boundary.
+    pub fn adjust_side_table_pose(&self, candidate: u32, dx: i32, dz: i32) -> Option<u32> {
+        if self.room.is_none() || self.side_table == 0 || !(1..=65).contains(&candidate) {
+            return None;
+        }
+        let (width, depth) = self.room_size();
+        let (x, z) = if candidate == 1 {
+            (width / 2, 2)
+        } else {
+            let n = candidate - 2;
+            ((n % 8) as i32, (n / 8) as i32)
+        };
+        let x = (x + dx.clamp(-1, 1)).clamp(0, width - 1);
+        let z = (z + dz.clamp(-1, 1)).clamp(0, depth - 1);
+        Some(2 + (x + 8 * z) as u32)
+    }
     pub fn side_table_preview(&self, expected: u32, desired: u32) -> u32 {
         if self.room.is_none() || self.side_table == 0 {
             return 0;

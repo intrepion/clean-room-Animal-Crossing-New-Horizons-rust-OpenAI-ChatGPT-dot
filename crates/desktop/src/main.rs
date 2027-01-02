@@ -1069,7 +1069,8 @@ impl App {
                     | (Menu::Shop(_), KeyCode::KeyU)
                     | (Menu::Journal(..), KeyCode::KeyJ)
                     | (Menu::Atlas(..), KeyCode::KeyM)
-                    | (Menu::Rug(..), KeyCode::KeyY) => Close,
+                    | (Menu::Rug(..), KeyCode::KeyY)
+                    | (Menu::Table(..), KeyCode::KeyK) => Close,
                     (_, KeyCode::ArrowUp) => Up,
                     (_, KeyCode::ArrowDown) => Down,
                     (_, KeyCode::ArrowLeft) => Left,
@@ -1197,6 +1198,15 @@ impl App {
                     self.dirty = true;
                     self.close_armed = false;
                 }
+            }
+            KeyCode::KeyK
+                if pressed
+                    && !repeat
+                    && driftwillow_desktop::table::TablePanel::can_open(&self.world) =>
+            {
+                self.menu = Menu::Table(self.world.side_table(), self.world.side_table());
+                self.motion = Motion::default();
+                g.window.request_redraw();
             }
             KeyCode::KeyY
                 if pressed

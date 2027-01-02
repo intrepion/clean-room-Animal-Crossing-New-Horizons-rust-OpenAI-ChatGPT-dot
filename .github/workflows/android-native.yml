@@ -12,6 +12,11 @@ on:
       - 'scripts/build-android.sh'
   pull_request:
   workflow_dispatch:
+    inputs:
+      runtime_smoke:
+        description: Run one isolated x86_64 Android emulator smoke (optional)
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -90,3 +95,22 @@ jobs:
           PY
           sha256sum "$apk"
           ls -lh "$apk"
+
+      # A one-time feasibility run on this branch, or explicit workflow dispatch.
+      # The assembly proof above remains mandatory; emulator capability is observational.
+      - name: Optional isolated Android emulator runtime smoke
+        id: emulator_smoke
+        if: github.ref_name == 'dev/v0.1024' && ((github.event_name == 'workflow_dispatch' && inputs.runtime_smoke) || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'v0.193.0:')))
+        continue-on-error: true
+        timeout-minutes: 8
+        shell: bash
+        run: bash scripts/android-emulator-smoke.sh
+      - name: Record optional runtime evidence outcome
+        if: always() && steps.emulator_smoke.outcome != 'skipped'
+        shell: bash
+        run: |
+          if [ "${{ steps.emulator_smoke.outcome }}" = success ]; then
+            echo "Optional emulator runtime proof passed; no physical-device claim."
+          else
+            echo "::warning::Optional x86_64 runtime smoke did not pass. Do not count emulator evidence."
+          fi

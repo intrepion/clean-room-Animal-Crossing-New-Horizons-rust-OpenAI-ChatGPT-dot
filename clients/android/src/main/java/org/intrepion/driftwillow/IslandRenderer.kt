@@ -32,6 +32,7 @@ class IslandRenderer(
     private val styleRequested:(List<HomeStyleOption>)->Unit,
     private val backupMenuRequested:()->Unit,
     private val atlasRequested:(AtlasSnapshot)->Unit,
+    private val natureRequested:(FieldGuideSnapshot)->Unit,
     private val exportRequested:(ByteArray)->Unit,
     private val importReviewed:(ImportReview)->Unit,
     private val hudChanged:(String)->Unit,
@@ -330,6 +331,13 @@ class IslandRenderer(
             notify(if(result==1)"Sale complete. Earned "+option.quote+" coins." else IslandFeedback.saleResult(result))
         }
         finishMenu(s)
+    }
+    fun requestNatureFromJournal(){
+        val s=island?:return
+        if(!modal||paused||graphicsFailed)return
+        val guide=FieldGuidePresentation.review(s)
+        if(guide==null){closeModal();notify("Field guide unavailable.");return}
+        resetInput();natureRequested(guide)
     }
     fun requestMilestones(){
         val s=island?:return

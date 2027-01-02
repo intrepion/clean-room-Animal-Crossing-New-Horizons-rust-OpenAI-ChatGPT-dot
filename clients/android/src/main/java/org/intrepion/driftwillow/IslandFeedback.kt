@@ -269,3 +269,28 @@ object AtlasPresentation{
         return places.sortedBy{it.name}
     }
 }
+
+data class FieldGuideEntry(val kind:Int,val lifetime:Long,val held:Long,val stored:Long,val donated:Boolean){
+    val name:String get()=when(kind){4->"Silverfin";5->"Moonstripe";10->"Coastal fossil";12->"Cedarwing";13->"Amber lantern moth";else->"Unknown specimen"}
+    val habitat:String get()=when(kind){
+        4->"Fish from sandy shores during dawn and day."
+        5->"Fish from sandy shores at dusk and night."
+        10->"Dig marked ground with a shovel."
+        12->"Coastal trees, year-round. Approach without running."
+        13->"Coastal trees from April through October. Approach without running."
+        else->"Unavailable"
+    }
+    val progress:String get()=if(donated)"Exhibited" else if(lifetime>0)"Discovered" else "Not discovered"
+}
+data class FieldGuideSnapshot(val day:Long,val discovered:Int,val exhibited:Int,val entries:List<FieldGuideEntry>)
+object FieldGuidePresentation{
+    fun review(session:IslandSession):FieldGuideSnapshot?{
+        val words=IntArray(28)
+        if(!session.fillNatureReview(words))return null
+        val entries=(0..4).map{i->
+            val offset=3+i*5
+            FieldGuideEntry(words[offset],words[offset+1].toUInt().toLong(),words[offset+2].toUInt().toLong(),words[offset+3].toUInt().toLong(),words[offset+4]!=0)
+        }
+        return FieldGuideSnapshot(words[0].toUInt().toLong(),words[1],words[2],entries)
+    }
+}

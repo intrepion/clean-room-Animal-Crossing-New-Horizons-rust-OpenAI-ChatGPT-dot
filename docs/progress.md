@@ -1044,3 +1044,8 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 
 - 28 words with bounded outputs and verified lifetime and permanent exhibit data after actual saved island restore.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 69 Node tests, and 129 browser tests per route passed.
+
+## v0.193.0 — native Android field guide with habitats and exhibition progress
+
+- Field guide from island journal with discovery/exhibit counts and exact pockets/chest/lifetime data for five original species/specimens. Native Android SDK build required.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 69 Node tests, and 129 browser tests per route passed.

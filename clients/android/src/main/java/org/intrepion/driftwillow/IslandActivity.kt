@@ -107,6 +107,7 @@ class IslandActivity:Activity() {
             {options->runOnUiThread{if(alive)showStyle(options)}},
             {runOnUiThread{if(alive)showBackupMenu()}},
             {atlas->runOnUiThread{if(alive)showAtlas(atlas)}},
+            {guide->runOnUiThread{if(alive)showFieldGuide(guide)}},
             {bytes->runOnUiThread{if(alive)launchExport(bytes)}},
             {review->runOnUiThread{if(alive)showImportReview(review)}},
             {text->runOnUiThread{if(alive)hud.text=text}})
@@ -391,13 +392,32 @@ class IslandActivity:Activity() {
         }.setNegativeButton("Close"){_,_->surface.queueEvent{renderer.closeModal()}}
             .setOnCancelListener{surface.queueEvent{renderer.closeModal()}}.show()
     }
+    private fun showFieldGuide(guide:FieldGuideSnapshot){
+        val content=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(20,10,20,10)}
+        content.addView(TextView(this).apply{
+            text=guide.discovered.toString()+"/5 discovered • "+guide.exhibited+"/5 exhibited";textSize=18f
+        })
+        for(entry in guide.entries){
+            content.addView(TextView(this).apply{
+                text=entry.name+" • "+entry.progress;textSize=18f;setPadding(0,16,0,4)
+            })
+            content.addView(TextView(this).apply{
+                text=entry.habitat+"\nLifetime: "+entry.lifetime+" • Pockets: "+entry.held+" • Chest: "+entry.stored
+                textSize=14f
+            })
+        }
+        val scroll=android.widget.ScrollView(this).apply{addView(content)}
+        AlertDialog.Builder(this).setTitle("Island field guide").setView(scroll)
+            .setNegativeButton("Close"){_,_->surface.queueEvent{renderer.closeModal()}}
+            .setOnCancelListener{surface.queueEvent{renderer.closeModal()}}.show()
+    }
     private fun showMilestones(options:List<MilestoneOption>,stamps:Int){
         val labels=options.map{option->IslandFeedback.milestoneName(option.id)+" — "+option.progress+"/"+option.goal+" — "+option.status}.toTypedArray()
         AlertDialog.Builder(this).setTitle("Island journal • $stamps stamps").setItems(labels){_,index->
             val option=options[index]
             if(option.ready)surface.queueEvent{renderer.claimMilestone(option.id)}
             else {status.text=option.status;surface.queueEvent{renderer.closeModal()}}
-        }.setNegativeButton("Close"){_,_->surface.queueEvent{renderer.closeModal()}}
+        }.setNeutralButton("Field guide"){_,_->surface.queueEvent{renderer.requestNatureFromJournal()}}.setNegativeButton("Close"){_,_->surface.queueEvent{renderer.closeModal()}}
             .setOnCancelListener{surface.queueEvent{renderer.closeModal()}}.show()
     }
     private fun showImprovements(options:List<ImprovementOption>,coins:Long,stamps:Int){

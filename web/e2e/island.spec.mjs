@@ -1932,3 +1932,25 @@ test('free reviewed explorer appearance previews without mutation, commits only 
  await expect(menu.getByRole('button',{name:'Rich umber'})).toHaveAttribute('aria-pressed','true');
  await expect(menu.getByRole('button',{name:'Short bun'})).toHaveAttribute('aria-pressed','true');
 });
+
+test('island flourishing review reflects genuine donations and remains read-only across offline reload',async({page,context})=>{
+ const save=await atFossilSite(true);
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.setFixedTime(new Date(2027,0,1,12,0));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('e');await page.getByRole('button',{name:'Save island'}).click();
+ const baseline=await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'));
+ await page.keyboard.press('j');const summary=page.locator('#island-review-summary');
+ const rows=page.getByRole('list',{name:'Island flourishing measures'}).locator('li');
+ await expect(rows).toHaveCount(5);await expect(rows.nth(3)).toContainText('0 / 20');
+ const before=await summary.innerText();
+ await expect(rows.nth(3)).toContainText('Donate each of the six distinct specimens');
+ expect(await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'))).toBe(baseline);
+ await page.getByRole('button',{name:'Close journal'}).click();
+ await page.getByRole('button',{name:'Donate fossil'}).click();
+ await expect(page.locator('#message')).toContainText('now in the island collection');
+ await page.keyboard.press('j');await expect(rows.nth(3)).toContainText('3 / 20');
+ expect(await summary.innerText()).not.toBe(before);const after=await summary.innerText();
+ await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);await context.setOffline(true);
+ await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('j');
+ await expect(summary).toHaveText(after);await expect(rows.nth(3)).toContainText('3 / 20');
+});

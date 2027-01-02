@@ -1,3 +1,4 @@
+import {readIslandReview} from './island-review.js';
 import {postcardRows,mailBadge} from './mail.js';
 import {guideRows} from './wildlife-guide.js';
 import {trailStations,trailReview,trailStatus,KEEPSAKES} from './trail.js';
@@ -498,7 +499,7 @@ export async function start(root) {
   careClaim.addEventListener('click',()=>{
     if(paused||!journal.open||careClaim.disabled)return;
     const result=world.claim_care_reward(reviewedCareDay);drawCareBoard();
-    if(result===1){balance.textContent=String(world.balance());persist();careFeedback.textContent='Thank you for caring for your island! 40 coins earned.';}
+    if(result===1){balance.textContent=String(world.balance());persist();drawIslandReview();careFeedback.textContent='Thank you for caring for your island! 40 coins earned.';}
     else careFeedback.textContent='The daily board changed. Review today’s goals.';
   });
   let lastWildlifeMask=-1;
@@ -541,13 +542,25 @@ export async function start(root) {
   trailStamp.addEventListener('click',()=>{
     if(paused||!journal.open||trailStamp.disabled)return;
     const result=world.trail_stamp(reviewedTrail.day,reviewedTrail.station);
-    if(result===1||result===2){persist();drawTrail(true);trailFeedback.textContent=result===2?'Trail complete! Seasonal keepsake recorded.':'Shore stamped.';}
+    if(result===1||result===2){persist();drawIslandReview();drawTrail(true);trailFeedback.textContent=result===2?'Trail complete! Seasonal keepsake recorded.':'Shore stamped.';}
     else{drawTrail(true);trailFeedback.textContent='Trail or station changed. Review again.';}
   });
+  function drawIslandReview(){
+    const review=readIslandReview(world);
+    root.querySelector('#island-review-summary').textContent=review.rating+' / 5 stars · '+review.total+' / 100 points';
+    const list=root.querySelector('#island-review-measures');list.replaceChildren();
+    for(const measure of review.measures){
+      const row=document.createElement('li'),name=document.createElement('strong'),points=document.createElement('span'),meter=document.createElement('meter'),tip=document.createElement('p');
+      name.textContent=measure.name;points.textContent=measure.score+' / 20';
+      meter.min=0;meter.max=20;meter.value=measure.score;meter.setAttribute('aria-label',measure.name+' points');
+      tip.textContent=measure.score===20?'Flourishing!':measure.suggestion;
+      row.append(name,points,meter,tip);list.append(row);
+    }
+  }
   function showJournal(){
     if(paused||appearanceDialog.open||mailDialog.open||pockets.open||backup.open||conversation.open||collection.open||saleTray.open||atlas.open||storageDialog.open||photoDialog.open)return;
     if(journal.open){journal.close();return;}
-    clearInput();drawTrail(true);trailFeedback.textContent="";drawWildlifeGuide(true);const caught=world.fish_caught(),moon=world.moonstripe_caught(),copper=world.copperwake_caught();
+    clearInput();drawIslandReview();drawTrail(true);trailFeedback.textContent="";drawWildlifeGuide(true);const caught=world.fish_caught(),moon=world.moonstripe_caught(),copper=world.copperwake_caught();
     root.querySelector('#journal-total').textContent=(Number(!!caught)+Number(!!moon)+Number(!!copper))+' / 3 species discovered';
     root.querySelector('#journal-name').textContent=caught?'Coastal silverfin':'Unidentified coastal fish';
     root.querySelector('#journal-description').textContent=caught?'A small, quick fish with silver-blue scales. Found in the waters around Driftwillow.':'Try a twig rod at the sandy shoreline after you build one.';

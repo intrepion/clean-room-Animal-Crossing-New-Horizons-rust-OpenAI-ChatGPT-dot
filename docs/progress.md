@@ -1719,3 +1719,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.334.0 — shared WASM island review snapshot
 
 - One bounded read-only snapshot and original catalog; genuine WASM donation and portable reload reproduce the score.
+
+## v0.335.0 — browser flourishing journal
+
+- Accessible progress meters and actionable tips reflect a genuine donation, preserve the save on review, and survive offline reload.

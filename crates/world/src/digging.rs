@@ -67,9 +67,14 @@ impl World {
     pub fn fossils_gathered(&self) -> u32 {
         self.fossils_gathered
     }
-    pub(super) fn fossil_tile(&self, x: i32, z: i32) -> bool {
+    /// Validate original excavation provenance independently of later landscaping.
+    /// Orchard growth, paths, and placed furniture cannot invalidate an earned fossil.
+    pub(super) fn fossil_site(&self, x: i32, z: i32) -> bool {
+        let c = self.base_cell(x, z);
         self.daily_key != 0
-            && self.diggable_tile(x, z)
+            && c.ground == Ground::Grass
+            && c.feature == Feature::Empty
+            && (x, z) != (13, 14)
             && ((x - 16).abs() > 2 || (z - 16).abs() > 2)
             && super::mix(
                 self.seed
@@ -78,6 +83,9 @@ impl World {
                     ^ (z as u32).wrapping_mul(0xc2b2ae35),
             )
             .is_multiple_of(67)
+    }
+    pub(super) fn fossil_tile(&self, x: i32, z: i32) -> bool {
+        self.fossil_site(x, z) && self.diggable_tile(x, z)
     }
     pub fn buried_at(&self, x: i32, z: i32) -> bool {
         self.fossil_tile(x, z) && !self.excavated[(z * SIZE + x) as usize] && !self.hole_at(x, z)
@@ -158,6 +166,57 @@ mod tests {
         w.facing = (0, -1);
         assert_eq!(w.craft_shovel(), Craft::Built);
         w
+    }
+    #[test]
+    fn excavated_fossil_remains_valid_after_orchard_overwrites_the_hole() {
+        let mut w = with_shovel();
+        w.refresh_day(day(1));
+        w.x = 16500;
+        w.z = 10500;
+        w.facing = (0, -1);
+        w.fruit_gathered = 1;
+        assert!(w.pockets.insert(crate::pockets::Item::Sunpear, 1));
+        assert_eq!(w.toggle_shovel(), 1);
+        assert!(w.buried_at(16, 9));
+        assert_eq!(w.dig_action(), 4);
+        assert_eq!(w.plant_fruit(), 1);
+        assert_eq!(w.orchard_stage(16, 9), 1);
+        assert!(!w.buried_at(16, 9));
+        let snapshot = w.save();
+        let mut restored = World::load(&snapshot).unwrap();
+        assert_eq!(restored.save(), snapshot);
+        assert_eq!(restored.toggle_shovel(), 1);
+        assert_eq!(restored.dig_action(), 6);
+        assert!(restored.hole_at(16, 9));
+        assert_eq!(restored.replant_sapling(), 1);
+        let snapshot = restored.save();
+        let mut restored = World::load(&snapshot).unwrap();
+        assert_eq!(restored.save(), snapshot);
+        assert_eq!(restored.toggle_shovel(), 1);
+        assert_eq!(restored.dig_action(), 6);
+        assert_eq!(restored.dig_action(), 2);
+        assert!(!restored.buried_at(16, 9));
+        assert_eq!(restored.dig_action(), 1);
+        assert_eq!(restored.fossils_gathered(), 1);
+        assert_eq!(
+            World::load(&restored.save()).unwrap().save(),
+            restored.save()
+        );
+    }
+    #[test]
+    fn historical_fossil_site_excludes_impossible_base_land_and_dates() {
+        let mut w = with_shovel();
+        assert!(!w.fossil_site(16, 9));
+        w.refresh_day(day(1));
+        assert!(!w.fossil_site(0, 0));
+        assert!(!w.fossil_site(13, 13));
+        assert!(!w.fossil_site(13, 14));
+        assert!(!w.fossil_site(16, 16));
+        assert!(w.fossil_site(16, 9));
+        assert!(w.fossil_tile(16, 9));
+        w.orchard[9 * SIZE as usize + 16] = 1;
+        assert!(w.fossil_site(16, 9));
+        assert!(!w.fossil_tile(16, 9));
     }
     #[test]
     fn dig_fill_obstruction_persistence_and_forward_day() {

@@ -978,3 +978,18 @@ test('reviewed material requests conserve distinct resources and reject stale or
   assert.ok(restoreSnapshot(w,encodeSnapshot(w)));assert.equal(w.mira_errand_status(),3);
  }
 });
+
+test('Northlight pier uses real earned coins, original planks, reachable ocean fishing, and exact portable restore',async()=>{
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ const {restoreSnapshot,encodeSnapshot}=await import('../src/save.js');
+ const {atExpansionCounter,atNorthlightPier}=await import('../e2e/fixtures.mjs');
+ const {buildIslandMesh}=await import('../src/scene-3d.js');const {describeMapTile}=await import('../src/map.js');
+ assert.ok(restoreSnapshot(w,await atExpansionCounter()));const before=buildIslandMesh(w,0),cash=w.balance();
+ assert.equal(w.build_pier(),1);assert.equal(w.balance(),cash-240n);assert.equal(w.build_pier(),3);
+ assert.equal(w.cell(15,0),3);assert.equal(w.cell(16,0),3);assert.equal(w.cell(14,0),0);
+ assert.equal(describeMapTile(w,15,0),'B1 · Northlight pier');
+ assert.notDeepEqual(buildIslandMesh(w,0),before);
+ assert.ok(restoreSnapshot(w,await atNorthlightPier()));for(let i=0;i<15;i++)w.step(0,-100,1);
+ assert.equal(Math.floor(w.z()/1000),0);assert.equal(w.toggle_rod(),1);assert.equal(w.fish_action(),2);
+ assert.ok(restoreSnapshot(w,encodeSnapshot(w)));assert.equal(w.north_pier(),1);assert.equal(Math.floor(w.z()/1000),0);
+});

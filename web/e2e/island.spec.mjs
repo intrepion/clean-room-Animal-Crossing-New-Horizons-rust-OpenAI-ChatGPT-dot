@@ -1,4 +1,4 @@
-import {atFinalTrailStation,atTrailGallery} from "./fixtures.mjs";
+import {atFinalTrailStation,atTrailGallery,atNorthlightPier} from "./fixtures.mjs";
 import {readFile} from 'node:fs/promises';
 import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod,atCounterWithGoods,atAlder,atAlderWithShell,besideBed,atGarden,atBloom,atTree,atFullWorkbench,atCanGarden,atShoreCaught,atFruitRecipient,atFlowerRecipient,atDigSite,atFossilSite,atCedarwing,atAmbermoth,besideCollection,atOrchardHole,atCustomFlowerHole,atLandscapeCounter,atLandscapeSite,atBenchSite,atPlacedBench,atExpansionCounter,atStorageChest,atGardenStorageChest,atWildlifeChest,atMiraCounter,atMira,atMiraWithShell,atMiraWithTwig,atRockSite,atStoneCounter,atAxeWorkbench,atWoodSite,atWoodCounter,atLanternWorkbench,atFurnishedExpansionCounter,atCultivarParent,atCareLastShell,atFenceSite,atCopperwakeCounter,atCopperwakeChest} from './fixtures.mjs';
 import {test,expect} from '@playwright/test';
@@ -696,7 +696,7 @@ test('rod guidance reflects the same shoreline and facing requirement as casting
  await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
  await page.keyboard.press('r');await expect(page.locator('#context-hint')).toContainText('Cast rod');
  await page.keyboard.down('w');await page.waitForTimeout(100);await page.keyboard.up('w');await expect(page.locator('#context-hint')).toHaveText('Face open water from the beach');
- await page.keyboard.press('e');await expect(page.locator('#message')).toHaveText('Stand on the beach and face open water.');
+ await page.keyboard.press('e');await expect(page.locator('#message')).toHaveText('Stand on the beach or pier and face open water.');
  await page.keyboard.down('s');await page.waitForTimeout(100);await page.keyboard.up('s');await expect(page.locator('#context-hint')).toContainText('Cast rod');
 });
 
@@ -1986,4 +1986,30 @@ test('a material errand open at 5 AM expires without accepting or paying the nex
  await page.keyboard.press('Escape');await expect(page.locator('#balance')).toHaveText('20');
  await page.keyboard.press('e');await expect(dialog.getByRole('button',{name:'Accept twig errand'})).toBeVisible();
  await expect(dialog.locator('#mira-errand-description')).toContainText('Completed: 0');
+});
+
+test('Northlight pier purchase updates one cached island mesh and map, spends earned coins once, and survives offline reload',async({page,context})=>{
+ const save=await atExpansionCounter();await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');await page.getByRole('button',{name:'3D preview'}).click();
+ const gl=page.locator('#world-3d');await expect.poll(async()=>Number(await gl.getAttribute('data-geometry-uploads'))).toBeGreaterThan(0);
+ const uploads=Number(await gl.getAttribute('data-geometry-uploads'));
+ await page.keyboard.press('e');await page.getByRole('button',{name:'Northlight pier · 240'}).click();
+ await expect(page.locator('#balance')).toHaveText('340');await expect(gl).toHaveAttribute('data-geometry-uploads',String(uploads+1));
+ await page.getByRole('button',{name:'Northlight pier built'}).click();await expect(page.locator('#balance')).toHaveText('340');
+ await expect(gl).toHaveAttribute('data-geometry-uploads',String(uploads+1));
+ await page.getByRole('button',{name:'Island atlas',exact:true}).click();const atlas=page.getByRole('dialog',{name:'Island atlas'}),canvas=atlas.locator('canvas'),box=await canvas.boundingBox();
+ await canvas.click({position:{x:box.width*15.5/32,y:box.height*.5/32}});await expect(atlas.locator('#atlas-detail')).toContainText('Northlight pier');
+ await page.keyboard.press('Escape');await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);await context.setOffline(true);await page.reload();
+ await expect(page.locator('#ready')).toHaveText('Island ready');await expect(page.locator('#balance')).toHaveText('340');await page.keyboard.press('e');await expect(page.getByRole('button',{name:'Northlight pier built'})).toBeVisible();
+});
+test('walk onto the real Northlight pier, fish into open water, and restore the exact pier position',async({page})=>{
+ const save=await atNorthlightPier();await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.down('w');await page.waitForTimeout(500);await page.keyboard.up('w');
+ await page.getByRole('button',{name:'Save island'}).click();
+ const position=await page.evaluate(()=>{const hex=localStorage.getItem('driftwillow:island:v1');return parseInt(hex.slice(30,32)+hex.slice(28,30)+hex.slice(26,28)+hex.slice(24,26),16);});
+ expect(position).toBeLessThan(1000);await page.locator('#rod').click();await page.keyboard.press('e');await expect(page.locator('#message')).toContainText('Cast out');
+ await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await page.getByRole('button',{name:'Save island'}).click();
+ const restored=await page.evaluate(()=>{const hex=localStorage.getItem('driftwillow:island:v1');return parseInt(hex.slice(30,32)+hex.slice(28,30)+hex.slice(26,28)+hex.slice(24,26),16);});
+ expect(restored).toBe(position);
 });

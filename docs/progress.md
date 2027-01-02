@@ -1763,3 +1763,8 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.345.0 — original Northlight pier infrastructure
 
 - Two permanent plank deck tiles extend the northern shore into fishable water. Paid construction uses earned coins; distinct land collision, original shared mesh/map and DW69 save migration preserve prior progress.
+
+## v0.346.0 — browser Northlight pier construction and fishing
+
+- Build the pier once at the cottage counter, update one static render and atlas, walk out to the deck and cast into sea; exact offline save reload preserves money and position.
+- Preserve the day’s fossil excavation provenance across same-hole sunpear planting and transplantation, rejecting impossible base sites without allowing a repeat fossil.

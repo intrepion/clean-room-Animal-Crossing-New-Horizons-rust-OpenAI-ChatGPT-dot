@@ -974,7 +974,7 @@ impl World {
             let mut found = 0;
             for i in 0..w.excavated.len() {
                 if bytes[V20_LEN + 4 + i / 8] & (1 << (i % 8)) != 0 {
-                    if !w.fossil_tile(i as i32 % SIZE, i as i32 / SIZE) {
+                    if !w.fossil_site(i as i32 % SIZE, i as i32 / SIZE) {
                         return Err(SaveError::Fossil);
                     }
                     w.excavated[i] = true;

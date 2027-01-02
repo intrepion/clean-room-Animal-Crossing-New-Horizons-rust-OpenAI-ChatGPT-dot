@@ -464,3 +464,11 @@ export async function atTrailGallery(){
  if(!w.enter_cottage())throw Error('gallery cottage not reached');
  return encodeSnapshot(w);
 }
+
+export async function atNorthlightPier(){
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ if(!restoreSnapshot(w,await atExpansionCounter())||w.build_pier()!==1)throw Error('pier purchase');
+ walkTo(w,15,1,false);w.step(0,-100,0);
+ if(Math.floor(w.x()/1000)!==15||Math.floor(w.z()/1000)!==1)throw Error('pier approach');
+ return encodeSnapshot(w);
+}

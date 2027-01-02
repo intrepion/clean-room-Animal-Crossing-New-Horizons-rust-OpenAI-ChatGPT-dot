@@ -1755,3 +1755,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.343.0 — native material errand immediate persistence
 
 - Native Android and iOS save successful errand and gift transactions immediately. Kotlin/Swift hosts verify both real material fixtures, stale commands, exact coin receipts, reload, and no geometry rebuilding.
+
+## v0.344.0 — live daily neighbor conversation expiry
+
+- The open browser conversation automatically invalidates yesterday’s accepted delivery and gift buttons at the 05:00 island-day boundary. The real stone request expires with no coins paid, and the next greeting offers the correct new request.

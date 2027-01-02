@@ -78,7 +78,7 @@ export async function start(root) {
   const weatherLabel=root.querySelector('#island-weather'),weatherOutlook=root.querySelector('#weather-outlook-list');
   let lastWeatherPeriod=-1;
   let gardenRevision=0,sceneRevision=0,landscapeRevision=0;
-  let onCareDayChange=()=>{},onMailDayChange=()=>{},onWildlifeClock=()=>{},onTrailClock=()=>{};
+  let onCareDayChange=()=>{},onMailDayChange=()=>{},onWildlifeClock=()=>{},onTrailClock=()=>{},onNeighborDayChange=()=>{};
   const refreshClock=()=>{
     if(!updateClock(world,islandClock))return;
     const text=WEATHER[world.clock_weather()];if(weatherLabel.textContent!==text)weatherLabel.textContent=text;
@@ -90,7 +90,7 @@ export async function start(root) {
       }));
     }
     const previousDay=world.gameplay_day(),spoiled=world.market_spoiled();
-    if(world.refresh_day()===1){landscapeRevision++;gardenRevision++;persist();onCareDayChange();onMailDayChange();if(previousDay!==0)message.textContent='A new island day! Fresh shells have washed ashore.';const lost=world.market_spoiled()-spoiled;if(lost>0)message.textContent=lost+' saltroot basket'+(lost===1?' spoiled.':'s spoiled.')+' A new market week has begun.';}
+    if(world.refresh_day()===1){landscapeRevision++;gardenRevision++;persist();onCareDayChange();onMailDayChange();onNeighborDayChange();if(previousDay!==0)message.textContent='A new island day! Fresh shells have washed ashore.';const lost=world.market_spoiled()-spoiled;if(lost>0)message.textContent=lost+' saltroot basket'+(lost===1?' spoiled.':'s spoiled.')+' A new market week has begun.';}
     onWildlifeClock();onTrailClock();
     const marketCountText=String(world.market_held());if(marketHeld.textContent!==marketCountText)marketHeld.textContent=marketCountText;
     const watered=world.rain_water();if(watered){gardenRevision++;persist();message.textContent='Rain watered '+watered+(watered===1?' garden bed.':' garden beds.');}
@@ -288,6 +288,12 @@ export async function start(root) {
     root.querySelector('#mira-errand-description').textContent=['','Mira is looking for a '+(errandReasons[world.mira_errand_kind()]??'material.')+' Reward: '+reward+' island coins.','Bring one '+(item==='shell'?'coastal shell':item)+' from your pockets. Reward: '+reward+' island coins.','Today’s errand is complete.'][status]+' · Completed: '+world.mira_errands();
     const accept=root.querySelector('#mira-accept'),deliver=root.querySelector('#mira-deliver');accept.hidden=status!==1;deliver.hidden=status!==2;accept.textContent='Accept '+item+' errand';deliver.textContent='Deliver '+item;
   }
+  onNeighborDayChange=()=>{
+    if(!conversation.open)return;
+    refreshMiraErrand();
+    root.querySelector('#resident-greeting').textContent='A new island day began. Close this conversation and say hello again.';
+    for(const id of ['#gift-alder','#gift-fruit','#gift-flower'])root.querySelector(id).hidden=true;
+  };
   root.querySelector('#mira-accept').addEventListener('click',()=>{if(!conversation.open||paused)return;const {day,status,kind}=reviewedErrand;const r=status===1?world.reviewed_mira_errand(day,status,kind):2;if(r===1){persist();refreshMiraErrand();root.querySelector('#mira-errand-feedback').textContent='Mira: Thanks! That will be a big help.';}else{refreshMiraErrand();root.querySelector('#mira-errand-feedback').textContent='Errand changed. Review today’s request.';}});
   root.querySelector('#mira-deliver').addEventListener('click',()=>{if(!conversation.open||paused)return;const {day,status,kind,reward}=reviewedErrand,item=errandItems[kind]??'item',r=status===2?world.reviewed_mira_errand(day,status,kind):2;if(r===1){persist();refreshMiraErrand();shells.textContent=String(world.shells());twigs.textContent=String(world.twigs());balance.textContent=String(world.balance());root.querySelector('#resident-friendship').textContent='Friendship: '+world.mira_friendship()+' / 100';}
     if(r===2)refreshMiraErrand();root.querySelector('#mira-errand-feedback').textContent=['','Mira: Perfect! Here are '+reward+' island coins for your time.','Errand changed. Review today’s request.','You have no '+item+' in pockets.'][r];});

@@ -1971,3 +1971,19 @@ for(const [item,day,reward] of [['stone',7,90],['wood',14,110]]){
   await expect(dialog.getByRole('button',{name:'Deliver '+item})).toBeHidden();
  });
 }
+
+test('a material errand open at 5 AM expires without accepting or paying the next day',async({page})=>{
+ const save=(await readFile(new URL('../tests/fixtures/mira-stone-request.hex',import.meta.url),'utf8')).trim();
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.setFixedTime(new Date(2027,0,8,4,59));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('e');const dialog=page.getByRole('dialog',{name:'Mira Sedge'});
+ await dialog.getByRole('button',{name:'Accept stone errand'}).click();
+ await expect(dialog.getByRole('button',{name:'Deliver stone'})).toBeVisible();
+ await page.clock.setFixedTime(new Date(2027,0,8,5,0));
+ await expect(dialog.locator('#resident-greeting')).toContainText('A new island day began',{timeout:5000});
+ await expect(dialog.getByRole('button',{name:'Deliver stone'})).toBeHidden();
+ await expect(dialog.locator('#gift-alder')).toBeHidden();
+ await page.keyboard.press('Escape');await expect(page.locator('#balance')).toHaveText('20');
+ await page.keyboard.press('e');await expect(dialog.getByRole('button',{name:'Accept twig errand'})).toBeVisible();
+ await expect(dialog.locator('#mira-errand-description')).toContainText('Completed: 0');
+});

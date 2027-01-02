@@ -184,6 +184,10 @@ fun main() {
             val looksFixture=java.io.File("web/tests/fixtures/side-table-counter.hex").readText().trim().toByteArray()
             check(b.restore(looksFixture));val looks=IntArray(3){99};check(!b.fillAppearanceReview(IntArray(1))&&b.fillAppearanceReview(looks))
             check(looks.contentEquals(intArrayOf(0,1,99))&&b.appearanceText(3,3)=="Short bun"&&b.appearancePalette(0,0)==0xe6b997)
+            val appearanceMenu=AppearanceMenu.from(b)!!
+            check(appearanceMenu.available&&appearanceMenu.groups.map{it.size}==listOf(5,5,3,4))
+            check(appearanceMenu.groups[0][0].color==0xe6b997&&appearanceMenu.groups[3][3].name=="Short bun")
+            check(appearanceMenu.desired(listOf(4,4,0,3))==804&&appearanceMenu.desired(listOf(5,0,0,0))==null)
             val looksMesh=LongArray(5);check(b.prepareGeometry(looksMesh));check(b.changeAppearance(1,804)==4&&b.changeAppearance(0,804)==1)
             check(b.refreshGeometry(looksMesh)&&looksMesh[4]==2L&&b.fillAppearanceReview(looks)&&looks[0]==804)
             check(b.restore(appearanceOriginal))

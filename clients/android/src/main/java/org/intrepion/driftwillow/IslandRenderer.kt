@@ -33,6 +33,7 @@ class IslandRenderer(
     private val natureMenuRequested:(NatureMenu)->Unit,
     private val mailRequested:(MailMenu)->Unit,
     private val trailRequested:(TrailMenu)->Unit,
+    private val appearanceRequested:(AppearanceMenu)->Unit,
     private val fenceRequested:(FenceMenu)->Unit,
     private val milestonesRequested:(List<MilestoneOption>,Int)->Unit,
     private val neighborRequested:(NeighborMenu)->Unit,
@@ -344,6 +345,21 @@ class IslandRenderer(
         val s=island?:return
         val result=if(menu.canApply(design))s.changeFence(menu.target,menu.expected,design)?:0 else 0
         notify(when(result){1->"Cedar fence placed.";2->"Cedar fence lifted to stock.";3->"Tile blocked.";4->"No free segments.";5->"Target changed. Review again.";6->"Would disconnect reachable land.";else->"Fence unavailable."})
+        finishMenu(s)
+    }
+    fun requestAppearance(){
+        val s=island?:return
+        if(paused||modal||graphicsFailed)return
+        val menu=AppearanceMenu.from(s)?:return
+        modal=true;resetInput();appearanceRequested(menu)
+    }
+    fun commitAppearance(menu:AppearanceMenu,desired:Int){
+        if(!modal)return
+        if(paused||graphicsFailed){closeModal();notify("Appearance selection canceled.");return}
+        val s=island?:return
+        val result=s.changeAppearance(menu.code,desired)?:0
+        notify(when(result){1->"Explorer appearance updated.";2->"Visit home to change appearance.";3->"Invalid appearance.";4->"Appearance changed. Review again.";5->"Already selected.";else->"Appearance unavailable."})
+        if(result==1)saveIsland()
         finishMenu(s)
     }
     fun requestTrail(){

@@ -1703,3 +1703,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.330.0 — shared mobile appearance review
 
 - Rust C ABI, JNI, and Swift bridge validate the same appearance catalog; portable saves and actor-only refresh are tested using a migrated cottage fixture.
+
+## v0.331.0 — Android explorer appearance menu
+
+- Native Looks menu reviews all four fields, supports cancel, and commits a checked, free, saved appearance change.

@@ -509,3 +509,31 @@ data class TrailMenu(val day:Int,val station:Int,val visits:Int,val badges:Int,v
         }
     }
 }
+
+data class AppearanceOption(val name:String,val color:Int?)
+data class AppearanceMenu(val code:Int,val available:Boolean,val groups:List<List<AppearanceOption>>){
+    fun selected(group:Int):Int=(code shr listOf(0,3,6,8)[group]) and listOf(7,7,3,3)[group]
+    fun desired(indices:List<Int>):Int?{
+        if(indices.size!=4||indices.indices.any{indices[it] !in groups[it].indices})return null
+        return indices[0] or (indices[1] shl 3) or (indices[2] shl 6) or (indices[3] shl 8)
+    }
+    companion object{
+        fun from(session:IslandSession):AppearanceMenu?{
+            val f=IntArray(2)
+            if(!session.fillAppearanceReview(f)||f[0] !in 0..1023||f[1] !in 0..1)return null
+            val groups=ArrayList<List<AppearanceOption>>(4)
+            for((group,count) in listOf(5,5,3,4).withIndex()){
+                val options=ArrayList<AppearanceOption>(count)
+                for(index in 0 until count){
+                    val name=session.appearanceText(group,index)?:return null
+                    val color=if(group<3)session.appearancePalette(index shl listOf(0,3,6)[group],group)?:return null else null
+                    options.add(AppearanceOption(name,color))
+                }
+                groups.add(options)
+            }
+            val menu=AppearanceMenu(f[0],f[1]==1,groups)
+            if(menu.desired((0..3).map{menu.selected(it)})!=f[0])return null
+            return menu
+        }
+    }
+}

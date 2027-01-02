@@ -256,7 +256,16 @@ struct SwiftHost {
         precondition(b.previewTable(expected:1,desired:21)==1&&b.snapshot()==tableBaseline)
         precondition(b.changeTable(expected:1,desired:21)==1&&b.changeTable(expected:1,desired:1)==3&&b.fillTableReview(&table)&&table[4]==21)
         precondition(b.changeTable(expected:21,desired:1)==1)
-        precondition(b.restore(tableBefore))
+        precondition(b.restore(Data(tableFixture.utf8))&&b.purchaseImprovement(9)==1&&b.purchaseImprovement(9)==3)
+        precondition(b.interact()?.code==1)
+        var seat=[UInt32](repeating:99,count:10)
+        precondition(b.fillSeatReview(&seat)&&seat[9]==99&&seat[4]==1)
+        let seatMenu=NativeSeatPoseMenu.read(b)!
+        precondition(seatMenu.ready(20)&&seatMenu.ready(84) && !seatMenu.ready(2) && !seatMenu.ready(130)&&seatMenu.label(84)=="Column 3, row 3 · vertical")
+        let seatBefore=b.snapshot()!
+        precondition(b.previewSeat(expected:1,desired:20)==1&&b.snapshot()==seatBefore)
+        precondition(b.changeSeat(expected:1,desired:20)==1&&b.changeSeat(expected:1,desired:1)==3&&b.changeSeat(expected:20,desired:84)==1&&b.fillSeatReview(&seat)&&seat[4]==84)
+        precondition(b.changeSeat(expected:84,desired:1)==1&&b.restore(tableBefore))
         precondition(a.camera(view:0,width:720,height:1280)?.valid==1)
         precondition(a.camera(view:3,width:720,height:1280)==nil)
         guard let g=a.prepareGeometry() else { fatalError("geometry") }

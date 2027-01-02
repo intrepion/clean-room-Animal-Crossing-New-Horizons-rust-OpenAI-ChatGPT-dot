@@ -606,6 +606,37 @@ pub extern "C" fn dw_mobile_change_rug_pose(id: u64, expected: u32, desired: u32
         s.change_rug_pose(id, expected, desired).unwrap_or(u32::MAX)
     })
 }
+/// Nine words: version, available, width, depth, pose, horizontal and vertical masks.
+/// # Safety
+/// Non-null sufficient output must point to nine aligned writable u32 words.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dw_mobile_seat_review(id: u64, out: *mut u32, capacity: usize) -> usize {
+    access(0, |s| {
+        let Some(words) = s.seat_review(id) else {
+            return 0;
+        };
+        if out.is_null() || capacity < 9 {
+            return 9;
+        }
+        // SAFETY: caller guarantees writable storage.
+        unsafe {
+            std::ptr::copy_nonoverlapping(words.as_ptr(), out, 9);
+        }
+        9
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_preview_seat(id: u64, expected: u32, desired: u32) -> u32 {
+    access(u32::MAX, |s| {
+        s.preview_seat(id, expected, desired).unwrap_or(u32::MAX)
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_change_seat(id: u64, expected: u32, desired: u32) -> u32 {
+    access(u32::MAX, |s| {
+        s.change_seat(id, expected, desired).unwrap_or(u32::MAX)
+    })
+}
 /// 7 words: valid, indoors, width, depth, current table pose, valid mask low/high.
 /// # Safety
 /// Non-null sufficient output must point to 7 aligned writable u32 words.
@@ -1129,6 +1160,20 @@ mod tests {
         assert_eq!(dw_mobile_preview_rug_pose(0, 0, 1), u32::MAX);
         assert_eq!(dw_mobile_change_rug_pose(a, 0, 1), 0);
         assert_eq!(dw_mobile_change_rug_pose(0, 0, 1), u32::MAX);
+        let mut seat = [99u32; 10];
+        // SAFETY: actual caller supplies the array or count query.
+        unsafe {
+            assert_eq!(dw_mobile_seat_review(a, std::ptr::null_mut(), 0), 9);
+            assert_eq!(dw_mobile_seat_review(a, seat.as_mut_ptr(), 8), 9);
+            assert_eq!(seat, [99; 10]);
+            assert_eq!(dw_mobile_seat_review(a, seat.as_mut_ptr(), 10), 9);
+            assert_eq!(seat, [1, 0, 6, 5, 0, 0, 0, 0, 0, 99]);
+            assert_eq!(dw_mobile_seat_review(0, seat.as_mut_ptr(), 10), 0);
+        }
+        assert_eq!(dw_mobile_preview_seat(a, 0, 1), 0);
+        assert_eq!(dw_mobile_preview_seat(0, 0, 1), u32::MAX);
+        assert_eq!(dw_mobile_change_seat(a, 0, 1), 0);
+        assert_eq!(dw_mobile_change_seat(0, 0, 1), u32::MAX);
         let mut table = [99u32; 8];
         // SAFETY: actual caller supplies the array or count query.
         unsafe {

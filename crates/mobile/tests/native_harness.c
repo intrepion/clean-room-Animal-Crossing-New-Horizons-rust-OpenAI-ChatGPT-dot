@@ -67,6 +67,10 @@ int main(void) {
     assert(dw_mobile_rug_pose_review(a,pose,6)==7&&pose[0]==99);
     assert(dw_mobile_rug_pose_review(a,pose,8)==7&&pose[0]==1&&pose[7]==99);
     assert(dw_mobile_change_rug_pose(a,0,1)==0);
+    uint32_t seat[10];for(size_t i=0;i<10;i++)seat[i]=99;
+    assert(dw_mobile_seat_review(a,seat,8)==9&&seat[0]==99);
+    assert(dw_mobile_seat_review(a,seat,10)==9&&seat[0]==1&&seat[9]==99);
+    assert(dw_mobile_change_seat(a,0,1)==0);
     uint32_t table[8];for(size_t i=0;i<8;i++)table[i]=99;
     assert(dw_mobile_table_review(a,table,6)==7&&table[0]==99);
     assert(dw_mobile_table_review(a,table,8)==7&&table[0]==1&&table[7]==99);

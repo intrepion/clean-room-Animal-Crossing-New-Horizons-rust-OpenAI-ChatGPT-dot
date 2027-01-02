@@ -58,6 +58,9 @@ internal object NativeIsland {
     @JvmStatic external fun adjustRugPose(handle:Long,candidate:Int,dx:Int,dz:Int,rotate:Boolean):Int
     @JvmStatic external fun previewRugPose(handle:Long,expected:Int,desired:Int):Int
     @JvmStatic external fun changeRugPose(handle:Long,expected:Int,desired:Int):Int
+    @JvmStatic external fun fillSeatReview(handle:Long,output:IntArray):Boolean
+    @JvmStatic external fun previewSeat(handle:Long,expected:Int,desired:Int):Int
+    @JvmStatic external fun changeSeat(handle:Long,expected:Int,desired:Int):Int
     @JvmStatic external fun fillTableReview(handle:Long,output:IntArray):Boolean
     @JvmStatic external fun previewTable(handle:Long,expected:Int,desired:Int):Int
     @JvmStatic external fun changeTable(handle:Long,expected:Int,desired:Int):Int
@@ -240,6 +243,9 @@ class IslandSession private constructor(private var handle: Long) : AutoCloseabl
     fun adjustRugPose(candidate:Int,dx:Int,dz:Int,rotate:Boolean):Int?=NativeIsland.adjustRugPose(handle,candidate,dx,dz,rotate).takeIf{it>=0}
     fun previewRugPose(expected:Int,desired:Int):Int?=NativeIsland.previewRugPose(handle,expected,desired).takeIf{it>=0}
     fun changeRugPose(expected:Int,desired:Int):Int?=NativeIsland.changeRugPose(handle,expected,desired).takeIf{it>=0}
+    fun fillSeatReview(output:IntArray):Boolean=output.size>=9&&NativeIsland.fillSeatReview(handle,output)
+    fun previewSeat(expected:Int,desired:Int):Int?=NativeIsland.previewSeat(handle,expected,desired).takeIf{it>=0}
+    fun changeSeat(expected:Int,desired:Int):Int?=NativeIsland.changeSeat(handle,expected,desired).takeIf{it>=0}
     fun fillTableReview(output:IntArray):Boolean=output.size>=7&&NativeIsland.fillTableReview(handle,output)
     fun previewTable(expected:Int,desired:Int):Int?=NativeIsland.previewTable(handle,expected,desired).takeIf{it>=0}
     fun changeTable(expected:Int,desired:Int):Int?=NativeIsland.changeTable(handle,expected,desired).takeIf{it>=0}

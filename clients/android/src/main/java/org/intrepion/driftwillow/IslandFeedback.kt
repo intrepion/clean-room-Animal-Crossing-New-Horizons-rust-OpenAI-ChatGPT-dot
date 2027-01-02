@@ -352,3 +352,20 @@ data class TablePoseMenu(val width:Int,val depth:Int,val expected:Int,val low:In
     }
     fun label(code:Int):String=if(code==1)"Side table stowed" else "Column "+((code-2)%8+1)+", row "+((code-2)/8+1)
 }
+
+data class SeatPoseMenu(val width:Int,val depth:Int,val expected:Int,val horizontalLow:Int,val horizontalHigh:Int,val verticalLow:Int,val verticalHigh:Int){
+    companion object{
+        fun from(session:IslandSession):SeatPoseMenu?{
+            val f=IntArray(9)
+            return if(session.fillSeatReview(f)&&f[0]==1&&f[1]==1&&f[4] in 1..129&&f[2] in 6..8&&f[3] in 5..7)SeatPoseMenu(f[2],f[3],f[4],f[5],f[6],f[7],f[8]) else null
+        }
+    }
+    fun ready(code:Int):Boolean{
+        if(code==1)return true
+        if(code !in 2..129)return false
+        val n=code-2;val i=n%64;val turned=n>=64
+        val word=if(turned){if(i<32)verticalLow else verticalHigh}else{if(i<32)horizontalLow else horizontalHigh}
+        return (word ushr (i%32))and 1==1
+    }
+    fun label(code:Int):String=if(code==1)"Window seat stowed" else "Column "+((code-2)%8+1)+", row "+(((code-2)/8)%8+1)+(if(code>=66)" · vertical" else " · horizontal")
+}

@@ -239,6 +239,18 @@ JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_previewRugPos
 JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_changeRugPose(JNIEnv *env,jclass cls,jlong handle,jint expected,jint desired){
     (void)env;(void)cls;uint32_t c=dw_mobile_change_rug_pose((uint64_t)handle,(uint32_t)expected,(uint32_t)desired);return c==UINT32_MAX?-1:(jint)c;
 }
+JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_fillSeatReview(JNIEnv *env,jclass cls,jlong handle,jintArray output){
+    (void)cls;if(!output||(*env)->GetArrayLength(env,output)<9)return JNI_FALSE;
+    uint32_t words[9];if(dw_mobile_seat_review((uint64_t)handle,words,9)!=9)return JNI_FALSE;
+    jint fields[9];for(size_t i=0;i<9;i++)fields[i]=(jint)words[i];
+    (*env)->SetIntArrayRegion(env,output,0,9,fields);return (*env)->ExceptionCheck(env)?JNI_FALSE:JNI_TRUE;
+}
+JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_previewSeat(JNIEnv *env,jclass cls,jlong handle,jint expected,jint desired){
+    (void)env;(void)cls;uint32_t c=dw_mobile_preview_seat((uint64_t)handle,(uint32_t)expected,(uint32_t)desired);return c==UINT32_MAX?-1:(jint)c;
+}
+JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_changeSeat(JNIEnv *env,jclass cls,jlong handle,jint expected,jint desired){
+    (void)env;(void)cls;uint32_t c=dw_mobile_change_seat((uint64_t)handle,(uint32_t)expected,(uint32_t)desired);return c==UINT32_MAX?-1:(jint)c;
+}
 JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_fillTableReview(JNIEnv *env,jclass cls,jlong handle,jintArray output){
     (void)cls;if(!output||(*env)->GetArrayLength(env,output)<7)return JNI_FALSE;
     uint32_t words[7];if(dw_mobile_table_review((uint64_t)handle,words,7)!=7)return JNI_FALSE;

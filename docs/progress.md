@@ -1188,3 +1188,8 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 
 - Stable 160-coin catalog ID9; the raw-wgpu HUD shows both selected cells, legal anchors and explicit rotation, application, and stow. Read-only preview preserves earned funds.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 76 Node tests, and 134 browser tests per route passed.
+
+## v0.221.0 — bounded native window seat masks and checked placement
+
+- Nine-word C/JNI/Swift bridge returns separate horizontal and vertical legal tile masks. Reviewed commit changes only terrain; seated pose changes only actor mesh. Native tests and exact earned fixture.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 76 Node tests, and 134 browser tests per route passed.

@@ -1161,3 +1161,9 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 
 - SwiftUI Home navigation using native authoritative legal-cell mask, original price and explicit confirmation; actual hosted iOS SDK required.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 74 Node tests, and 132 browser tests per route passed.
+
+## v0.216.0 — preserve furnishing ownership across cottage expansion
+
+- Actual expanded storage chest can occupy a previously valid side-table cell. Preserve legal positions, stow conflicting tables without refund or loss, and ensure all allowed layouts roundtrip.
+- Browser explains automatic stowing; real earned 620-coin fixture verifies table purchase, expansion, reload, and repositioning.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 75 Node tests, and 133 browser tests per route passed.

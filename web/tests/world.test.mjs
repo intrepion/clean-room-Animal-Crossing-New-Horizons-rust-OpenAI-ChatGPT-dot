@@ -653,3 +653,14 @@ test('solid original side table uses earned coins without blocking doorway and s
  assert.equal(w.change_side_table(target,1),1);for(let i=0;i<65;i++)w.step(0,-100,1);assert.ok(w.room_z()<2000);
  assert.ok(restoreSnapshot(w,encodeSnapshot(w)));assert.equal(w.side_table(),1);assert.equal(w.balance(),coins-120n);
 });
+
+test('expansion safely stows an owned table in the future chest footprint',async()=>{
+ const {restoreSnapshot,encodeSnapshot}=await import('../src/save.js');
+ const {atFurnishedExpansionCounter}=await import('../e2e/fixtures.mjs');
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ assert.ok(restoreSnapshot(w,await atFurnishedExpansionCounter()));
+ assert.equal(w.balance(),500n);assert.equal(w.side_table(),6);
+ assert.equal(w.buy_cottage_expansion(),1);assert.equal(w.side_table(),1);assert.equal(w.balance(),0n);
+ const saved=encodeSnapshot(w);assert.ok(restoreSnapshot(w,saved));assert.equal(encodeSnapshot(w),saved);
+ assert.equal(w.enter_cottage(),1);assert.equal(w.room_furniture(4,0),3);assert.equal(w.side_table_preview(1,2+3+8*2),1);
+});

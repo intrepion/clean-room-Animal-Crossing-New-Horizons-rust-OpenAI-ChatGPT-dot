@@ -1,5 +1,5 @@
 import {readFile} from 'node:fs/promises';
-import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod,atCounterWithGoods,atAlder,atAlderWithShell,besideBed,atGarden,atBloom,atTree,atFullWorkbench,atCanGarden,atShoreCaught,atFruitRecipient,atFlowerRecipient,atDigSite,atFossilSite,atCedarwing,atAmbermoth,besideCollection,atOrchardHole,atCustomFlowerHole,atLandscapeCounter,atLandscapeSite,atBenchSite,atPlacedBench,atExpansionCounter,atStorageChest,atGardenStorageChest,atWildlifeChest,atMiraCounter,atMira,atMiraWithShell,atMiraWithTwig,atRockSite,atStoneCounter,atAxeWorkbench,atWoodSite,atWoodCounter,atLanternWorkbench} from './fixtures.mjs';
+import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod,atCounterWithGoods,atAlder,atAlderWithShell,besideBed,atGarden,atBloom,atTree,atFullWorkbench,atCanGarden,atShoreCaught,atFruitRecipient,atFlowerRecipient,atDigSite,atFossilSite,atCedarwing,atAmbermoth,besideCollection,atOrchardHole,atCustomFlowerHole,atLandscapeCounter,atLandscapeSite,atBenchSite,atPlacedBench,atExpansionCounter,atStorageChest,atGardenStorageChest,atWildlifeChest,atMiraCounter,atMira,atMiraWithShell,atMiraWithTwig,atRockSite,atStoneCounter,atAxeWorkbench,atWoodSite,atWoodCounter,atLanternWorkbench,atFurnishedExpansionCounter} from './fixtures.mjs';
 import {test,expect} from '@playwright/test';
 const path=process.env.PAGES==='1'?'/clean-room-Animal-Crossing-New-Horizons-rust-OpenAI-ChatGPT-dot/':'/';
 test('world loads and renders; keyboard movement and interaction work',async({page})=>{
@@ -1577,4 +1577,19 @@ test('solid cedar side table purchase, reviewed placement, door protection and r
  await dialog.getByRole('button',{name:'Stow side table'}).click();await dialog.getByRole('button',{name:'Apply side table arrangement'}).click();
  await page.reload();await page.getByRole('button',{name:'Arrange side table'}).click();
  await expect(page.locator('#table-placement-status')).toHaveText('Side table stowed');await expect(page.locator('#balance')).toHaveText('460');
+});
+
+test('cottage expansion stows obstructing furniture and saves owned item',async({page})=>{
+ const save=await atFurnishedExpansionCounter();await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.setFixedTime(new Date(2027,0,1,12,0));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('e');await page.getByRole('button',{name:'Expand cottage · 500'}).click();
+ await expect(page.locator('#message')).toContainText('Your cedar side table was put away safely');
+ await expect(page.locator('#balance')).toHaveText('0');await page.getByRole('button',{name:'Enter cottage'}).click();
+ await page.reload();await page.getByRole('button',{name:'Arrange side table'}).click();
+ await expect(page.locator('#table-placement-status')).toHaveText('Side table stowed');
+ const dialog=page.getByRole('dialog',{name:'Arrange cedar side table'});
+ await expect(dialog.getByRole('button',{name:'Column 5, row 1 blocked'})).toBeDisabled();
+ await dialog.getByRole('button',{name:'Column 4, row 3',exact:true}).click();
+ await dialog.getByRole('button',{name:'Apply side table arrangement'}).click();
+ await expect(page.locator('#balance')).toHaveText('0');
 });

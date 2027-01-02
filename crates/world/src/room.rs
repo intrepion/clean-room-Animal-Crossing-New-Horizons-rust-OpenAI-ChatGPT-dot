@@ -432,6 +432,12 @@ impl World {
         if self.balance() < EXPANSION_COST {
             return 4;
         }
+        // The larger layout introduces a storage chest at (4, 0).
+        // Retain legal placements; stow (never discard) an obstructing item.
+        let expanded_layout = self.cottage_layout + 2;
+        if !self.valid_side_table(self.side_table(), expanded_layout) {
+            self.side_table = 1;
+        }
         self.cottage_expanded = true;
         1
     }
@@ -707,6 +713,51 @@ mod tests {
         assert_eq!(w.cottage_furniture(7, 0), 2);
         assert_eq!(w.arrange_cottage(1), 1);
         assert_eq!(w.cottage_furniture(6, 0), 2);
+    }
+    #[test]
+    fn expansion_preserves_every_legal_placement_or_stows_without_losing_ownership() {
+        for layout in 0..2 {
+            let mut retained = 0;
+            let mut stowed = 0;
+            for pose in 0..=65 {
+                let mut w = World::new(42);
+                w.x = 13500;
+                w.z = 14250;
+                w.facing = (0, -1);
+                w.cottage_layout = layout;
+                w.sold_shells = 16;
+                w.shells_gathered = 16;
+                if !w.valid_side_table(pose, layout) {
+                    continue;
+                }
+                w.side_table = pose as u8;
+                let before = w.clone();
+                let will_fit = w.valid_side_table(pose, layout + 2);
+                assert_eq!(crate::improvements::preview(&w, 1), 1);
+                assert_eq!(w, before);
+                assert_eq!(w.buy_cottage_expansion(), 1);
+                assert_eq!(w.balance(), before.balance() - EXPANSION_COST);
+                if will_fit {
+                    retained += 1;
+                    assert_eq!(w.side_table(), pose);
+                } else {
+                    stowed += 1;
+                    assert_eq!(w.side_table(), 1);
+                }
+                assert_eq!(World::load(&w.save()), Ok(w.clone()));
+                assert!(w.enter_cottage());
+                assert_eq!(w.room_size(), (8, 7));
+                if pose != 0 {
+                    assert_eq!(w.side_table_preview(w.side_table(), 1), 1);
+                }
+            }
+            assert!(retained > 10);
+            if layout == 0 {
+                assert!(stowed > 0);
+            } else {
+                assert_eq!(stowed, 0);
+            }
+        }
     }
     #[test]
     fn solid_side_table_can_be_bought_once_and_cannot_block_the_door_or_player() {

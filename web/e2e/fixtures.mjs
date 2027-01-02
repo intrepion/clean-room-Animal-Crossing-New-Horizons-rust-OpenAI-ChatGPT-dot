@@ -374,3 +374,15 @@ export async function atLanternWorkbench(placed=false){
  if(placed){if(w.craft_lantern()!==1)throw Error('lantern craft');walkTo(w,16,16,false);for(let i=0;i<5;i++)w.step(0,100,0);w.step(0,-100,0);if(w.context_hint()!==0)throw Error('lantern placement site');}
  return encodeSnapshot(w);
 }
+
+export async function atFurnishedExpansionCounter(){
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ if(!restoreSnapshot(w,await atExpansionCounter()))throw Error('expansion funds');
+ const cells=[];for(let z=0;z<32;z++)for(let x=0;x<32;x++)if(Math.floor(w.cell(x,z)/8)===3)cells.push([x,z]);
+ cells.sort((a,b)=>Math.hypot(a[0]-13,a[1]-14)-Math.hypot(b[0]-13,b[1]-14));
+ walkTo(w,...cells[0],false);if(w.pickup()!==1)throw Error('additional shell');
+ walkTo(w,13,14,false);w.step(0,-100,0);
+ if(w.sell_shell()!==1||w.balance()!==620n||w.buy_side_table()!==1||!w.enter_cottage())throw Error('furnished expansion funds');
+ if(w.change_side_table(1,6)!==1||!w.leave_cottage())throw Error('table overlaps future chest');
+ return encodeSnapshot(w);
+}

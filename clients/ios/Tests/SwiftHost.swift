@@ -250,6 +250,8 @@ struct SwiftHost {
         precondition(b.interact()?.code==1)
         var table=[UInt32](repeating:99,count:8)
         precondition(b.fillTableReview(&table)&&table[7]==99&&table[4]==1&&table[5]&(1<<19) != 0)
+        let tableMenu=NativeTablePoseMenu.read(b)!
+        precondition(tableMenu.ready(21) && !tableMenu.ready(2) && tableMenu.label(21)=="Column 4, row 3")
         let tableBaseline=b.snapshot()!
         precondition(b.previewTable(expected:1,desired:21)==1&&b.snapshot()==tableBaseline)
         precondition(b.changeTable(expected:1,desired:21)==1&&b.changeTable(expected:1,desired:1)==3&&b.fillTableReview(&table)&&table[4]==21)

@@ -1156,3 +1156,8 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 
 - Home counter and arrangement dialog using authoritative valid-cell bitmask, stow and apply; actual hosted Android SDK required.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 74 Node tests, and 132 browser tests per route passed.
+
+## v0.215.0 — native iOS reviewed side table placement interface
+
+- SwiftUI Home navigation using native authoritative legal-cell mask, original price and explicit confirmation; actual hosted iOS SDK required.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 74 Node tests, and 132 browser tests per route passed.

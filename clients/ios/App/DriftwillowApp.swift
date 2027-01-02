@@ -228,6 +228,36 @@ private struct NativeRugArrangementView:View{
     }
 }
 @MainActor
+private struct NativeTableArrangementView:View{
+    let menu:NativeTablePoseMenu
+    let apply:@MainActor (UInt32)->Void
+    @State private var candidate:UInt32
+    init(menu:NativeTablePoseMenu,apply:@escaping @MainActor (UInt32)->Void){
+        self.menu=menu;self.apply=apply;_candidate=State(initialValue:menu.expected)
+    }
+    private func tile(_ x:Int,_ z:Int)->some View{
+        let code=UInt32(2+x+8*z)
+        return Button(candidate==code ? "T":z==menu.depth-1 ? "D":menu.ready(code) ? "·":"×"){candidate=code}
+            .disabled(!menu.ready(code)).buttonStyle(.bordered)
+            .accessibilityLabel(menu.label(code)+(menu.ready(code) ? "":" blocked"))
+    }
+    var body:some View{
+        ScrollView{
+            VStack(alignment:.leading,spacing:10){
+                Text(menu.label(candidate)).font(.headline)
+                Text("D is the clear door row. Blocked tiles cannot be selected.").font(.caption)
+                Grid(horizontalSpacing:2,verticalSpacing:2){
+                    ForEach(0..<menu.depth,id:\.self){z in
+                        GridRow{ForEach(0..<menu.width,id:\.self){x in tile(x,z)}}
+                    }
+                }
+                Button("Stow side table"){candidate=1}.buttonStyle(.bordered)
+                Button("Apply side table arrangement"){apply(candidate)}.buttonStyle(.borderedProminent).disabled(!menu.ready(candidate))
+            }.padding()
+        }.navigationTitle("Arrange cedar side table")
+    }
+}
+@MainActor
 struct IslandContent:View {
     @StateObject private var model=IslandModel()
     @Environment(\.scenePhase) private var phase
@@ -302,7 +332,7 @@ struct IslandContent:View {
                 }.navigationTitle("Pockets")
             }
         }
-        .sheet(item:$model.utility,onDismiss:{pendingChoice=nil;model.neighborMenu=nil;model.chestMenu=nil;model.atlasSnapshot=nil;model.natureGuide=nil;model.rugPoseMenu=nil;model.acceptNeutral()}){menu in
+        .sheet(item:$model.utility,onDismiss:{pendingChoice=nil;model.neighborMenu=nil;model.chestMenu=nil;model.atlasSnapshot=nil;model.natureGuide=nil;model.rugPoseMenu=nil;model.tablePoseMenu=nil;model.acceptNeutral()}){menu in
             NavigationStack{
                 if menu == .atlas,let atlas=model.atlasSnapshot{
                     NativeAtlasView(atlas:atlas)
@@ -320,6 +350,9 @@ struct IslandContent:View {
                             Text(neighbor.line).font(.body)
                             Text("Friendship "+String(neighbor.friendship)+"/100").font(.caption).foregroundStyle(.secondary)
                         }
+                    }
+                    if menu == .style,let table=model.tablePoseMenu{
+                        NavigationLink("Arrange cedar side table"){NativeTableArrangementView(menu:table){candidate in model.commitTableArrangement(table,candidate)}}
                     }
                     if menu == .style,let rug=model.rugPoseMenu{
                         NavigationLink("Arrange rug position"){NativeRugArrangementView(menu:rug){candidate in model.commitRugArrangement(rug,candidate)}}

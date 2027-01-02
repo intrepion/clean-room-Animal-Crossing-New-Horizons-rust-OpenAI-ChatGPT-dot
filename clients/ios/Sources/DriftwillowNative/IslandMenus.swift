@@ -37,7 +37,7 @@ struct NativeChestMenu{
 /// Presentation-only quotes and journal rows built from the same live native session.
 enum IslandMenus {
     static func improvementLabel(_ id:UInt32)->String{
-        ["Cedar bench","Cottage expansion","Decor palettes","Landscape permit","Wardrobe","Pocket expansion","Invite Mira","Woven rug"][Int(id)]
+        ["Cedar bench","Cottage expansion","Decor palettes","Landscape permit","Wardrobe","Pocket expansion","Invite Mira","Woven rug","Cedar side table"][Int(id)]
     }
     static func improvementStatus(_ id:UInt32,_ code:UInt32)->String{
         switch code{
@@ -135,10 +135,10 @@ enum IslandMenus {
                 return NativeMenuChoice(id:id,title:name,detail:Int(code)<detail.count ? detail[Int(code)] : "Unavailable",ready:code==1)
             }
         case .improvements:
-            rows=(0...7).map{index in
+            rows=(0...8).map{index in
                 let id=UInt32(index),cost=island.improvementCost(UInt32(index)) ?? 0
                 let code=island.improvementPreview(id) ?? 0
-                let price=id==6 ? "Free" : String(cost)+(id<4 || id==7 ? " coins" : " island stamps")
+                let price=id==6 ? "Free" : String(cost)+(id<4 || id==7 || id==8 ? " coins" : " island stamps")
                 return NativeMenuChoice(id:id,title:improvementLabel(id),detail:price+" • "+improvementStatus(id,code),ready:code==1)
             }
         case .trade:
@@ -383,5 +383,28 @@ struct NativeRugPoseMenu{
                 return "·"
             }.joined(separator:" ")
         }.joined(separator:"\n")
+    }
+}
+
+struct NativeTablePoseMenu{
+    let width:Int
+    let depth:Int
+    let expected:UInt32
+    let low:UInt32
+    let high:UInt32
+    static func read(_ island:IslandSession)->Self?{
+        var f=[UInt32](repeating:0,count:7)
+        guard island.fillTableReview(&f),f[0]==1,f[1]==1,f[4]>0,(6...8).contains(f[2]),(5...7).contains(f[3]) else{return nil}
+        return Self(width:Int(f[2]),depth:Int(f[3]),expected:f[4],low:f[5],high:f[6])
+    }
+    func ready(_ code:UInt32)->Bool{
+        if code==1{return true}
+        guard (2...65).contains(code) else{return false}
+        let i=code-2
+        return i<32 ? (low>>i)&1==1:(high>>(i-32))&1==1
+    }
+    func label(_ code:UInt32)->String{
+        guard code>=2 else{return "Side table stowed"}
+        return "Column "+String((code-2)%8+1)+", row "+String((code-2)/8+1)
     }
 }

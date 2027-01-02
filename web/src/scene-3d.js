@@ -3,6 +3,7 @@
 import {outfitPalette} from './outfit-art.js';
 import {cultivarColor} from './garden-art.js';
 import {roofPalette} from './roof-art.js';
+import {mailboxParts} from './mailbox-art.js';
 import {fenceParts} from './fence-art.js';
 import {lanternParts} from './lantern-art.js';
 import {benchParts} from './bench-art.js';
@@ -91,6 +92,7 @@ export function buildIslandMesh(world,season){
       const e=[px,1.79,pz-.72],f=[px,1.79,pz+.72];
       const [,front,back,side]=roofPalette(world.roof_finish());m.triangle(a,b,e,front);m.triangle(c,d,f,back);m.quad(a,d,f,e,side,.82);m.quad(b,c,f,e,side);
       m.box(px,.01,pz+.60,.35,.72,.07,'#749b89');m.box(px+.39,.55,pz+.60,.27,.27,.07,'#e8c982');
+      for(const [dx,y,dz,w,h,d,color] of mailboxParts)m.box(px+dx,y,pz+dz,w,h,d,color);
     }else if(feature===5)m.box(px,.025,pz,.6,.08,.10,'#97704d');
     else if(feature===6&&world.resident_at(x,z)===2){
       m.shadow(px,pz,.66,.51,color);

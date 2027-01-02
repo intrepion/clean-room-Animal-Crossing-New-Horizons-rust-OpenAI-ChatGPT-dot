@@ -852,3 +852,22 @@ test('original postcards decode shared Rust text and exact unread state',async()
  const rows=postcardRows(w);assert.equal(rows.length,1);assert.equal(rows[0].label,'2027-01-01');assert.equal(rows[0].sender,'Alder Finch');assert.ok(rows[0].text.length>40);assert.equal(rows[0].read,false);
  const snapshot=encodeSnapshot(w);assert.ok(restoreSnapshot(w,snapshot));assert.deepEqual(postcardRows(w),rows);
 });
+
+test('original cottage mail mount is visible in WebGL geometry without read-time mesh changes',async()=>{
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ const {restoreSnapshot}=await import('../src/save.js');const {buildIslandMesh,rgb}=await import('../src/scene-3d.js');
+ const {mailboxParts,MAILBOX_BODY,MAILBOX_CAP,MAILBOX_SLOT,MAILBOX_BRASS}=await import('../src/mailbox-art.js');
+ assert.equal(mailboxParts.length,4);assert.deepEqual(mailboxParts.map(p=>p[6]),[MAILBOX_BODY,MAILBOX_CAP,MAILBOX_SLOT,MAILBOX_BRASS]);
+ const fixture=(await readFile(new URL('./fixtures/mail-counter.hex',import.meta.url),'utf8')).trim();assert.ok(restoreSnapshot(w,fixture));
+ const before=buildIslandMesh(w,1);
+ for(let i=0;i<4;i++){
+   const [dx,y,dz,ww,h,dd,color]=mailboxParts[i],c=rgb(color);
+   let found=false;
+   for(let j=0;j<before.length;j+=6){
+      if(Math.abs(before[j]-(13.5+dx))<=ww/2+.001&&Math.abs(before[j+1]-(y+h))<.001&&Math.abs(before[j+2]-(13.5+dz))<=dd/2+.001&&c.every((v,k)=>Math.abs(before[j+3+k]-v)<.001)){found=true;break;}
+   }
+   assert.ok(found,'missing original mailbox part '+i);
+ }
+ assert.equal(w.mail_read(w.mail_day(0),w.mail_code(0)&127),1);
+ assert.deepEqual(buildIslandMesh(w,1),before);
+});

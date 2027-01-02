@@ -1,4 +1,5 @@
 import {postcardRows,mailBadge} from './mail.js';
+import {MAILBOX_BODY,MAILBOX_CAP,MAILBOX_SLOT,MAILBOX_BRASS} from './mailbox-art.js';
 import {portablePayload,PORTABLE_DOCUMENT_LIMIT,SAVE_KEY,encodeSnapshot,restoreSnapshot,validateSnapshot} from './save.js';
 import {createSaveLease,saveIssue} from './save-lease.js';
 import {VIEWS,nextView,viewUnit,project,follow} from './camera.js';
@@ -927,6 +928,11 @@ export async function start(root) {
       poly([[px-u*.86,py-u*.85],[px,py-u*1.55],[px+u*.86,py-u*.85]],roofPalette(world.roof_finish())[0]);
       poly([[px-u*.16,py],[px+u*.19,py],[px+u*.19,py-u*.58],[px-u*.16,py-u*.58]],'#678c7c');
       ellipse(px+u*.37,py-u*.56,u*.14,u*.15,light.window);
+      const mx=px-u*.40,my=py-u*.34;
+      ctx.fillStyle=MAILBOX_BODY;ctx.fillRect(mx-u*.15,my-u*.24,u*.30,u*.24);
+      ctx.fillStyle=MAILBOX_CAP;ctx.fillRect(mx-u*.17,my-u*.26,u*.34,u*.055);
+      ctx.fillStyle=MAILBOX_SLOT;ctx.fillRect(mx-u*.105,my-u*.175,u*.21,u*.035);
+      ctx.fillStyle=MAILBOX_BRASS;ctx.fillRect(mx-u*.045,my-u*.09,u*.09,u*.035);
     }
   }
   function player(moving) {

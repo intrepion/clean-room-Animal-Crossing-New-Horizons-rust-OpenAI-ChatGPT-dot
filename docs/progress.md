@@ -1611,3 +1611,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.307.0 — Android original neighbor conversations
 
 - Android conversation panel reads the shared reviewed code and original text from Rust, with no separate content table.
+
+## v0.308.0 — iOS original neighbor conversations
+
+- SwiftUI neighbor panel now uses the shared original text catalog. Exact Swift host test preserves reviewed gifts and errands.

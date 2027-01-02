@@ -84,6 +84,7 @@ struct SwiftHost {
         let socialData=try! String(contentsOfFile:"web/tests/fixtures/dw44-accepted-shell.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
         precondition(b.restore(Data(socialData.utf8)))
         let social=IslandMenus.neighbor(b)!
+        precondition(social.line==b.dialogueText(resident:2,code:b.conversationCode()!)&&social.line.count>20)
         precondition(social.who==2 && social.errand==2 && social.name=="Mira Sedge" && social.choices.last!.title.contains("Deliver"))
         precondition(b.restore(socialOriginal))
         var chest=[UInt32](repeating:99,count:25)

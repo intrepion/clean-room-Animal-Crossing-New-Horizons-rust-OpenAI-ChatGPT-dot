@@ -67,10 +67,7 @@ enum IslandMenus {
     static func neighbor(_ island:IslandSession)->NativeNeighborMenu?{
         guard let r=island.residentReview(),r.resident==1 || r.resident==2 else{return nil}
         let name=r.resident==2 ? "Mira Sedge" : "Alder Finch"
-        let alder=["","Rain makes everything smell like cedar.","The beach is so quiet in the snow.","The early light on the water was worth it.","Hello, neighbor. I'm planning a garden.","The sky is turning peach.","The waves seem louder at night."]
-        let mira=["","Raindrops make funny marks in my notebook.","Every familiar path looks new in snow.","Good morning! I'm learning bird names.","I found a quiet place to sketch the dunes.","The light on the grass is beautiful.","I'm listening to the tide before heading home."]
-        let lines=r.resident==2 ? mira : alder
-        let line=lines.indices.contains(Int(r.line)) ? lines[Int(r.line)] : ""
+        guard let code=island.conversationCode(),let line=island.dialogueText(resident:r.resident,code:code) else{return nil}
         let gifts:[(UInt32,String,UInt32)]=[(1,"Shell",r.shell),(6,"Dawnbell",r.flower),(8,"Sunpear",r.fruit)]
         var choices=gifts.map{id,name,code in NativeMenuChoice(id:id,title:"Offer "+name,detail:giftStatus(code),ready:code==1)}
         if r.resident==2{

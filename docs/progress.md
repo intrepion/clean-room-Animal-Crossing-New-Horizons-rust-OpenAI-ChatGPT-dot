@@ -1615,3 +1615,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.308.0 — iOS original neighbor conversations
 
 - SwiftUI neighbor panel now uses the shared original text catalog. Exact Swift host test preserves reviewed gifts and errands.
+
+## v0.309.0 — clone-free neighbor gift reviews
+
+- Read-only exact gift review uses the same authoritative preconditions as delivery. Three paired optimized Rust benchmarks measure native menu review costs, with equal results and canonical snapshots.

@@ -78,3 +78,13 @@ Uninstrumented optimized Rust on Omarchy ARM64. Three paired runs; 32 warmups, 1
 | copperwake_counter | 1254 | 39 | 1466 | 41 | 32.15× |
 | fossil_counter | 1251 | 37 | 1446 | 41 | 33.81× |
 | outdoor_copperwake | 1276 | 37 | 1484 | 40 | 34.49× |
+
+## v0.309: clone-free neighbor gift review
+
+Uninstrumented optimized Rust on Omarchy ARM64. Three paired runs; 32 warmups, 1,024 groups of 128 full three-gift reviews. Median run p50 and p99 in ns per three-gift review. Exact checksums and canonical before/after saves matched. No GPU or full-frame claim. Run `bash scripts/bench-gift-preview.sh`.
+
+| Workload | Before p50 ns | After p50 ns | Before p99 ns | After p99 ns | p50 gain |
+|---|---:|---:|---:|---:|---:|
+| mira_errand | 826 | 10 | 1028 | 11 | 82.60× |
+| mira_completed | 829 | 10 | 1024 | 11 | 82.90× |
+| not_near_resident | 850 | 5 | 1034 | 6 | 170.00× |

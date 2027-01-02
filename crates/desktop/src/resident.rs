@@ -32,7 +32,7 @@ impl ResidentPanel {
             } else {
                 w.alder_friendship()
             },
-            gifts: GIFTS.map(|kind| Self::gift(&mut w.clone(), resident, kind)),
+            gifts: GIFTS.map(|kind| w.gift_preview(resident, kind)),
             errand: w.mira_errand_status(),
             reward: w.mira_errand_reward(),
             kind: w.mira_errand_kind(),
@@ -122,6 +122,17 @@ impl ResidentPanel {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn native_commit_dispatch_rejects_unavailable_gifts() {
+        let mut w = World::new(42);
+        let before = w.save_hex();
+        for kind in GIFTS {
+            assert_eq!(ResidentPanel::gift(&mut w, 1, kind), 4);
+            assert_eq!(ResidentPanel::gift(&mut w, 2, kind), 4);
+        }
+        assert_eq!(ResidentPanel::gift(&mut w, 0, 1), 0);
+        assert_eq!(w.save_hex(), before);
+    }
     #[test]
     fn native_banter_displays_shared_text_without_mutation() {
         let mut w = World::new(42);

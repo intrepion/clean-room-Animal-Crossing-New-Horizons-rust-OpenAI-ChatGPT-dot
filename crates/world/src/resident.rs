@@ -139,9 +139,7 @@ impl World {
         self.mira_friendship += 1;
         1
     }
-    /// Mira prefers sunpears; both neighbors have independent once-per-day gifts.
-    pub fn gift_mira(&mut self, kind: u32) -> u32 {
-        use super::pockets::Item;
+    fn mira_gift_gate(&self) -> u32 {
         if self.facing_resident() != 2
             || self.daily_key == 0
             || self.mira_chat_day != self.daily_key
@@ -154,41 +152,68 @@ impl World {
         if self.mira_friendship == 100 {
             return 5;
         }
-        let (item, total, disposed, weight) = match kind {
+        0
+    }
+    /// Read-only exact daily gift review, using the same ledger and gate as delivery.
+    pub fn gift_preview(&self, resident: u32, kind: u32) -> u32 {
+        let gate = match resident {
+            1 => self.gift_gate(),
+            2 => self.mira_gift_gate(),
+            _ => return 0,
+        };
+        if gate != 0 {
+            return gate;
+        }
+        let (held, disposed, found) = match kind {
             1 => (
-                Item::Shell,
-                u64::from(self.shells_gathered),
+                self.pockets.count(),
                 self.shell_disposed(),
-                2,
+                self.shells_gathered,
             ),
             6 => (
-                Item::DawnBell,
-                u64::from(self.flowers_gathered),
+                self.pockets.flowers(),
                 u64::from(self.sold_flowers)
                     + u64::from(self.gifted_flowers)
                     + u64::from(self.flowers_planted),
-                3,
+                self.flowers_gathered,
             ),
             8 => (
-                Item::Sunpear,
-                u64::from(self.fruit_gathered),
+                self.pockets.fruit(),
                 u64::from(self.sold_fruit)
                     + u64::from(self.gifted_fruit)
                     + u64::from(self.fruit_planted),
-                4,
+                self.fruit_gathered,
             ),
             _ => return 6,
         };
-        if disposed >= total || !self.pockets.remove_material(item, 1) {
+        if disposed >= u64::from(found) || held == 0 {
             return 3;
         }
-        if kind == 1 {
-            self.gifted_shells += 1;
-        } else if kind == 6 {
-            self.gifted_flowers += 1;
-        } else {
-            self.gifted_fruit += 1;
+        1
+    }
+    /// Mira prefers sunpears; both neighbors have independent once-per-day gifts.
+    pub fn gift_mira(&mut self, kind: u32) -> u32 {
+        use super::pockets::Item;
+        let review = self.gift_preview(2, kind);
+        if review != 1 {
+            return review;
         }
+        let (item, weight) = match kind {
+            1 => {
+                self.gifted_shells += 1;
+                (Item::Shell, 2)
+            }
+            6 => {
+                self.gifted_flowers += 1;
+                (Item::DawnBell, 3)
+            }
+            _ => {
+                self.gifted_fruit += 1;
+                (Item::Sunpear, 4)
+            }
+        };
+        // The authoritative review checked this item in the same exclusive mutation.
+        self.pockets.remove_material(item, 1);
         self.mira_gift_day = self.daily_key;
         self.mira_friendship = (self.mira_friendship + weight).min(100);
         1
@@ -229,14 +254,11 @@ impl World {
         0
     }
     pub fn gift_alder_shell(&mut self) -> u32 {
-        let gate = self.gift_gate();
-        if gate != 0 {
-            return gate;
+        let review = self.gift_preview(1, 1);
+        if review != 1 {
+            return review;
         }
-        if self.shell_disposed() >= u64::from(self.shells_gathered) || !self.pockets.remove_shell()
-        {
-            return 3;
-        }
+        self.pockets.remove_shell();
         self.gifted_shells += 1;
         self.alder_gift_day = self.daily_key;
         self.alder_friendship = (self.alder_friendship + 2).min(100);
@@ -244,16 +266,11 @@ impl World {
     }
     /// A sunpear and a shell compete for the same one-gift-per-day slot.
     pub fn gift_alder_fruit(&mut self) -> u32 {
-        let gate = self.gift_gate();
-        if gate != 0 {
-            return gate;
+        let review = self.gift_preview(1, 8);
+        if review != 1 {
+            return review;
         }
-        if u64::from(self.sold_fruit) + u64::from(self.gifted_fruit) + u64::from(self.fruit_planted)
-            >= u64::from(self.fruit_gathered)
-            || !self.pockets.remove_fruit()
-        {
-            return 3;
-        }
+        self.pockets.remove_fruit();
         self.gifted_fruit += 1;
         self.alder_gift_day = self.daily_key;
         self.alder_friendship = (self.alder_friendship + 3).min(100);
@@ -261,17 +278,9 @@ impl World {
     }
     /// Gift a home-grown dawnbell without crediting the sale ledger.
     pub fn gift_alder_flower(&mut self) -> u32 {
-        let gate = self.gift_gate();
-        if gate != 0 {
-            return gate;
-        }
-        if u64::from(self.sold_flowers)
-            + u64::from(self.gifted_flowers)
-            + u64::from(self.flowers_planted)
-            >= u64::from(self.flowers_gathered)
-            || self.pockets.flowers() == 0
-        {
-            return 3;
+        let review = self.gift_preview(1, 6);
+        if review != 1 {
+            return review;
         }
         self.pockets.remove_flower();
         self.gifted_flowers += 1;
@@ -308,6 +317,54 @@ impl World {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn gift_review_matches_checked_commit_and_preserves_portable_state() {
+        let fixtures = [
+            include_str!("../../../web/tests/fixtures/dw44-accepted-shell.hex"),
+            include_str!("../../../web/tests/fixtures/dw45-completed-twig.hex"),
+            include_str!("../../../web/tests/fixtures/copperwake-shore.hex"),
+        ];
+        let mut ready = World::new(42);
+        ready.refresh_day(CivilTime::new(2027, 7, 1, 12, 0).unwrap());
+        let (x, z) = (0..SIZE)
+            .flat_map(|x| (0..SIZE).map(move |z| (x, z)))
+            .find(|&(x, z)| ready.cell(x, z).feature == crate::Feature::Shell)
+            .unwrap();
+        ready.x = x * 1000 + 500;
+        ready.z = z * 1000 + 500;
+        assert_eq!(ready.pickup(), crate::Pickup::Collected);
+        ready.x = 18500;
+        ready.z = 15250;
+        ready.facing = (0, -1);
+        assert_eq!(ready.greet_alder(), 1);
+        assert_eq!(ready.gift_preview(1, 1), 1);
+        for w in fixtures
+            .into_iter()
+            .map(|f| World::load_hex(f.trim()).unwrap())
+            .chain([ready])
+        {
+            let baseline = w.save_hex();
+            assert_eq!(w.gift_preview(0, 1), 0);
+            for resident in [1, 2] {
+                for kind in [1, 6, 8] {
+                    let mut copy = w.clone();
+                    let code = w.gift_preview(resident, kind);
+                    let actual = match (resident, kind) {
+                        (1, 1) => copy.gift_alder_shell(),
+                        (1, 6) => copy.gift_alder_flower(),
+                        (1, 8) => copy.gift_alder_fruit(),
+                        _ => copy.gift_mira(kind),
+                    };
+                    assert_eq!(code, actual);
+                    assert_eq!(w.save_hex(), baseline);
+                    if code == 1 {
+                        assert_eq!(copy.gift_preview(resident, kind), 2);
+                        assert_eq!(copy.balance(), w.balance());
+                    }
+                }
+            }
+        }
+    }
     #[test]
     fn original_banter_is_bounded_distinct_and_rotates_without_mutation() {
         use std::collections::BTreeSet;

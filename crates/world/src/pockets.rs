@@ -508,6 +508,15 @@ impl Pockets {
 mod tests {
     use super::*;
     #[test]
+    fn removing_absent_fruit_is_atomic() {
+        let mut p = Pockets::default();
+        assert!(!p.remove_fruit());
+        assert_eq!(p.fruit(), 0);
+        assert!(p.insert(Item::Sunpear, 1));
+        assert!(p.remove_fruit());
+        assert_eq!(p.fruit(), 0);
+    }
+    #[test]
     fn stacks_and_atomic_capacity() {
         let mut p = Pockets::default();
         assert_eq!(p.stack(SLOTS), 0);

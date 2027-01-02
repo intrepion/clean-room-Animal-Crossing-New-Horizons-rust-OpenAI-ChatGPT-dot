@@ -36,7 +36,7 @@ impl ResidentReview {
             } else {
                 w.alder_friendship()
             }),
-            gifts: GIFTS.map(|item| gift(&mut w.clone(), resident, item)),
+            gifts: GIFTS.map(|item| w.gift_preview(resident, item)),
             errand: w.mira_errand_status(),
             errand_kind: w.mira_errand_kind(),
             reward: w.mira_errand_reward(),
@@ -75,6 +75,17 @@ mod tests {
         w.z = z * 1000 + 500;
         assert_eq!(w.pickup(), Pickup::Collected);
         (w.x, w.z, w.facing) = anchor;
+    }
+    #[test]
+    fn native_commit_dispatch_rejects_unavailable_gifts() {
+        let mut w = World::new(42);
+        let before = w.save_hex();
+        for kind in GIFTS {
+            assert_eq!(gift(&mut w, 1, kind), 4);
+            assert_eq!(gift(&mut w, 2, kind), 4);
+        }
+        assert_eq!(gift(&mut w, 0, 1), 0);
+        assert_eq!(w.save_hex(), before);
     }
     #[test]
     fn real_gift_review_matches_current_neighbor_and_day() {

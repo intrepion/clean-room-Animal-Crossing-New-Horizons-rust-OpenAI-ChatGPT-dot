@@ -1,6 +1,7 @@
 // Original low-poly geometry. All island coordinates and interactive objects come from
 // the same Rust world; the renderer cannot mutate gameplay.
 import {outfitPalette} from './outfit-art.js';
+import {cultivarColor} from './garden-art.js';
 import {lanternParts} from './lantern-art.js';
 import {benchParts} from './bench-art.js';
 import {PATH_COLORS} from './path-art.js';
@@ -103,7 +104,7 @@ export function buildIslandMesh(world,season){
     }else if(feature===7){
       const stage=world.garden_at(x,z);m.box(px,.012,pz,.83,.04,.76,stage===3?'#68503e':'#96704e');
       if(stage>=2){m.box(px,.05,pz,.055,.39,.06,'#53784e');m.crown(px-.09,.12,pz,.23,.16,.16,'#78a657');}
-      if(stage===4)m.crown(px,.36,pz,.29,.26,.27,'#efb79e');
+      if(stage===4)m.crown(px,.36,pz,.29,.26,.27,cultivarColor(world.cultivar_at(x,z)));
     }
   }
   // Layered strips hug the actual coast; sea lies below land, so the foam

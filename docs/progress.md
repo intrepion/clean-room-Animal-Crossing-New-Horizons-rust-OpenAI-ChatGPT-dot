@@ -1264,3 +1264,8 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - Coral and cream primary seed strains; two watered neighboring strains propagate a violet or seaglass seed into an empty bed; water and bloom unlocks discovery. Sparse 42-byte color record with strict validation and DW59 migration. Exact cross-client interchange.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 79 Node tests, and 135 browser tests per route passed.
+
+## v0.233.0 — browser dawnbell seed selection and original colored flowers
+
+- Visible seed picker, locked hybrid discovery, explicit reviewed planting, 2D and 3D original color palette; real browser seed/water/forward-day/hybrid unlock playthrough.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 79 Node tests, and 136 browser tests per route passed.

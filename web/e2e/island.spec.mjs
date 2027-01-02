@@ -1,5 +1,5 @@
 import {readFile} from 'node:fs/promises';
-import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod,atCounterWithGoods,atAlder,atAlderWithShell,besideBed,atGarden,atBloom,atTree,atFullWorkbench,atCanGarden,atShoreCaught,atFruitRecipient,atFlowerRecipient,atDigSite,atFossilSite,atCedarwing,atAmbermoth,besideCollection,atOrchardHole,atCustomFlowerHole,atLandscapeCounter,atLandscapeSite,atBenchSite,atPlacedBench,atExpansionCounter,atStorageChest,atGardenStorageChest,atWildlifeChest,atMiraCounter,atMira,atMiraWithShell,atMiraWithTwig,atRockSite,atStoneCounter,atAxeWorkbench,atWoodSite,atWoodCounter,atLanternWorkbench,atFurnishedExpansionCounter} from './fixtures.mjs';
+import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod,atCounterWithGoods,atAlder,atAlderWithShell,besideBed,atGarden,atBloom,atTree,atFullWorkbench,atCanGarden,atShoreCaught,atFruitRecipient,atFlowerRecipient,atDigSite,atFossilSite,atCedarwing,atAmbermoth,besideCollection,atOrchardHole,atCustomFlowerHole,atLandscapeCounter,atLandscapeSite,atBenchSite,atPlacedBench,atExpansionCounter,atStorageChest,atGardenStorageChest,atWildlifeChest,atMiraCounter,atMira,atMiraWithShell,atMiraWithTwig,atRockSite,atStoneCounter,atAxeWorkbench,atWoodSite,atWoodCounter,atLanternWorkbench,atFurnishedExpansionCounter,atCultivarParent} from './fixtures.mjs';
 import {test,expect} from '@playwright/test';
 const path=process.env.PAGES==='1'?'/clean-room-Animal-Crossing-New-Horizons-rust-OpenAI-ChatGPT-dot/':'/';
 test('world loads and renders; keyboard movement and interaction work',async({page})=>{
@@ -1634,4 +1634,25 @@ test('weekly saltroot market purchase, stale review, sale, offline spoilage and 
  await expect(page.locator('#balance')).toHaveText(String(Number(beforeSale)+resale));await expect(page.locator('#market-held')).toHaveText('2');
  await page.keyboard.press('Escape');await page.clock.setFixedTime(new Date(2027,0,10,5,0));await expect(page.locator('#market-held')).toHaveText('0');
  await page.reload();await expect(page.locator('#market-held')).toHaveText('0');await page.keyboard.press('e');await page.getByRole('button',{name:'Saltroot market',exact:true}).click();await expect(page.locator('#market-stock')).toContainText('2 spoiled');
+});
+
+test('choose cream seeds, water, discover a hybrid on a forward day and unlock after flowering',async({page})=>{
+ const save=await atCultivarParent();await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.setFixedTime(new Date(2027,0,1,12,0));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ const choose=page.getByRole('button',{name:'Choose dawnbell seeds'}),dialog=page.getByRole('dialog',{name:'Choose dawnbell seeds'});
+ await choose.click();await expect(dialog.getByRole('button',{name:'Discover Violet dawnbell'})).toBeDisabled();
+ await expect(dialog.getByRole('button',{name:'Discover Seaglass dawnbell'})).toBeDisabled();
+ await dialog.getByRole('button',{name:'Plant Cream dawnbell'}).click();await expect(page.locator('#message')).toContainText('Cream dawnbell planted');
+ await page.keyboard.press('e');await expect(page.locator('#context-hint')).toContainText('Watered');
+ await page.clock.setFixedTime(new Date(2027,0,2,5,0));await expect(page.locator('#context-hint')).toContainText('Harvest');
+ await page.keyboard.down('a');await page.waitForTimeout(550);await page.keyboard.up('a');await page.keyboard.down('s');await page.waitForTimeout(70);await page.keyboard.up('s');
+ await expect(page.locator('#context-hint')).toContainText('Water seedling');await page.keyboard.press('e');await expect(page.locator('#context-hint')).toContainText('Watered');
+ await page.clock.setFixedTime(new Date(2027,0,3,5,0));await expect(page.locator('#context-hint')).toContainText('Harvest');
+ await page.getByRole('button',{name:'Save island'}).click();
+ const snapshot=await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'));
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ const {restoreSnapshot}=await import('../src/save.js');expect(restoreSnapshot(w,snapshot)).toBe(true);
+ const hybrid=w.cultivar_at(15,17);expect([2,3]).toContain(hybrid);expect(w.cultivar_mask()&(1<<hybrid)).not.toBe(0);
+ await page.keyboard.press('f');await choose.click();
+ await expect(dialog.getByRole('button',{name:'Plant '+(hybrid===2?'Violet':'Seaglass')+' dawnbell'})).toBeEnabled();
 });

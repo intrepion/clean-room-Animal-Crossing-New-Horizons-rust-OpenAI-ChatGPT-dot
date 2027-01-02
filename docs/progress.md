@@ -1880,3 +1880,7 @@ outdoor p50_ns=256 p99_ns=308 checksum=8519680
 ## v0.367.0 — browser home chest expansion and live capacity
 
 - Cottage counter redemption uses three genuine earned stamps, rejects duplicate redemption, shows live capacity, and persists over 100 real shells across offline reload. WASM bounded read-only transfer review and capacity.
+
+## v0.368.0 — coherent native expanded chest review bridge
+
+- Add a versioned 27-word ABI preserving v2 fields and appending authoritative capacity. Bounded native C/JNI/Swift calls and actual browser-authored 120-shell expanded-chest fixture verify exact conservation and stale reviewed transfer rejection.

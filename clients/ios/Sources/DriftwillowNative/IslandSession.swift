@@ -318,6 +318,10 @@ public final class IslandSession {
         guard fields.count>=24,(0...10).contains(index) else{return nil}
         return UInt64(fields[2+index]&65535)|(UInt64(fields[13+index]&65535)<<16)|(UInt64(fields[1])<<32)
     }
+    public func fillStorageReviewV3(_ output:inout [UInt32])->Bool{
+        guard output.count>=27 else{return false}
+        return output.withUnsafeMutableBufferPointer{dw_mobile_storage_review_v3(handle,$0.baseAddress,$0.count)==27}
+    }
     public func fillStorageReviewV2(_ output:inout [UInt32])->Bool {
         guard output.count>=26 else{return false}
         return output.withUnsafeMutableBufferPointer{dw_mobile_storage_review_v2(handle,$0.baseAddress,$0.count)==26}

@@ -219,6 +219,18 @@ struct SwiftHost {
         precondition(b.changeAppearance(expected:1,desired:804)==4&&b.changeAppearance(expected:0,desired:804)==1)
         precondition(b.refreshGeometry()?.changed==2&&b.fillAppearanceReview(&looks)&&looks[0]==804)
         precondition(b.restore(appearanceOriginal))
+        let largeChestOriginal=b.snapshot()!
+        let readyChest=try! String(contentsOfFile:"web/tests/fixtures/dw72-chest-upgrade-counter.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
+        precondition(b.restore(Data(readyChest.utf8))&&b.islandStamps()==3&&b.improvementPreview(12)==1)
+        precondition(b.purchaseImprovement(12)==1&&b.purchaseImprovement(12)==3&&b.islandStamps()==0)
+        let expandedDoc=try! String(contentsOfFile:"web/tests/fixtures/dw72-expanded-chest.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
+        precondition(b.restore(Data(expandedDoc.utf8)))
+        var capacity=[UInt32](repeating:99,count:28),shortCapacity=[UInt32](repeating:99,count:26)
+        precondition(!b.fillStorageReviewV3(&shortCapacity)&&b.fillStorageReviewV3(&capacity))
+        precondition(capacity[0]==1&&capacity[1]==120&&capacity[14]==120&&capacity[26]==200&&capacity[27]==99)
+        precondition(b.storageTransferReviewed(kind:1,count:120,deposit:false,expected:IslandSession.storageExpectationV2(capacity,index:0)!)==1)
+        precondition(b.fillStorageReviewV3(&capacity)&&capacity[2]==120&&capacity[1]==0)
+        precondition(b.restore(largeChestOriginal))
         let catchOriginal=b.snapshot()!
         let catchFixture=try! String(contentsOfFile:"web/tests/fixtures/catch-day-ready.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
         precondition(b.restore(Data(catchFixture.utf8)))

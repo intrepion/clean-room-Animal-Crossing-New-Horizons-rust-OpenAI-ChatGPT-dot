@@ -232,6 +232,17 @@ fun main() {
             val looksMesh=LongArray(5);check(b.prepareGeometry(looksMesh));check(b.changeAppearance(1,804)==4&&b.changeAppearance(0,804)==1)
             check(b.refreshGeometry(looksMesh)&&looksMesh[4]==2L&&b.fillAppearanceReview(looks)&&looks[0]==804)
             check(b.restore(appearanceOriginal))
+            val largeChestOriginal=b.snapshot()!!
+            val readyChest=java.io.File("web/tests/fixtures/dw72-chest-upgrade-counter.hex").readText().trim().toByteArray()
+            check(b.restore(readyChest)&&b.islandStamps()==3&&b.improvementPreview(12)==1)
+            check(b.purchaseImprovement(12)==1&&b.purchaseImprovement(12)==3&&b.islandStamps()==0)
+            val expandedDoc=java.io.File("web/tests/fixtures/dw72-expanded-chest.hex").readText().trim().toByteArray()
+            check(b.restore(expandedDoc));val capacity=IntArray(28){99}
+            check(!b.fillStorageReviewV3(IntArray(26))&&b.fillStorageReviewV3(capacity))
+            check(capacity[0]==1&&capacity[1]==120&&capacity[14]==120&&capacity[26]==200&&capacity[27]==99)
+            check(b.storageTransferReviewed(1,120,false,IslandStorageV2.expectation(capacity,0)!!)==1)
+            check(b.fillStorageReviewV3(capacity)&&capacity[2]==120&&capacity[1]==0)
+            check(b.restore(largeChestOriginal))
             val catchOriginal=b.snapshot()!!
             val catchFixture=java.io.File("web/tests/fixtures/catch-day-ready.hex").readText().trim().toByteArray()
             check(b.restore(catchFixture)&&b.observeLocalClock(guideClock,LocalDateTime.of(2027,1,17,12,0)))

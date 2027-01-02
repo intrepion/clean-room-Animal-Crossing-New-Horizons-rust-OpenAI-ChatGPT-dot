@@ -55,6 +55,9 @@ int main(void) {
     uint32_t expanded_chest[27];for(size_t i=0;i<27;i++)expanded_chest[i]=99;
     assert(dw_mobile_storage_review_v2(a,expanded_chest,25)==26&&expanded_chest[0]==99);
     assert(dw_mobile_storage_review_v2(a,expanded_chest,27)==26&&expanded_chest[26]==99);
+    uint32_t storage_v3[28];for(size_t i=0;i<28;i++)storage_v3[i]=99;
+    assert(dw_mobile_storage_review_v3(a,storage_v3,26)==27&&storage_v3[0]==99);
+    assert(dw_mobile_storage_review_v3(a,storage_v3,28)==27&&storage_v3[26]==100&&storage_v3[27]==99);
     uint64_t copper=dw_mobile_create(42);assert(copper);
     FILE *fixture=fopen("web/tests/fixtures/copperwake-chest.hex","rb");assert(fixture);
     uint8_t document[8192];size_t doc_len=fread(document,1,sizeof(document),fixture);assert(!ferror(fixture));fclose(fixture);

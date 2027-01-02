@@ -947,6 +947,38 @@ pub unsafe extern "C" fn dw_mobile_storage_review_v2(
         N
     })
 }
+/// v3 preserves the first 26 review words, then appends actual chest capacity (100 or 200).
+/// # Safety
+/// A non-null buffer with sufficient capacity must contain 27 aligned writable u32 values.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dw_mobile_storage_review_v3(
+    id: u64,
+    out: *mut u32,
+    capacity: usize,
+) -> usize {
+    access(0, |s| {
+        let Some(r) = s.storage_review(id) else {
+            return 0;
+        };
+        const N: usize = 27;
+        if out.is_null() || capacity < N {
+            return N;
+        }
+        let mut words = [0u32; N];
+        words[0] = u32::from(r.at_chest);
+        words[1] = r.total;
+        for (i, (held, stored)) in r.held.into_iter().zip(r.stored).enumerate() {
+            words[2 + i] = u32::from(held);
+            words[14 + i] = u32::from(stored);
+        }
+        words[26] = r.capacity;
+        // SAFETY: sufficient aligned writable buffer supplied.
+        unsafe {
+            std::ptr::copy_nonoverlapping(words.as_ptr(), out, N);
+        }
+        N
+    })
+}
 #[unsafe(no_mangle)]
 pub extern "C" fn dw_mobile_storage_preview(id: u64, kind: u32, count: u32, deposit: u32) -> u32 {
     if deposit > 1 {
@@ -1919,6 +1951,20 @@ mod tests {
             assert_eq!(chest[0], 0);
             assert_eq!(dw_mobile_storage_review(0, chest.as_mut_ptr(), 25), 0);
             let mut full = [99u32; 27];
+            let mut expanded = [99u32; 28];
+            assert_eq!(dw_mobile_storage_review_v3(0, expanded.as_mut_ptr(), 28), 0);
+            assert_eq!(dw_mobile_storage_review_v3(a, std::ptr::null_mut(), 0), 27);
+            assert_eq!(
+                dw_mobile_storage_review_v3(a, expanded.as_mut_ptr(), 26),
+                27
+            );
+            assert_eq!(expanded, [99; 28]);
+            assert_eq!(
+                dw_mobile_storage_review_v3(a, expanded.as_mut_ptr(), 28),
+                27
+            );
+            assert_eq!(expanded[26], 100);
+            assert_eq!(expanded[27], 99);
             assert_eq!(dw_mobile_storage_review_v2(a, std::ptr::null_mut(), 0), 26);
             assert_eq!(dw_mobile_storage_review_v2(a, full.as_mut_ptr(), 25), 26);
             assert_eq!(full, [99; 27]);

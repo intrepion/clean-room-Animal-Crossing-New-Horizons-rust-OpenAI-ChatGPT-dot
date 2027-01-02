@@ -1548,6 +1548,44 @@ mod tests {
         assert_eq!(s.appearance_review(id), Some([804, 1]));
     }
     #[test]
+    fn mobile_large_chest_review_uses_shared_capacity_and_conserves_materials() {
+        let mut s = Sessions::default();
+        let id = s.create(42).unwrap();
+        assert!(s.restore(
+            id,
+            include_str!("../../../web/tests/fixtures/dw72-chest-upgrade-counter.hex").trim()
+        ));
+        assert_eq!(s.island_stamps(id), Some(3));
+        assert_eq!(s.improvement_preview(id, 12), Some(1));
+        assert_eq!(s.purchase_improvement(id, 12), Some(1));
+        assert_eq!(s.purchase_improvement(id, 12), Some(3));
+        assert_eq!(s.island_stamps(id), Some(0));
+        assert_eq!(s.storage_review(id).unwrap().capacity, 200);
+        assert!(s.restore(
+            id,
+            include_str!("../../../web/tests/fixtures/dw72-expanded-chest.hex").trim()
+        ));
+        let r = s.storage_review(id).unwrap();
+        assert_eq!(r.total, 120);
+        assert_eq!(r.capacity, 200);
+        assert!(r.at_chest);
+        let old = r.expectation(1).unwrap();
+        assert_eq!(s.storage_preview(id, 1, 120, false), Some(1));
+        assert_eq!(s.storage_transfer_reviewed(id, 1, 120, false, old), Some(1));
+        assert_eq!(s.storage_transfer_reviewed(id, 1, 120, true, old), Some(7));
+        let r = s.storage_review(id).unwrap();
+        assert_eq!(r.total, 0);
+        assert_eq!(r.held[0], 120);
+        assert_eq!(
+            s.storage_transfer_reviewed(id, 1, 120, true, r.expectation(1).unwrap()),
+            Some(1)
+        );
+        let saved = s.snapshot(id).unwrap();
+        assert!(s.restore(id, &saved));
+        assert_eq!(s.storage_review(id).unwrap().capacity, 200);
+        assert_eq!(s.storage_review(id).unwrap().stored[0], 120);
+    }
+    #[test]
     fn native_catch_day_review_and_claim_preserve_geometry() {
         let mut s = Sessions::default();
         assert_eq!(s.catch_day_review(0), None);

@@ -7,6 +7,7 @@ pub struct StorageReview {
     pub held: [u16; 12],
     pub stored: [u16; 12],
     pub total: u32,
+    pub capacity: u32,
 }
 impl StorageReview {
     pub fn of(w: &World) -> Self {
@@ -30,6 +31,7 @@ impl StorageReview {
             ],
             stored,
             total: stored.into_iter().map(u32::from).sum(),
+            capacity: u32::from(w.storage_capacity()),
         }
     }
     /// Pack the exact source/destination counts and total occupancy, not a hash.

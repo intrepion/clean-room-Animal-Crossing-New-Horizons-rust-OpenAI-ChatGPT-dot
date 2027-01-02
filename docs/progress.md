@@ -1131,3 +1131,8 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 
 - Real earned 120-coin purchase, one bounded solid footprint, door and fixed-furniture accessibility, exact stale review and movement collision, and DW57 migration preserving rug and pocket upgrades.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 74 Node tests, and 131 browser tests per route passed.
+
+## v0.210.0 — browser solid side table arrangement and original depth-ordered art
+
+- Original cedar table, exact counter purchase, accessible floor tile selection, invalid doorway/furniture blocking, cancel/apply, stowing and reload.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 74 Node tests, and 132 browser tests per route passed.

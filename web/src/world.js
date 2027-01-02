@@ -164,9 +164,9 @@ export async function start(root) {
   });
 
   const conversation=root.querySelector('#conversation'),collection=root.querySelector('#collection'),collectionButton=root.querySelector('#open-collection'),saleTray=root.querySelector('#sale-tray'),bulkSaleButton=root.querySelector('#bulk-sale');
-  const storageDialog=root.querySelector("#home-storage"),rugDialog=root.querySelector("#rug-placement");
+  const storageDialog=root.querySelector("#home-storage"),rugDialog=root.querySelector("#rug-placement"),tableDialog=root.querySelector("#table-placement");
   const photoDialog=root.querySelector('#photo-dialog'),photoButton=root.querySelector('#open-photo'),photoView=root.querySelector('#photo-view'),photoPreview=root.querySelector('#photo-preview'),photoSave=root.querySelector('#save-photo'),photoStatus=root.querySelector('#photo-status');
-  const anyModal=()=>photoDialog.open||pockets.open||journal.open||backup.open||conversation.open||collection.open||saleTray.open||atlas.open||storageDialog.open||rugDialog.open;
+  const anyModal=()=>photoDialog.open||pockets.open||journal.open||backup.open||conversation.open||collection.open||saleTray.open||atlas.open||storageDialog.open||rugDialog.open||tableDialog.open;
   function closeConversation(){clearInput();previous=performance.now();conversation.close();if(!paused)root.querySelector('#action').focus();}
   conversation.querySelector('button').addEventListener('click',closeConversation);
   const giftReplies={1:['Alder: Thank you! I’ll put this on my windowsill.','Mira: What a lovely shell. I’ll sketch its little ridges.'],6:['Alder: You grew this? It will brighten my kitchen.','Mira: I can’t wait to see how it looks on my table.'],8:['Alder: A sunpear! I was saving an afternoon snack.','Mira: Oh, sunpears are my favorite! Thank you.']};
@@ -356,7 +356,7 @@ export async function start(root) {
   const clearInput=()=>{cancelNetAim();if(netStrikeUntil){netStrikeUntil=0;viewportRevision++;}keys.clear();pointers.clear();gate.reset();toolGate.reset();panelGate.reset();lastAction=false;lastCamera=false;lastPickup=false;acc=0;};
   function setPaused(value){
     if(paused===value)return;
-    paused=value;if(value&&pockets.open)pockets.close();if(value&&journal.open)journal.close();if(value&&backup.open)closeBackup();if(value&&conversation.open)closeConversation();if(value&&collection.open)closeCollection();if(value&&saleTray.open)closeSale();if(value&&storageDialog.open)closeStorage();if(value&&rugDialog.open)rugDialog.close();if(value&&atlas.open)atlas.close();if(value&&photoDialog.open)photoDialog.close();clearInput();previous=performance.now();
+    paused=value;if(value&&pockets.open)pockets.close();if(value&&journal.open)journal.close();if(value&&backup.open)closeBackup();if(value&&conversation.open)closeConversation();if(value&&collection.open)closeCollection();if(value&&saleTray.open)closeSale();if(value&&storageDialog.open)closeStorage();if(value&&rugDialog.open)rugDialog.close();if(value&&tableDialog.open)tableDialog.close();if(value&&atlas.open)atlas.close();if(value&&photoDialog.open)photoDialog.close();clearInput();previous=performance.now();
     pauseScreen.hidden=!paused;pauseButton.textContent=paused?'Resume':'Pause';
     pauseButton.setAttribute('aria-pressed',String(paused));
     if(paused){pauseScreen.querySelector('button').focus();flush();}
@@ -386,6 +386,42 @@ export async function start(root) {
   function refreshRecipe(){lanternCraft.hidden=craftButton.hidden;lanternRecipe.hidden=craftButton.hidden;if(!craftButton.hidden)lanternRecipe.textContent=['','Lantern recipe: ready · 3 wood + 1 stone','Lantern recipe: already owned','Lantern recipe: '+world.wood_count()+' / 3 wood · '+world.stone_count()+' / 1 stone','Lantern recipe: return to the workbench','Lantern recipe: make room in pockets'][world.lantern_preview()];axeCraft.hidden=craftButton.hidden;axeRecipe.hidden=craftButton.hidden;if(!craftButton.hidden)axeRecipe.textContent=['','Axe recipe: ready · 3 twigs + 2 stones','Axe recipe: already owned','Axe recipe: '+world.twigs()+' / 3 twigs · '+world.stone_count()+' / 2 stones','Axe recipe: return to the workbench','Axe recipe: make room in pockets'][world.axe_preview()];recipeStatus.hidden=craftButton.hidden;canCraft.hidden=craftButton.hidden;canRecipe.hidden=craftButton.hidden;shovelCraft.hidden=craftButton.hidden;shovelRecipe.hidden=craftButton.hidden;netCraft.hidden=craftButton.hidden;netRecipe.hidden=craftButton.hidden;if(!craftButton.hidden){netRecipe.textContent=['','Net recipe: ready · 5 twigs','Net recipe: already owned','Net recipe: '+world.twigs()+' / 5 twigs','Net recipe: return to the workbench','Net recipe: make room in your pockets'][world.net_preview()];shovelRecipe.textContent=['','Shovel recipe: ready · 4 twigs','Shovel recipe: already owned','Shovel recipe: '+world.twigs()+' / 4 twigs','Shovel recipe: return to the workbench','Shovel recipe: make room in your pockets'][world.shovel_preview()];canRecipe.textContent=['','Watering can recipe: ready · 3 twigs','Watering can recipe: already owned','Watering can recipe: '+world.twigs()+' / 3 twigs','Watering can recipe: return to the workbench','Watering can recipe: make room in your pockets'][world.can_preview()];recipeStatus.textContent=['','Rod recipe: ready · 5 twigs','Rod recipe: already owned','Rod recipe: '+world.twigs()+' / 5 twigs','Rod recipe: return to the workbench','Rod recipe: make room in your pockets'][world.rod_preview()];}}
   const outfitButton=root.querySelector("#outfit"),wardrobeButton=root.querySelector("#redeem-wardrobe");
   const rugButton=root.querySelector("#room-rug"),buyRugButton=root.querySelector("#buy-rug"),rugPlaceButton=root.querySelector("#room-rug-place");
+  const tablePlace=root.querySelector("#room-table-place"),buyTable=root.querySelector("#buy-side-table"),tableGrid=root.querySelector("#table-grid"),tableStatus=root.querySelector("#table-placement-status"),tableApply=root.querySelector("#table-apply");
+  let tableExpected=0,tableCandidate=0;
+  function tablePreview(){
+    const status=world.side_table_preview(tableExpected,tableCandidate);
+    tableApply.disabled=status!==1;
+    for(const cell of tableGrid.querySelectorAll('button'))cell.dataset.selected=String(Number(cell.dataset.code)===tableCandidate);
+    const n=tableCandidate-2;
+    const label=tableCandidate===1?'Side table stowed':'Column '+(n%8+1)+', row '+(Math.floor(n/8)+1);
+    tableStatus.textContent=status===1?label:['Arrange an owned table inside your cottage.','','This position blocks access.','The table moved. Reopen to review.'][status];
+  }
+  function openTablePlan(){
+    const width=world.room_width(),depth=world.room_depth();
+    tableGrid.replaceChildren();tableGrid.style.gridTemplateColumns='repeat('+width+',1fr)';
+    for(let z=0;z<depth;z++)for(let x=0;x<width;x++){
+      const code=2+x+z*8,cell=document.createElement('button'),valid=world.side_table_preview(tableExpected,code)===1;
+      cell.dataset.code=String(code);cell.disabled=!valid;
+      cell.setAttribute('aria-label','Column '+(x+1)+', row '+(z+1)+(valid?'':' blocked'));
+      cell.textContent=z===depth-1?'D':valid?'·':'×';
+      cell.addEventListener('click',()=>{tableCandidate=code;tablePreview();});
+      tableGrid.append(cell);
+    }
+    tablePreview();
+  }
+  tablePlace.addEventListener('click',()=>{
+    if(paused||anyModal()||!world.inside()||!world.side_table())return;
+    clearInput();flush();tableExpected=world.side_table();tableCandidate=tableExpected;openTablePlan();tableDialog.showModal();
+  });
+  tableDialog.querySelector('button').addEventListener('click',()=>tableDialog.close());
+  tableDialog.addEventListener('close',()=>{clearInput();previous=performance.now();if(!paused)tablePlace.focus();});
+  root.querySelector('#table-stow').addEventListener('click',()=>{tableCandidate=1;tablePreview();});
+  tableApply.addEventListener('click',()=>{
+    if(paused||!tableDialog.open)return;
+    const status=world.change_side_table(tableExpected,tableCandidate);
+    if(status===1){viewportRevision++;persist();tableDialog.close();message.textContent=tableCandidate===1?'You stowed your cedar side table.':'Side table arrangement saved.';}
+    else tablePreview();
+  });
   const rugGrid=root.querySelector("#rug-grid"),rugStatus=root.querySelector("#rug-placement-status"),rugApply=root.querySelector("#rug-apply");
   let rugExpected=0,rugCandidate=0;
   function rugPreviewPose(){
@@ -430,7 +466,7 @@ export async function start(root) {
     if(result===1){viewportRevision++;persist();rugDialog.close();message.textContent=rugCandidate===1?'You stowed your woven rug.':'Rug arrangement saved.';}
     else refreshRugPlan();
   });
-  function refreshArrangement(){const design=world.woven_rug();rugButton.hidden=!world.inside()||!design;rugPlaceButton.hidden=rugButton.hidden;rugButton.dataset.design=String(design);rugButton.textContent="Rug: "+rugNames[design];outfitButton.hidden=!world.inside()||!world.wardrobe();outfitButton.textContent="Outfit: "+OUTFIT_NAMES[world.wardrobe()];decorButton.hidden=!world.inside()||!world.room_decor();decorButton.textContent="Wallpaper: "+decorNames[world.room_decor()];arrangeButton.hidden=!world.inside();arrangeButton.textContent=world.cottage_layout()?'Furniture: Framed window':'Furniture: By the walls';}
+  function refreshArrangement(){const design=world.woven_rug();rugButton.hidden=!world.inside()||!design;rugPlaceButton.hidden=rugButton.hidden;tablePlace.hidden=!world.inside()||!world.side_table();rugButton.dataset.design=String(design);rugButton.textContent="Rug: "+rugNames[design];outfitButton.hidden=!world.inside()||!world.wardrobe();outfitButton.textContent="Outfit: "+OUTFIT_NAMES[world.wardrobe()];decorButton.hidden=!world.inside()||!world.room_decor();decorButton.textContent="Wallpaper: "+decorNames[world.room_decor()];arrangeButton.hidden=!world.inside();arrangeButton.textContent=world.cottage_layout()?'Furniture: Framed window':'Furniture: By the walls';}
   outfitButton.addEventListener("click",()=>{if(paused||anyModal())return;const r=world.cycle_outfit();if(r){refreshArrangement();viewportRevision++;persist();message.textContent="Chose the "+OUTFIT_NAMES[r]+" outfit.";}});
   const pocketUpgradeButton=root.querySelector("#redeem-pockets");
   pocketUpgradeButton.addEventListener("click",()=>{if(paused||anyModal())return;const r=world.redeem_pocket_upgrade();message.textContent=["","Pockets expanded to thirty slots!","Face the cottage counter.","Your pockets are already expanded.","Earn and claim two unspent island stamps first."][r];if(r===1){persist();refreshRod();}});
@@ -453,7 +489,7 @@ export async function start(root) {
   }
   function enterCottage(){if(paused||anyModal())return;if(world.enter_cottage()){syncScene();persist();message.textContent='Welcome home! Walk around, or return to the marked door to leave.';}else{enterButton.hidden=true;message.textContent='Face the cottage with your rod stowed to enter.';}}
   enterButton.addEventListener('click',enterCottage);
-  function refreshRod(){buyRugButton.textContent=world.woven_rug()?"Woven rug owned":"Woven rug · 80";pocketUpgradeButton.textContent=world.pocket_upgrade_owned()?"Pocket upgrade owned":"Pocket upgrade · 2 stamps";wardrobeButton.textContent=world.wardrobe()?"Wardrobe owned":"Wardrobe · 1 stamp";axeButton.hidden=!!world.inside()||!world.has_axe();axeButton.textContent=world.axe_equipped()?'Stow stone axe · V':'Equip stone axe · V';axeButton.setAttribute('aria-pressed',String(!!world.axe_equipped()));inviteMiraButton.textContent=world.mira_site()?'Mira lives here':'Invite Mira Sedge';buyDecorButton.textContent=world.room_decor()?'Home decor kit owned':'Home decor kit · 180';buyExpansionButton.textContent=world.cottage_expanded()?'Cottage expanded':'Expand cottage · 500';buyBenchButton.textContent=world.bench_location()?'Cedar bench owned':'Cedar bench · 200';pathMaterialButton.hidden=!world.path_mode();pathMaterialButton.textContent='Material: '+PATH_NAMES[world.path_material()]+' · K';pathButton.hidden=!!world.inside()||!world.path_permit();pathButton.textContent=world.path_mode()?'Finish landscaping · P':'Landscape paths · P';pathButton.setAttribute('aria-pressed',String(!!world.path_mode()));buyPathButton.textContent=world.path_permit()?'Landscape permit owned':'Landscape permit · 300';if(!world.net_aiming()){netAimSource=null;netPointerId=null;}actionButton.dataset.netAiming=String(!!world.net_aiming());cycleButton.hidden=!!world.inside()||(!world.has_rod()&&!world.has_can()&&!world.has_shovel()&&!world.has_net()&&!world.has_axe());cycleButton.textContent=['Hands','Twig rod','Watering can','Twig shovel','Twig net','Stone axe'][world.active_tool()]+' · Next tool (Q)';netButton.hidden=!!world.inside()||!world.has_net();netButton.textContent=world.net_equipped()?'Stow net':'Equip net';netButton.setAttribute('aria-pressed',String(!!world.net_equipped()));shovelButton.hidden=!!world.inside()||!world.has_shovel();shovelButton.textContent=world.shovel_equipped()?'Stow shovel':'Equip shovel';shovelButton.setAttribute('aria-pressed',String(!!world.shovel_equipped()));canButton.hidden=!!world.inside()||!world.has_can();canButton.textContent=world.can_equipped()?'Stow watering can':'Equip watering can';canButton.setAttribute('aria-pressed',String(!!world.can_equipped()));rodButton.hidden=!!world.inside()||!world.has_rod();rodButton.textContent=world.equipped()?'Stow rod':'Equip rod';rodButton.setAttribute('aria-pressed',String(!!world.equipped()));}
+  function refreshRod(){buyTable.textContent=world.side_table()?"Cedar side table owned":"Cedar side table · 120";buyRugButton.textContent=world.woven_rug()?"Woven rug owned":"Woven rug · 80";pocketUpgradeButton.textContent=world.pocket_upgrade_owned()?"Pocket upgrade owned":"Pocket upgrade · 2 stamps";wardrobeButton.textContent=world.wardrobe()?"Wardrobe owned":"Wardrobe · 1 stamp";axeButton.hidden=!!world.inside()||!world.has_axe();axeButton.textContent=world.axe_equipped()?'Stow stone axe · V':'Equip stone axe · V';axeButton.setAttribute('aria-pressed',String(!!world.axe_equipped()));inviteMiraButton.textContent=world.mira_site()?'Mira lives here':'Invite Mira Sedge';buyDecorButton.textContent=world.room_decor()?'Home decor kit owned':'Home decor kit · 180';buyExpansionButton.textContent=world.cottage_expanded()?'Cottage expanded':'Expand cottage · 500';buyBenchButton.textContent=world.bench_location()?'Cedar bench owned':'Cedar bench · 200';pathMaterialButton.hidden=!world.path_mode();pathMaterialButton.textContent='Material: '+PATH_NAMES[world.path_material()]+' · K';pathButton.hidden=!!world.inside()||!world.path_permit();pathButton.textContent=world.path_mode()?'Finish landscaping · P':'Landscape paths · P';pathButton.setAttribute('aria-pressed',String(!!world.path_mode()));buyPathButton.textContent=world.path_permit()?'Landscape permit owned':'Landscape permit · 300';if(!world.net_aiming()){netAimSource=null;netPointerId=null;}actionButton.dataset.netAiming=String(!!world.net_aiming());cycleButton.hidden=!!world.inside()||(!world.has_rod()&&!world.has_can()&&!world.has_shovel()&&!world.has_net()&&!world.has_axe());cycleButton.textContent=['Hands','Twig rod','Watering can','Twig shovel','Twig net','Stone axe'][world.active_tool()]+' · Next tool (Q)';netButton.hidden=!!world.inside()||!world.has_net();netButton.textContent=world.net_equipped()?'Stow net':'Equip net';netButton.setAttribute('aria-pressed',String(!!world.net_equipped()));shovelButton.hidden=!!world.inside()||!world.has_shovel();shovelButton.textContent=world.shovel_equipped()?'Stow shovel':'Equip shovel';shovelButton.setAttribute('aria-pressed',String(!!world.shovel_equipped()));canButton.hidden=!!world.inside()||!world.has_can();canButton.textContent=world.can_equipped()?'Stow watering can':'Equip watering can';canButton.setAttribute('aria-pressed',String(!!world.can_equipped()));rodButton.hidden=!!world.inside()||!world.has_rod();rodButton.textContent=world.equipped()?'Stow rod':'Equip rod';rodButton.setAttribute('aria-pressed',String(!!world.equipped()));}
   function toggleRod(){if(paused||anyModal()||world.inside())return;const result=world.toggle_rod();refreshRod();message.textContent=['Make a twig rod first.','Rod equipped. Face the sea from the shore.','Rod stowed.'][result];lastFishing=world.fishing_status();viewportRevision++;}
   function toggleCan(){if(paused||anyModal()||world.inside())return;const result=world.toggle_can();refreshRod();lastFishing=world.fishing_status();message.textContent=['Craft a watering can first.','Watering can equipped. Face a garden bed and interact.','Watering can stowed.'][result];viewportRevision++;}
   function toggleShovel(){if(paused||anyModal()||world.inside())return;const result=world.toggle_shovel();refreshRod();lastFishing=world.fishing_status();message.textContent=['Craft a shovel first.','Shovel equipped. Face empty grass to dig, or a hole to fill.','Shovel stowed.'][result];viewportRevision++;}
@@ -462,6 +498,12 @@ export async function start(root) {
   function cyclePathMaterial(){if(paused||anyModal())return;if(world.select_path_material(nextPathMaterial(world.path_material()))){refreshRod();viewportRevision++;}}
   pathMaterialButton.addEventListener('click',cyclePathMaterial);pathButton.addEventListener('click',togglePath);buyPathButton.addEventListener('click',()=>{if(paused||anyModal())return;const r=world.buy_path_permit();message.textContent=['','Landscape permit purchased for 300 coins.','Face the cottage counter.','You already own the landscape permit.','You need 300 island coins.'][r];if(r===1){balance.textContent=String(world.balance());persist();refreshRod();}});
   inviteMiraButton.addEventListener('click',()=>{if(paused||anyModal())return;const result=world.invite_mira();message.textContent=['','Mira Sedge has arrived! Find her on the atlas.','Face the cottage counter.','Mira already lives on the island.','Clear an open grass site near the east side.','Expand the cottage before inviting Mira.'][result];if(result===1){persist();refreshRod();landscapeRevision++;sceneRevision++;viewportRevision++;}});
+  buyTable.addEventListener('click',()=>{
+    if(paused||anyModal())return;
+    const status=world.buy_side_table();
+    message.textContent=['','Cedar side table purchased! Arrange it in the cottage.','Face the cottage counter.','You already own the side table.','You need 120 island coins.'][status];
+    if(status===1){balance.textContent=String(world.balance());persist();refreshRod();}
+  });
   buyRugButton.addEventListener('click',()=>{
     if(paused||anyModal())return;
     const result=world.buy_woven_rug();
@@ -489,7 +531,7 @@ export async function start(root) {
   function pickup(){if(paused||anyModal()||world.inside())return;const result=world.pickup();message.textContent=result===1?'A pretty shell! You tucked it safely away.':result===2?'Your pockets are full.':result===3?'A fallen twig! You tucked it away.':result===4?'You picked a dawnbell!':result===5?'You picked a sunpear!':result===6?'Cedar bench returned to pockets.':result===7?'You picked up a stone!':result===8?'You picked up a piece of wood!':result===9?'Coastal lantern returned to pockets.':'There is nothing loose within reach.';shells.textContent=String(world.shells());twigs.textContent=String(world.twigs());fishCount.textContent=String(world.fish_count()+world.moonstripe_count());if(result===1||result===3||result===4||result===5||result===6||result===7||result===8||result===9){if(result===6||result===9)landscapeRevision++;persist();viewportRevision++;sceneRevision++;}}
   addEventListener('keydown',e=>{
     const key=e.key.toLowerCase();
-    if(key==='escape'&&!e.repeat){e.preventDefault();if(pockets.open)pockets.close();else if(journal.open)journal.close();else if(backup.open)closeBackup();else if(conversation.open)closeConversation();else if(collection.open)closeCollection();else if(saleTray.open)closeSale();else if(atlas.open)atlas.close();else if(storageDialog.open)closeStorage();else if(rugDialog.open)rugDialog.close();else if(photoDialog.open)photoDialog.close();else setPaused(!paused);return;}
+    if(key==='escape'&&!e.repeat){e.preventDefault();if(pockets.open)pockets.close();else if(journal.open)journal.close();else if(backup.open)closeBackup();else if(conversation.open)closeConversation();else if(collection.open)closeCollection();else if(saleTray.open)closeSale();else if(atlas.open)atlas.close();else if(storageDialog.open)closeStorage();else if(rugDialog.open)rugDialog.close();else if(tableDialog.open)tableDialog.close();else if(photoDialog.open)photoDialog.close();else setPaused(!paused);return;}
     if(key==='h'&&!e.repeat){e.preventDefault();if(!paused&&!anyModal())collapseNotes(notesPanel.dataset.collapsed!=='true');return;}
     if(key==='j'&&!e.repeat){e.preventDefault();showJournal();return;}
     if(key==='i'&&!e.repeat){e.preventDefault();togglePockets();return;}
@@ -774,7 +816,7 @@ export async function start(root) {
   // photo operations may be closed by the controller but remain explicit pointer/keyboard actions.
   function controllerPanel(command){
     if(!command)return;
-    const dialog=[pockets,journal,conversation,collection,saleTray,atlas,storageDialog,rugDialog,backup,photoDialog].find(d=>d.open);
+    const dialog=[pockets,journal,conversation,collection,saleTray,atlas,storageDialog,rugDialog,tableDialog,backup,photoDialog].find(d=>d.open);
     if(!dialog)return;
     if(command==='close'){dialog.querySelector('button').click();return;}
     if(dialog===backup||dialog===photoDialog)return;

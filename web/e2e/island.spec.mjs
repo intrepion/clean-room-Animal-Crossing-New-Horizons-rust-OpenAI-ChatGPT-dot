@@ -1553,3 +1553,28 @@ test('preview rug relocation and rotation, cancel without mutation, apply and st
  await page.getByRole('button',{name:'Center rug'}).click();await page.getByRole('button',{name:'Apply rug arrangement'}).click();
  await expect(page.locator('#balance')).toHaveText('500');
 });
+
+test('solid cedar side table purchase, reviewed placement, door protection and reload',async({page})=>{
+ const save=await atExpansionCounter();await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.setFixedTime(new Date(2027,0,1,12,0));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('e');await page.getByRole('button',{name:'Cedar side table · 120'}).click();await expect(page.locator('#balance')).toHaveText('460');
+ await page.getByRole('button',{name:'Cedar side table owned'}).click();await expect(page.locator('#balance')).toHaveText('460');
+ await page.getByRole('button',{name:'Enter cottage'}).click();await page.getByRole('button',{name:'Save island'}).click();
+ const baseline=await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'));
+ const view=await page.locator('#world').evaluate(c=>c.toDataURL());
+ await page.getByRole('button',{name:'Arrange side table'}).click();
+ const dialog=page.getByRole('dialog',{name:'Arrange cedar side table'});
+ await expect(dialog.getByRole('button',{name:'Column 1, row 5 blocked'})).toBeDisabled();
+ await expect(dialog.getByRole('button',{name:'Column 1, row 1 blocked'})).toBeDisabled();
+ await dialog.getByRole('button',{name:'Column 4, row 3',exact:true}).click();await page.keyboard.press('Escape');
+ expect(await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'))).toBe(baseline);
+ await page.getByRole('button',{name:'Arrange side table'}).click();
+ await dialog.getByRole('button',{name:'Column 4, row 3',exact:true}).click();
+ await dialog.getByRole('button',{name:'Apply side table arrangement'}).click();await expect(dialog).not.toBeVisible();
+ await expect.poll(()=>page.locator('#world').evaluate(c=>c.toDataURL())).not.toBe(view);
+ await page.reload();await page.getByRole('button',{name:'Arrange side table'}).click();
+ await expect(page.locator('#table-placement-status')).toHaveText('Column 4, row 3');
+ await dialog.getByRole('button',{name:'Stow side table'}).click();await dialog.getByRole('button',{name:'Apply side table arrangement'}).click();
+ await page.reload();await page.getByRole('button',{name:'Arrange side table'}).click();
+ await expect(page.locator('#table-placement-status')).toHaveText('Side table stowed');await expect(page.locator('#balance')).toHaveText('460');
+});

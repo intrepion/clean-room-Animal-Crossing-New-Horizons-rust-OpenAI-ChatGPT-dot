@@ -95,6 +95,23 @@ export function drawRoom(ctx,width,height,world,drawPlayer){
    }
   }
  }
+ // Original cedar side table. Draw in depth order relative to the explorer.
+ const tableCode=world.side_table();
+ const table=tableCode>=2?{x:(tableCode-2)%8,z:Math.floor((tableCode-2)/8)}:null;
+ function drawSideTable(){
+  if(!table)return;
+  const {x,z}=table;
+  rect(x+.07,z+.1,.86,.83,'#947d5f');
+  for(const dx of [.12,.76]){
+   poly([[x+dx,z+.17,0],[x+dx+.10,z+.17,0],[x+dx+.10,z+.17,.62],[x+dx,z+.17,.62]],'#765440');
+   poly([[x+dx,z+.8,0],[x+dx+.10,z+.8,0],[x+dx+.10,z+.8,.62],[x+dx,z+.8,.62]],'#765440');
+  }
+  poly([[x+.07,z+.88,.56],[x+.93,z+.88,.56],[x+.93,z+.88,.7],[x+.07,z+.88,.7]],'#9c7251');
+  poly([[x+.07,z+.08,.7],[x+.93,z+.08,.7],[x+.93,z+.88,.7],[x+.07,z+.88,.7]],'#d7ac78');
+  poly([[x+.29,z+.12,.705],[x+.69,z+.12,.705],[x+.69,z+.82,.705],[x+.29,z+.82,.705]],'#6f9c8c');
+ }
+ const tableInFront=!!table&&world.room_z()/1000<table.z+.5&&!world.room_resting();
+ if(!tableInFront)drawSideTable();
  if(world.room_resting()){
   const x=world.cottage_layout()?1:0;
   const head=pt(x+.5,.48,.35),body=pt(x+.5,1.15,.33);
@@ -106,4 +123,5 @@ export function drawRoom(ctx,width,height,world,drawPlayer){
  }
  const [px,py]=pt(world.room_x()/1000,world.room_z()/1000);
  drawPlayer(px,py,u*.84,world.room_fx(),world.room_fz());
+ if(tableInFront)drawSideTable();
 }

@@ -1751,3 +1751,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.342.0 — reviewed material errand delivery
 
 - Shared Rust reviews the exact day, status, and kind; stale or duplicate commands are rejected. Genuine engine-produced fixtures prove stone and wood deliveries, payment, native labels, save reload, and offline browser behavior.
+
+## v0.343.0 — native material errand immediate persistence
+
+- Native Android and iOS save successful errand and gift transactions immediately. Kotlin/Swift hosts verify both real material fixtures, stale commands, exact coin receipts, reload, and no geometry rebuilding.

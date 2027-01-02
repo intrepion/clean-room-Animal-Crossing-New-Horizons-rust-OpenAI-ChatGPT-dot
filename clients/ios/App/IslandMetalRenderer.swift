@@ -265,9 +265,11 @@ final class IslandModel:ObservableObject {
             guard let menu=neighborMenu else{return}
             if id==100{
                 let result=island.errandReviewed(day:menu.day,status:menu.errand,kind:menu.kind) ?? 0
+                if result==1{save()}
                 status=result==1 ? (menu.errand==1 ? "Errand accepted. Return with the requested item." : "Delivered! Earned "+String(menu.reward)+" coins.") : result==3 ? "You don't have the requested item." : "The errand changed. Speak to Mira again."
             }else{
                 let result=island.giftReviewed(who:menu.who,day:menu.day,item:id) ?? 0
+                if result==1{save()}
                 status=result==1 ? menu.name+" accepted your gift." : IslandMenus.giftStatus(result)
             }
         case .workbench:

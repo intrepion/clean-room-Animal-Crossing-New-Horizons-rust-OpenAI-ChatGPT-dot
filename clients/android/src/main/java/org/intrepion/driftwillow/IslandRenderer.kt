@@ -322,6 +322,7 @@ class IslandRenderer(
         if(!option.ready){closeModal();return}
         if(option.errand){
             val result=s.errandReviewed(menu.day,menu.errand,menu.kind)?:0
+            if(result==1)saveIsland()
             notify(when(result){
                 1->if(menu.errand==1)"Errand accepted. Return with the requested item." else "Delivered! Earned "+menu.reward+" coins."
                 3->"You don't have the requested item."
@@ -329,6 +330,7 @@ class IslandRenderer(
             })
         }else{
             val result=s.giftReviewed(menu.who,menu.day,option.item)?:0
+            if(result==1)saveIsland()
             notify(if(result==1)IslandFeedback.neighborName(menu.who)+" accepted your gift." else IslandFeedback.giftStatus(result))
         }
         finishMenu(s)

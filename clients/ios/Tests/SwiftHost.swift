@@ -79,6 +79,26 @@ struct SwiftHost {
         precondition(b.errandReviewed(day:neighbor.day,status:1,kind:neighbor.errand_kind)==2)
         precondition(b.giftReviewed(who:1,day:neighbor.day,item:1)==4)
         precondition(b.restore(previousNeighbor))
+        for (name,kind,reward) in [("stone",UInt32(3),UInt32(90)),("wood",UInt32(4),UInt32(110))]{
+            let fixture=try! String(contentsOfFile:"web/tests/fixtures/mira-"+name+"-request.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
+            precondition(b.restore(Data(fixture.utf8)))
+            let beforeCoins=b.frame.coins,request=IslandMenus.neighbor(b)!
+            precondition(request.errand==1&&request.kind==kind&&request.reward==reward&&request.choices.last!.title.contains("Accept"))
+            precondition(request.choices.last!.title.contains(name))
+            let beforeRequest=b.snapshot()!
+            precondition(b.errandReviewed(day:request.day-1,status:1,kind:kind)==2&&b.snapshot()==beforeRequest)
+            precondition(b.errandReviewed(day:request.day,status:1,kind:kind)==1)
+            let acceptedRequest=b.snapshot()!
+            precondition(b.restore(acceptedRequest))
+            let deliver=IslandMenus.neighbor(b)!
+            precondition(deliver.errand==2&&deliver.choices.last!.title.contains("Deliver")&&deliver.choices.last!.title.contains(name))
+            precondition(b.errandReviewed(day:deliver.day,status:1,kind:kind)==2&&b.snapshot()==acceptedRequest)
+            precondition(b.errandReviewed(day:deliver.day,status:2,kind:kind)==1&&b.frame.coins==beforeCoins+UInt64(reward))
+            let delivered=b.snapshot()!
+            precondition(b.restore(delivered)&&IslandMenus.neighbor(b)?.errand==3)
+            precondition(b.errandReviewed(day:deliver.day,status:2,kind:kind)==2&&b.snapshot()==delivered)
+        }
+        precondition(b.restore(previousNeighbor))
         precondition(IslandMenus.neighbor(a)==nil)
         let socialOriginal=b.snapshot()!
         let socialData=try! String(contentsOfFile:"web/tests/fixtures/dw44-accepted-shell.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)

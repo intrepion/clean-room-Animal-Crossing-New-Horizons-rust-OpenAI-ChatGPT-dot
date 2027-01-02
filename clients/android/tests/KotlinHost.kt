@@ -103,6 +103,22 @@ fun main() {
             check(b.errandReviewed(neighbor[IslandResident.DAY],1,neighbor[IslandResident.ERRAND_KIND])==2)
             check(b.giftReviewed(1,neighbor[IslandResident.DAY],1)==4)
             check(b.restore(savedNeighbor))
+            for((name,kind,reward) in listOf(Triple("stone",3,90),Triple("wood",4,110))){
+                val requestFile=java.io.File("web/tests/fixtures/mira-$name-request.hex").readText().trim().toByteArray()
+                check(b.restore(requestFile)&&b.fillFrame(other))
+                val beforeCoins=other[IslandFrame.COINS];val request=checkNotNull(IslandMenus.neighbor(b))
+                check(request.errand==1&&request.kind==kind&&request.reward==reward&&request.options.last().label.contains("Accept a $name"))
+                val beforeRequest=b.snapshot()!!
+                check(b.errandReviewed(request.day-1,1,kind)==2&&b.snapshot()!!.contentEquals(beforeRequest))
+                check(b.errandReviewed(request.day,1,kind)==1);val acceptedRequest=b.snapshot()!!
+                check(b.restore(acceptedRequest));val delivery=checkNotNull(IslandMenus.neighbor(b))
+                check(delivery.errand==2&&delivery.options.last().label.contains("Deliver one $name"))
+                check(b.errandReviewed(delivery.day,1,kind)==2&&b.snapshot()!!.contentEquals(acceptedRequest))
+                check(b.errandReviewed(delivery.day,2,kind)==1&&b.fillFrame(other)&&other[IslandFrame.COINS]==beforeCoins+reward)
+                val delivered=b.snapshot()!!;check(b.restore(delivered)&&checkNotNull(IslandMenus.neighbor(b)).errand==3)
+                check(b.errandReviewed(delivery.day,2,kind)==2&&b.snapshot()!!.contentEquals(delivered))
+            }
+            check(b.restore(savedNeighbor))
             check(IslandMenus.neighbor(a)==null)
             val socialOriginal=b.snapshot()!!
             val e=java.io.File("web/tests/fixtures/dw44-accepted-shell.hex").readText().trim().toByteArray()

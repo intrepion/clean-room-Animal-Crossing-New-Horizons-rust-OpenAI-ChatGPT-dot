@@ -1388,6 +1388,58 @@ mod tests {
         assert_eq!(s.snapshot(id), before);
     }
     #[test]
+    fn material_errands_are_atomic_across_native_save_and_geometry() {
+        let mut s = Sessions::default();
+        let id = s.create(42).unwrap();
+        for (fixture, day, kind, reward) in [
+            (
+                include_str!("../../../web/tests/fixtures/mira-stone-request.hex"),
+                20270107,
+                3,
+                90,
+            ),
+            (
+                include_str!("../../../web/tests/fixtures/mira-wood-request.hex"),
+                20270114,
+                4,
+                110,
+            ),
+        ] {
+            assert!(s.restore(id, fixture.trim()));
+            let before = s.snapshot(id).unwrap();
+            let review = s.resident_review(id).unwrap();
+            assert_eq!(
+                (
+                    review.resident,
+                    review.day,
+                    review.errand,
+                    review.errand_kind,
+                    review.reward
+                ),
+                (2, day, 1, kind, reward)
+            );
+            let mesh = s.prepare_geometry(id).unwrap();
+            let coins = s.frame(id).unwrap().coins;
+            assert_eq!(s.errand_reviewed(id, day - 1, 1, kind), Some(2));
+            assert_eq!(s.errand_reviewed(id, day, 1, 1), Some(2));
+            assert_eq!(s.snapshot(id).unwrap(), before);
+            assert_eq!(s.refresh_geometry(id), Some((mesh, 0)));
+            assert_eq!(s.errand_reviewed(id, day, 1, kind), Some(1));
+            let accepted = s.snapshot(id).unwrap();
+            assert!(s.restore(id, &accepted));
+            let mesh = s.prepare_geometry(id).unwrap();
+            assert_eq!(s.errand_reviewed(id, day, 1, kind), Some(2));
+            assert_eq!(s.snapshot(id).unwrap(), accepted);
+            assert_eq!(s.errand_reviewed(id, day, 2, kind), Some(1));
+            assert_eq!(s.frame(id).unwrap().coins, coins + u64::from(reward));
+            assert_eq!(s.refresh_geometry(id), Some((mesh, 0)));
+            assert_eq!(s.errand_reviewed(id, day, 2, kind), Some(2));
+            let after = s.snapshot(id).unwrap();
+            assert!(s.restore(id, &after));
+            assert_eq!(s.resident_review(id).unwrap().errand, 3);
+        }
+    }
+    #[test]
     fn native_neighbor_review_uses_the_serial_island_and_explicit_day() {
         let mut s = Sessions::default();
         let id = s.create(42).unwrap();

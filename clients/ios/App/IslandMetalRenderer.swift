@@ -14,6 +14,7 @@ final class IslandModel:ObservableObject {
     @Published var utility:IslandUtility?
     @Published var rugPoseMenu:NativeRugPoseMenu?
     @Published var tablePoseMenu:NativeTablePoseMenu?
+    @Published var seatPoseMenu:NativeSeatPoseMenu?
     @Published var atlasSnapshot:NativeAtlasSnapshot?
     @Published var natureGuide:NativeFieldGuide?
     @Published var choices:[NativeMenuChoice]=[]
@@ -174,7 +175,7 @@ final class IslandModel:ObservableObject {
     }
     func openUtility(_ selected:IslandUtility){
         guard !paused,!modal,let island else{return}
-        if selected == .improvements,let rows=IslandMenus.style(island){rugPoseMenu=NativeRugPoseMenu.read(island);tablePoseMenu=NativeTablePoseMenu.read(island);choices=rows;utility = .style;resetInput();return}
+        if selected == .improvements,let rows=IslandMenus.style(island){rugPoseMenu=NativeRugPoseMenu.read(island);tablePoseMenu=NativeTablePoseMenu.read(island);seatPoseMenu=NativeSeatPoseMenu.read(island);choices=rows;utility = .style;resetInput();return}
         guard let rows=IslandMenus.choices(selected,island) else{
             status=selected == .trade ? "Face the cottage counter to sell or donate finds." : selected == .landscape ? "Purchase a landscape permit first." : "Menu unavailable."
             return
@@ -227,6 +228,12 @@ final class IslandModel:ObservableObject {
             }
         }
         utility=nil;neighborMenu=nil;acceptNeutral();renderer?.requestVisual()
+    }
+    func commitSeatArrangement(_ menu:NativeSeatPoseMenu,_ candidate:UInt32){
+        guard !paused,utility == .style,let island else{return}
+        let result=island.changeSeat(expected:menu.expected,desired:candidate) ?? 0
+        switch result{case 1:status=candidate==1 ? "Window seat stowed.":"Window seat arrangement saved.";case 2:status="Footprint blocks access.";case 3:status="Arrangement changed. Reopen to review.";default:status="Window seat arrangement unavailable."}
+        utility=nil;seatPoseMenu=nil;acceptNeutral();renderer?.requestVisual()
     }
     func commitTableArrangement(_ menu:NativeTablePoseMenu,_ candidate:UInt32){
         guard !paused,utility == .style,let island else{return}

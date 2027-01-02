@@ -260,6 +260,7 @@ struct SwiftHost {
         precondition(b.interact()?.code==1)
         var seat=[UInt32](repeating:99,count:10)
         precondition(b.fillSeatReview(&seat)&&seat[9]==99&&seat[4]==1)
+        precondition(IslandMenus.improvementLabel(9)=="Window seat")
         let seatMenu=NativeSeatPoseMenu.read(b)!
         precondition(seatMenu.ready(20)&&seatMenu.ready(84) && !seatMenu.ready(2) && !seatMenu.ready(130)&&seatMenu.label(84)=="Column 3, row 3 · vertical")
         let seatBefore=b.snapshot()!

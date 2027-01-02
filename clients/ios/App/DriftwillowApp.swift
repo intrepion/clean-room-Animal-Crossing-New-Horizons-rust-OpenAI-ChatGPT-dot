@@ -228,6 +228,44 @@ private struct NativeRugArrangementView:View{
     }
 }
 @MainActor
+private struct NativeSeatArrangementView:View{
+    let menu:NativeSeatPoseMenu
+    let apply:@MainActor (UInt32)->Void
+    @State private var candidate:UInt32
+    @State private var turned:Bool
+    init(menu:NativeSeatPoseMenu,apply:@escaping @MainActor (UInt32)->Void){
+        self.menu=menu;self.apply=apply;_candidate=State(initialValue:menu.expected);_turned=State(initialValue:menu.expected>=66)
+    }
+    private func tile(_ x:Int,_ z:Int)->some View{
+        let code=UInt32(2+x+8*z)+(turned ? 64:0)
+        let n=Int(candidate>=2 ? candidate-2:0),px=n%8,pz=(n/8)%8
+        let selected=candidate>=2 && ((x==px && z==pz) || (x==px+(turned ? 0:1) && z==pz+(turned ? 1:0)))
+        let ready=menu.ready(code)
+        let label=selected ? "S":z==menu.depth-1 ? "D":ready ? "·":"×"
+        return Button(label){candidate=code}.disabled(!ready).buttonStyle(.bordered)
+            .accessibilityLabel(menu.label(code)+(ready ? "":" blocked")+(selected ? " selected":""))
+    }
+    var body:some View{
+        ScrollView{
+            VStack(alignment:.leading,spacing:10){
+                Text(menu.label(candidate)+(candidate==1 ? (turned ? " · vertical":" · horizontal"):"")).font(.headline)
+                Text("Each seat occupies two cells. D is the clear door row. Blocked footprints cannot be applied.").font(.caption)
+                Grid(horizontalSpacing:2,verticalSpacing:2){
+                    ForEach(0..<menu.depth,id:\.self){z in
+                        GridRow{ForEach(0..<menu.width,id:\.self){x in tile(x,z)}}
+                    }
+                }
+                Button("Rotate seat"){
+                    turned.toggle()
+                    if candidate>=2{candidate=2+(candidate-2)%64+(turned ? 64:0)}
+                }.buttonStyle(.bordered)
+                Button("Stow window seat"){candidate=1}.buttonStyle(.bordered)
+                Button("Apply window seat arrangement"){apply(candidate)}.buttonStyle(.borderedProminent).disabled(!menu.ready(candidate))
+            }.padding()
+        }.navigationTitle("Arrange window seat")
+    }
+}
+@MainActor
 private struct NativeTableArrangementView:View{
     let menu:NativeTablePoseMenu
     let apply:@MainActor (UInt32)->Void
@@ -332,7 +370,7 @@ struct IslandContent:View {
                 }.navigationTitle("Pockets")
             }
         }
-        .sheet(item:$model.utility,onDismiss:{pendingChoice=nil;model.neighborMenu=nil;model.chestMenu=nil;model.atlasSnapshot=nil;model.natureGuide=nil;model.rugPoseMenu=nil;model.tablePoseMenu=nil;model.acceptNeutral()}){menu in
+        .sheet(item:$model.utility,onDismiss:{pendingChoice=nil;model.neighborMenu=nil;model.chestMenu=nil;model.atlasSnapshot=nil;model.natureGuide=nil;model.rugPoseMenu=nil;model.tablePoseMenu=nil;model.seatPoseMenu=nil;model.acceptNeutral()}){menu in
             NavigationStack{
                 if menu == .atlas,let atlas=model.atlasSnapshot{
                     NativeAtlasView(atlas:atlas)
@@ -350,6 +388,9 @@ struct IslandContent:View {
                             Text(neighbor.line).font(.body)
                             Text("Friendship "+String(neighbor.friendship)+"/100").font(.caption).foregroundStyle(.secondary)
                         }
+                    }
+                    if menu == .style,let seat=model.seatPoseMenu{
+                        NavigationLink("Arrange window seat"){NativeSeatArrangementView(menu:seat){candidate in model.commitSeatArrangement(seat,candidate)}}
                     }
                     if menu == .style,let table=model.tablePoseMenu{
                         NavigationLink("Arrange cedar side table"){NativeTableArrangementView(menu:table){candidate in model.commitTableArrangement(table,candidate)}}

@@ -1,7 +1,8 @@
 //! Fixed-size, versioned local snapshots, independent of platform storage.
 use super::{Feature, SIZE, TILE, World};
 
-const HEADER: [u8; 4] = *b"DW55";
+const HEADER: [u8; 4] = *b"DW56";
+const V55: [u8; 4] = *b"DW55";
 const V54: [u8; 4] = *b"DW54";
 const V53: [u8; 4] = *b"DW53";
 const V52: [u8; 4] = *b"DW52";
@@ -110,7 +111,8 @@ pub const V51_LEN: usize = V50_LEN + 1;
 pub const V52_LEN: usize = V51_LEN + 2;
 pub const V53_LEN: usize = V52_LEN + 1;
 pub const V54_LEN: usize = V53_LEN + 1;
-pub const SAVE_LEN: usize = V54_LEN + 1;
+pub const V55_LEN: usize = V54_LEN + 1;
+pub const SAVE_LEN: usize = V55_LEN + 1;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {
     Length,
@@ -336,6 +338,7 @@ impl World {
         out[V52_LEN - 4] = self.wardrobe;
         out[V53_LEN - 4] = u8::from(self.pocket_upgrade_owned());
         out[V54_LEN - 4] = self.woven_rug;
+        out[V55_LEN - 4] = self.rug_pose;
         let hash = checksum(&out[..SAVE_LEN - 4]);
         out[SAVE_LEN - 4..].copy_from_slice(&hash.to_le_bytes());
         out
@@ -343,6 +346,7 @@ impl World {
     pub fn load(bytes: &[u8]) -> Result<Self, SaveError> {
         let len = bytes.len();
         if len != SAVE_LEN
+            && len != V55_LEN
             && len != V54_LEN
             && len != V53_LEN
             && len != V52_LEN
@@ -453,6 +457,7 @@ impl World {
             || (len == V52_LEN && bytes[..4] != V52)
             || (len == V53_LEN && bytes[..4] != V53)
             || (len == V54_LEN && bytes[..4] != V54)
+            || (len == V55_LEN && bytes[..4] != V55)
             || (len == SAVE_LEN && bytes[..4] != HEADER)
         {
             return Err(SaveError::Version);
@@ -1203,9 +1208,15 @@ impl World {
                 return Err(SaveError::Room);
             }
         }
-        if len == SAVE_LEN {
+        if len >= V55_LEN {
             w.woven_rug = bytes[V54_LEN - 4];
             if w.woven_rug > 3 {
+                return Err(SaveError::Room);
+            }
+        }
+        if len == SAVE_LEN {
+            w.rug_pose = bytes[V55_LEN - 4];
+            if !w.valid_rug_pose(u32::from(w.rug_pose)) {
                 return Err(SaveError::Room);
             }
         }
@@ -3025,11 +3036,42 @@ mod tests {
         }
     }
     #[test]
+    fn dw55_rug_defaults_to_center_and_invalid_unowned_or_out_of_bounds_pose_is_rejected() {
+        let old = include_str!("../../../web/tests/fixtures/dw55-developed-interchange.hex").trim();
+        let expected =
+            include_str!("../../../web/tests/fixtures/dw56-developed-interchange.hex").trim();
+        assert_eq!(World::load_hex(old).unwrap().save_hex(), expected);
+        let mut w = World::load_hex(old).unwrap();
+        for _ in 0..5 {
+            w.step(-100, 0, true);
+        }
+        for _ in 0..80 {
+            w.step(0, 100, true);
+        }
+        assert!(w.leave_cottage());
+        assert_eq!(w.buy_woven_rug(), 1);
+        let mut legacy = w.save()[..V55_LEN].to_vec();
+        legacy[..4].copy_from_slice(&V55);
+        resign(&mut legacy);
+        assert_eq!(World::load(&legacy), Ok(w.clone()));
+        legacy[0] = 0;
+        resign(&mut legacy);
+        assert_eq!(World::load(&legacy), Err(SaveError::Version));
+        let mut corrupt = w.save();
+        corrupt[V55_LEN - 4] = 129;
+        resign(&mut corrupt);
+        assert_eq!(World::load(&corrupt), Err(SaveError::Room));
+        let mut unowned = World::new(42).save();
+        unowned[V55_LEN - 4] = 1;
+        resign(&mut unowned);
+        assert_eq!(World::load(&unowned), Err(SaveError::Room));
+    }
+    #[test]
     fn dw54_developed_island_migrates_and_rug_rejects_invalid_or_unpaid_state() {
         let historical =
             include_str!("../../../web/tests/fixtures/dw54-developed-interchange.hex").trim();
         let canonical =
-            include_str!("../../../web/tests/fixtures/dw55-developed-interchange.hex").trim();
+            include_str!("../../../web/tests/fixtures/dw56-developed-interchange.hex").trim();
         let prior = World::load_hex(historical).unwrap();
         assert_eq!(prior.save_hex(), canonical);
         assert_eq!(prior.woven_rug(), 0);

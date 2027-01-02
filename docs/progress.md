@@ -1089,3 +1089,8 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 
 - SwiftUI cottage counter and Home menu display the same original rug, reviewed design, and correct coin price. Actual hosted iOS SDK compile required.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 71 Node tests, and 130 browser tests per route passed.
+
+## v0.202.0 — reviewed movable rug pose storage and DW56 migration
+
+- Bounded tile anchoring, rotation, storage and centered default, no movement or currency changes, last door row reserved, and DW55 migrations preserve original ownership.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 72 Node tests, and 130 browser tests per route passed.

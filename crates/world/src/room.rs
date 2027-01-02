@@ -5,6 +5,42 @@ pub const DEPTH: i32 = 5;
 pub const EXPANSION_COST: u64 = 500;
 pub const DECOR_COST: u64 = 180;
 pub const RUG_COST: u64 = 80;
+/// Floor-only rug footprint. Coordinates describe an integer tile anchor.
+/// The actual motif is inset inside the footprint and never changes collision.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RugPlacement {
+    pub x: u32,
+    pub z: u32,
+    pub turned: bool,
+}
+impl RugPlacement {
+    pub fn footprint(self) -> (u32, u32) {
+        if self.turned { (3, 4) } else { (4, 3) }
+    }
+    /// 0 preserves original centered default, 1 stowed, 2..129 packed anchors.
+    pub fn packed(self) -> Option<u32> {
+        if self.x >= 8 || self.z >= 8 {
+            return None;
+        }
+        Some(2 + self.x + 8 * self.z + 64 * u32::from(self.turned))
+    }
+    fn unpack(value: u32) -> Option<Self> {
+        if !(2..=129).contains(&value) {
+            return None;
+        }
+        let value = value - 2;
+        Some(Self {
+            x: value % 8,
+            z: (value / 8) % 8,
+            turned: value >= 64,
+        })
+    }
+    fn fits(self, width: u32, depth: u32) -> bool {
+        let (w, d) = self.footprint();
+        self.x + w <= width && self.z + d < depth // last floor row is reserved for the door
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Room {
     pub x: i32,
@@ -89,6 +125,59 @@ impl Room {
     }
 }
 impl World {
+    /// Stable portable reviewed position code, independent from the selected pattern.
+    pub fn rug_pose(&self) -> u32 {
+        u32::from(self.rug_pose)
+    }
+    /// Visible rug placement even while outdoors, or none when unowned/stowed.
+    pub fn rug_placement(&self) -> Option<RugPlacement> {
+        if self.woven_rug == 0 || self.rug_pose == 1 {
+            return None;
+        }
+        if self.rug_pose == 0 {
+            let (width, _) = self.room_size();
+            return Some(RugPlacement {
+                x: ((width - 4) / 2) as u32,
+                z: 1,
+                turned: false,
+            });
+        }
+        RugPlacement::unpack(u32::from(self.rug_pose))
+    }
+    /// Validate the complete proposed pose without mutating furniture, player, or balance.
+    /// 1 ready, 0 unavailable, 2 out of bounds, 3 stale reviewed position.
+    pub fn rug_pose_preview(&self, expected: u32, desired: u32) -> u32 {
+        if self.room.is_none() || self.woven_rug == 0 {
+            return 0;
+        }
+        if expected != self.rug_pose() {
+            return 3;
+        }
+        if !self.valid_rug_pose(desired) {
+            return 2;
+        }
+        1
+    }
+    pub fn change_rug_pose(&mut self, expected: u32, desired: u32) -> u32 {
+        let result = self.rug_pose_preview(expected, desired);
+        if result == 1 {
+            self.rug_pose = desired as u8;
+        }
+        result
+    }
+    pub(super) fn valid_rug_pose(&self, desired: u32) -> bool {
+        if desired == 0 {
+            return true;
+        }
+        if self.woven_rug == 0 {
+            return false;
+        }
+        if desired == 1 {
+            return true;
+        }
+        let (w, d) = self.room_size();
+        RugPlacement::unpack(desired).is_some_and(|p| p.fits(w as u32, d as u32))
+    }
     /// 0 not owned, 1 tidegrass, 2 sunset, 3 storm.
     pub fn woven_rug(&self) -> u8 {
         self.woven_rug
@@ -432,6 +521,98 @@ mod tests {
         assert_eq!(w.cottage_furniture(7, 0), 2);
         assert_eq!(w.arrange_cottage(1), 1);
         assert_eq!(w.cottage_furniture(6, 0), 2);
+    }
+    #[test]
+    fn rug_pose_review_rotation_stowing_and_expansion_preserve_player_and_currency() {
+        let mut empty = World::new(42);
+        assert_eq!(empty.rug_placement(), None);
+        assert_eq!(empty.change_rug_pose(0, 1), 0);
+        empty.x = 13500;
+        empty.z = 14250;
+        empty.facing = (0, -1);
+        assert!(empty.enter_cottage());
+        assert_eq!(empty.rug_pose_preview(0, 1), 0);
+        let mut w = World::load_hex(
+            include_str!("../../../web/tests/fixtures/dw54-developed-interchange.hex").trim(),
+        )
+        .unwrap();
+        for _ in 0..5 {
+            w.step(-100, 0, true);
+        }
+        for _ in 0..80 {
+            w.step(0, 100, true);
+        }
+        assert!(w.leave_cottage());
+        assert_eq!(w.buy_woven_rug(), 1);
+        assert!(w.enter_cottage());
+        assert_eq!(
+            w.rug_placement(),
+            Some(RugPlacement {
+                x: 2,
+                z: 1,
+                turned: false
+            })
+        );
+        let room = w.room();
+        let before = w.clone();
+        assert_eq!(
+            RugPlacement {
+                x: 8,
+                z: 0,
+                turned: false
+            }
+            .packed(),
+            None
+        );
+        assert_eq!(
+            RugPlacement {
+                x: 0,
+                z: 8,
+                turned: true
+            }
+            .packed(),
+            None
+        );
+        assert_eq!(w.rug_pose_preview(1, 2), 3);
+        for invalid in [130, 500, 2 + 7, 2 + 8 * 6, 2 + 64 + 8 * 5] {
+            assert_eq!(w.change_rug_pose(0, invalid), 2);
+        }
+        assert_eq!(w, before);
+        for p in [
+            RugPlacement {
+                x: 0,
+                z: 0,
+                turned: false,
+            },
+            RugPlacement {
+                x: 5,
+                z: 2,
+                turned: true,
+            },
+        ] {
+            let packed = p.packed().unwrap();
+            let expected = w.rug_pose();
+            assert_eq!(w.rug_pose_preview(expected, packed), 1);
+            assert_eq!(w.change_rug_pose(expected, packed), 1);
+            assert_eq!(w.rug_placement(), Some(p));
+            assert_eq!(World::load(&w.save()), Ok(w.clone()));
+        }
+        assert_eq!(w.change_rug_pose(w.rug_pose(), 1), 1);
+        assert_eq!(w.rug_placement(), None);
+        assert_eq!(World::load(&w.save()), Ok(w.clone()));
+        assert_eq!(w.change_rug_pose(1, 0), 1);
+        assert_eq!(
+            w.rug_placement(),
+            Some(RugPlacement {
+                x: 2,
+                z: 1,
+                turned: false
+            })
+        );
+        assert_eq!(w.balance(), 0);
+        assert_eq!(w.room(), room);
+        assert_eq!(w.woven_rug(), 1);
+        assert_eq!(w.stored_material(1), 1);
     }
     #[test]
     fn woven_rug_costs_real_coins_once_and_reviewed_patterns_do_not_move_the_player() {

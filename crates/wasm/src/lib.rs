@@ -49,6 +49,28 @@ pub extern "C" fn storage_transfer(kind: u32, count: u32, deposit: u32) -> u32 {
     WORLD.with(|w| w.borrow_mut().storage_transfer(kind, count, deposit == 1))
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn rug_pose() -> u32 {
+    WORLD.with(|w| w.borrow().rug_pose())
+}
+/// Visible placement as its packed 2..129 code, 0 when hidden.
+#[unsafe(no_mangle)]
+pub extern "C" fn rug_visible_pose() -> u32 {
+    WORLD.with(|w| {
+        w.borrow()
+            .rug_placement()
+            .and_then(|p| p.packed())
+            .unwrap_or(0)
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn rug_pose_preview(expected: u32, desired: u32) -> u32 {
+    WORLD.with(|w| w.borrow().rug_pose_preview(expected, desired))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn change_rug_pose(expected: u32, desired: u32) -> u32 {
+    WORLD.with(|w| w.borrow_mut().change_rug_pose(expected, desired))
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn woven_rug() -> u32 {
     WORLD.with(|w| u32::from(w.borrow().woven_rug()))
 }
@@ -871,7 +893,7 @@ use driftwillow_world::save::{
     V22_LEN, V23_LEN, V24_LEN, V25_LEN, V26_LEN, V27_LEN, V28_LEN, V29_LEN, V30_LEN, V31_LEN,
     V32_LEN, V33_LEN, V34_LEN, V35_LEN, V36_LEN, V37_LEN, V38_LEN, V39_LEN, V40_LEN, V41_LEN,
     V42_LEN, V43_LEN, V44_LEN, V45_LEN, V46_LEN, V47_LEN, V48_LEN, V49_LEN, V50_LEN, V51_LEN,
-    V52_LEN, V53_LEN, V54_LEN,
+    V52_LEN, V53_LEN, V54_LEN, V55_LEN,
 };
 thread_local! { static SNAPSHOT: RefCell<[u8; SAVE_LEN]> = const { RefCell::new([0; SAVE_LEN]) }; static SNAPSHOT_LEN: std::cell::Cell<usize> = const { std::cell::Cell::new(SAVE_LEN) }; }
 #[unsafe(no_mangle)]
@@ -896,6 +918,7 @@ pub extern "C" fn save_byte(index: u32) -> i32 {
 pub extern "C" fn restore_prepare(len: u32) -> u32 {
     let n = len as usize;
     if n != SAVE_LEN
+        && n != V55_LEN
         && n != V54_LEN
         && n != V53_LEN
         && n != V52_LEN
@@ -1123,6 +1146,7 @@ mod tests {
         assert_eq!(restore_commit(), 0);
         assert_eq!(restore_prepare(SAVE_LEN as u32), 1);
         assert_eq!(restore_prepare(V54_LEN as u32), 1);
+        assert_eq!(restore_prepare(V55_LEN as u32), 1);
         assert_eq!(restore_prepare(V3_LEN as u32), 1);
         assert_eq!(restore_prepare(V4_LEN as u32), 1);
         assert_eq!(restore_prepare(V5_LEN as u32), 1);
@@ -1461,6 +1485,31 @@ mod tests {
     }
 
     #[test]
+    fn rug_pose_bridge_reads_real_owned_and_stowed_placements() {
+        WORLD.with(|slot| {
+            let mut w = World::load_hex(
+                include_str!("../../../web/tests/fixtures/dw54-developed-interchange.hex").trim(),
+            )
+            .unwrap();
+            for _ in 0..5 {
+                w.step(-100, 0, true);
+            }
+            for _ in 0..80 {
+                w.step(0, 100, true);
+            }
+            assert!(w.leave_cottage());
+            assert_eq!(w.buy_woven_rug(), 1);
+            assert!(w.enter_cottage());
+            *slot.borrow_mut() = w;
+        });
+        assert_eq!(rug_visible_pose(), 12);
+        assert_eq!(rug_pose_preview(0, 85), 1);
+        assert_eq!(change_rug_pose(0, 85), 1);
+        assert_eq!(rug_visible_pose(), 85);
+        assert_eq!(change_rug_pose(85, 1), 1);
+        assert_eq!(rug_visible_pose(), 0);
+    }
+    #[test]
     fn cottage_bridge() {
         reset(42);
         assert_eq!(
@@ -1489,6 +1538,10 @@ mod tests {
         assert_eq!(cottage_layout(), 0);
         assert_eq!(cottage_expanded(), 0);
         assert_eq!(woven_rug(), 0);
+        assert_eq!(rug_pose(), 0);
+        assert_eq!(rug_visible_pose(), 0);
+        assert_eq!(rug_pose_preview(0, 1), 0);
+        assert_eq!(change_rug_pose(0, 1), 0);
         assert_ne!(buy_woven_rug(), 1);
         assert_eq!(change_woven_rug(0, 1), 0);
         assert_eq!(room_decor(), 0);

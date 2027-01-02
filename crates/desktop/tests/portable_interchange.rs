@@ -6,7 +6,7 @@ use std::path::PathBuf;
 #[test]
 fn portable_interchange_canonical_developed_island() {
     let expected =
-        include_str!("../../../web/tests/fixtures/dw61-developed-interchange.hex").trim();
+        include_str!("../../../web/tests/fixtures/dw62-developed-interchange.hex").trim();
     let developed = World::load_hex(expected).unwrap();
     if let Some(directory) = std::env::var_os("DRIFTWILLOW_INTERCHANGE") {
         let dir = PathBuf::from(directory);

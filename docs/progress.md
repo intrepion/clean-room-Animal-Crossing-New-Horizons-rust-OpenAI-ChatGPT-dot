@@ -1344,3 +1344,8 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - Native SwiftUI picker and reviewed Apply, with hosted SDK compilation required.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 83 Node tests, and 138 browser tests per route passed.
+
+## v0.249.0 — shared daily island care board and DW62 migration
+
+- Three fixed-per-day original daily activities, one 40-coin reward, tool-eligible bonus, validated ledger and exact DW61 migration.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 83 Node tests, and 138 browser tests per route passed.

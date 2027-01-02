@@ -681,6 +681,26 @@ pub extern "C" fn clock_set(year: u32, month: u32, day: u32, hour: u32, minute: 
 }
 /// Low two bits: 0 closed, 1 buy, 2 sell; bits 8..31 price in island coins.
 #[unsafe(no_mangle)]
+pub extern "C" fn care_word() -> u32 {
+    WORLD.with(|w| {
+        w.borrow().care_board().map_or(0, |b| {
+            b.kind
+                | (b.shells << 4)
+                | (u32::from(b.greeted) << 6)
+                | (b.activity << 7)
+                | (u32::from(b.claimed) << 8)
+        })
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn care_rewards() -> u32 {
+    WORLD.with(|w| w.borrow().care_rewards())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn claim_care_reward(day: u32) -> u32 {
+    WORLD.with(|w| w.borrow_mut().claim_care_reward(day))
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn market_held() -> u32 {
     WORLD.with(|w| w.borrow().market_held())
 }
@@ -1016,7 +1036,7 @@ use driftwillow_world::save::{
     V22_LEN, V23_LEN, V24_LEN, V25_LEN, V26_LEN, V27_LEN, V28_LEN, V29_LEN, V30_LEN, V31_LEN,
     V32_LEN, V33_LEN, V34_LEN, V35_LEN, V36_LEN, V37_LEN, V38_LEN, V39_LEN, V40_LEN, V41_LEN,
     V42_LEN, V43_LEN, V44_LEN, V45_LEN, V46_LEN, V47_LEN, V48_LEN, V49_LEN, V50_LEN, V51_LEN,
-    V52_LEN, V53_LEN, V54_LEN, V55_LEN, V56_LEN, V57_LEN, V58_LEN, V59_LEN, V60_LEN,
+    V52_LEN, V53_LEN, V54_LEN, V55_LEN, V56_LEN, V57_LEN, V58_LEN, V59_LEN, V60_LEN, V61_LEN,
 };
 thread_local! { static SNAPSHOT: RefCell<[u8; SAVE_LEN]> = const { RefCell::new([0; SAVE_LEN]) }; static SNAPSHOT_LEN: std::cell::Cell<usize> = const { std::cell::Cell::new(SAVE_LEN) }; }
 #[unsafe(no_mangle)]
@@ -1041,6 +1061,7 @@ pub extern "C" fn save_byte(index: u32) -> i32 {
 pub extern "C" fn restore_prepare(len: u32) -> u32 {
     let n = len as usize;
     if n != SAVE_LEN
+        && n != V61_LEN
         && n != V60_LEN
         && n != V59_LEN
         && n != V58_LEN
@@ -1280,6 +1301,7 @@ mod tests {
         assert_eq!(restore_prepare(V58_LEN as u32), 1);
         assert_eq!(restore_prepare(V59_LEN as u32), 1);
         assert_eq!(restore_prepare(V60_LEN as u32), 1);
+        assert_eq!(restore_prepare(V61_LEN as u32), 1);
         assert_eq!(restore_prepare(V3_LEN as u32), 1);
         assert_eq!(restore_prepare(V4_LEN as u32), 1);
         assert_eq!(restore_prepare(V5_LEN as u32), 1);
@@ -1582,6 +1604,18 @@ mod tests {
         assert_eq!(market_sold(), 0);
         assert_eq!(market_spent(), u64::from(market_quote() >> 8));
         assert_eq!(market_earned(), 0);
+    }
+    #[test]
+    fn daily_care_bridge_is_bounded_and_rejects_stale_day() {
+        reset(42);
+        assert_eq!(care_word(), 0);
+        assert_eq!(care_rewards(), 0);
+        assert_eq!(claim_care_reward(0), 0);
+        clock_set(2027, 1, 1, 5, 0);
+        refresh_day();
+        assert_eq!(care_word(), 1);
+        assert_eq!(claim_care_reward(20270102), 4);
+        assert_eq!(claim_care_reward(20270101), 2);
     }
     #[test]
     fn roof_finish_bridge_requires_paid_expansion_and_counter() {

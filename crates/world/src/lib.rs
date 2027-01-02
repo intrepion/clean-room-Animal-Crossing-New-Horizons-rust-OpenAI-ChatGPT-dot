@@ -8,6 +8,7 @@ pub mod achievements;
 pub mod calendar;
 pub mod context;
 pub mod crafting;
+pub mod daily_care;
 pub mod digging;
 pub mod economy;
 pub mod errands;
@@ -154,6 +155,7 @@ pub struct World {
     shells_gathered: u32,
     daily_key: u32,
     market: market::Ledger,
+    care: daily_care::Ledger,
     alder_friendship: u16,
     mira_site: u16,
     mira_friendship: u16,
@@ -254,6 +256,7 @@ impl World {
             shells_gathered: 0,
             daily_key: 0,
             market: market::Ledger::default(),
+            care: daily_care::Ledger::default(),
             alder_friendship: 0,
             mira_site: 0,
             mira_friendship: 0,
@@ -336,6 +339,7 @@ impl World {
         self.insect_fled_count = 0;
         self.market.advance(day);
         self.daily_key = day;
+        self.begin_care_day();
         true
     }
     pub fn moonstripe_caught(&self) -> u32 {

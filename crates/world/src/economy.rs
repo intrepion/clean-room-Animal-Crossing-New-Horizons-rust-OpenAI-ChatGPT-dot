@@ -40,6 +40,7 @@ impl World {
             + u64::from(self.stones_sold) * STONE_VALUE
             + u64::from(self.wood_sold) * WOOD_VALUE
             + self.market.earned
+            + u64::from(self.care_rewards()) * super::daily_care::REWARD
     }
     pub(super) fn purchase_total(&self) -> u64 {
         u64::from(self.path_permit) * super::paths::PATH_PERMIT_COST

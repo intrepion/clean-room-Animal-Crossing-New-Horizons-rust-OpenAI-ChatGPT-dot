@@ -1203,3 +1203,24 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 
 - SwiftUI original window seat purchase and sheet navigation, legal two-tile footprint, rotation, stow, and stale reviewed apply. Actual hosted iOS SDK compilation required.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 76 Node tests, and 134 browser tests per route passed.
+
+## v0.224.0 — bounded bitboard furniture reachability
+
+- An 8-by-8 bitboard reconciles the fixed furniture, reserved doorway, connected walkable floor, and two-cell placement. Exhaustive all valid and invalid anchor, orientation, and layout cases match the previous queue-based reference.
+- Reproducible optimized, uninstrumented benchmark at the same earned counter, with 128 reviewed placements per sample, 64 warmups, and 2,000 measurements.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 76 Node tests, and 134 browser tests per route passed.
+
+Actual local benchmark receipts (nanoseconds per 128 placement reviews, p50/p99):
+```
+Before 16b06b511924ad70a3b65e667e9a6af391f0a301
+rustc 1.100.1 (20ddd0171 2026-11-25)
+9cf4fd41ece66ae0905cdada42db52b8f3d93a8eec1ee5e8f1d1e9a40358d9f4  crates/world/src/room.rs
+mask checksum 232 p50 9750 ns p99 15709 ns
+mask checksum 232 p50 9750 ns p99 16250 ns
+mask checksum 232 p50 9708 ns p99 15959 ns
+base commit 16b06b511924ad70a3b65e667e9a6af391f0a301 (rustc 1.100.1 (20ddd0171 2026-11-25))
+b422eb58ef0d3c8363e3175a4736f8030cc3aa24d07968f7d706d2a09a851739  crates/world/src/room.rs
+mask checksum 232 p50 1417 ns p99 1667 ns
+mask checksum 232 p50 1375 ns p99 1666 ns
+mask checksum 232 p50 1417 ns p99 1667 ns
+```

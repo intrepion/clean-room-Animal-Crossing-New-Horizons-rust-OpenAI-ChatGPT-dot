@@ -145,7 +145,51 @@ fn table_fits(layout: u8, table: (i32, i32)) -> bool {
     solids_fit(layout, [Some(table), None, None])
 }
 /// Validate the complete occupied floor, not each furnishing in isolation.
+fn neighbors(bits: u64) -> u64 {
+    const FIRST: u64 = 0x0101_0101_0101_0101;
+    const LAST: u64 = 0x8080_8080_8080_8080;
+    ((bits & !FIRST) >> 1) | ((bits & !LAST) << 1) | (bits << 8) | (bits >> 8)
+}
 fn solids_fit(layout: u8, solids: SolidCells) -> bool {
+    let (w, d) = Room::size(layout);
+    let offset = u32::from(layout & 1);
+    let left = 0x101u64 << offset;
+    let right = 0x101u64 << (w as u32 - 1 - offset);
+    let chest = if layout >= 2 { 1u64 << (w / 2) } else { 0 };
+    let floor = if layout >= 2 {
+        0x00ff_ffff_ffff_ffff
+    } else {
+        0x0000_003f_3f3f_3f3f
+    };
+    let mut occupied = left | right | chest;
+    for cell in solids.into_iter().flatten() {
+        let (x, z) = cell;
+        if !(0..w).contains(&x) || !(0..d - 1).contains(&z) {
+            return false;
+        }
+        let bit = 1u64 << (z * 8 + x);
+        if occupied & bit != 0 {
+            return false;
+        }
+        occupied |= bit;
+    }
+    let open = floor & !occupied;
+    let mut seen = 1u64 << ((d - 1) * 8 + w / 2);
+    loop {
+        let expanded = seen | (neighbors(seen) & open);
+        if expanded == seen {
+            break;
+        }
+        seen = expanded;
+    }
+    if seen != open {
+        return false;
+    }
+    let adjacent = neighbors(open);
+    adjacent & left != 0 && adjacent & right != 0 && (chest == 0 || adjacent & chest != 0)
+}
+#[cfg(test)]
+fn reference_solids_fit(layout: u8, solids: SolidCells) -> bool {
     let (w, d) = Room::size(layout);
     for (i, cell) in solids.iter().enumerate() {
         let Some((x, z)) = *cell else {
@@ -948,6 +992,25 @@ mod tests {
                 assert!(stowed > 0);
             } else {
                 assert_eq!(stowed, 0);
+            }
+        }
+    }
+    #[test]
+    fn bit_floor_matches_reference_for_every_anchor_rotation_and_layout() {
+        for layout in 0..4 {
+            let (w, d) = Room::size(layout);
+            for table in std::iter::once(None)
+                .chain((-1..=d).flat_map(|z| (-1..=w).map(move |x| Some((x, z)))))
+            {
+                for pose in 1..=129 {
+                    let [a, b] = seat_cells(pose);
+                    let cells = [table, a, b];
+                    assert_eq!(
+                        solids_fit(layout, cells),
+                        reference_solids_fit(layout, cells),
+                        "{layout} {cells:?}"
+                    );
+                }
             }
         }
     }

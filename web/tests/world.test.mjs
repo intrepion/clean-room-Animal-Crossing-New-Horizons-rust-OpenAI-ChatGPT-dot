@@ -624,3 +624,15 @@ test('reviewed floor rug relocation, rotation, and stowing preserve balance and 
  assert.equal(w.room_x(),x);assert.equal(w.room_z(),z);assert.equal(w.balance(),0n);
  const saved=encodeSnapshot(w);assert.ok(restoreSnapshot(w,saved));assert.equal(w.rug_visible_pose(),12);
 });
+
+test('rug arrangement preview packs exact coordinates, rotates footprint, and clamps to spare door row',async()=>{
+ const {decodeRugPose,encodeRugPose,centeredRugPose,rugFootprint,adjustedRugPose}=await import('../src/room-art.js');
+ assert.equal(decodeRugPose(0),null);assert.equal(decodeRugPose(130),null);assert.equal(encodeRugPose(8,0,false),null);
+ for(let z=0;z<8;z++)for(let x=0;x<8;x++)for(const turned of [false,true]){
+  assert.deepEqual(decodeRugPose(encodeRugPose(x,z,turned)),{x,z,turned});
+ }
+ assert.deepEqual(centeredRugPose(6),{x:1,z:1,turned:false});
+ assert.deepEqual(rugFootprint({turned:true}),[3,4]);
+ assert.deepEqual(adjustedRugPose({x:3,z:2,turned:false},6,5,0,0,true),{x:3,z:0,turned:true});
+ assert.deepEqual(adjustedRugPose({x:4,z:3,turned:false},8,7,1,1),{x:4,z:3,turned:false});
+});

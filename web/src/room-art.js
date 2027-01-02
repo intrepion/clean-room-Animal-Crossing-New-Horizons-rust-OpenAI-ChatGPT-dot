@@ -11,6 +11,21 @@ const rugs=[
  ['#954c3b','#f4c58d','#c66c52'],
  ['#3c5068','#a0b8ca','#e0dfda'],
 ];
+export function decodeRugPose(code){
+ if(!Number.isInteger(code)||code<2||code>129)return null;
+ const n=code-2;return {x:n%8,z:Math.floor(n/8)%8,turned:n>=64};
+}
+export function encodeRugPose(x,z,turned){
+ if(!Number.isInteger(x)||!Number.isInteger(z)||x<0||z<0||x>=8||z>=8)return null;
+ return 2+x+z*8+(turned?64:0);
+}
+export function centeredRugPose(width){return {x:(width-4)/2,z:1,turned:false};}
+export function rugFootprint(pose){return pose.turned?[3,4]:[4,3];}
+export function adjustedRugPose(pose,width,depth,dx=0,dz=0,rotate=false){
+ const turned=rotate?!pose.turned:pose.turned;
+ const [w,d]=rugFootprint({turned});
+ return {x:Math.max(0,Math.min(width-w,pose.x+dx)),z:Math.max(0,Math.min(depth-1-d,pose.z+dz)),turned};
+}
 export const rugNames=['Not owned','Tidegrass','Sunset','Storm'];
 export function wovenRugPalette(design){return rugs[design]??null;}
 export const decorNames=['Original','Original','Sea glass','Evening ochre'];
@@ -36,13 +51,19 @@ export function drawRoom(ctx,width,height,world,drawPlayer){
  wall(wx+2.95,.65,.1,.62,'#e7d7a6');wall(wx+2.22,.92,1.56,.07,'#e7d7a6');
  wall(wx+2.12,.59,.21,.8,drape);wall(wx+3.67,.59,.21,.8,drape);
  wall(wx+2.08,.55,1.84,.055,'#795e4d');
- // Woven rug and the marked exit threshold.
- rect(wx+1.4,1.6,3.2,2.15,rugEdge);rect(wx+1.52,1.72,2.96,1.91,rugFill);
- if(!design){for(let n=0;n<6;n++)rect(wx+1.68+n*.45,1.9,.13,1.55,rugStripe);}
- else{
-  // Original geometric woven motif and small tassels. Walkable floor; no collision.
-  for(let n=0;n<6;n++){rect(wx+1.68+n*.45,1.86,.12,1.67,rugStripe);rect(wx+1.7+n*.45,1.48,.06,.12,rugEdge);rect(wx+1.7+n*.45,3.75,.06,.12,rugEdge);}
-  for (let n=0;n<3;n++)rect(wx+1.62,2.1+n*.51,2.72,.09,rugEdge);
+ // The rug preview and actual drawing use the same authoritative tile anchor.
+ const pose=design?decodeRugPose(world.rug_visible_pose()):centeredRugPose(rw);
+ if(pose){
+  const cloth=(x,z,w,d,color)=>{
+   if(pose.turned)rect(pose.x+3-z-d,pose.z+x,d,w,color);
+   else rect(pose.x+x,pose.z+z,w,d,color);
+  };
+  cloth(.4,.6,3.2,2.15,rugEdge);cloth(.52,.72,2.96,1.91,rugFill);
+  if(!design){for(let n=0;n<6;n++)cloth(.68+n*.45,.9,.13,1.55,rugStripe);}
+  else{
+   for(let n=0;n<6;n++){cloth(.68+n*.45,.86,.12,1.67,rugStripe);cloth(.7+n*.45,.48,.06,.12,rugEdge);cloth(.7+n*.45,2.75,.06,.12,rugEdge);}
+   for(let n=0;n<3;n++)cloth(.62,1.1+n*.51,2.72,.09,rugEdge);
+  }
  }
  rect(wx+2.5,dz+4.45,1,.55,'#b77d56');rect(wx+2.6,dz+4.54,.8,.35,'#f2dcaa');
  ctx.fillStyle='#715b41';ctx.font='bold '+Math.max(10,u*.16)+'px system-ui';ctx.textAlign='center';ctx.fillText('EXIT',...pt(cx,dz+4.83));ctx.textAlign='start';

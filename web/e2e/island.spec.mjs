@@ -1527,3 +1527,29 @@ test('buy the original woven rug once, change pattern indoors, and preserve it a
  await expect(page.getByRole('button',{name:'Rug: Storm'})).toBeVisible();
  await expect(page.locator('#balance')).toHaveText('500');
 });
+
+test('preview rug relocation and rotation, cancel without mutation, apply and stow persistently',async({page})=>{
+ const save=await atExpansionCounter();await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.setFixedTime(new Date(2027,0,1,12,0));await page.goto(path);
+ await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('e');await page.getByRole('button',{name:'Woven rug · 80'}).click();
+ await page.getByRole('button',{name:'Enter cottage'}).click();await page.getByRole('button',{name:'Save island'}).click();
+ const before=await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'));
+ const canvas=page.locator('#world');const view=await canvas.evaluate(c=>c.toDataURL());
+ await page.getByRole('button',{name:'Arrange rug'}).click();
+ const dialog=page.getByRole('dialog',{name:'Arrange woven rug'});
+ await expect(dialog).toBeVisible();await expect(page.locator('#rug-grid span[data-covered="true"]')).toHaveCount(12);
+ await page.getByRole('button',{name:'Rotate rug'}).click();
+ await expect(page.locator('#rug-placement-status')).toContainText('Rotated');
+ await page.keyboard.press('Escape');await expect(dialog).not.toBeVisible();
+ expect(await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'))).toBe(before);
+ await page.getByRole('button',{name:'Arrange rug'}).click();
+ await page.getByRole('button',{name:'Rotate rug'}).click();await page.getByRole('button',{name:'Apply rug arrangement'}).click();
+ await expect(dialog).not.toBeVisible();await expect.poll(()=>canvas.evaluate(c=>c.toDataURL())).not.toBe(view);
+ await page.reload();await page.getByRole('button',{name:'Arrange rug'}).click();await expect(page.locator('#rug-placement-status')).toContainText('Rotated');
+ await page.getByRole('button',{name:'Stow rug'}).click();await expect(page.locator('#rug-grid span[data-covered="true"]')).toHaveCount(0);
+ await page.getByRole('button',{name:'Apply rug arrangement'}).click();await page.reload();
+ await page.getByRole('button',{name:'Arrange rug'}).click();await expect(page.locator('#rug-placement-status')).toHaveText('Rug stowed');
+ await page.getByRole('button',{name:'Center rug'}).click();await page.getByRole('button',{name:'Apply rug arrangement'}).click();
+ await expect(page.locator('#balance')).toHaveText('500');
+});

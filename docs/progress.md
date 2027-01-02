@@ -1094,3 +1094,8 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 
 - Bounded tile anchoring, rotation, storage and centered default, no movement or currency changes, last door row reserved, and DW55 migrations preserve original ownership.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 72 Node tests, and 130 browser tests per route passed.
+
+## v0.203.0 — browser rug arrangement preview and explicit apply
+
+- Original floor preview with directional placement, rotation, stow, center, cancel, and explicit confirmation; rendered position and reload persistence verified.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 73 Node tests, and 131 browser tests per route passed.

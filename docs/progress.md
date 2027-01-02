@@ -1571,3 +1571,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.297.0 — web island weather outlook
 
 - Accessible expandable island notes show the next two periods with cached refresh, seed replacement invalidation, and actual midnight transition browser test.
+
+## v0.298.0 — native desktop weather outlook
+
+- F6 read-only raw-wgpu text panel uses exact shared future conditions; menu ownership and mesh checks preserve the world.

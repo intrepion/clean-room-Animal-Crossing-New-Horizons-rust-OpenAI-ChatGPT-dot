@@ -1077,7 +1077,8 @@ impl App {
                     | (Menu::Roof(..), KeyCode::KeyH)
                     | (Menu::Care(..), KeyCode::F2)
                     | (Menu::Fence(..), KeyCode::F3)
-                    | (Menu::Mail(..), KeyCode::F4) => Close,
+                    | (Menu::Mail(..), KeyCode::F4)
+                    | (Menu::Weather, KeyCode::F6) => Close,
                     (_, KeyCode::ArrowUp) => Up,
                     (_, KeyCode::ArrowDown) => Down,
                     (_, KeyCode::ArrowLeft) => Left,
@@ -1156,6 +1157,11 @@ impl App {
                     .set_title(&format!("Draft exported: {}", path.display())),
                 Err(e) => g.window.set_title(&format!("Draft export failed: {e}")),
             },
+            KeyCode::F6 if pressed && !repeat => {
+                self.menu = Menu::Weather;
+                self.motion = Motion::default();
+                g.window.request_redraw();
+            }
             KeyCode::F4 if pressed && !repeat => {
                 let (day, kind) = driftwillow_desktop::mail::MailPanel::newest(&self.world);
                 self.menu = Menu::Mail(day, kind);

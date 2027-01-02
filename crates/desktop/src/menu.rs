@@ -23,6 +23,7 @@ pub enum Menu {
     Roof(u32, u32),
     Care(u32),
     Mail(u32, u32),
+    Weather,
     Fence(u32, u32, u32, u32),
     Market(Option<driftwillow_world::market::Review>, u32, u32),
 }
@@ -65,9 +66,11 @@ impl Menu {
         hud.roof_panel = None;
         hud.care_panel = None;
         hud.mail_panel = None;
+        hud.weather_panel = None;
         hud.fence_panel = None;
         match self {
             Self::None => {}
+            Self::Weather => hud.weather_panel = Some(crate::weather::WeatherPanel::new(w, time)),
             Self::Pockets(c) => hud.pocket = Some(PocketPanel::new(w, c)),
             Self::Bench(c) => hud.bench = Some(BenchPanel::new(w, c)),
             Self::Trade(c, m) => hud.trade = Some(TradePanel::new(w, c, m)),
@@ -118,7 +121,7 @@ impl Menu {
             return result;
         }
         match *self {
-            Self::None => {}
+            Self::None | Self::Weather => {}
             Self::Pockets(c) => {
                 let p = PocketPanel::new(w, c);
                 match command {
@@ -423,6 +426,7 @@ mod tests {
             Menu::Roof(0, 0),
             Menu::Care(0),
             Menu::Mail(0, 0),
+            Menu::Weather,
             Menu::Fence(0, 0, 0, 0),
         ];
         for m in menu_values {
@@ -445,6 +449,7 @@ mod tests {
                     hud.roof_panel.is_some(),
                     hud.care_panel.is_some(),
                     hud.mail_panel.is_some(),
+                    hud.weather_panel.is_some(),
                     hud.fence_panel.is_some()
                 ]
                 .into_iter()

@@ -26,6 +26,7 @@ pub struct Hud {
     pub roof_panel: Option<crate::roof::RoofPanel>,
     pub care_panel: Option<crate::care::CarePanel>,
     pub mail_panel: Option<crate::mail::MailPanel>,
+    pub weather_panel: Option<crate::weather::WeatherPanel>,
     pub unread_mail: u32,
     pub fence_panel: Option<crate::fence::FencePanel>,
     pub care_status: Option<(u8, bool)>,
@@ -68,6 +69,7 @@ impl Hud {
             roof_panel: None,
             care_panel: None,
             mail_panel: None,
+            weather_panel: None,
             unread_mail: world.unread_mail(),
             fence_panel: None,
             care_status: world.care_board().map(|b| {
@@ -172,7 +174,7 @@ impl Hud {
                 if self.seat_owned { "  Z SEAT" } else { "" }
             ),
             format!(
-                "{action}  {save}  I POCKETS  J JOURNAL  F4 MAIL {}{}",
+                "{action}  {save}  I POCKETS  J JOURNAL  F4 MAIL {} F6 WEATHER{}",
                 self.unread_mail,
                 self.controller.map_or_else(String::new, |profile| format!(
                     "  PAD {} F8",
@@ -186,7 +188,9 @@ impl Hud {
         if let Some(atlas) = self.atlas {
             return atlas.mesh(width, height);
         }
-        let lines = if let Some(p) = self.mail_panel {
+        let lines = if let Some(p) = self.weather_panel {
+            p.lines()
+        } else if let Some(p) = self.mail_panel {
             p.lines()
         } else if let Some(p) = self.fence_panel {
             p.lines()
@@ -362,7 +366,7 @@ mod tests {
             53,
         ] {
             h.hint = hint;
-            assert!(h.lines()[2].ends_with("SAVED  I POCKETS  J JOURNAL  F4 MAIL 0"));
+            assert!(h.lines()[2].ends_with("SAVED  I POCKETS  J JOURNAL  F4 MAIL 0 F6 WEATHER"));
         }
         for style in 1..=3 {
             h.path = style;
@@ -399,7 +403,7 @@ mod tests {
         let lines = h.lines();
         assert_eq!(
             lines[2],
-            "PAUSED - ESC RESUME  UNSAVED  I POCKETS  J JOURNAL  F4 MAIL 0"
+            "PAUSED - ESC RESUME  UNSAVED  I POCKETS  J JOURNAL  F4 MAIL 0 F6 WEATHER"
         );
         assert!(lines[1].ends_with("OVERHEAD"));
         for (w, t) in [(0, 0), (256, 192), (320, 720), (1280, 720)] {
@@ -411,6 +415,15 @@ mod tests {
                     assert!((-1.00001..=1.00001).contains(&v));
                 }
             }
+            assert!(
+                Hud {
+                    weather_panel: Some(crate::weather::WeatherPanel::new(&world, time)),
+                    ..h
+                }
+                .mesh(w, t)
+                .count()
+                    > 6
+            );
             assert_eq!(m.bytes, h.mesh(w, t).bytes);
             assert!(
                 Hud {

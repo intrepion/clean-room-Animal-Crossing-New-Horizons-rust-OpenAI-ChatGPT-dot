@@ -2097,3 +2097,19 @@ test('expanded home chest has an original sea-glass palette visible offline on t
  await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);await context.setOffline(true);await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await expect.poll(count).toBe(original);
  await page.keyboard.press('e');await expect(page.locator('#storage-capacity')).toHaveText('120 / 200 items stored');
 });
+
+test('reviewed maximum chest movement transfers 120 items in one click and rejects stale quantities',async({page,context})=>{
+ const save=(await readFile(new URL('../tests/fixtures/dw72-expanded-chest.hex',import.meta.url),'utf8')).trim();
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('e');
+ const chest=page.getByRole('dialog',{name:'Home storage'});
+ const take=chest.locator('[data-storage-kind="1"][data-store="0"][data-storage-max]'),store=chest.locator('[data-storage-kind="1"][data-store="1"][data-storage-max]');
+ await expect(take).toHaveText('Take maximum (120)');await expect(store).toBeDisabled();
+ // A deliberately stale presented count must not transfer a different quantity.
+ await take.evaluate(b=>b.dataset.count='119');await take.click();
+ await expect(chest.locator('#storage-feedback')).toHaveText('Storage changed. Review the new maximum.');await expect(chest.locator('#storage-capacity')).toHaveText('120 / 200 items stored');
+ await take.click();await expect(chest.locator('#storage-shells')).toHaveText('Pockets: 120 · Chest: 0');await expect(take).toBeDisabled();
+ await expect(store).toHaveText('Store maximum (120)');await store.click();await expect(chest.locator('#storage-shells')).toHaveText('Pockets: 0 · Chest: 120');
+ await page.keyboard.press('Escape');await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);await context.setOffline(true);await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('e');
+ await expect(take).toHaveText('Take maximum (120)');await expect(chest.locator('#storage-capacity')).toHaveText('120 / 200 items stored');
+});

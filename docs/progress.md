@@ -1900,3 +1900,7 @@ outdoor p50_ns=256 p99_ns=308 checksum=8519680
 ## v0.372.0 — bounded exact maximum chest transfer
 
 - Shared storage planner finds the exact largest valid transfer in at most eight immutable previews. Real fixture exhaustive checks cover every quantity in both directions, invalid items, partial stacks, full pockets and chest. Add WASM query and unchanged canonical snapshot proof.
+
+## v0.373.0 — browser reviewed chest maximum actions
+
+- Each material receives explicit Store maximum and Take maximum buttons, based on the shared bounded planner. Invalid/stale counts refresh without transferring; actual 120-shell single-click movement and offline reload verified.

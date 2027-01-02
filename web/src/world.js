@@ -474,16 +474,37 @@ export async function start(root) {
   }
   collection.querySelector('button').addEventListener('click',closeCollection);
   collectionButton.addEventListener('click',()=>{if(world.context_hint()===6)showCollection();});
+  // The maximum is a reviewed shared-engine quantity, not a guess based on free slots.
+  for(const section of storageDialog.querySelectorAll('section')){
+    const sample=section.querySelector('[data-storage-kind]');if(!sample)continue;
+    const name=section.querySelector('h3').textContent;
+    for(const direction of [1,0]){
+      const button=document.createElement('button');button.type='button';button.dataset.storageKind=sample.dataset.storageKind;
+      button.dataset.store=String(direction);button.dataset.storageMax='1';button.dataset.materialName=name;button.dataset.count='0';button.disabled=true;
+      section.append(' ',button);
+    }
+  }
   function drawStorage(){
     const rows=[[1,'shells',world.shells()],[2,'twigs',world.twigs()],[6,'flowers',world.flower_count()],[8,'fruit',world.fruit_count()],[4,'fish',world.fish_count()],[5,'moonstripe',world.moonstripe_count()],[10,'fossils',world.fossil_count()],[12,'insects',world.insect_count()],[13,'moths',world.moth_count()],[16,'stones',world.stone_count()],[18,'wood',world.wood_count()],[20,'copperwake',world.copperwake_count()]];
     let total=0;for(const [kind,name,held] of rows){const stored=world.stored_material(kind);total+=stored;root.querySelector('#storage-'+name).textContent='Pockets: '+held+' · Chest: '+stored;}
     root.querySelector('#storage-capacity').textContent=total+' / '+world.storage_capacity()+' items stored';
+    for(const button of storageDialog.querySelectorAll('[data-storage-max]')){
+      const count=world.storage_max_transfer(Number(button.dataset.storageKind),Number(button.dataset.store));
+      const verb=button.dataset.store==='1'?'Store':'Take';
+      button.dataset.count=String(count);button.disabled=count===0;button.textContent=verb+' maximum ('+count+')';
+      button.setAttribute('aria-label',verb+' maximum '+button.dataset.materialName+' ('+count+')');
+    }
   }
   function showStorage(){if(paused||anyModal())return;clearInput();drawStorage();root.querySelector('#storage-feedback').textContent='';storageDialog.showModal();flush();}
   function closeStorage(){storageDialog.close();clearInput();previous=performance.now();if(!paused)actionButton.focus();}
   storageDialog.querySelector('button').addEventListener('click',closeStorage);
   storageDialog.querySelectorAll('[data-storage-kind]').forEach(button=>button.addEventListener('click',()=>{
-    if(!storageDialog.open||paused)return;const result=world.storage_transfer(Number(button.dataset.storageKind),Number(button.dataset.count),Number(button.dataset.store));
+    if(!storageDialog.open||paused)return;
+    const kind=Number(button.dataset.storageKind),count=Number(button.dataset.count),deposit=Number(button.dataset.store);
+    if(button.dataset.storageMax&&world.storage_max_transfer(kind,deposit)!==count){
+      drawStorage();root.querySelector('#storage-feedback').textContent='Storage changed. Review the new maximum.';return;
+    }
+    const result=world.storage_transfer(kind,count,deposit);
     root.querySelector('#storage-feedback').textContent=['','Material moved.','Face the chest.','Choose a valid amount.','Not enough materials in the source.','Chest is full.','Pockets are full.'][result];
     if(result===1){shells.textContent=String(world.shells());twigs.textContent=String(world.twigs());fishCount.textContent=String(world.fish_count()+world.moonstripe_count()+world.copperwake_count());drawStorage();persist();refreshRecipe();}}));
   const careDate=root.querySelector('#care-date'),careTasks=root.querySelector('#care-tasks'),careTotal=root.querySelector('#care-total'),careClaim=root.querySelector('#care-claim'),careFeedback=root.querySelector('#care-feedback');

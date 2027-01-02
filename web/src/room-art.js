@@ -1,3 +1,4 @@
+import {fishingPennants} from './catch-day-art.js';
 import {keepsakeGallery} from './trail-art.js';
 import {appearanceVisual} from './appearance.js';
 // Original starter-cottage cutaway art. All coordinates descend from the Rust room grid.
@@ -60,6 +61,15 @@ export function drawRoom(ctx,width,height,world,drawPlayer){
   for(const {x,y,color,earned} of keepsakes){
    poly([[x,0,y+.105],[x+.105,0,y],[x,0,y-.105],[x-.105,0,y]],color);
    if(earned)poly([[x,0,y+.06],[x+.04,0,y+.10],[x+.065,0,y+.045]],'#fff4cb');
+  }
+ }
+ // Earned Northlight fishing pennants hang above the window, not on floor cells.
+ const pennants=fishingPennants(world,rw);
+ if(pennants.length){
+  wall(rw/2-1.14,1.53,2.23,.02,'#735038');
+  for(const {x,color} of pennants){
+   poly([[x,0,1.53],[x+.40,0,1.53],[x+.20,0,1.35]],color);
+   poly([[x+.09,0,1.48],[x+.31,0,1.48],[x+.28,0,1.46],[x+.12,0,1.46]],'#fadb9f');
   }
  }
  // The rug preview and actual drawing use the same authoritative tile anchor.

@@ -6,6 +6,7 @@ use super::{
 };
 pub const REWARD: u64 = 120;
 pub const GOAL: u32 = 3;
+pub const PENNANT_COLORS: [u32; 4] = [0x365E80, 0xC46B79, 0xD4A743, 0x77568A];
 pub(super) const RECORD_BYTES: usize = 11;
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) struct Ledger {
@@ -101,6 +102,9 @@ impl World {
         self.catch_day.completed += 1;
         self.catch_day.pennants |= season_bit(r.day);
         1
+    }
+    pub fn catch_day_pennants(&self) -> u32 {
+        u32::from(self.catch_day.pennants)
     }
     pub fn catch_day_rewards(&self) -> u32 {
         self.catch_day.completed

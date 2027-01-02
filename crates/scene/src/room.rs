@@ -105,6 +105,54 @@ fn keepsake_gallery(mesh: &mut Mesh, width: i32, badges: u32) {
         }
     }
 }
+/// An original string of earned fabric pennants, above the back-wall window.
+fn fishing_pennants(mesh: &mut Mesh, width: i32, earned: u32) {
+    if earned == 0 {
+        return;
+    }
+    let start = width as f32 / 2. - 1.1;
+    mesh.quad(
+        [
+            [start - 0.04, 1.53, 0.025],
+            [start + 2.19, 1.53, 0.025],
+            [start + 2.19, 1.55, 0.025],
+            [start - 0.04, 1.55, 0.025],
+        ],
+        [0.45, 0.31, 0.22],
+    );
+    for (index, &rgb) in driftwillow_world::catch_day::PENNANT_COLORS
+        .iter()
+        .enumerate()
+    {
+        if earned & (1 << index) == 0 {
+            continue;
+        }
+        let color = [
+            ((rgb >> 16) & 255) as f32 / 255.,
+            ((rgb >> 8) & 255) as f32 / 255.,
+            (rgb & 255) as f32 / 255.,
+        ];
+        let x = start + 0.55 * index as f32;
+        mesh.quad(
+            [
+                [x, 1.53, 0.026],
+                [x + 0.40, 1.53, 0.026],
+                [x + 0.20, 1.35, 0.026],
+                [x + 0.20, 1.35, 0.026],
+            ],
+            color,
+        );
+        mesh.quad(
+            [
+                [x + 0.09, 1.48, 0.027],
+                [x + 0.31, 1.48, 0.027],
+                [x + 0.28, 1.46, 0.027],
+                [x + 0.12, 1.46, 0.027],
+            ],
+            [0.98, 0.86, 0.64],
+        );
+    }
+}
 pub fn cottage(world: &World) -> Mesh {
     let (width, depth) = world.room_size();
     let mut mesh = Mesh::default();
@@ -254,6 +302,7 @@ pub fn cottage(world: &World) -> Mesh {
         colors[1],
     );
     keepsake_gallery(&mut mesh, width, world.trail_badges());
+    fishing_pennants(&mut mesh, width, world.catch_day_pennants());
     for x in [-0.12, width as f32 + 0.12] {
         mesh.block(
             x,
@@ -294,6 +343,34 @@ pub fn camera(world: &World, width: u32, height: u32, actor: [f32; 3]) -> [u8; 4
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn earned_fishing_pennant_changes_only_room_art_and_persists() {
+        let mut w =
+            World::load_hex(include_str!("../../../web/tests/fixtures/catch-day-ready.hex").trim())
+                .unwrap();
+        let time = driftwillow_world::calendar::CivilTime::new(2027, 1, 17, 12, 0).unwrap();
+        let before = cottage(&w);
+        let (width, depth) = w.room_size();
+        let collision = (0..depth)
+            .flat_map(|z| (0..width).map(move |x| (x, z)))
+            .map(|(x, z)| w.cottage_furniture(x, z))
+            .collect::<Vec<_>>();
+        assert_eq!(w.claim_catch_day(time, 20270117), 1);
+        let after = cottage(&w);
+        assert_eq!(after.count(), before.count() + 18);
+        assert_ne!(after.bytes, before.bytes);
+        assert_eq!(
+            collision,
+            (0..depth)
+                .flat_map(|z| (0..width).map(move |x| (x, z)))
+                .map(|(x, z)| w.cottage_furniture(x, z))
+                .collect::<Vec<_>>()
+        );
+        assert_eq!(cottage(&World::load(&w.save()).unwrap()).bytes, after.bytes);
+        let mut all = Mesh::default();
+        fishing_pennants(&mut all, 8, 15);
+        assert_eq!(all.count(), 54);
+    }
     #[test]
     fn keepsake_shadowbox_appears_after_earned_trail_without_floor_collision() {
         let mut w = World::load_hex(

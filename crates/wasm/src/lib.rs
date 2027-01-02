@@ -1179,6 +1179,17 @@ pub extern "C" fn trail_badge_color(index: u32) -> u32 {
         .unwrap_or(u32::MAX)
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn catch_day_pennants() -> u32 {
+    WORLD.with(|w| w.borrow().catch_day_pennants())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn catch_day_pennant_color(index: u32) -> u32 {
+    driftwillow_world::catch_day::PENNANT_COLORS
+        .get(index as usize)
+        .copied()
+        .unwrap_or(u32::MAX)
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn catch_day_review_word(index: u32) -> u32 {
     CLOCK.with(|c| {
         WORLD.with(|w| {
@@ -1448,6 +1459,9 @@ mod tests {
     #[test]
     fn catch_day_exports_are_bounded_and_closed_without_pier() {
         reset(42);
+        assert_eq!(catch_day_pennants(), 0);
+        assert_eq!(catch_day_pennant_color(0), 0x365e80);
+        assert_eq!(catch_day_pennant_color(4), u32::MAX);
         assert_eq!(catch_day_review_word(0), 0);
         assert_eq!(catch_day_review_word(5), 0);
         assert_eq!(catch_day_review_word(6), u32::MAX);

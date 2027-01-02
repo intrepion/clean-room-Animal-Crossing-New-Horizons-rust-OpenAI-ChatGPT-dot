@@ -1007,3 +1007,14 @@ test('monthly Northlight Catch Day counts real retained pier fish, preserves dis
  assert.equal(w.catch_day_review_word(3),1);assert.equal(w.fish_count(),3);
  w.clock_set(2027,2,21,8,0);w.refresh_day();assert.equal(w.catch_day_review_word(2),0);assert.equal(w.catch_day_review_word(5),1);
 });
+
+test('earned Northlight pennant uses shared original art and survives portable restore',async()=>{
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ const {restoreSnapshot,encodeSnapshot}=await import('../src/save.js');const {fishingPennants}=await import('../src/catch-day-art.js');
+ const data=(await readFile(new URL('./fixtures/catch-day-ready.hex',import.meta.url),'utf8')).trim();
+ assert.ok(restoreSnapshot(w,data));w.clock_set(2027,1,17,12,0);
+ assert.deepEqual(fishingPennants(w,6),[]);assert.equal(w.catch_day_claim(20270117),1);
+ const flags=fishingPennants(w,6);assert.equal(flags.length,1);assert.equal(flags[0].color,'#365e80');assert.equal(flags[0].index,0);
+ assert.ok(restoreSnapshot(w,encodeSnapshot(w)));assert.deepEqual(fishingPennants(w,6),flags);
+ assert.equal(fishingPennants(w,8)[0].x-flags[0].x,1);
+});

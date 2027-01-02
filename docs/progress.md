@@ -1796,3 +1796,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.353.0 — iOS Northlight Catch Day guide
 
 - Native SwiftUI Catch Day utility displays real progress, seasonal pennants, explicit checked claim, immediate save, and civil-clock updates.
+
+## v0.354.0 — original earned fishing pennant cottage gallery
+
+- Earned original seasonal fabric pennants hang above the cottage window in the shared native mesh and browser Canvas. Shared palette and earned bits, no floor collision or save mutation.

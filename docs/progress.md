@@ -1695,3 +1695,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.328.0 — native original explorer palette and silhouettes
 
 - Shared Rust native avatar includes appearance in mesh cache identity, tested across all tools and seated poses without terrain mutation.
+
+## v0.329.0 — native desktop appearance editing
+
+- F9 raw-wgpu appearance panel reviews and cycles four cosmetic fields, applies only checked changes, and preserves the island on cancel.

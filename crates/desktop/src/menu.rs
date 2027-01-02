@@ -25,6 +25,7 @@ pub enum Menu {
     Mail(u32, u32),
     Weather,
     Trail(u32, u32, u32),
+    Looks(u16, u16, usize),
     Fence(u32, u32, u32, u32),
     Market(Option<driftwillow_world::market::Review>, u32, u32),
 }
@@ -69,9 +70,13 @@ impl Menu {
         hud.mail_panel = None;
         hud.weather_panel = None;
         hud.trail_panel = None;
+        hud.looks_panel = None;
         hud.fence_panel = None;
         match self {
             Self::None => {}
+            Self::Looks(expected, desired, cursor) => {
+                hud.looks_panel = Some(crate::looks::LooksPanel::new(w, expected, desired, cursor))
+            }
             Self::Trail(day, station, feedback) => {
                 hud.trail_panel = Some(crate::trail::TrailPanel::new(
                     w, time, day, station, feedback,
@@ -129,6 +134,31 @@ impl Menu {
         }
         match *self {
             Self::None | Self::Weather => {}
+            Self::Looks(expected, desired, cursor) => {
+                let panel = crate::looks::LooksPanel::new(w, expected, desired, cursor);
+                match command {
+                    Up | Down => {
+                        *self = Self::Looks(
+                            expected,
+                            desired,
+                            panel.cursor(if command == Up { -1 } else { 1 }),
+                        )
+                    }
+                    Left | Right => {
+                        *self = Self::Looks(
+                            expected,
+                            panel.adjusted(if command == Left { -1 } else { 1 }),
+                            cursor,
+                        )
+                    }
+                    Tab => *self = Self::Looks(w.appearance_code(), w.appearance_code(), cursor),
+                    Activate if w.change_appearance(expected.into(), desired.into()) == 1 => {
+                        result.changed = true;
+                        *self = Self::None;
+                    }
+                    _ => {}
+                }
+            }
             Self::Trail(day, station, _) => match command {
                 Tab => {
                     let (d, s) = crate::trail::TrailPanel::current(w, time);
@@ -425,6 +455,30 @@ impl Menu {
 mod tests {
     use super::*;
     #[test]
+    fn looks_menu_cancels_without_mutation_and_commits_actor_only() {
+        let mut w = World::new(42);
+        let t = CivilTime::default_epoch();
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        let before = w.save_hex();
+        let mut menu = Menu::Looks(0, 0, 0);
+        menu.apply(&mut w, t, MenuCommand::Right);
+        assert_eq!(w.save_hex(), before);
+        menu.apply(&mut w, t, MenuCommand::Close);
+        assert_eq!(w.save_hex(), before);
+        menu = Menu::Looks(0, 0, 0);
+        menu.apply(&mut w, t, MenuCommand::Right);
+        assert_eq!(
+            menu.apply(&mut w, t, MenuCommand::Activate),
+            Change {
+                changed: true,
+                rebuild: false
+            }
+        );
+        assert_eq!(w.appearance_code(), 1);
+    }
+    #[test]
     fn trail_menu_stamps_once_and_never_rebuilds_geometry() {
         let mut w = World::new(42);
         let t = CivilTime::new(2027, 1, 2, 12, 0).unwrap();
@@ -471,6 +525,7 @@ mod tests {
             Menu::Mail(0, 0),
             Menu::Weather,
             Menu::Trail(0, 0, 0),
+            Menu::Looks(0, 0, 0),
             Menu::Fence(0, 0, 0, 0),
         ];
         for m in menu_values {
@@ -495,6 +550,7 @@ mod tests {
                     hud.mail_panel.is_some(),
                     hud.weather_panel.is_some(),
                     hud.trail_panel.is_some(),
+                    hud.looks_panel.is_some(),
                     hud.fence_panel.is_some()
                 ]
                 .into_iter()

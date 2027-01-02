@@ -8,6 +8,7 @@ pub mod fence;
 pub mod gesture;
 pub mod hud;
 pub mod journal;
+pub mod looks;
 pub mod mail;
 pub mod market;
 pub mod menu;

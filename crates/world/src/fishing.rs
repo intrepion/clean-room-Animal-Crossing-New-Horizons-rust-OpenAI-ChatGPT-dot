@@ -103,6 +103,7 @@ impl World {
                 };
                 *caught = caught.saturating_add(1);
                 if self.pockets.insert(species, 1) {
+                    self.record_pier_catch(time);
                     landed
                 } else {
                     FishAction::FullReleased

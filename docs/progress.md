@@ -1772,3 +1772,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.347.0 — native Northlight pier improvement catalog
 
 - Shared reviewed catalog, desktop shop, Android and iOS all use the same earned 240-coin price. Native bridge verifies exactly one terrain update and preserves the purchased portable save.
+
+## v0.348.0 — original monthly Northlight Catch Day
+
+- Third Sunday 08:00–17:00, three retained pier catches, one reviewed 120-coin reward, four seasonal pennants, and a strict DW70 lifetime ledger. No retroactive or duplicate reward.

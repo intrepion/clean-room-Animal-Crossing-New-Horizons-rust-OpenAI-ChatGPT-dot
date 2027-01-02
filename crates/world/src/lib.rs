@@ -7,6 +7,7 @@ pub const RUN: i32 = 100;
 pub mod achievements;
 pub mod appearance;
 pub mod calendar;
+pub mod catch_day;
 pub mod context;
 pub mod crafting;
 pub mod daily_care;
@@ -205,6 +206,7 @@ pub struct World {
     bench_orientation: u8,
     bench_resting: bool,
     north_pier: bool,
+    catch_day: catch_day::Ledger,
     path_permit: bool,
     path_mode: bool,
     paths: [u8; (SIZE * SIZE) as usize],
@@ -318,6 +320,7 @@ impl World {
             bench_orientation: 0,
             bench_resting: false,
             north_pier: false,
+            catch_day: catch_day::Ledger::default(),
             path_permit: false,
             path_mode: false,
             paths: [0; (SIZE * SIZE) as usize],

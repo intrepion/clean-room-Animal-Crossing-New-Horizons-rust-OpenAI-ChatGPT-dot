@@ -1,7 +1,8 @@
 //! Fixed-size, versioned local snapshots, independent of platform storage.
 use super::{Feature, SIZE, TILE, World};
 
-const HEADER: [u8; 4] = *b"DW69";
+const HEADER: [u8; 4] = *b"DW70";
+const V69: [u8; 4] = *b"DW69";
 const V68: [u8; 4] = *b"DW68";
 const V67: [u8; 4] = *b"DW67";
 const V66: [u8; 4] = *b"DW66";
@@ -138,7 +139,8 @@ pub const V65_LEN: usize = V64_LEN + super::mail::RECORD_BYTES;
 pub const V66_LEN: usize = V65_LEN + super::trail::RECORD_BYTES;
 pub const V67_LEN: usize = V66_LEN + 2;
 pub const V68_LEN: usize = V67_LEN + 8;
-pub const SAVE_LEN: usize = V68_LEN + 1;
+pub const V69_LEN: usize = V68_LEN + 1;
+pub const SAVE_LEN: usize = V69_LEN + super::catch_day::RECORD_BYTES;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {
     Length,
@@ -172,6 +174,7 @@ pub enum SaveError {
     Mail,
     Trail,
     Appearance,
+    CatchDay,
 }
 fn checksum(bytes: &[u8]) -> u32 {
     bytes.iter().fold(2166136261u32, |h, &b| {
@@ -387,6 +390,7 @@ impl World {
         out[V67_LEN - 4..V67_LEN].copy_from_slice(&self.mira_stone_errands.to_le_bytes());
         out[V67_LEN..V67_LEN + 4].copy_from_slice(&self.mira_wood_errands.to_le_bytes());
         out[V68_LEN - 4] = u8::from(self.north_pier);
+        out[V69_LEN - 4..SAVE_LEN - 4].copy_from_slice(&self.encode_catch_day());
         let hash = checksum(&out[..SAVE_LEN - 4]);
         out[SAVE_LEN - 4..].copy_from_slice(&hash.to_le_bytes());
         out
@@ -394,6 +398,7 @@ impl World {
     pub fn load(bytes: &[u8]) -> Result<Self, SaveError> {
         let len = bytes.len();
         if len != SAVE_LEN
+            && len != V69_LEN
             && len != V68_LEN
             && len != V67_LEN
             && len != V66_LEN
@@ -532,6 +537,7 @@ impl World {
             || (len == V66_LEN && bytes[..4] != V66)
             || (len == V67_LEN && bytes[..4] != V67)
             || (len == V68_LEN && bytes[..4] != V68)
+            || (len == V69_LEN && bytes[..4] != V69)
             || (len == SAVE_LEN && bytes[..4] != HEADER)
         {
             return Err(SaveError::Version);
@@ -566,7 +572,7 @@ impl World {
             return Err(SaveError::Journal);
         }
         let mut w = Self::new(at(4));
-        if len == SAVE_LEN {
+        if len >= V69_LEN {
             w.north_pier = match bytes[V68_LEN - 4] {
                 0 => false,
                 1 => true,
@@ -1388,6 +1394,18 @@ impl World {
                 return Err(SaveError::Room);
             }
             w.roof_finish = finish;
+        }
+        if len == SAVE_LEN
+            && !w.decode_catch_day(bytes[V69_LEN - 4..SAVE_LEN - 4].try_into().unwrap())
+        {
+            return Err(SaveError::CatchDay);
+        }
+        if w.catch_day_rewards() != 0
+            && w.gross_earnings()
+                .saturating_sub(u64::from(w.catch_day_rewards()) * super::catch_day::REWARD)
+                < super::pier::NORTHLIGHT_COST
+        {
+            return Err(SaveError::CatchDay);
         }
         if w.gross_earnings() < w.purchase_total() {
             return Err(SaveError::Room);
@@ -3247,10 +3265,28 @@ mod tests {
         }
     }
     #[test]
+    fn dw69_migration_preserves_pier_and_defaults_catch_day() {
+        let old = include_str!("../../../web/tests/fixtures/dw69-developed-interchange.hex").trim();
+        let expected =
+            include_str!("../../../web/tests/fixtures/dw70-developed-interchange.hex").trim();
+        assert_eq!(World::load_hex(old).unwrap().save_hex(), expected);
+        let mut old = World::new(42).save()[..V69_LEN].to_vec();
+        old[..4].copy_from_slice(&V69);
+        resign(&mut old);
+        assert_eq!(World::load(&old), Ok(World::new(42)));
+        old[0] = 0;
+        resign(&mut old);
+        assert_eq!(World::load(&old), Err(SaveError::Version));
+        let mut bad = World::new(42).save();
+        bad[V69_LEN - 4] = 1;
+        resign(&mut bad);
+        assert_eq!(World::load(&bad), Err(SaveError::CatchDay));
+    }
+    #[test]
     fn dw68_migration_defaults_unbuilt_pier_and_rejects_invalid_or_unpaid_pier() {
         let old = include_str!("../../../web/tests/fixtures/dw68-developed-interchange.hex").trim();
         let expected =
-            include_str!("../../../web/tests/fixtures/dw69-developed-interchange.hex").trim();
+            include_str!("../../../web/tests/fixtures/dw70-developed-interchange.hex").trim();
         assert_eq!(World::load_hex(old).unwrap().save_hex(), expected);
         let mut old = World::new(42).save()[..V68_LEN].to_vec();
         old[..4].copy_from_slice(&V68);
@@ -3272,7 +3308,7 @@ mod tests {
     {
         let old = include_str!("../../../web/tests/fixtures/dw67-developed-interchange.hex").trim();
         let expected =
-            include_str!("../../../web/tests/fixtures/dw69-developed-interchange.hex").trim();
+            include_str!("../../../web/tests/fixtures/dw70-developed-interchange.hex").trim();
         assert_eq!(World::load_hex(old).unwrap().save_hex(), expected);
         let mut old = World::new(42).save()[..V67_LEN].to_vec();
         old[..4].copy_from_slice(&V67);
@@ -3290,7 +3326,7 @@ mod tests {
     fn dw66_migration_keeps_trail_and_defaults_appearance() {
         let old = include_str!("../../../web/tests/fixtures/dw66-developed-interchange.hex").trim();
         let expected =
-            include_str!("../../../web/tests/fixtures/dw69-developed-interchange.hex").trim();
+            include_str!("../../../web/tests/fixtures/dw70-developed-interchange.hex").trim();
         assert_eq!(World::load_hex(old).unwrap().save_hex(), expected);
         let trail = World::load_hex(
             include_str!("../../../web/tests/fixtures/trail-final-station.hex").trim(),
@@ -3315,7 +3351,7 @@ mod tests {
     fn dw65_migration_preserves_mail_and_rejects_invalid_trail() {
         let old = include_str!("../../../web/tests/fixtures/dw65-developed-interchange.hex").trim();
         let expected =
-            include_str!("../../../web/tests/fixtures/dw69-developed-interchange.hex").trim();
+            include_str!("../../../web/tests/fixtures/dw70-developed-interchange.hex").trim();
         assert_eq!(World::load_hex(old).unwrap().save_hex(), expected);
         let mail = include_str!("../../../web/tests/fixtures/mail-counter.hex").trim();
         let w = World::load_hex(mail).unwrap();
@@ -3342,7 +3378,7 @@ mod tests {
     fn dw64_migration_preserves_other_state_and_never_invents_postcards() {
         let old = include_str!("../../../web/tests/fixtures/dw64-developed-interchange.hex").trim();
         let expected =
-            include_str!("../../../web/tests/fixtures/dw69-developed-interchange.hex").trim();
+            include_str!("../../../web/tests/fixtures/dw70-developed-interchange.hex").trim();
         let w = World::load_hex(old).unwrap();
         assert_eq!(w.unread_mail(), 0);
         assert_eq!(w.save_hex(), expected);
@@ -3362,7 +3398,7 @@ mod tests {
     fn dw63_migrates_without_new_fish_and_rejects_forged_copperwake() {
         let old = include_str!("../../../web/tests/fixtures/dw63-developed-interchange.hex").trim();
         let expected =
-            include_str!("../../../web/tests/fixtures/dw69-developed-interchange.hex").trim();
+            include_str!("../../../web/tests/fixtures/dw70-developed-interchange.hex").trim();
         assert_eq!(World::load_hex(old).unwrap().save_hex(), expected);
         let mut legacy = World::new(42).save()[..V63_LEN].to_vec();
         legacy[..4].copy_from_slice(&V63);
@@ -3405,7 +3441,7 @@ mod tests {
     fn dw62_defaults_fence_kit_and_rejects_invalid_fence_flags() {
         let old = include_str!("../../../web/tests/fixtures/dw62-developed-interchange.hex").trim();
         let expected =
-            include_str!("../../../web/tests/fixtures/dw69-developed-interchange.hex").trim();
+            include_str!("../../../web/tests/fixtures/dw70-developed-interchange.hex").trim();
         assert_eq!(World::load_hex(old).unwrap().save_hex(), expected);
         let mut legacy = World::new(42).save()[..V62_LEN].to_vec();
         legacy[..4].copy_from_slice(&V62);
@@ -3429,7 +3465,7 @@ mod tests {
     fn dw61_migrates_without_inventing_daily_rewards_and_rejects_bad_state() {
         let old = include_str!("../../../web/tests/fixtures/dw61-developed-interchange.hex").trim();
         let expected =
-            include_str!("../../../web/tests/fixtures/dw69-developed-interchange.hex").trim();
+            include_str!("../../../web/tests/fixtures/dw70-developed-interchange.hex").trim();
         assert_eq!(World::load_hex(old).unwrap().save_hex(), expected);
         let mut legacy = World::new(42).save()[..V61_LEN].to_vec();
         legacy[..4].copy_from_slice(&V61);
@@ -3451,7 +3487,7 @@ mod tests {
     fn dw60_defaults_original_roof_and_rejects_unearned_or_unknown_finishes() {
         let old = include_str!("../../../web/tests/fixtures/dw60-developed-interchange.hex").trim();
         let expected =
-            include_str!("../../../web/tests/fixtures/dw69-developed-interchange.hex").trim();
+            include_str!("../../../web/tests/fixtures/dw70-developed-interchange.hex").trim();
         assert_eq!(World::load_hex(old).unwrap().save_hex(), expected);
         let mut legacy = World::new(42).save()[..V60_LEN].to_vec();
         legacy[..4].copy_from_slice(&V60);
@@ -3471,7 +3507,7 @@ mod tests {
     fn dw59_migrates_original_coral_gardens_and_rejects_invalid_color_record() {
         let old = include_str!("../../../web/tests/fixtures/dw59-developed-interchange.hex").trim();
         let expected =
-            include_str!("../../../web/tests/fixtures/dw69-developed-interchange.hex").trim();
+            include_str!("../../../web/tests/fixtures/dw70-developed-interchange.hex").trim();
         assert_eq!(World::load_hex(old).unwrap().save_hex(), expected);
         let mut legacy = World::new(42).save()[..V59_LEN].to_vec();
         legacy[..4].copy_from_slice(&V59);
@@ -3489,7 +3525,7 @@ mod tests {
     fn dw58_defaults_market_and_rejects_malformed_domain_ledger() {
         let old = include_str!("../../../web/tests/fixtures/dw58-developed-interchange.hex").trim();
         let expected =
-            include_str!("../../../web/tests/fixtures/dw69-developed-interchange.hex").trim();
+            include_str!("../../../web/tests/fixtures/dw70-developed-interchange.hex").trim();
         assert_eq!(World::load_hex(old).unwrap().save_hex(), expected);
         let mut legacy = World::new(42).save()[..V58_LEN].to_vec();
         legacy[..4].copy_from_slice(&V58);
@@ -3507,7 +3543,7 @@ mod tests {
     fn dw57_migration_and_unpaid_or_invalid_window_seat() {
         let old = include_str!("../../../web/tests/fixtures/dw57-developed-interchange.hex").trim();
         let expected =
-            include_str!("../../../web/tests/fixtures/dw69-developed-interchange.hex").trim();
+            include_str!("../../../web/tests/fixtures/dw70-developed-interchange.hex").trim();
         assert_eq!(World::load_hex(old).unwrap().save_hex(), expected);
         let mut legacy = World::new(42).save()[..V57_LEN].to_vec();
         legacy[..4].copy_from_slice(&V57);
@@ -3527,7 +3563,7 @@ mod tests {
     fn dw56_migration_preserves_room_and_table_load_rejects_blocked_or_unpaid_placement() {
         let old = include_str!("../../../web/tests/fixtures/dw56-developed-interchange.hex").trim();
         let expected =
-            include_str!("../../../web/tests/fixtures/dw69-developed-interchange.hex").trim();
+            include_str!("../../../web/tests/fixtures/dw70-developed-interchange.hex").trim();
         assert_eq!(World::load_hex(old).unwrap().save_hex(), expected);
         let mut legacy = World::new(42).save()[..V56_LEN].to_vec();
         legacy[..4].copy_from_slice(&V56);
@@ -3547,7 +3583,7 @@ mod tests {
     fn dw55_rug_defaults_to_center_and_invalid_unowned_or_out_of_bounds_pose_is_rejected() {
         let old = include_str!("../../../web/tests/fixtures/dw55-developed-interchange.hex").trim();
         let expected =
-            include_str!("../../../web/tests/fixtures/dw69-developed-interchange.hex").trim();
+            include_str!("../../../web/tests/fixtures/dw70-developed-interchange.hex").trim();
         assert_eq!(World::load_hex(old).unwrap().save_hex(), expected);
         let mut w = World::load_hex(old).unwrap();
         for _ in 0..5 {
@@ -3579,7 +3615,7 @@ mod tests {
         let historical =
             include_str!("../../../web/tests/fixtures/dw54-developed-interchange.hex").trim();
         let canonical =
-            include_str!("../../../web/tests/fixtures/dw69-developed-interchange.hex").trim();
+            include_str!("../../../web/tests/fixtures/dw70-developed-interchange.hex").trim();
         let prior = World::load_hex(historical).unwrap();
         assert_eq!(prior.save_hex(), canonical);
         assert_eq!(prior.woven_rug(), 0);

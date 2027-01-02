@@ -1807,3 +1807,22 @@ test('a side table cannot enclose the window seat and the safe arrangement survi
  await expect(page.locator('#seat-status')).toHaveText('Column 1, row 1 · vertical');
  await expect(page.locator('#balance')).toHaveText('300');
 });
+
+test('legacy enclosed seat snapshot loads intact and guides safe recovery',async({page})=>{
+ const save=(await readFile(new URL('../tests/fixtures/legacy-corner-seat.hex',import.meta.url),'utf8')).trim();
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.setFixedTime(new Date(2027,0,1,12,0));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ const seat=page.getByRole('dialog',{name:'Arrange window seat'});
+ await page.getByRole('button',{name:'Arrange window seat'}).click();
+ await seat.getByRole('button',{name:'Stow window seat'}).click();
+ await expect(page.locator('#seat-status')).toHaveText('Move or stow the side table first.');
+ await expect(seat.getByRole('button',{name:'Apply window seat arrangement'})).toBeDisabled();
+ await page.keyboard.press('Escape');
+ await page.getByRole('button',{name:'Arrange side table'}).click();
+ await expect(page.locator('#table-placement-status')).toHaveText('This position blocks access.');
+ await page.getByRole('button',{name:'Stow side table'}).click();await page.getByRole('button',{name:'Apply side table arrangement'}).click();
+ await page.reload();await page.getByRole('button',{name:'Arrange window seat'}).click();
+ await expect(page.locator('#seat-status')).toHaveText('Column 1, row 1 · vertical');
+ await seat.getByRole('button',{name:'Stow window seat'}).click();await seat.getByRole('button',{name:'Apply window seat arrangement'}).click();
+ await expect(page.locator('#balance')).toHaveText('300');
+});

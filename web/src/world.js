@@ -580,7 +580,7 @@ export async function start(root) {
     for(const cell of tableGrid.querySelectorAll('button'))cell.dataset.selected=String(Number(cell.dataset.code)===tableCandidate);
     const n=tableCandidate-2;
     const label=tableCandidate===1?'Side table stowed':'Column '+(n%8+1)+', row '+(Math.floor(n/8)+1);
-    tableStatus.textContent=status===1?label:['Arrange an owned table inside your cottage.','','This position blocks access.','The table moved. Reopen to review.'][status];
+    tableStatus.textContent=status===1?label:['Arrange an owned table inside your cottage.','',(tableCandidate===1?'Move or stow the window seat first.':'This position blocks access.'),'The table moved. Reopen to review.'][status];
   }
   function openTablePlan(){
     const width=world.room_width(),depth=world.room_depth();
@@ -622,7 +622,7 @@ export async function start(root) {
     const status=world.window_seat_preview(seatExpected,seatCandidate);
     seatApply.disabled=status!==1;
     const orientation=seatTurned?'vertical':'horizontal';
-    seatStatus.textContent=status===1?(seatCandidate===1?'Window seat stowed · '+orientation:'Column '+(px+1)+', row '+(pz+1)+' · '+orientation):['Stand up to arrange your seat.','','This footprint blocks access. Choose another tile.','The seat changed. Reopen to review.'][status];
+    seatStatus.textContent=status===1?(seatCandidate===1?'Window seat stowed · '+orientation:'Column '+(px+1)+', row '+(pz+1)+' · '+orientation):['Stand up to arrange your seat.','',(seatCandidate===1?'Move or stow the side table first.':'This footprint blocks access. Choose another tile.'),'The seat changed. Reopen to review.'][status];
   }
   seatPlace.addEventListener('click',()=>{
     if(paused||anyModal()||!world.inside()||!world.window_seat()||world.room_resting())return;

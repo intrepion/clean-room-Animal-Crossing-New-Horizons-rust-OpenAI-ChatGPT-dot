@@ -1102,6 +1102,35 @@ mod tests {
         assert_eq!(s.refresh_geometry(id).unwrap().1, 1);
     }
     #[test]
+    fn seat_approach_masks_and_legacy_recovery_preserve_native_geometry() {
+        let mut s = Sessions::default();
+        let id = s.create(42).unwrap();
+        assert!(s.restore(
+            id,
+            include_str!("../../../web/tests/fixtures/corner-seat.hex").trim()
+        ));
+        let review = s.table_review(id).unwrap();
+        assert_eq!(review[4], 1);
+        assert_eq!(review[5] & (1 << 16), 0);
+        let g = s.prepare_geometry(id).unwrap();
+        let before = s.snapshot(id);
+        assert_eq!(s.change_table(id, 1, 18), Some(2));
+        assert_eq!(s.snapshot(id), before);
+        assert_eq!(s.refresh_geometry(id), Some((g, 0)));
+        assert!(s.restore(
+            id,
+            include_str!("../../../web/tests/fixtures/legacy-corner-seat.hex").trim()
+        ));
+        let old = s.snapshot(id);
+        assert_eq!(s.preview_seat(id, 66, 1), Some(2));
+        assert_eq!(s.change_seat(id, 66, 1), Some(2));
+        assert_eq!(s.snapshot(id), old);
+        assert_eq!(s.preview_table(id, 18, 1), Some(1));
+        assert_eq!(s.change_table(id, 18, 1), Some(1));
+        assert_eq!(s.preview_seat(id, 66, 1), Some(1));
+        assert_eq!(s.change_seat(id, 66, 1), Some(1));
+    }
+    #[test]
     fn table_review_mask_and_checked_native_placement_use_actual_solid_collision() {
         let mut s = Sessions::default();
         let id = s.create(42).unwrap();

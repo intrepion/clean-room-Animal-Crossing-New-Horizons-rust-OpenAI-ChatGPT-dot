@@ -1485,3 +1485,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.276.0 — browser enclosed seat regression
 
 - Actual browser purchase, rotate, blocked enclosing table, safe table placement, and exact reload exercise the newly reviewed floor rules.
+
+## v0.277.0 — legacy room recovery across browser and native geometry
+
+- Actual old engine-created corner placement loads intact. Browser guides moving/stowing the table first; desktop plan and mobile masks confirm blocked moves are read-only and keep geometry unchanged.

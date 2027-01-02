@@ -75,3 +75,24 @@ impl TablePanel {
         lines
     }
 }
+
+#[cfg(test)]
+mod access_tests {
+    use super::*;
+    #[test]
+    fn reviewed_floor_marks_enclosing_table_and_legacy_recovery() {
+        let mut w =
+            World::load_hex(include_str!("../../../web/tests/fixtures/corner-seat.hex").trim())
+                .unwrap();
+        assert_eq!(TablePanel::new(&w, 1, 18).status, 2);
+        assert_eq!(TablePanel::new(&w, 1, 1).tiles[16], b'X');
+        w = World::load_hex(
+            include_str!("../../../web/tests/fixtures/legacy-corner-seat.hex").trim(),
+        )
+        .unwrap();
+        assert_eq!(crate::seat::SeatPanel::new(&w, 66, 1).status, 2);
+        assert_eq!(TablePanel::new(&w, 18, 1).status, 1);
+        assert_eq!(w.change_side_table(18, 1), 1);
+        assert_eq!(crate::seat::SeatPanel::new(&w, 66, 1).status, 1);
+    }
+}

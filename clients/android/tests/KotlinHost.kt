@@ -217,6 +217,15 @@ fun main() {
             check(b.restore(pathFixture)&&b.fillAtlasReview(atlas))
             check(atlas.drop(6).take(1024).any{(it ushr 7)and 3==3})
             check(b.restore(atlasOriginal))
+            val nativeAtlasOriginal=b.snapshot()!!
+            val atlasPath=java.io.File("web/tests/fixtures/dw34-boardwalk.hex").readText().trim().toByteArray()
+            check(b.restore(atlasPath))
+            val nativeAtlas=checkNotNull(AtlasPresentation.review(b))
+            val boardwalk=nativeAtlas.tiles.indexOfFirst{(it ushr 7)and 3==3}
+            check(boardwalk>=0&&AtlasPresentation.describe(boardwalk,nativeAtlas.tiles[boardwalk]).contains("Boardwalk"))
+            check(AtlasPresentation.landmarks(nativeAtlas).any{it.name=="Your cottage"})
+            check(AtlasPresentation.sector(0)=="A1"&&AtlasPresentation.sector(1023)=="D4")
+            check(b.restore(nativeAtlasOriginal))
             val camera=FloatArray(35)
             check(a.fillCamera(0,720,1280,camera))
             check(camera[9]>0f)

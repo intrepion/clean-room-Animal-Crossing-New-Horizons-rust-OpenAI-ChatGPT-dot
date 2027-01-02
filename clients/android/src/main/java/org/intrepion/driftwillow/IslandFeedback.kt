@@ -207,3 +207,65 @@ object PortableBackup {
     }
 }
 data class ImportReview(val proposal:ByteArray,val baseline:ByteArray,val details:LongArray)
+
+
+data class AtlasPlace(val name:String,val index:Int?,val detail:String)
+data class AtlasSnapshot(val x:Int,val z:Int,val indoors:Boolean,val day:Int,val tiles:IntArray,val bench:Int,val lantern:Int){
+    val paths:Int get()=tiles.count{(it ushr 7)and 3!=0}
+    val plantedTrees:Int get()=tiles.count{(it ushr 9)and 7!=0}
+    val playerTile:Int get()=(z/1000).coerceIn(0,31)*32+(x/1000).coerceIn(0,31)
+}
+object AtlasPresentation{
+    fun review(session:IslandSession):AtlasSnapshot?{
+        val fields=IntArray(IslandAtlas.SIZE)
+        if(!session.fillAtlasReview(fields))return null
+        return AtlasSnapshot(fields[0],fields[1],fields[2]!=0,fields[3],fields.copyOfRange(6,1030),fields[4],fields[5])
+    }
+    fun sector(index:Int):String{
+        val i=index.coerceIn(0,1023)
+        return ('A'+(i%32)/8).toString()+((i/32)/8+1)
+    }
+    fun describe(index:Int,word:Int):String{
+        val path=(word ushr 7)and 3
+        val orchard=(word ushr 9)and 7
+        val resident=(word ushr 12)and 3
+        val feature=(word ushr 3)and 15
+        val label=when{
+            path==1->"Packed-earth path";path==2->"Flagstone path";path==3->"Boardwalk"
+            orchard==4->"Planted sunpear tree";orchard!=0->"Young sunpear tree"
+            feature==6&&resident==2->"Mira Sedge";feature==6->"Alder Finch"
+            feature==9->"Cedar bench facing "+listOf("north","east","south","west")[(word ushr 14)and 3]
+            feature==10->"Coastal lantern • "+if((word ushr 16)and 1==1)"lit" else "unlit"
+            feature!=0->listOf("","Coastal tree","Weathered stone","Shell","Your cottage","Fallen twig","Neighbor","Dawnbell garden","Young sunpear tree").getOrElse(feature){"Island feature"}
+            else->listOf("Open sea","Sandy shore","Grass").getOrElse(word and 7){"Unknown terrain"}
+        }
+        return sector(index)+" • "+label
+    }
+    fun color(word:Int):Int{
+        val path=(word ushr 7)and 3
+        val feature=(word ushr 3)and 15
+        val orchard=(word ushr 9)and 7
+        return when{
+            path==1->0xffbf996d.toInt();path==2->0xff9aada7.toInt();path==3->0xffb98b61.toInt()
+            feature==4->0xff845442.toInt();feature==7->0xff96704e.toInt();feature==10->0xffe4b05e.toInt();feature==9->0xffb98b61.toInt()
+            feature==6->if((word ushr 12)and 3==2)0xff9879a3.toInt() else 0xff597f83.toInt()
+            orchard==4||feature==1->0xff355d4a.toInt();orchard>0->0xffa8cb83.toInt()
+            feature==2->0xffa7aaa2.toInt();feature==3->0xfffff1c7.toInt()
+            else->when(word and 7){1->0xffefd39a.toInt();2->0xff7fad6c.toInt();else->0xff9bcace.toInt()}
+        }
+    }
+    fun landmarks(snapshot:AtlasSnapshot):List<AtlasPlace>{
+        val places=mutableListOf<AtlasPlace>()
+        snapshot.tiles.forEachIndexed{index,word->
+            when((word ushr 3)and 15){
+                4->places.add(AtlasPlace("Your cottage",index,"Workbench and home"))
+                6->places.add(AtlasPlace(if((word ushr 12)and 3==2)"Mira Sedge" else "Alder Finch",index,"Resident"))
+                9->places.add(AtlasPlace("Cedar bench",index,describe(index,word)))
+                10->places.add(AtlasPlace("Coastal lantern",index,describe(index,word)))
+            }
+        }
+        if(snapshot.bench==1)places.add(AtlasPlace("Cedar bench",null,"In pockets"))
+        if(snapshot.lantern==1)places.add(AtlasPlace("Coastal lantern",null,"In pockets"))
+        return places.sortedBy{it.name}
+    }
+}

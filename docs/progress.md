@@ -1024,3 +1024,8 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 
 - 1030-word bridge, exact legacy equivalence, short-buffer nonmutation, and real boardwalk snapshot host checks.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 69 Node tests, and 129 browser tests per route passed.
+
+## v0.189.0 — native Android interactive island atlas
+
+- Read-only north-up cached map with landmarks, path/orchard counts, touch and directional inspection. Actual hosted Android SDK build required.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 69 Node tests, and 129 browser tests per route passed.

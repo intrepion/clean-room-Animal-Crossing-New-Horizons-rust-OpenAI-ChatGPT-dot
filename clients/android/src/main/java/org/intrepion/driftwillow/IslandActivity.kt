@@ -106,6 +106,7 @@ class IslandActivity:Activity() {
             {menu->runOnUiThread{if(alive)showChest(menu)}},
             {options->runOnUiThread{if(alive)showStyle(options)}},
             {runOnUiThread{if(alive)showBackupMenu()}},
+            {atlas->runOnUiThread{if(alive)showAtlas(atlas)}},
             {bytes->runOnUiThread{if(alive)launchExport(bytes)}},
             {review->runOnUiThread{if(alive)showImportReview(review)}},
             {text->runOnUiThread{if(alive)hud.text=text}})
@@ -134,7 +135,7 @@ class IslandActivity:Activity() {
         }
         root.addView(utilities)
         val menus=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
-        for((title,request) in listOf<Pair<String,()->Unit>>("Craft" to {renderer.requestRecipes()},"Home" to {renderer.requestImprovements()},"Paths" to {renderer.requestLandscape()},"Trade" to {renderer.requestTrade()},"Journal" to {renderer.requestMilestones()})){
+        for((title,request) in listOf<Pair<String,()->Unit>>("Craft" to {renderer.requestRecipes()},"Home" to {renderer.requestImprovements()},"Paths" to {renderer.requestLandscape()},"Trade" to {renderer.requestTrade()},"Journal" to {renderer.requestMilestones()},"Map" to {renderer.requestAtlas()})){
             menus.addView(Button(this).apply{text=title;isAllCaps=false;minWidth=0;minimumWidth=0;setPadding(4,0,4,0);textSize=12f;setOnClickListener{surface.queueEvent{request()}}},LinearLayout.LayoutParams(0,-2,1f))
         }
         root.addView(menus)
@@ -223,6 +224,30 @@ class IslandActivity:Activity() {
             pushMotion();return true
         }
         return super.onGenericMotionEvent(event)
+    }
+    private fun showAtlas(atlas:AtlasSnapshot){
+        val content=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(16,8,16,8)}
+        val caption=TextView(this).apply{textSize=14f}
+        val map=AtlasView(this,atlas){index->caption.text=AtlasPresentation.describe(index,atlas.tiles[index])}
+        caption.text=AtlasPresentation.describe(atlas.playerTile,atlas.tiles[atlas.playerTile])
+        val size=(270*resources.displayMetrics.density).toInt()
+        content.addView(map,LinearLayout.LayoutParams(-1,size))
+        content.addView(caption,LinearLayout.LayoutParams(-1,-2))
+        val summary=TextView(this).apply{
+            text=(if(atlas.indoors)"At home • " else "You are in "+AtlasPresentation.sector(atlas.playerTile)+" • ")+atlas.paths+" path tiles • "+atlas.plantedTrees+" planted trees"
+        }
+        content.addView(summary,LinearLayout.LayoutParams(-1,-2))
+        val places=AtlasPresentation.landmarks(atlas)
+        for(place in places){
+            content.addView(Button(this).apply{
+                text=place.name+" • "+(place.index?.let{AtlasPresentation.sector(it)} ?: place.detail);isAllCaps=false
+                setOnClickListener{val index=place.index;if(index!=null)map.select(index) else caption.text=place.detail}
+            })
+        }
+        val scroll=android.widget.ScrollView(this).apply{addView(content)}
+        AlertDialog.Builder(this).setTitle("Island atlas • North ↑").setView(scroll)
+            .setNegativeButton("Close"){_,_->surface.queueEvent{renderer.closeModal()}}
+            .setOnCancelListener{surface.queueEvent{renderer.closeModal()}}.show()
     }
     private fun showBackupMenu(){
         val labels=arrayOf("Export portable island","Import portable island","Review previous island")
@@ -449,5 +474,62 @@ class IslandActivity:Activity() {
         alive=false;active=false;backupIo.shutdownNow();Choreographer.getInstance().removeFrameCallback(callback)
         if(::renderer.isInitialized)surface.queueEvent{renderer.release()}
         super.onDestroy()
+    }
+}
+
+
+private class AtlasView(context:android.content.Context,private val atlas:AtlasSnapshot,private val onSelect:(Int)->Unit):View(context){
+    private val tileSize=8
+    private val side=32*tileSize
+    private val base=android.graphics.Bitmap.createBitmap(side,side,android.graphics.Bitmap.Config.ARGB_8888)
+    private val paint=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    private val bounds=android.graphics.RectF()
+    private var selected=atlas.playerTile
+    init{
+        val canvas=android.graphics.Canvas(base)
+        paint.isAntiAlias=false
+        atlas.tiles.forEachIndexed{index,word->
+            paint.color=AtlasPresentation.color(word)
+            val x=(index%32*tileSize).toFloat();val z=(index/32*tileSize).toFloat()
+            canvas.drawRect(x,z,x+tileSize,z+tileSize,paint)
+        }
+        paint.color=0x44315547;paint.strokeWidth=1f
+        for(i in 8..24 step 8){val p=(i*tileSize).toFloat();canvas.drawLine(p,0f,p,side.toFloat(),paint);canvas.drawLine(0f,p,side.toFloat(),p,paint)}
+        paint.isAntiAlias=true
+        isFocusable=true;isClickable=true
+        contentDescription="North-up island map. "+AtlasPresentation.describe(selected,atlas.tiles[selected])
+    }
+    fun select(index:Int){
+        selected=index.coerceIn(0,1023)
+        val description=AtlasPresentation.describe(selected,atlas.tiles[selected])
+        contentDescription="North-up island map. "+description;onSelect(selected);announceForAccessibility(description);invalidate()
+    }
+    override fun onDraw(canvas:android.graphics.Canvas){
+        super.onDraw(canvas)
+        val extent=minOf(width,height).toFloat()
+        val left=(width-extent)/2;val top=(height-extent)/2
+        bounds.set(left,top,left+extent,top+extent)
+        paint.style=android.graphics.Paint.Style.FILL;paint.color=0xffffffff.toInt()
+        canvas.drawBitmap(base,null,bounds,paint)
+        val step=extent/32
+        paint.color=0xffb86542.toInt()
+        canvas.drawCircle(left+atlas.x/1000f*step,top+atlas.z/1000f*step,maxOf(4f,step*0.48f),paint)
+        paint.style=android.graphics.Paint.Style.STROKE;paint.strokeWidth=2f;paint.color=0xfffff5d9.toInt()
+        canvas.drawRect(left+(selected%32)*step,top+(selected/32)*step,left+(selected%32+1)*step,top+(selected/32+1)*step,paint)
+        paint.style=android.graphics.Paint.Style.FILL
+    }
+    override fun onTouchEvent(event:MotionEvent):Boolean{
+        if(event.actionMasked==MotionEvent.ACTION_UP&&bounds.contains(event.x,event.y)){
+            val x=((event.x-bounds.left)/bounds.width()*32).toInt().coerceIn(0,31)
+            val z=((event.y-bounds.top)/bounds.height()*32).toInt().coerceIn(0,31)
+            select(z*32+x);performClick();return true
+        }
+        return event.actionMasked==MotionEvent.ACTION_DOWN
+    }
+    override fun performClick():Boolean{super.performClick();return true}
+    override fun onKeyDown(keyCode:Int,event:KeyEvent):Boolean{
+        val x=selected%32;val z=selected/32
+        val next=when(keyCode){KeyEvent.KEYCODE_DPAD_LEFT->z*32+maxOf(0,x-1);KeyEvent.KEYCODE_DPAD_RIGHT->z*32+minOf(31,x+1);KeyEvent.KEYCODE_DPAD_UP->maxOf(0,z-1)*32+x;KeyEvent.KEYCODE_DPAD_DOWN->minOf(31,z+1)*32+x;else->return super.onKeyDown(keyCode,event)}
+        select(next);return true
     }
 }

@@ -31,6 +31,7 @@ class IslandRenderer(
     private val chestRequested:(ChestMenu)->Unit,
     private val styleRequested:(List<HomeStyleOption>)->Unit,
     private val backupMenuRequested:()->Unit,
+    private val atlasRequested:(AtlasSnapshot)->Unit,
     private val exportRequested:(ByteArray)->Unit,
     private val importReviewed:(ImportReview)->Unit,
     private val hudChanged:(String)->Unit,
@@ -221,6 +222,12 @@ class IslandRenderer(
             if(buttonResult[13]!=0)notify(IslandFeedback.tool(buttonResult[14]))
         }
         try{if(refreshVisual(s))requestDraw()}catch(failure:Exception){graphicsFailed=true;paused=true;resetInput();notify("Native rendering stopped. Reopen the island to retry.")}
+    }
+    fun requestAtlas(){
+        if(modal||graphicsFailed)return
+        val s=island?:return
+        val atlas=AtlasPresentation.review(s)?:return
+        modal=true;resetInput();atlasRequested(atlas)
     }
     fun requestBackup(){
         if(modal||graphicsFailed||island==null)return

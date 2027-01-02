@@ -305,6 +305,39 @@ pub extern "C" fn dw_mobile_improvement_cost(item: u32) -> u32 {
         .get(item as usize)
         .map_or(u32::MAX, |&cost| cost as u32)
 }
+/// Nine aligned u64 words. Short/null buffers report the required length without writing.
+/// # Safety
+/// A non-null buffer of sufficient capacity must be valid for nine writable u64 values.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dw_mobile_market_review(id: u64, out: *mut u64, capacity: usize) -> usize {
+    access(0, |s| {
+        let Some(fields) = s.market_review(id) else {
+            return 0;
+        };
+        if out.is_null() || capacity < 9 {
+            return 9;
+        }
+        // SAFETY: caller guarantees writable storage.
+        unsafe {
+            std::ptr::copy_nonoverlapping(fields.as_ptr(), out, 9);
+        }
+        9
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_market_trade(
+    id: u64,
+    slot: u32,
+    price: u32,
+    held: u32,
+    balance: u64,
+    count: u32,
+) -> u32 {
+    access(u32::MAX, |s| {
+        s.market_trade(id, slot, price, held, balance, count)
+            .unwrap_or(u32::MAX)
+    })
+}
 #[unsafe(no_mangle)]
 pub extern "C" fn dw_mobile_sale_quote(id: u64, kind: u32) -> u32 {
     access(u32::MAX, |s| s.sale_quote(id, kind).unwrap_or(u32::MAX))
@@ -1089,6 +1122,19 @@ mod tests {
         assert_eq!(dw_mobile_improvement_cost(10), u32::MAX);
         assert_eq!(dw_mobile_sale_quote(a, 0), 0);
         assert_eq!(dw_mobile_sell_reviewed(a, 0, 0), 2);
+        let mut market = [99u64; 10];
+        // SAFETY: real writable array or explicit size query.
+        unsafe {
+            assert_eq!(dw_mobile_market_review(a, std::ptr::null_mut(), 0), 9);
+            assert_eq!(dw_mobile_market_review(a, market.as_mut_ptr(), 8), 9);
+            assert_eq!(market, [99; 10]);
+            assert_eq!(dw_mobile_market_review(a, market.as_mut_ptr(), 10), 9);
+            assert_eq!(market[0], 1);
+            assert_eq!(market[9], 99);
+            assert_eq!(dw_mobile_market_review(0, market.as_mut_ptr(), 10), 0);
+        }
+        assert_eq!(dw_mobile_market_trade(a, 0, 0, 0, 0, 1), 0);
+        assert_eq!(dw_mobile_market_trade(0, 0, 0, 0, 0, 1), u32::MAX);
         assert_eq!(dw_mobile_donation_preview(a, 10), 2);
         assert_eq!(dw_mobile_donate(a, 10), 2);
         assert_eq!(dw_mobile_milestone_state(a), 0);

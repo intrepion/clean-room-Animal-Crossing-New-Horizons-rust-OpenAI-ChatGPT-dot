@@ -267,6 +267,15 @@ struct SwiftHost {
         precondition(b.previewSeat(expected:1,desired:20)==1&&b.snapshot()==seatBefore)
         precondition(b.changeSeat(expected:1,desired:20)==1&&b.changeSeat(expected:1,desired:1)==3&&b.changeSeat(expected:20,desired:84)==1&&b.fillSeatReview(&seat)&&seat[4]==84)
         precondition(b.changeSeat(expected:84,desired:1)==1&&b.restore(tableBefore))
+        let marketBefore=b.snapshot()!;precondition(b.restore(Data(tableFixture.utf8)))
+        precondition(b.setClock(year:2027,month:1,day:3,hour:5,minute:0) != nil)
+        var market=[UInt64](repeating:99,count:10)
+        precondition(b.fillMarketReview(&market)&&market[9]==99&&market[1]==1&&market[3]==1)
+        let oldMarket=market
+        precondition(b.marketTrade(slot:UInt32(market[2]),price:UInt32(market[4]),held:0,balance:market[7],count:2)==1)
+        precondition(b.marketTrade(slot:UInt32(oldMarket[2]),price:UInt32(oldMarket[4]),held:0,balance:oldMarket[7],count:2)==3)
+        precondition(b.fillMarketReview(&market)&&market[5]==2&&market[7]==oldMarket[7]-2*oldMarket[4])
+        precondition(b.restore(marketBefore))
         precondition(a.camera(view:0,width:720,height:1280)?.valid==1)
         precondition(a.camera(view:3,width:720,height:1280)==nil)
         guard let g=a.prepareGeometry() else { fatalError("geometry") }

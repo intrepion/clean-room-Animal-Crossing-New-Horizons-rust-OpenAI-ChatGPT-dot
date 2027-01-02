@@ -35,6 +35,8 @@ uint32_t dw_mobile_toggle_landscape(uint64_t id);
 uint32_t dw_mobile_select_landscape_material(uint64_t id, uint32_t style);
 uint32_t dw_mobile_improvement_cost(uint32_t item);
 /* Single-kind sale IDs 0..9; expected is the reviewed total. Donation uses stable pocket item IDs. */
+size_t dw_mobile_market_review(uint64_t id,uint64_t *out,size_t capacity);
+uint32_t dw_mobile_market_trade(uint64_t id,uint32_t slot,uint32_t price,uint32_t held,uint64_t balance,uint32_t count);
 uint32_t dw_mobile_sale_quote(uint64_t id, uint32_t kind);
 uint32_t dw_mobile_sell_reviewed(uint64_t id, uint32_t kind, uint32_t expected);
 uint32_t dw_mobile_donation_preview(uint64_t id, uint32_t item);

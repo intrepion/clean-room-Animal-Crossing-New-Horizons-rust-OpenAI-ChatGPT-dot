@@ -144,6 +144,13 @@ public final class IslandSession {
         let code=dw_mobile_improvement_cost(item)
         return code==UInt32.max ? nil : code
     }
+    public func fillMarketReview(_ output:inout [UInt64])->Bool{
+        guard output.count>=9 else{return false}
+        return output.withUnsafeMutableBufferPointer{dw_mobile_market_review(handle,$0.baseAddress,$0.count)==9}
+    }
+    public func marketTrade(slot:UInt32,price:UInt32,held:UInt32,balance:UInt64,count:UInt32)->UInt32?{
+        let code=dw_mobile_market_trade(handle,slot,price,held,balance,count);return code==UInt32.max ? nil:code
+    }
     public func saleQuote(_ kind:UInt32)->UInt32? {
         let code=dw_mobile_sale_quote(handle, kind)
         return code==UInt32.max ? nil : code

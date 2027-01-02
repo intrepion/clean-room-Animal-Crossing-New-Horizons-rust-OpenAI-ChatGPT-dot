@@ -1244,3 +1244,8 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - Native original HUD panel N, exact frozen quote, Tab refresh, quantity and explicit confirmation, stale review prevention and no geometry rebuild on market transaction.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 78 Node tests, and 135 browser tests per route passed.
+
+## v0.229.0 — bounded native saltroot market review and exact trade
+
+- Nine-word C ABI, JNI, and Swift bridge retains the exact 64-bit coin balance and stale review. Native buy changes no geometry and rejects duplicate or unavailable reviews.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 78 Node tests, and 135 browser tests per route passed.

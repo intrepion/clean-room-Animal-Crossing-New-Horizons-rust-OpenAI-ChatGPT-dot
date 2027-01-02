@@ -137,6 +137,16 @@ JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_improvementCo
     (void)env;(void)cls;uint32_t code=dw_mobile_improvement_cost((uint32_t)item);
     return code==UINT32_MAX?-1:(jint)code;
 }
+JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_fillMarketReview(JNIEnv *env,jclass cls,jlong handle,jlongArray output){
+    (void)cls;if(!output||(*env)->GetArrayLength(env,output)<9)return JNI_FALSE;
+    uint64_t words[9];if(dw_mobile_market_review((uint64_t)handle,words,9)!=9)return JNI_FALSE;
+    jlong fields[9];for(size_t i=0;i<9;i++)fields[i]=(jlong)words[i];
+    (*env)->SetLongArrayRegion(env,output,0,9,fields);return (*env)->ExceptionCheck(env)?JNI_FALSE:JNI_TRUE;
+}
+JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_marketTrade(JNIEnv *env,jclass cls,jlong handle,jint slot,jint price,jint held,jlong balance,jint count){
+    (void)env;(void)cls;uint32_t code=dw_mobile_market_trade((uint64_t)handle,(uint32_t)slot,(uint32_t)price,(uint32_t)held,(uint64_t)balance,(uint32_t)count);
+    return code==UINT32_MAX?-1:(jint)code;
+}
 JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_saleQuote(JNIEnv *env, jclass cls, jlong handle, jint kind){
     (void)env;(void)cls;uint32_t code=dw_mobile_sale_quote((uint64_t)handle, (uint32_t)kind);
     return code==UINT32_MAX?-1:(jint)code;

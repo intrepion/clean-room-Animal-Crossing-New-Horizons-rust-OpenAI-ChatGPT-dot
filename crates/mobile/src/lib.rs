@@ -598,6 +598,46 @@ impl Sessions {
         self.world(id).map(World::island_stamps)
     }
     /// A menu preview is read-only; purchase rechecks the counter and balance.
+    /// Nine words: version, available, slot, side, price, held, limit, coins, spoiled.
+    pub fn market_review(&self, id: Handle) -> Option<[u64; 9]> {
+        let slot = self.slots.get(self.index(id)?)?.as_ref()?;
+        let w = &slot.world;
+        let mut fields = [
+            1,
+            0,
+            0,
+            0,
+            0,
+            u64::from(w.market_held()),
+            0,
+            w.balance(),
+            u64::from(w.market_spoiled()),
+        ];
+        if let Some(r) = w.market_review(slot.time) {
+            fields[1] = 1;
+            fields[2] = u64::from(r.quote.slot);
+            fields[3] = r.quote.side as u64;
+            fields[4] = u64::from(r.quote.price);
+            fields[6] = u64::from(r.limit);
+        }
+        Some(fields)
+    }
+    pub fn market_trade(
+        &mut self,
+        id: Handle,
+        window: u32,
+        price: u32,
+        held: u32,
+        balance: u64,
+        count: u32,
+    ) -> Option<u32> {
+        let i = self.index(id)?;
+        let slot = self.slots.get_mut(i)?.as_mut()?;
+        Some(
+            slot.world
+                .trade_market(slot.time, window, price, held, balance, count),
+        )
+    }
     pub fn improvement_preview(&self, id: Handle, item: u32) -> Option<u32> {
         self.world(id)
             .map(|w| driftwillow_world::improvements::preview(w, item))
@@ -1155,6 +1195,37 @@ mod tests {
             s.errand_reviewed(id, review.day, 1, review.errand_kind),
             Some(2)
         );
+    }
+    #[test]
+    fn native_market_review_is_bounded_and_trade_keeps_geometry() {
+        let mut s = Sessions::default();
+        let id = s.create(42).unwrap();
+        assert_eq!(s.market_review(0), None);
+        assert_eq!(s.market_trade(0, 0, 0, 0, 0, 1), None);
+        assert_eq!(s.market_review(id), Some([1, 0, 0, 0, 0, 0, 0, 0, 0]));
+        let fixture = include_str!("../../../web/tests/fixtures/side-table-counter.hex");
+        assert!(s.restore(id, fixture.trim()));
+        let sunday = CivilTime::new(2027, 1, 3, 5, 0).unwrap();
+        assert!(s.sync_clock(id, sunday).is_some());
+        let r = s.market_review(id).unwrap();
+        assert_eq!(r[..2], [1, 1]);
+        assert_eq!(r[3], 1);
+        assert!(r[6] >= 3);
+        let g = s.prepare_geometry(id).unwrap();
+        let saved = s.snapshot(id);
+        assert_eq!(
+            s.market_trade(id, r[2] as u32, r[4] as u32 + 1, 0, r[7], 2),
+            Some(3)
+        );
+        assert_eq!(s.snapshot(id), saved);
+        assert_eq!(
+            s.market_trade(id, r[2] as u32, r[4] as u32, 0, r[7], 2),
+            Some(1)
+        );
+        assert_eq!(s.refresh_geometry(id), Some((g, 0)));
+        let after = s.market_review(id).unwrap();
+        assert_eq!(after[5], 2);
+        assert_eq!(after[7], r[7] - 2 * r[4]);
     }
     #[test]
     fn mobile_counter_and_milestones_preserve_real_inventory_and_ledger() {

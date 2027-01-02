@@ -34,6 +34,8 @@ internal object NativeIsland {
     @JvmStatic external fun toggleLandscape(handle:Long):Int
     @JvmStatic external fun selectLandscapeMaterial(handle:Long,item:Int):Int
     @JvmStatic external fun improvementCost(item:Int):Int
+    @JvmStatic external fun fillMarketReview(handle:Long,output:LongArray):Boolean
+    @JvmStatic external fun marketTrade(handle:Long,slot:Int,price:Int,held:Int,balance:Long,count:Int):Int
     @JvmStatic external fun saleQuote(handle:Long,kind:Int):Int
     @JvmStatic external fun sellReviewed(handle:Long,kind:Int, expected:Int):Int
     @JvmStatic external fun donationPreview(handle:Long,item:Int):Int
@@ -220,6 +222,8 @@ class IslandSession private constructor(private var handle: Long) : AutoCloseabl
     fun toggleLandscape():Int?=NativeIsland.toggleLandscape(handle).takeIf{it>=0}
     fun selectLandscapeMaterial(item:Int):Int?=NativeIsland.selectLandscapeMaterial(handle,item).takeIf{it>=0}
     fun improvementCost(item:Int):Int?=NativeIsland.improvementCost(item).takeIf{it>=0}
+    fun fillMarketReview(output:LongArray):Boolean=output.size>=9&&NativeIsland.fillMarketReview(handle,output)
+    fun marketTrade(slot:Int,price:Int,held:Int,balance:Long,count:Int):Int?=NativeIsland.marketTrade(handle,slot,price,held,balance,count).takeIf{it>=0}
     fun saleQuote(kind:Int):Int?=NativeIsland.saleQuote(handle, kind).takeIf{it>=0}
     fun sellReviewed(kind:Int, expected:Int):Int?=NativeIsland.sellReviewed(handle, kind, expected).takeIf{it>=0}
     fun donationPreview(item:Int):Int?=NativeIsland.donationPreview(handle, item).takeIf{it>=0}

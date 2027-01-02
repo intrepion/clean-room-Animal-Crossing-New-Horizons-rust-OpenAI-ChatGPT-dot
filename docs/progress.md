@@ -1224,3 +1224,8 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 mask checksum 232 p50 1375 ns p99 1666 ns
 mask checksum 232 p50 1417 ns p99 1667 ns
 ```
+
+## v0.225.0 — deterministic original weekly saltroot market quotes
+
+- Sunday AM buy quote, twice-daily Mon–Sat resale, four deterministic original weekly patterns, closed hours, rollback handling, and read-only WASM bridge.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 77 Node tests, and 134 browser tests per route passed.

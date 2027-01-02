@@ -646,6 +646,17 @@ pub extern "C" fn clock_set(year: u32, month: u32, day: u32, hour: u32, minute: 
     CLOCK.with(|c| *c.borrow_mut() = time);
     1
 }
+/// Low two bits: 0 closed, 1 buy, 2 sell; bits 8..31 price in island coins.
+#[unsafe(no_mangle)]
+pub extern "C" fn market_quote() -> u32 {
+    CLOCK.with(|c| {
+        WORLD.with(|w| {
+            w.borrow()
+                .market_window(*c.borrow())
+                .map_or(0, |q| q.side as u32 | (q.price << 8))
+        })
+    })
+}
 #[unsafe(no_mangle)]
 pub extern "C" fn clock_date() -> u32 {
     CLOCK.with(|c| c.borrow().date_key())
@@ -1435,6 +1446,23 @@ mod tests {
         assert!(fishing_z() > 29500);
         assert_eq!(toggle_rod(), 2);
         assert_eq!(fishing_status(), 0);
+    }
+    #[test]
+    fn original_market_quote_uses_adopted_platform_day() {
+        reset(42);
+        clock_set(2027, 1, 3, 5, 0);
+        assert_eq!(market_quote(), 0);
+        refresh_day();
+        let buy = market_quote();
+        assert_eq!(buy & 3, 1);
+        assert!((85..=115).contains(&(buy >> 8)));
+        clock_set(2027, 1, 3, 12, 0);
+        assert_eq!(market_quote(), 0);
+        clock_set(2027, 1, 4, 8, 0);
+        refresh_day();
+        assert_eq!(market_quote() & 3, 2);
+        clock_set(2027, 1, 3, 5, 0);
+        assert_eq!(market_quote(), 0);
     }
     #[test]
     fn civil_clock_bridge_validation() {

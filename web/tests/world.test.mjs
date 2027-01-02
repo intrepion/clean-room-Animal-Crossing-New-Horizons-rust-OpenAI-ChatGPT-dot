@@ -681,3 +681,15 @@ test('original two-tile window seat can rotate, coexist with side table, and mig
  const turned=2+2+8+64;assert.equal(w.change_window_seat(pose,turned),1);assert.equal(w.room_furniture(2,1),5);assert.equal(w.room_furniture(3,2),0);
  const saved=encodeSnapshot(w);assert.ok(restoreSnapshot(w,saved));assert.equal(encodeSnapshot(w),saved);assert.equal(w.window_seat(),turned);
 });
+
+test('saltroot Sunday quote, twice-daily weekday quote, and backward day rejection',async()=>{
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ const {encodeSnapshot}=await import('../src/save.js');
+ w.reset(42);w.clock_set(2027,1,3,5,0);assert.equal(w.market_quote(),0);assert.equal(w.refresh_day(),1);
+ const baseline=encodeSnapshot(w);const buy=w.market_quote();assert.equal(buy&3,1);assert.ok(buy>>>8>=85&&buy>>>8<=115);
+ w.clock_set(2027,1,3,11,59);assert.equal(w.market_quote(),buy);assert.equal(encodeSnapshot(w),baseline);
+ w.clock_set(2027,1,3,12,0);assert.equal(w.market_quote(),0);
+ w.clock_set(2027,1,4,8,0);w.refresh_day();assert.equal(w.market_quote()&3,2);
+ w.clock_set(2027,1,4,12,0);assert.equal(w.market_quote()&3,2);
+ w.clock_set(2027,1,3,5,0);assert.equal(w.market_quote(),0);
+});

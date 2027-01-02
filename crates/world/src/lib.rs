@@ -17,6 +17,7 @@ pub mod furniture;
 pub mod garden;
 pub mod improvements;
 pub mod insects;
+pub mod market;
 pub mod orchard;
 pub mod paths;
 pub mod pockets;

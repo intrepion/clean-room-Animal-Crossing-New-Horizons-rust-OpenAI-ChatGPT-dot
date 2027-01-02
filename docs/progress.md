@@ -1591,3 +1591,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.302.0 — original daily neighbor conversation catalog
 
 - Thirty-six unique original weather and time-aware neighbor lines, three variants driven by the adopted civil gameplay day. No save mutation.
+
+## v0.303.0 — bounded shared conversation exports
+
+- WASM exposes the exact conversation code and immutable original ASCII text with explicit invalid and end-of-text sentinels.

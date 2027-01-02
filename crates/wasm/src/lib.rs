@@ -1068,6 +1068,20 @@ pub extern "C" fn mira_friendship() -> u32 {
     WORLD.with(|w| u32::from(w.borrow().mira_friendship()))
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn resident_conversation_code() -> u32 {
+    CLOCK.with(|c| WORLD.with(|w| w.borrow().conversation_code(*c.borrow())))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn resident_dialogue_len(resident: u32, code: u32) -> u32 {
+    driftwillow_world::resident::dialogue_text(resident, code).map_or(0, |s| s.len() as u32)
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn resident_dialogue_byte(resident: u32, code: u32, index: u32) -> i32 {
+    driftwillow_world::resident::dialogue_text(resident, code)
+        .and_then(|s| s.as_bytes().get(index as usize))
+        .map_or(-1, |&b| i32::from(b))
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn resident_line() -> u32 {
     CLOCK.with(|c| WORLD.with(|w| w.borrow().resident_line(*c.borrow())))
 }
@@ -1293,6 +1307,39 @@ mod tests {
         }
         assert_eq!(wildlife_text_len(6, 0), 0);
         assert_eq!(wildlife_text_byte(0, 2, 0), -1);
+    }
+    #[test]
+    fn resident_conversation_exports_shared_original_text_and_bounds() {
+        reset(42);
+        assert_eq!(resident_conversation_code(), 0);
+        WORLD.with(|w| {
+            let mut w = w.borrow_mut();
+            w.x = 18500;
+            w.z = 15250;
+            w.facing = (0, -1);
+        });
+        clock_set(2027, 7, 1, 12, 0);
+        refresh_day();
+        let code = resident_conversation_code();
+        assert!((1..=18).contains(&code));
+        assert_eq!((code - 1) % 6 + 1, resident_line());
+        for who in [1, 2] {
+            for code in 1..=18 {
+                let n = resident_dialogue_len(who, code);
+                let bytes = (0..n)
+                    .map(|i| resident_dialogue_byte(who, code, i) as u8)
+                    .collect::<Vec<_>>();
+                assert_eq!(
+                    bytes,
+                    driftwillow_world::resident::dialogue_text(who, code)
+                        .unwrap()
+                        .as_bytes()
+                );
+                assert_eq!(resident_dialogue_byte(who, code, n), -1);
+            }
+        }
+        assert_eq!(resident_dialogue_len(0, 1), 0);
+        assert_eq!(resident_dialogue_byte(1, 0, 0), -1);
     }
     #[test]
     fn forecast_words_match_future_clock_and_bounds() {

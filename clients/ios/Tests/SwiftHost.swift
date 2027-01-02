@@ -244,6 +244,17 @@ struct SwiftHost {
         precondition(b.changeRugPose(expected:0,desired:candidate)==1 && b.changeRugPose(expected:0,desired:1)==3 && b.fillRugPose(&pose)&&pose[6]==85)
         precondition(b.changeRugPose(expected:candidate,desired:1)==1&&b.fillRugPose(&pose)&&pose[6]==0)
         precondition(b.restore(rugBefore))
+        let tableBefore=b.snapshot()!
+        let tableFixture=try! String(contentsOfFile:"web/tests/fixtures/side-table-counter.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
+        precondition(b.restore(Data(tableFixture.utf8))&&b.purchaseImprovement(8)==1&&b.purchaseImprovement(8)==3)
+        precondition(b.interact()?.code==1)
+        var table=[UInt32](repeating:99,count:8)
+        precondition(b.fillTableReview(&table)&&table[7]==99&&table[4]==1&&table[5]&(1<<19) != 0)
+        let tableBaseline=b.snapshot()!
+        precondition(b.previewTable(expected:1,desired:21)==1&&b.snapshot()==tableBaseline)
+        precondition(b.changeTable(expected:1,desired:21)==1&&b.changeTable(expected:1,desired:1)==3&&b.fillTableReview(&table)&&table[4]==21)
+        precondition(b.changeTable(expected:21,desired:1)==1)
+        precondition(b.restore(tableBefore))
         precondition(a.camera(view:0,width:720,height:1280)?.valid==1)
         precondition(a.camera(view:3,width:720,height:1280)==nil)
         guard let g=a.prepareGeometry() else { fatalError("geometry") }

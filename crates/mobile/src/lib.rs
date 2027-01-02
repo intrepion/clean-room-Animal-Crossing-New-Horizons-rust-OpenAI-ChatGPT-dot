@@ -388,6 +388,38 @@ impl Sessions {
     pub fn atlas_review(&self, id: Handle) -> Option<atlas::AtlasReview> {
         self.world(id).map(atlas::AtlasReview::of)
     }
+    pub fn table_review(&self, id: Handle) -> Option<[u32; 7]> {
+        self.world(id).map(|w| {
+            let (width, depth) = w.room_size();
+            let current = w.side_table();
+            let mut valid = 0u64;
+            for i in 0..64 {
+                if w.side_table_preview(current, 2 + i) == 1 {
+                    valid |= 1u64 << i;
+                }
+            }
+            [
+                1,
+                u32::from(w.room().is_some()),
+                width as u32,
+                depth as u32,
+                current,
+                valid as u32,
+                (valid >> 32) as u32,
+            ]
+        })
+    }
+    pub fn preview_table(&self, id: Handle, expected: u32, desired: u32) -> Option<u32> {
+        self.world(id)
+            .map(|w| w.side_table_preview(expected, desired))
+    }
+    pub fn change_table(&mut self, id: Handle, expected: u32, desired: u32) -> Option<u32> {
+        let i = self.index(id)?;
+        let slot = self.slots.get_mut(i)?.as_mut()?;
+        let result = slot.world.change_side_table(expected, desired);
+        slot.static_dirty |= result == 1 && expected != desired;
+        Some(result)
+    }
     pub fn rug_pose_review(&self, id: Handle) -> Option<[u32; 7]> {
         self.world(id).map(|w| {
             let (width, depth) = w.room_size();
@@ -536,7 +568,7 @@ impl Sessions {
         let i = self.index(id)?;
         let slot = self.slots.get_mut(i)?.as_mut()?;
         let result = driftwillow_world::improvements::purchase(&mut slot.world, item);
-        slot.static_dirty |= result == 1 && item != 7;
+        slot.static_dirty |= result == 1 && item != 7 && item != 8;
         Some(result)
     }
     /// Packed state: bit 0 permit, bit 1 active, bits 8–15 material, bits 16–23 target outcome.
@@ -805,6 +837,59 @@ mod tests {
             assert_eq!(word & 127, old);
         }
         assert_eq!(s.snapshot(id), before);
+    }
+    #[test]
+    fn table_review_mask_and_checked_native_placement_use_actual_solid_collision() {
+        let mut s = Sessions::default();
+        let id = s.create(42).unwrap();
+        assert_eq!(s.table_review(0), None);
+        assert_eq!(s.preview_table(0, 0, 1), None);
+        assert_eq!(s.change_table(0, 0, 1), None);
+        assert_eq!(s.table_review(id), Some([1, 0, 6, 5, 0, 0, 0]));
+        let mut w = World::new(42);
+        for z in 0..32 {
+            for x in 0..32 {
+                if w.cell(x, z).feature == driftwillow_world::Feature::Shell {
+                    w.x = x * 1000 + 500;
+                    w.z = z * 1000 + 500;
+                    assert_eq!(w.pickup(), driftwillow_world::Pickup::Collected);
+                }
+            }
+        }
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        assert_eq!(w.sell_bundle(1), 1);
+        assert!(s.restore(id, &w.save_hex()));
+        let outdoors = s.prepare_geometry(id).unwrap();
+        assert_eq!(s.purchase_improvement(id, 8), Some(1));
+        assert_eq!(s.refresh_geometry(id), Some((outdoors, 0)));
+        assert!(s.interact(id).is_some());
+        let inside = s.prepare_geometry(id).unwrap();
+        let snapshot = s.snapshot(id);
+        let fields = s.table_review(id).unwrap();
+        assert_eq!(fields[..5], [1, 1, 6, 5, 1]);
+        let target = 2 + 3 + 8 * 2;
+        assert_ne!(fields[5] & (1 << (target - 2)), 0);
+        assert_eq!(fields[5] & 1, 0);
+        assert_eq!(fields[6], 0);
+        assert_eq!(s.preview_table(id, 1, target), Some(1));
+        assert_eq!(s.snapshot(id), snapshot);
+        assert_eq!(s.refresh_geometry(id), Some((inside, 0)));
+        assert_eq!(s.change_table(id, 1, 1), Some(1));
+        assert_eq!(s.refresh_geometry(id), Some((inside, 0)));
+        assert_eq!(s.change_table(id, 1, target), Some(1));
+        let (after, changed) = s.refresh_geometry(id).unwrap();
+        assert_eq!(changed, 1);
+        assert_eq!(s.change_table(id, 1, 1), Some(3));
+        assert_eq!(s.refresh_geometry(id), Some((after, 0)));
+        for _ in 0..65 {
+            assert!(s.step(id, 0, -100, true));
+        }
+        let saved = World::load_hex(&s.snapshot(id).unwrap()).unwrap();
+        assert!(saved.room().unwrap().z >= 3180);
+        assert_eq!(s.change_table(id, target, 1), Some(1));
+        assert_eq!(s.refresh_geometry(id).unwrap().1 & 1, 1);
     }
     #[test]
     fn native_reviewed_rug_placement_rebuilds_only_terrain_and_keeps_preview_read_only() {

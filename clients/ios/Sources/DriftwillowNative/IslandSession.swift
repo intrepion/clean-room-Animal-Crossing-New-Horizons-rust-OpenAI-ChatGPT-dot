@@ -236,6 +236,16 @@ public final class IslandSession {
     public func changeRugPose(expected:UInt32,desired:UInt32)->UInt32?{
         let code=dw_mobile_change_rug_pose(handle,expected,desired);return code==UInt32.max ? nil:code
     }
+    public func fillTableReview(_ output:inout [UInt32])->Bool{
+        guard output.count>=7 else{return false}
+        return output.withUnsafeMutableBufferPointer{dw_mobile_table_review(handle,$0.baseAddress,$0.count)==7}
+    }
+    public func previewTable(expected:UInt32,desired:UInt32)->UInt32?{
+        let code=dw_mobile_preview_table(handle,expected,desired);return code==UInt32.max ? nil:code
+    }
+    public func changeTable(expected:UInt32,desired:UInt32)->UInt32?{
+        let code=dw_mobile_change_table(handle,expected,desired);return code==UInt32.max ? nil:code
+    }
     public func camera(view:UInt32,width:UInt32,height:UInt32)->DwMobileCameraV1? {
         let f=dw_mobile_camera(handle,view,width,height)
         return f.valid==1 ? f : nil

@@ -606,6 +606,37 @@ pub extern "C" fn dw_mobile_change_rug_pose(id: u64, expected: u32, desired: u32
         s.change_rug_pose(id, expected, desired).unwrap_or(u32::MAX)
     })
 }
+/// 7 words: valid, indoors, width, depth, current table pose, valid mask low/high.
+/// # Safety
+/// Non-null sufficient output must point to 7 aligned writable u32 words.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dw_mobile_table_review(id: u64, out: *mut u32, capacity: usize) -> usize {
+    access(0, |s| {
+        let Some(words) = s.table_review(id) else {
+            return 0;
+        };
+        if out.is_null() || capacity < 7 {
+            return 7;
+        }
+        // SAFETY: caller guarantees writable storage.
+        unsafe {
+            std::ptr::copy_nonoverlapping(words.as_ptr(), out, 7);
+        }
+        7
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_preview_table(id: u64, expected: u32, desired: u32) -> u32 {
+    access(u32::MAX, |s| {
+        s.preview_table(id, expected, desired).unwrap_or(u32::MAX)
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_change_table(id: u64, expected: u32, desired: u32) -> u32 {
+    access(u32::MAX, |s| {
+        s.change_table(id, expected, desired).unwrap_or(u32::MAX)
+    })
+}
 /// 35 native floats: sky RGB, terrain uniform 16 floats, actor uniform 16 floats.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -1098,6 +1129,20 @@ mod tests {
         assert_eq!(dw_mobile_preview_rug_pose(0, 0, 1), u32::MAX);
         assert_eq!(dw_mobile_change_rug_pose(a, 0, 1), 0);
         assert_eq!(dw_mobile_change_rug_pose(0, 0, 1), u32::MAX);
+        let mut table = [99u32; 8];
+        // SAFETY: actual caller supplies the array or count query.
+        unsafe {
+            assert_eq!(dw_mobile_table_review(a, std::ptr::null_mut(), 0), 7);
+            assert_eq!(dw_mobile_table_review(a, table.as_mut_ptr(), 6), 7);
+            assert_eq!(table, [99; 8]);
+            assert_eq!(dw_mobile_table_review(a, table.as_mut_ptr(), 8), 7);
+            assert_eq!(table, [1, 0, 6, 5, 0, 0, 0, 99]);
+            assert_eq!(dw_mobile_table_review(0, table.as_mut_ptr(), 8), 0);
+        }
+        assert_eq!(dw_mobile_preview_table(a, 0, 1), 0);
+        assert_eq!(dw_mobile_preview_table(0, 0, 1), u32::MAX);
+        assert_eq!(dw_mobile_change_table(a, 0, 1), 0);
+        assert_eq!(dw_mobile_change_table(0, 0, 1), u32::MAX);
 
         let mut nature = [99u32; 29];
         // SAFETY: caller buffers have their declared capacities.

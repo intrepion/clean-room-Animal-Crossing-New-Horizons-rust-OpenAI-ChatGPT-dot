@@ -273,6 +273,16 @@ fun main() {
             check(b.changeRugPose(0,candidate)==1&&b.changeRugPose(0,1)==3&&b.fillRugPose(pose)&&pose[6]==85)
             check(b.changeRugPose(candidate,1)==1&&b.fillRugPose(pose)&&pose[6]==0)
             check(b.restore(rugBefore))
+            val tableBefore=b.snapshot()!!
+            val tableFixture=java.io.File("web/tests/fixtures/side-table-counter.hex").readText().trim().toByteArray()
+            check(b.restore(tableFixture)&&b.purchaseImprovement(8)==1&&b.purchaseImprovement(8)==3)
+            check(b.interact(IntArray(3)))
+            val table=IntArray(8){99};check(b.fillTableReview(table)&&table[7]==99&&table[4]==1&&table[5] and (1 shl 19)!=0)
+            val tableBaseline=b.snapshot()!!
+            check(b.previewTable(1,21)==1&&b.snapshot()!!.contentEquals(tableBaseline))
+            check(b.changeTable(1,21)==1&&b.changeTable(1,1)==3&&b.fillTableReview(table)&&table[4]==21)
+            check(b.changeTable(21,1)==1)
+            check(b.restore(tableBefore))
             val camera=FloatArray(35)
             check(a.fillCamera(0,720,1280,camera))
             check(camera[9]>0f)

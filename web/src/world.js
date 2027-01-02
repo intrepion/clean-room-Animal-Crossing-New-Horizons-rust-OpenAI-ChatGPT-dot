@@ -511,7 +511,7 @@ export async function start(root) {
   careClaim.addEventListener('click',()=>{
     if(paused||!journal.open||careClaim.disabled)return;
     const result=world.claim_care_reward(reviewedCareDay);drawCareBoard();
-    if(result===1){balance.textContent=String(world.balance());persist();drawIslandReview();careFeedback.textContent='Thank you for caring for your island! 40 coins earned.';}
+    if(result===1){balance.textContent=String(world.balance());persist();drawIslandReview();drawMilestones();careFeedback.textContent='Thank you for caring for your island! 40 coins earned.';}
     else careFeedback.textContent='The daily board changed. Review today’s goals.';
   });
   let lastWildlifeMask=-1;
@@ -552,7 +552,7 @@ export async function start(root) {
   catchClaim.addEventListener('click',()=>{
     if(paused||!journal.open||catchClaim.disabled)return;
     const code=world.catch_day_claim(reviewedCatchDay);
-    if(code===1){persist();balance.textContent=String(world.balance());catchFeedback.textContent='120 island coins and a seasonal pennant earned!';}
+    if(code===1){persist();balance.textContent=String(world.balance());catchFeedback.textContent='120 island coins and a seasonal pennant earned!';drawMilestones();}
     else catchFeedback.textContent='Review today’s Catch Day requirements again.';
     drawCatchDay(true);
   });
@@ -584,7 +584,7 @@ export async function start(root) {
   trailStamp.addEventListener('click',()=>{
     if(paused||!journal.open||trailStamp.disabled)return;
     const result=world.trail_stamp(reviewedTrail.day,reviewedTrail.station);
-    if(result===1||result===2){persist();drawIslandReview();drawTrail(true);trailFeedback.textContent=result===2?'Trail complete! Seasonal keepsake recorded.':'Shore stamped.';}
+    if(result===1||result===2){persist();drawIslandReview();drawTrail(true);if(result===2)drawMilestones();trailFeedback.textContent=result===2?'Trail complete! Seasonal keepsake recorded.':'Shore stamped.';}
     else{drawTrail(true);trailFeedback.textContent='Trail or station changed. Review again.';}
   });
   function drawIslandReview(){

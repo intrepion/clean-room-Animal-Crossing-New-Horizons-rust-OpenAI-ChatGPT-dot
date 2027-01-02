@@ -1028,3 +1028,17 @@ test('event calendar uses authoritative local dates, open windows and pier prere
  w.clock_set(2027,1,2,22,0);assert.equal(eventCalendarRows(w)[0].date,20270109);
  w.clock_set(9999,12,31,23,59);assert.deepEqual(eventCalendarRows(w),[]);
 });
+
+test('DW71 additional lifetime stamps migrate genuine DW70 saves without changing their layout',async()=>{
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ const {restoreSnapshot,encodeSnapshot}=await import('../src/save.js');
+ const old=(await readFile(new URL('./fixtures/dw70-developed-interchange.hex',import.meta.url),'utf8')).trim();
+ const now=(await readFile(new URL('./fixtures/dw71-developed-interchange.hex',import.meta.url),'utf8')).trim();
+ assert.ok(restoreSnapshot(w,old));assert.equal(encodeSnapshot(w),now);
+ const ready=(await readFile(new URL('./fixtures/catch-day-ready.hex',import.meta.url),'utf8')).trim();
+ assert.ok(restoreSnapshot(w,ready));w.clock_set(2027,1,17,12,0);assert.equal(w.milestone_target(15),0);
+ assert.equal(w.claim_milestone(12),0);assert.equal(w.claim_milestone(13),1);assert.equal(w.catch_day_claim(20270117),1);
+ assert.equal(w.claim_milestone(12),1);assert.equal(w.claim_milestone(12),2);assert.equal(w.claim_milestone(13),2);
+ const saved=encodeSnapshot(w);assert.equal(saved.length,5956);assert.ok(restoreSnapshot(w,saved));assert.equal(encodeSnapshot(w),saved);
+ assert.equal(w.island_stamps(),2);assert.equal(w.balance(),460n);
+});

@@ -241,6 +241,11 @@ fun main() {
             check(b.claimCatchDay(20270116)==4&&b.claimCatchDay(20270117)==1&&b.fillFrame(other)&&other[IslandFrame.COINS]==460L)
             check(b.claimCatchDay(20270117)==3&&b.fillCatchDayReview(catchDay)&&catchDay[3]==1&&catchDay[4]==1&&catchDay[5]==1)
             check(CatchDayMenu.from(b)!!.detail().contains("Winter pennant: Collected")&&!CatchDayMenu.from(b)!!.canClaim())
+            val newMilestones=IslandMenus.milestones(b)!!
+            check(newMilestones.size==15&&newMilestones[12].ready&&newMilestones[13].ready)
+            check(b.claimMilestone(13)==1&&b.claimMilestone(12)==1&&b.claimMilestone(12)==2&&b.islandStamps()==2)
+            val earnedMilestones=IslandMenus.milestones(b)!!;check(earnedMilestones[12].status=="Claimed"&&earnedMilestones[13].status=="Claimed")
+            val newStampSave=b.snapshot()!!;check(b.restore(newStampSave)&&b.snapshot()!!.contentEquals(newStampSave))
             check(b.restore(catchOriginal))
             val trailOriginal=b.snapshot()!!
             val trailFixture=java.io.File("web/tests/fixtures/trail-final-station.hex").readText().trim().toByteArray()

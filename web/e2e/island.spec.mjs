@@ -2049,3 +2049,20 @@ test('upcoming island event calendar follows opening and closing boundaries offl
  await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);await context.setOffline(true);await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await page.locator('#event-calendar summary').click();
  await expect(trail).toHaveText('Tideglass Trail · Jan 9, 2027 · 05:00–22:00');await expect(catchDay).toContainText('Jan 17, 2027');
 });
+
+test('new pier builder and catch-day stamps can be claimed once and retain their identities offline',async({page,context})=>{
+ const save=(await readFile(new URL('../tests/fixtures/catch-day-ready.hex',import.meta.url),'utf8')).trim();
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.setFixedTime(new Date(2027,0,17,12,0));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('j');
+ const journal=page.getByRole('dialog',{name:'Nature journal'}),pier=journal.locator('#milestone-list li').filter({hasText:'Pier builder'}),catchDay=journal.locator('#milestone-list li').filter({hasText:'Northlight catch'});
+ await expect(pier).toContainText('Complete');await expect(catchDay).toContainText('0 / 1');
+ await pier.getByRole('button',{name:/Claim stamp/}).click();await expect(pier).toContainText('Claimed');
+ await journal.locator('#catch-day-claim').click();await expect(journal.locator('#catch-day-feedback')).toContainText('120 island coins');
+ // Rewarding the event must immediately refresh the open journal.
+ await expect(catchDay).toContainText('Complete');
+ await catchDay.getByRole('button',{name:/Claim stamp/}).click();await expect(catchDay).toContainText('Claimed');
+ await expect(journal.locator('#island-stamps')).toHaveText('2 island stamps');
+ await page.keyboard.press('Escape');await expect(page.locator('#balance')).toHaveText('460');await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);
+ await context.setOffline(true);await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('j');
+ await expect(pier).toContainText('Claimed');await expect(catchDay).toContainText('Claimed');await expect(journal.locator('#island-stamps')).toHaveText('2 island stamps');
+});

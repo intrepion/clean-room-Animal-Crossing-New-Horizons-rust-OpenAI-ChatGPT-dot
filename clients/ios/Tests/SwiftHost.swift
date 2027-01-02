@@ -233,6 +233,12 @@ struct SwiftHost {
         precondition(b.claimCatchDay(day:20270117)==3&&b.fillCatchDayReview(&catchDay)&&catchDay[3]==1&&catchDay[4]==1&&catchDay[5]==1)
         let wonCatch=NativeCatchDayMenu.read(b)!
         precondition(!wonCatch.canClaim&&wonCatch.pennantLabels[0]=="Winter pennant: Collected")
+        let newMilestones=IslandMenus.choices(.milestones,b)!
+        precondition(newMilestones.count==15&&newMilestones[12].ready&&newMilestones[13].ready)
+        precondition(b.claimMilestone(13)==1&&b.claimMilestone(12)==1&&b.claimMilestone(12)==2&&b.islandStamps()==2)
+        let earnedMilestones=IslandMenus.choices(.milestones,b)!
+        precondition(earnedMilestones[12].detail.contains("Claimed")&&earnedMilestones[13].detail.contains("Claimed"))
+        let newStampSave=b.snapshot()!;precondition(b.restore(newStampSave)&&b.snapshot()==newStampSave)
         precondition(b.restore(catchOriginal))
         let trailOriginal=b.snapshot()!
         let trailFixture=try! String(contentsOfFile:"web/tests/fixtures/trail-final-station.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)

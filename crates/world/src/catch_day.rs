@@ -201,6 +201,54 @@ mod tests {
         assert_eq!(w.catch_day_open(t), 0);
     }
     #[test]
+    fn earned_catch_day_reward_can_fund_exact_balance_bench_and_reload() {
+        let mut w = World::new(42);
+        let t = CivilTime::new(2027, 1, 17, 8, 0).unwrap();
+        w.refresh_day(t);
+        for z in 0..32 {
+            for x in 0..32 {
+                if w.cell(x, z).feature == crate::Feature::Shell && w.sold_shells < 8 {
+                    w.x = x * 1000 + 500;
+                    w.z = z * 1000 + 500;
+                    assert_eq!(w.pickup(), crate::Pickup::Collected);
+                    w.x = 13500;
+                    w.z = 14250;
+                    w.facing = (0, -1);
+                    assert_eq!(w.sell_shell(), crate::economy::Sale::Sold);
+                }
+            }
+        }
+        assert_eq!(w.balance(), 320);
+        for (x, z) in [(14, 16), (18, 16), (16, 14), (16, 18), (15, 15)] {
+            w.x = x * 1000 + 500;
+            w.z = z * 1000 + 500;
+            assert_eq!(w.pickup(), crate::Pickup::CollectedTwig);
+        }
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        assert_eq!(w.craft_rod(), crate::crafting::Craft::Built);
+        assert_eq!(w.build_pier(), 1);
+        assert_eq!(w.balance(), 80);
+        w.x = 15500;
+        w.z = 500;
+        w.facing = (0, -1);
+        assert_eq!(w.toggle_rod(), 1);
+        for _ in 0..3 {
+            land(&mut w, t);
+        }
+        assert_eq!(w.claim_catch_day(t, 20270117), 1);
+        assert_eq!(w.balance(), 200);
+        w.toggle_rod();
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        assert_eq!(w.buy_bench(), 1);
+        assert_eq!(w.balance(), 0);
+        let saved = w.save();
+        assert_eq!(World::load(&saved).unwrap().save(), saved);
+    }
+    #[test]
     fn real_pier_catches_only_count_during_event_and_one_reward_survives_reload() {
         let mut w = World::load_hex(
             include_str!("../../../web/tests/fixtures/side-table-counter.hex").trim(),

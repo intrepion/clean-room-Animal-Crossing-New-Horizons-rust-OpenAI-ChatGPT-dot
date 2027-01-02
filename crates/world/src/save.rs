@@ -1301,6 +1301,20 @@ impl World {
                 }
             }
         }
+        // All retained catches, tools, and earnings ledgers are decoded before
+        // testing purchases: a legitimate event reward can pay for a bench or path permit.
+        if len == SAVE_LEN
+            && !w.decode_catch_day(bytes[V69_LEN - 4..SAVE_LEN - 4].try_into().unwrap())
+        {
+            return Err(SaveError::CatchDay);
+        }
+        if w.catch_day_rewards() != 0
+            && w.gross_earnings()
+                .saturating_sub(u64::from(w.catch_day_rewards()) * super::catch_day::REWARD)
+                < super::pier::NORTHLIGHT_COST
+        {
+            return Err(SaveError::CatchDay);
+        }
         if len >= V33_LEN {
             w.path_permit = match bytes[V32_LEN - 4] {
                 0 => false,
@@ -1395,18 +1409,6 @@ impl World {
                 return Err(SaveError::Room);
             }
             w.roof_finish = finish;
-        }
-        if len == SAVE_LEN
-            && !w.decode_catch_day(bytes[V69_LEN - 4..SAVE_LEN - 4].try_into().unwrap())
-        {
-            return Err(SaveError::CatchDay);
-        }
-        if w.catch_day_rewards() != 0
-            && w.gross_earnings()
-                .saturating_sub(u64::from(w.catch_day_rewards()) * super::catch_day::REWARD)
-                < super::pier::NORTHLIGHT_COST
-        {
-            return Err(SaveError::CatchDay);
         }
         if w.gross_earnings() < w.purchase_total() {
             return Err(SaveError::Room);

@@ -193,6 +193,26 @@ mod tests {
         assert_eq!(panel.activate(&mut w), 4);
     }
     #[test]
+    fn new_native_journal_entries_claim_real_pier_and_event_stamps() {
+        let mut w =
+            World::load_hex(include_str!("../../../web/tests/fixtures/catch-day-ready.hex").trim())
+                .unwrap();
+        let pier = JournalPanel::new(&w, 13, false);
+        assert!(pier.lines()[14].contains("PIER BUILDER"));
+        assert_eq!(pier.activate(&mut w), 1);
+        assert_eq!(pier.activate(&mut w), 2);
+        let t = driftwillow_world::calendar::CivilTime::new(2027, 1, 17, 12, 0).unwrap();
+        assert_eq!(w.claim_catch_day(t, 20270117), 1);
+        let catch_day = JournalPanel::new(&w, 12, false);
+        assert!(catch_day.lines()[13].contains("NORTHLIGHT CATCH"));
+        assert_eq!(catch_day.activate(&mut w), 1);
+        assert_eq!(catch_day.activate(&mut w), 2);
+        let save = w.save();
+        assert_eq!(World::load(&save).unwrap().save(), save);
+        assert_eq!(w.island_stamps(), 2);
+        assert_eq!(w.balance(), 460);
+    }
+    #[test]
     fn native_journal_claims_once_and_collections_use_actual_donations() {
         let mut w = World::new(42);
         let empty = JournalPanel::new(&w, 99, false);

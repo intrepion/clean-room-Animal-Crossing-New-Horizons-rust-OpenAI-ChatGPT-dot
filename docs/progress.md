@@ -1832,3 +1832,8 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.362.0 — five additional lifetime island stamps
 
 - Added daily care, Tideglass seasons, Northlight Catch Day, pier construction, and fish variety milestones. Fifteen entries and the two 16-bit protocol lanes preserve native signed sentinels. DW71 same-size migration honors all old claims, rejects forged new bits in legacy saves and unearned claims, and preserves canonical cross-client snapshots. All journal clients show the new catalog.
+
+## v0.363.0 — exact new lifetime stamps across clients
+
+- Genuine catch-day fixture earns the pier and event stamps once, verifies both state identities, and reopens canonical progress offline in the browser and native hosts.
+- A regression test earns exactly 320 shell coins, funds the pier, catches three event fish, claims 120 coins, buys the 200-coin bench, and reloads the zero-balance save. Validated event earnings are decoded before dependent purchase checks.

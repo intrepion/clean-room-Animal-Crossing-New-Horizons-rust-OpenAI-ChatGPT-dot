@@ -195,6 +195,13 @@ public final class IslandSession {
         guard n>0,n<=bytes.count else{return nil}
         return String(bytes:bytes.prefix(n),encoding:.utf8)
     }
+    public func fillCatchDayReview(_ out:inout [UInt32])->Bool{
+        guard out.count>=6 else{return false}
+        return out.withUnsafeMutableBufferPointer{dw_mobile_catch_day_review(handle,$0.baseAddress,$0.count)==6}
+    }
+    public func claimCatchDay(day:UInt32)->UInt32?{
+        let v=dw_mobile_catch_day_claim(handle,day);return v==UInt32.max ? nil:v
+    }
     public func fillTrailReview(_ out:inout [UInt32])->Bool{
         guard out.count>=5 else{return false}
         return out.withUnsafeMutableBufferPointer{dw_mobile_trail_review(handle,$0.baseAddress,$0.count)==5}

@@ -226,6 +226,14 @@ fun main() {
             val looksMesh=LongArray(5);check(b.prepareGeometry(looksMesh));check(b.changeAppearance(1,804)==4&&b.changeAppearance(0,804)==1)
             check(b.refreshGeometry(looksMesh)&&looksMesh[4]==2L&&b.fillAppearanceReview(looks)&&looks[0]==804)
             check(b.restore(appearanceOriginal))
+            val catchOriginal=b.snapshot()!!
+            val catchFixture=java.io.File("web/tests/fixtures/catch-day-ready.hex").readText().trim().toByteArray()
+            check(b.restore(catchFixture)&&b.observeLocalClock(guideClock,LocalDateTime.of(2027,1,17,12,0)))
+            val catchDay=IntArray(7){99};check(!b.fillCatchDayReview(IntArray(5))&&b.fillCatchDayReview(catchDay))
+            check(catchDay.contentEquals(intArrayOf(20270117,1,3,0,0,0,99)))
+            check(b.claimCatchDay(20270116)==4&&b.claimCatchDay(20270117)==1&&b.fillFrame(other)&&other[IslandFrame.COINS]==460L)
+            check(b.claimCatchDay(20270117)==3&&b.fillCatchDayReview(catchDay)&&catchDay[3]==1&&catchDay[4]==1&&catchDay[5]==1)
+            check(b.restore(catchOriginal))
             val trailOriginal=b.snapshot()!!
             val trailFixture=java.io.File("web/tests/fixtures/trail-final-station.hex").readText().trim().toByteArray()
             check(b.restore(trailFixture)&&b.observeLocalClock(guideClock,LocalDateTime.of(2027,1,2,12,0)))

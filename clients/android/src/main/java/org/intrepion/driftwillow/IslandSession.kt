@@ -46,6 +46,8 @@ internal object NativeIsland {
     @JvmStatic external fun changeAppearance(handle:Long,expected:Int,desired:Int):Int
     @JvmStatic external fun appearancePalette(code:Int,index:Int):Int
     @JvmStatic external fun appearanceText(group:Int,index:Int):String?
+    @JvmStatic external fun fillCatchDayReview(handle:Long,out:IntArray):Boolean
+    @JvmStatic external fun claimCatchDay(handle:Long,day:Int):Int
     @JvmStatic external fun fillTrailReview(handle:Long,out:IntArray):Boolean
     @JvmStatic external fun stampTrail(handle:Long,day:Int,station:Int):Int
     @JvmStatic external fun trailTile(station:Int):Int
@@ -274,6 +276,8 @@ class IslandSession private constructor(private var handle: Long) : AutoCloseabl
     fun changeAppearance(expected:Int,desired:Int):Int?=NativeIsland.changeAppearance(handle,expected,desired).takeIf{it>=0}
     fun appearancePalette(code:Int,index:Int):Int?=NativeIsland.appearancePalette(code,index).takeIf{it>=0}
     fun appearanceText(group:Int,index:Int):String?=NativeIsland.appearanceText(group,index)
+    fun fillCatchDayReview(out:IntArray):Boolean=out.size>=6&&NativeIsland.fillCatchDayReview(handle,out)
+    fun claimCatchDay(day:Int):Int?=NativeIsland.claimCatchDay(handle,day).takeIf{it>=0}
     fun fillTrailReview(out:IntArray):Boolean=out.size>=5&&NativeIsland.fillTrailReview(handle,out)
     fun stampTrail(day:Int,station:Int):Int?=NativeIsland.stampTrail(handle,day,station).takeIf{it>=0}
     fun trailTile(station:Int):Int=NativeIsland.trailTile(station)

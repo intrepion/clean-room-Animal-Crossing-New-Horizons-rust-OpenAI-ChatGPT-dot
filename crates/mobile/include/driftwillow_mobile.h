@@ -47,6 +47,8 @@ size_t dw_mobile_appearance_review(uint64_t id,uint32_t *out,size_t capacity);
 uint32_t dw_mobile_appearance_change(uint64_t id,uint32_t expected,uint32_t desired);
 uint32_t dw_mobile_appearance_palette(uint32_t code,uint32_t index);
 size_t dw_mobile_appearance_text(uint32_t group,uint32_t index,uint8_t *out,size_t capacity);
+size_t dw_mobile_catch_day_review(uint64_t id,uint32_t *out,size_t capacity);
+uint32_t dw_mobile_catch_day_claim(uint64_t id,uint32_t day);
 size_t dw_mobile_trail_review(uint64_t id,uint32_t *out,size_t capacity);
 uint32_t dw_mobile_trail_stamp(uint64_t id,uint32_t day,uint32_t station);
 uint32_t dw_mobile_trail_tile(uint32_t station);

@@ -520,7 +520,7 @@ checksum = "d8b14ccef22fc6f5a8f4d7d768562a182c04ce9a3b3157b91390b52ddfdf1a76"
 
 [[package]]
 name = "driftwillow-desktop"
-version = "0.350.0"
+version = "0.351.0"
 dependencies = [
  "driftwillow-scene",
  "driftwillow-world",
@@ -533,7 +533,7 @@ dependencies = [
 
 [[package]]
 name = "driftwillow-mobile"
-version = "0.350.0"
+version = "0.351.0"
 dependencies = [
  "driftwillow-scene",
  "driftwillow-world",
@@ -541,21 +541,21 @@ dependencies = [
 
 [[package]]
 name = "driftwillow-replay"
-version = "0.350.0"
+version = "0.351.0"
 dependencies = [
  "driftwillow-world",
 ]
 
 [[package]]
 name = "driftwillow-scene"
-version = "0.350.0"
+version = "0.351.0"
 dependencies = [
  "driftwillow-world",
 ]
 
 [[package]]
 name = "driftwillow-server"
-version = "0.350.0"
+version = "0.351.0"
 dependencies = [
  "axum",
  "buffa",
@@ -573,14 +573,14 @@ dependencies = [
 
 [[package]]
 name = "driftwillow-wasm"
-version = "0.350.0"
+version = "0.351.0"
 dependencies = [
  "driftwillow-world",
 ]
 
 [[package]]
 name = "driftwillow-world"
-version = "0.350.0"
+version = "0.351.0"
 
 [[package]]
 name = "equivalent"

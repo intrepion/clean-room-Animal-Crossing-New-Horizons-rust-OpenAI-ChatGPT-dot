@@ -213,6 +213,17 @@ struct SwiftHost {
         precondition(b.changeAppearance(expected:1,desired:804)==4&&b.changeAppearance(expected:0,desired:804)==1)
         precondition(b.refreshGeometry()?.changed==2&&b.fillAppearanceReview(&looks)&&looks[0]==804)
         precondition(b.restore(appearanceOriginal))
+        let catchOriginal=b.snapshot()!
+        let catchFixture=try! String(contentsOfFile:"web/tests/fixtures/catch-day-ready.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
+        precondition(b.restore(Data(catchFixture.utf8)))
+        let catchTime=guideCalendar.date(from:DateComponents(year:2027,month:1,day:17,hour:12,minute:0))!
+        precondition(b.observeLocalClock(catchTime,timeZone:guideCalendar.timeZone) != nil)
+        var catchDay=[UInt32](repeating:99,count:7),shortCatch=[UInt32](repeating:99,count:5)
+        precondition(!b.fillCatchDayReview(&shortCatch)&&b.fillCatchDayReview(&catchDay))
+        precondition(catchDay==[20270117,1,3,0,0,0,99])
+        precondition(b.claimCatchDay(day:20270116)==4&&b.claimCatchDay(day:20270117)==1&&b.frame.coins==460)
+        precondition(b.claimCatchDay(day:20270117)==3&&b.fillCatchDayReview(&catchDay)&&catchDay[3]==1&&catchDay[4]==1&&catchDay[5]==1)
+        precondition(b.restore(catchOriginal))
         let trailOriginal=b.snapshot()!
         let trailFixture=try! String(contentsOfFile:"web/tests/fixtures/trail-final-station.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
         precondition(b.restore(Data(trailFixture.utf8)))

@@ -1784,3 +1784,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.350.0 — native desktop Northlight Catch Day panel
 
 - F11 raw-wgpu panel reviews the actual ready event, stale-day rejection, refresh, and one claim without rebuilding terrain.
+
+## v0.351.0 — bounded mobile Catch Day review and claim
+
+- Six stable C/JNI/Swift review words and checked claim. Real WASM-generated pier fixture verifies exact 460 coins, stale review, no geometry rebuild, and portable reload.

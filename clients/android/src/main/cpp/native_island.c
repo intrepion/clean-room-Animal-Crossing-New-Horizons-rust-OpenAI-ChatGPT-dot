@@ -197,6 +197,15 @@ JNIEXPORT jstring JNICALL Java_org_intrepion_driftwillow_NativeIsland_appearance
     if(!n||n>64)return NULL;
     bytes[n]=0;return (*env)->NewStringUTF(env,(const char*)bytes);
 }
+JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_fillCatchDayReview(JNIEnv *env,jclass cls,jlong handle,jintArray out){
+    (void)cls;if(!out||(*env)->GetArrayLength(env,out)<6)return JNI_FALSE;
+    uint32_t words[6];if(dw_mobile_catch_day_review((uint64_t)handle,words,6)!=6)return JNI_FALSE;
+    jint values[6];for(size_t i=0;i<6;i++)values[i]=(jint)words[i];
+    (*env)->SetIntArrayRegion(env,out,0,6,values);return (*env)->ExceptionCheck(env)?JNI_FALSE:JNI_TRUE;
+}
+JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_claimCatchDay(JNIEnv *env,jclass cls,jlong handle,jint day){
+    (void)env;(void)cls;uint32_t r=dw_mobile_catch_day_claim((uint64_t)handle,(uint32_t)day);return r==UINT32_MAX?-1:(jint)r;
+}
 JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_fillTrailReview(JNIEnv *env,jclass cls,jlong handle,jintArray out){
     (void)cls;if(!out||(*env)->GetArrayLength(env,out)<5)return JNI_FALSE;
     uint32_t words[5];if(dw_mobile_trail_review((uint64_t)handle,words,5)!=5)return JNI_FALSE;

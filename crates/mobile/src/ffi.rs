@@ -527,6 +527,33 @@ pub unsafe extern "C" fn dw_mobile_appearance_text(
     }
     n
 }
+/// Six words: day, on-pier, caught, claimed, pennants, completed.
+/// # Safety
+/// Sufficient non-null output must point to six aligned writable u32 words.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dw_mobile_catch_day_review(
+    id: u64,
+    out: *mut u32,
+    capacity: usize,
+) -> usize {
+    access(0, |s| {
+        let Some(fields) = s.catch_day_review(id) else {
+            return 0;
+        };
+        if out.is_null() || capacity < 6 {
+            return 6;
+        }
+        // SAFETY: caller supplies sufficient writable capacity.
+        unsafe {
+            std::ptr::copy_nonoverlapping(fields.as_ptr(), out, 6);
+        }
+        6
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_catch_day_claim(id: u64, day: u32) -> u32 {
+    access(u32::MAX, |s| s.claim_catch_day(id, day).unwrap_or(u32::MAX))
+}
 /// Five words: open day, standing station, visit bits, keepsake bits, completed trails.
 /// # Safety
 /// With sufficient capacity, non-null output must point to five writable u32 words.
@@ -1719,6 +1746,18 @@ mod tests {
         assert_eq!(dw_mobile_trail_tile(0), 0);
         assert_eq!(dw_mobile_trail_tile(1), 80);
         assert_eq!(dw_mobile_trail_stamp(a, 0, 0), 0);
+        // SAFETY: actual writable arrays or explicit count query.
+        unsafe {
+            let mut catch_day = [99u32; 7];
+            assert_eq!(dw_mobile_catch_day_review(0, catch_day.as_mut_ptr(), 7), 0);
+            assert_eq!(dw_mobile_catch_day_review(a, std::ptr::null_mut(), 0), 6);
+            assert_eq!(dw_mobile_catch_day_review(a, catch_day.as_mut_ptr(), 5), 6);
+            assert_eq!(catch_day, [99; 7]);
+            assert_eq!(dw_mobile_catch_day_review(a, catch_day.as_mut_ptr(), 7), 6);
+            assert_eq!(catch_day[6], 99);
+        }
+        assert_eq!(dw_mobile_catch_day_claim(a, 0), 0);
+        assert_eq!(dw_mobile_catch_day_claim(0, 0), u32::MAX);
         assert_eq!(dw_mobile_trail_stamp(0, 0, 0), u32::MAX);
         assert_eq!(dw_mobile_conversation_code(a), 0);
         assert_eq!(dw_mobile_conversation_code(0), u32::MAX);

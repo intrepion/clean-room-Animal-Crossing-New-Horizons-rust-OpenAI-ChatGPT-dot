@@ -225,6 +225,23 @@ impl Sessions {
         let slot = self.slots.get_mut(i)?.as_mut()?;
         Some(slot.world.change_appearance(expected, desired))
     }
+    pub fn catch_day_review(&self, id: Handle) -> Option<[u32; 6]> {
+        let slot = self.slots.get(self.index(id)?)?.as_ref()?;
+        let r = slot.world.catch_day_review(slot.time);
+        Some([
+            r.day,
+            u32::from(r.on_pier),
+            r.catches,
+            u32::from(r.claimed),
+            r.pennants,
+            r.completed,
+        ])
+    }
+    pub fn claim_catch_day(&mut self, id: Handle, day: u32) -> Option<u32> {
+        let i = self.index(id)?;
+        let slot = self.slots.get_mut(i)?.as_mut()?;
+        Some(slot.world.claim_catch_day(slot.time, day))
+    }
     pub fn trail_review(&self, id: Handle) -> Option<[u32; 5]> {
         let slot = self.slots.get(self.index(id)?)?.as_ref()?;
         let r = slot.world.trail_review(slot.time);
@@ -1507,6 +1524,30 @@ mod tests {
         let saved = s.snapshot(id).unwrap();
         assert!(s.restore(id, &saved));
         assert_eq!(s.appearance_review(id), Some([804, 1]));
+    }
+    #[test]
+    fn native_catch_day_review_and_claim_preserve_geometry() {
+        let mut s = Sessions::default();
+        assert_eq!(s.catch_day_review(0), None);
+        assert_eq!(s.claim_catch_day(0, 0), None);
+        let id = s.create(42).unwrap();
+        assert_eq!(s.catch_day_review(id), Some([0, 0, 0, 0, 0, 0]));
+        let fixture = include_str!("../../../web/tests/fixtures/catch-day-ready.hex").trim();
+        assert!(s.restore(id, fixture));
+        s.sync_clock(id, CivilTime::new(2027, 1, 17, 12, 0).unwrap());
+        assert_eq!(s.catch_day_review(id), Some([20270117, 1, 3, 0, 0, 0]));
+        let before = s.snapshot(id);
+        let mesh = s.prepare_geometry(id).unwrap();
+        assert_eq!(s.claim_catch_day(id, 20270116), Some(4));
+        assert_eq!(s.snapshot(id), before);
+        assert_eq!(s.claim_catch_day(id, 20270117), Some(1));
+        assert_eq!(s.frame(id).unwrap().coins, 460);
+        assert_eq!(s.refresh_geometry(id), Some((mesh, 0)));
+        assert_eq!(s.catch_day_review(id), Some([20270117, 1, 3, 1, 1, 1]));
+        assert_eq!(s.claim_catch_day(id, 20270117), Some(3));
+        let saved = s.snapshot(id).unwrap();
+        assert!(s.restore(id, &saved));
+        assert_eq!(s.catch_day_review(id), Some([20270117, 1, 3, 1, 1, 1]));
     }
     #[test]
     fn native_trail_review_and_stamp_preserve_geometry() {

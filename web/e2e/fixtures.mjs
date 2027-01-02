@@ -519,3 +519,11 @@ export async function beforeMiraPortrait(){
  if(w.mira_friendship()!==11||w.friendship_mementos()!==0)throw Error('portrait not yet earned');
  return encodeSnapshot(w);
 }
+
+export async function atMiraPortraitGallery(){
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ if(!restoreSnapshot(w,await beforeMiraPortrait()))throw Error('portrait gallery setup');
+ w.clock_set(2027,2,12,12,0);w.refresh_day();if(w.greet_mira()!==1||w.friendship_mementos()!==2)throw Error('portrait earning');
+ walkTo(w,13,14,false);w.step(0,-100,0);if(!w.enter_cottage())throw Error('portrait cottage');
+ return encodeSnapshot(w);
+}

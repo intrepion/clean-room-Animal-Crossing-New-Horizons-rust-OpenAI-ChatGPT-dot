@@ -1063,3 +1063,15 @@ test('maximum chest transfer follows real capacity and partial occupied pocket s
  assert.equal(encodeSnapshot(w),saved);assert.equal(w.storage_transfer(1,120,0),1);assert.equal(w.storage_max_transfer(1,1),120);
  assert.equal(w.storage_transfer(1,120,1),1);assert.equal(encodeSnapshot(w),saved);
 });
+
+test('original friendship portrait geometry appears only for earned resident bits',async()=>{
+ const {friendshipPortraits}=await import('../src/room-art.js');
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ w.reset(42);assert.deepEqual(friendshipPortraits(w),[]);
+ for(const bits of [1,2,3]){
+  const parts=friendshipPortraits({friendship_mementos:()=>bits,memento_color:w.memento_color});
+  assert.equal(parts.length,(bits&1?8:0)+(bits&2?10:0));
+  assert.ok(parts.every(p=>p.x>=0.2&&p.x+p.w<2&&p.y>=.57&&p.y+p.h<1.5));
+  for(let id=0;id<2;id++)if(bits&(1<<id))assert.equal(parts.find(p=>p.id===id).color,'#'+w.memento_color(id,0).toString(16).padStart(6,'0'));
+ }
+});

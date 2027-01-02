@@ -1,4 +1,4 @@
-import {atFinalTrailStation,atTrailGallery,atNorthlightPier,atFishingPennantGallery,atStorageUpgradeCounter,atMatureTransplantTree,beforeMiraPortrait} from "./fixtures.mjs";
+import {atFinalTrailStation,atTrailGallery,atNorthlightPier,atFishingPennantGallery,atStorageUpgradeCounter,atMatureTransplantTree,beforeMiraPortrait,atMiraPortraitGallery} from "./fixtures.mjs";
 import {readFile} from 'node:fs/promises';
 import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod,atCounterWithGoods,atAlder,atAlderWithShell,besideBed,atGarden,atBloom,atTree,atFullWorkbench,atCanGarden,atShoreCaught,atFruitRecipient,atFlowerRecipient,atDigSite,atFossilSite,atCedarwing,atAmbermoth,besideCollection,atOrchardHole,atCustomFlowerHole,atLandscapeCounter,atLandscapeSite,atBenchSite,atPlacedBench,atExpansionCounter,atStorageChest,atGardenStorageChest,atWildlifeChest,atMiraCounter,atMira,atMiraWithShell,atMiraWithTwig,atRockSite,atStoneCounter,atAxeWorkbench,atWoodSite,atWoodCounter,atLanternWorkbench,atFurnishedExpansionCounter,atCultivarParent,atCareLastShell,atFenceSite,atCopperwakeCounter,atCopperwakeChest} from './fixtures.mjs';
 import {test,expect} from '@playwright/test';
@@ -2166,4 +2166,14 @@ test('friendship portrait unlocks after a real twelfth daily greeting and persis
  await page.keyboard.press('Escape');await page.keyboard.press('j');await expect(row).toContainText('Portrait earned');await expect(page.locator('#memento-list li').filter({hasText:'Alder Finch'})).toContainText('0 / 12');
  await page.keyboard.press('Escape');await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);await context.setOffline(true);await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');
  await page.keyboard.press('j');await expect(row).toContainText('Portrait earned');
+});
+
+test('earned Mira friendship portrait is drawn on the cottage wall and persists offline',async({page,context})=>{
+ const save=await atMiraPortraitGallery();await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.setFixedTime(new Date(2027,1,12,12,0));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await expect(page.locator('#scene-label')).toBeVisible();
+ const canvas=page.locator('#world'),count=()=>canvas.evaluate(c=>{const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i]===121&&d[i+1]===95&&d[i+2]===114&&d[i+3]===255)n++;return n;});
+ await expect.poll(count).toBeGreaterThan(5);const original=await count();
+ await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);await context.setOffline(true);await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await expect.poll(count).toBe(original);
+ await page.keyboard.press('j');await expect(page.locator('#memento-list li').filter({hasText:'Mira Sedge'})).toContainText('Portrait earned');
 });

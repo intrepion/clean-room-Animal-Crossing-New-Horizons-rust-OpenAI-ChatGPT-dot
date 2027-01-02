@@ -33,6 +33,21 @@ export const rugNames=['Not owned','Tidegrass','Sunset','Storm'];
 export function wovenRugPalette(design){return rugs[design]??null;}
 export const decorNames=['Original','Original','Sea glass','Evening ochre'];
 export function roomPalette(decor){return palettes[Math.max(0,decor-1)]??palettes[0];}
+// Original geometric portraits, using the shared earned mask and Rust palettes.
+// Wall coordinates match the native scene and never affect inventory/collision.
+export function friendshipPortraits(world){
+ const bits=world.friendship_mementos(),parts=[];
+ for(let id=0;id<2;id++){
+  if(!(bits&(1<<id)))continue;
+  const x=.20+id*.84,colors=Array.from({length:5},(_,part)=>'#'+world.memento_color(id,part).toString(16).padStart(6,'0'));
+  const face=(dx,y,w,h,color)=>parts.push({id,x:x+dx,y,w,h,color});
+  face(0,.57,.74,.86,colors[0]);face(.045,.615,.65,.77,colors[1]);face(.18,.67,.38,.23,colors[3]);
+  if(id===1){face(.22,1.08,.09,.22,colors[2]);face(.43,1.08,.09,.22,colors[2]);}
+  face(.17,.87,.40,.26,colors[2]);face(.26,1.02,.035,.045,'#332e2e');face(.445,1.02,.035,.045,'#332e2e');
+  face(.32,.94,.10,.05,colors[4]);face(.23,.79,.28,.045,colors[4]);
+ }
+ return parts;
+}
 export function drawRoom(ctx,width,height,world,drawPlayer){
  const [wallColor,panel,trim,crown,boardA,boardB,seam,drape,baseEdge,baseFill,baseStripe]=roomPalette(world.room_decor());
  const design=world.woven_rug(),[rugEdge,rugFill,rugStripe]=wovenRugPalette(design)??[baseEdge,baseFill,baseStripe];
@@ -55,6 +70,7 @@ export function drawRoom(ctx,width,height,world,drawPlayer){
  wall(wx+2.95,.65,.1,.62,'#e7d7a6');wall(wx+2.22,.92,1.56,.07,'#e7d7a6');
  wall(wx+2.12,.59,.21,.8,drape);wall(wx+3.67,.59,.21,.8,drape);
  wall(wx+2.08,.55,1.84,.055,'#795e4d');
+ for(const {x,y,w,h,color} of friendshipPortraits(world))wall(x,y,w,h,color);
  // Once earned, original tideglass keepsakes appear in a little wall-mounted frame.
  const keepsakes=keepsakeGallery(world,rw);
  if(keepsakes.length){

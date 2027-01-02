@@ -1980,3 +1980,7 @@ outdoor p50_ns=256 p99_ns=308 checksum=8519680
 ## v0.392.0 — native original cottage friendship portraits
 
 - Shared native geometry draws earned original resident portraits on the back wall, separate from windows and other keepsakes. Genuine world fixture shows exact post-greeting geometry and unchanged floor collision and portable restore.
+
+## v0.393.0 — browser cottage friendship portrait art
+
+- Original geometric frames display earned portraits with matching native wall anchors and shared palette. Bounded palette unit test and in-memory rendered pixel proof persist offline.

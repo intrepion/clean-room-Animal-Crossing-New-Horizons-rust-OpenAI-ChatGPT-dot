@@ -537,3 +537,23 @@ data class AppearanceMenu(val code:Int,val available:Boolean,val groups:List<Lis
         }
     }
 }
+
+data class FlourishingMeasure(val title:String,val score:Int,val suggestion:String)
+data class FlourishingMenu(val rating:Int,val total:Int,val measures:List<FlourishingMeasure>){
+    fun detail()="$rating / 5 stars · $total / 100 points"
+    companion object{
+        fun from(session:IslandSession):FlourishingMenu?{
+            val f=IntArray(8)
+            if(!session.fillIslandReview(f)||f[0]!=1||f[2] !in 0..100||f[1]!=minOf(5,f[2]/20+1))return null
+            val scores=f.copyOfRange(3,8)
+            if(scores.any{it !in 0..20}||scores.sum()!=f[2])return null
+            val measures=ArrayList<FlourishingMeasure>(5)
+            for(i in scores.indices){
+                val title=session.islandReviewText(i,0)?:return null
+                val suggestion=session.islandReviewText(i,1)?:return null
+                measures.add(FlourishingMeasure(title,scores[i],if(scores[i]==20)"Flourishing!" else suggestion))
+            }
+            return FlourishingMenu(f[1],f[2],measures)
+        }
+    }
+}

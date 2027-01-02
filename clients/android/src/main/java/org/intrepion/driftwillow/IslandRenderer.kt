@@ -34,6 +34,7 @@ class IslandRenderer(
     private val mailRequested:(MailMenu)->Unit,
     private val trailRequested:(TrailMenu)->Unit,
     private val appearanceRequested:(AppearanceMenu)->Unit,
+    private val flourishingRequested:(FlourishingMenu)->Unit,
     private val fenceRequested:(FenceMenu)->Unit,
     private val milestonesRequested:(List<MilestoneOption>,Int)->Unit,
     private val neighborRequested:(NeighborMenu)->Unit,
@@ -346,6 +347,12 @@ class IslandRenderer(
         val result=if(menu.canApply(design))s.changeFence(menu.target,menu.expected,design)?:0 else 0
         notify(when(result){1->"Cedar fence placed.";2->"Cedar fence lifted to stock.";3->"Tile blocked.";4->"No free segments.";5->"Target changed. Review again.";6->"Would disconnect reachable land.";else->"Fence unavailable."})
         finishMenu(s)
+    }
+    fun requestFlourishing(){
+        val s=island?:return
+        if(paused||modal||graphicsFailed)return
+        val menu=FlourishingMenu.from(s)?:return
+        modal=true;resetInput();flourishingRequested(menu)
     }
     fun requestAppearance(){
         val s=island?:return

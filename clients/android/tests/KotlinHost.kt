@@ -186,7 +186,10 @@ fun main() {
             val reviewFields=IntArray(9){99};check(!b.fillIslandReview(IntArray(7))&&b.fillIslandReview(reviewFields))
             check(reviewFields[0]==1&&reviewFields[8]==99&&b.islandReviewText(3,0)=="Nature exhibits")
             val reviewBaseline=b.snapshot()!!;check(b.fillIslandReview(reviewFields)&&b.snapshot()!!.contentEquals(reviewBaseline))
+            val flourishing=FlourishingMenu.from(b)!!
+            check(flourishing.measures.size==5&&flourishing.measures[3].title=="Nature exhibits"&&flourishing.detail().contains("/ 100 points"))
             val oldNature=reviewFields[6];check(b.donate(10)==1&&b.fillIslandReview(reviewFields)&&reviewFields[6]==oldNature+3)
+            check(FlourishingMenu.from(b)!!.measures[3].score==oldNature+3)
             check(b.restore(reviewOriginal))
             val appearanceOriginal=b.snapshot()!!
             val looksFixture=java.io.File("web/tests/fixtures/side-table-counter.hex").readText().trim().toByteArray()

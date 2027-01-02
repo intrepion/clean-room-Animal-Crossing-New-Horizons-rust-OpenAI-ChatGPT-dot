@@ -1,7 +1,7 @@
 import Foundation
 
 enum IslandUtility:String,Identifiable {
-    case workbench="Workbench", improvements="Improvements", landscape="Landscape", trade="Cottage counter", milestones="Island journal", neighbor="Neighbor", chest="Home chest", style="Cottage style", atlas="Island atlas"
+    case workbench="Workbench", improvements="Improvements", landscape="Landscape", trade="Cottage counter", milestones="Island journal", neighbor="Neighbor", chest="Home chest", style="Cottage style", market="Saltroot market", atlas="Island atlas"
     var id:String{rawValue}
 }
 struct NativeMenuChoice:Identifiable {
@@ -124,7 +124,7 @@ enum IslandMenus {
         var rows:[NativeMenuChoice]=[]
         switch selected{
         case .neighbor:return neighbor(island)?.choices
-        case .chest:return nil
+        case .chest,.market:return nil
         case .style:return style(island)
         case .atlas:return nil
         case .workbench:
@@ -428,4 +428,17 @@ struct NativeSeatPoseMenu{
         if code==1{return "Window seat stowed"}
         return "Column "+String((code-2)%8+1)+", row "+String(((code-2)/8)%8+1)+(code>=66 ? " · vertical":" · horizontal")
     }
+}
+
+struct NativeMarketMenu{
+    let open:Bool
+    let slot:UInt32,side:UInt32,price:UInt32,held:UInt32,limit:UInt32
+    let balance:UInt64,spoiled:UInt64
+    static func read(_ island:IslandSession)->Self?{
+        var f=[UInt64](repeating:0,count:9)
+        guard island.fillMarketReview(&f),f[0]==1,f[1]<=1,f[2]<=UInt64(UInt32.max),f[3]<=2,f[4]<=220,f[5]<=20,f[6]<=20 else{return nil}
+        return Self(open:f[1]==1,slot:UInt32(f[2]),side:UInt32(f[3]),price:UInt32(f[4]),held:UInt32(f[5]),limit:UInt32(f[6]),balance:f[7],spoiled:f[8])
+    }
+    var detail:String{open ? (side==1 ? "Buy":"Sell")+" · "+String(price)+" island coins per basket · up to "+String(limit):"Market closed or face the cottage counter."}
+    func total(_ amount:UInt32)->String{(side==1 ? "Total cost: ":"Total proceeds: ")+String(UInt64(amount)*UInt64(price))+" island coins"}
 }

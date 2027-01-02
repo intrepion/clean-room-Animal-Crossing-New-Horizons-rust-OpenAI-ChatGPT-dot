@@ -1254,3 +1254,8 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - Original market button, native bounded quantity picker, exact price and total, explicit purchase/sale, and stale review rejection. Actual hosted Android SDK assembly required.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 78 Node tests, and 135 browser tests per route passed.
+
+## v0.231.0 — native iOS saltroot market
+
+- SwiftUI market sheet, immutable quote and bounded quantity stepper, explicit purchase/sale, safe no-trade and stale handling. Actual hosted iOS SDK compilation required.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 78 Node tests, and 135 browser tests per route passed.

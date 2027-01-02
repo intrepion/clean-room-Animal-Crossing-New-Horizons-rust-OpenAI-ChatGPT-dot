@@ -15,6 +15,7 @@ final class IslandModel:ObservableObject {
     @Published var rugPoseMenu:NativeRugPoseMenu?
     @Published var tablePoseMenu:NativeTablePoseMenu?
     @Published var seatPoseMenu:NativeSeatPoseMenu?
+    @Published var marketMenu:NativeMarketMenu?
     @Published var atlasSnapshot:NativeAtlasSnapshot?
     @Published var natureGuide:NativeFieldGuide?
     @Published var choices:[NativeMenuChoice]=[]
@@ -175,6 +176,10 @@ final class IslandModel:ObservableObject {
     }
     func openUtility(_ selected:IslandUtility){
         guard !paused,!modal,let island else{return}
+        if selected == .market {
+            guard let market=NativeMarketMenu.read(island) else{return}
+            marketMenu=market;utility = .market;resetInput();return
+        }
         if selected == .improvements,let rows=IslandMenus.style(island){rugPoseMenu=NativeRugPoseMenu.read(island);tablePoseMenu=NativeTablePoseMenu.read(island);seatPoseMenu=NativeSeatPoseMenu.read(island);choices=rows;utility = .style;resetInput();return}
         guard let rows=IslandMenus.choices(selected,island) else{
             status=selected == .trade ? "Face the cottage counter to sell or donate finds." : selected == .landscape ? "Purchase a landscape permit first." : "Menu unavailable."
@@ -228,6 +233,12 @@ final class IslandModel:ObservableObject {
             }
         }
         utility=nil;neighborMenu=nil;acceptNeutral();renderer?.requestVisual()
+    }
+    func commitMarket(_ menu:NativeMarketMenu,_ count:UInt32){
+        guard !paused,utility == .market,let island else{return}
+        let result=island.marketTrade(slot:menu.slot,price:menu.price,held:menu.held,balance:menu.balance,count:count) ?? 0
+        switch result{case 1:status=(menu.side==1 ? "Purchased ":"Sold ")+String(count)+" saltroot baskets.";case 2:status="Quantity unavailable.";case 3:status="Quote changed. Review again; nothing traded.";default:status="Market closed."}
+        utility=nil;marketMenu=nil;acceptNeutral();renderer?.requestVisual()
     }
     func commitSeatArrangement(_ menu:NativeSeatPoseMenu,_ candidate:UInt32){
         guard !paused,utility == .style,let island else{return}

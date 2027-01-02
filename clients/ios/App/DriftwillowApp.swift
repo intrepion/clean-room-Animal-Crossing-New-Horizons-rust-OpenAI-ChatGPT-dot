@@ -228,6 +228,28 @@ private struct NativeRugArrangementView:View{
     }
 }
 @MainActor
+private struct NativeMarketView:View{
+    let menu:NativeMarketMenu
+    let apply:@MainActor (UInt32)->Void
+    @State private var amount:UInt32=1
+    var body:some View{
+        Form{
+            Section("Saltroot baskets"){
+                Text("Sunday 5 AM–noon buy. Monday–Saturday 8 AM–10 PM sell; a new price at noon. Baskets spoil next Sunday.")
+                Text(menu.detail)
+                Text(String(menu.held)+" held · "+String(menu.spoiled)+" spoiled · "+String(menu.balance)+" coins")
+            }
+            if menu.open && menu.limit>0{
+                Section("Review quantity"){
+                    Stepper("Baskets: "+String(amount),value:$amount,in:1...menu.limit)
+                    Text(menu.total(amount))
+                    Button(menu.side==1 ? "Confirm purchase":"Confirm sale"){apply(amount)}.buttonStyle(.borderedProminent)
+                }
+            }
+        }.navigationTitle("Saltroot market")
+    }
+}
+@MainActor
 private struct NativeSeatArrangementView:View{
     let menu:NativeSeatPoseMenu
     let apply:@MainActor (UInt32)->Void
@@ -352,8 +374,8 @@ struct IslandContent:View {
                 HoldControl(title:model.paused ? "Resume":"Pause"){model.press(128,$0)}
             }
             HStack{
-                ForEach([IslandUtility.workbench,.improvements,.landscape,.trade,.milestones]){menu in
-                    let label=menu == .workbench ? "Craft" : menu == .improvements ? "Home" : menu == .landscape ? "Paths" : menu == .trade ? "Trade" : "Journal"
+                ForEach([IslandUtility.workbench,.improvements,.landscape,.trade,.market,.milestones]){menu in
+                    let label=menu == .workbench ? "Craft" : menu == .improvements ? "Home" : menu == .landscape ? "Paths" : menu == .trade ? "Trade" : menu == .market ? "Market" : "Journal"
                     Button(label){directions=0;model.openUtility(menu)}
                         .buttonStyle(.bordered).accessibilityLabel(menu.rawValue)
                 }
@@ -370,7 +392,7 @@ struct IslandContent:View {
                 }.navigationTitle("Pockets")
             }
         }
-        .sheet(item:$model.utility,onDismiss:{pendingChoice=nil;model.neighborMenu=nil;model.chestMenu=nil;model.atlasSnapshot=nil;model.natureGuide=nil;model.rugPoseMenu=nil;model.tablePoseMenu=nil;model.seatPoseMenu=nil;model.acceptNeutral()}){menu in
+        .sheet(item:$model.utility,onDismiss:{pendingChoice=nil;model.neighborMenu=nil;model.chestMenu=nil;model.atlasSnapshot=nil;model.natureGuide=nil;model.rugPoseMenu=nil;model.tablePoseMenu=nil;model.seatPoseMenu=nil;model.marketMenu=nil;model.acceptNeutral()}){menu in
             NavigationStack{
                 if menu == .atlas,let atlas=model.atlasSnapshot{
                     NativeAtlasView(atlas:atlas)

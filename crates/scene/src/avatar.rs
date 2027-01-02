@@ -1,10 +1,11 @@
 //! Read-only actor state and render anchor. A resting avatar can be drawn on
 //! furniture without moving the authoritative, collision-safe saved position.
-use super::{Mesh, actor_net};
+use super::{Mesh, actor_net_appearance};
 use driftwillow_world::World;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AvatarPose {
     pub outfit: u8,
+    pub appearance: driftwillow_world::appearance::Appearance,
     pub tool: u32,
     pub aiming: bool,
     pub seated: bool,
@@ -13,6 +14,7 @@ impl AvatarPose {
     pub fn of(w: &World) -> Self {
         Self {
             outfit: w.wardrobe(),
+            appearance: w.appearance(),
             tool: w.active_tool(),
             aiming: w.net_aiming(),
             seated: w.bench_resting() || w.room().is_some_and(|r| r.resting),
@@ -20,12 +22,12 @@ impl AvatarPose {
     }
     pub fn mesh(self) -> Mesh {
         if self.seated {
-            return super::actor_body(self.outfit, true);
+            return super::actor_body(self.outfit, true, self.appearance);
         }
         if self.tool == 4 {
-            return actor_net(self.outfit, true, self.aiming);
+            return actor_net_appearance(self.outfit, true, self.aiming, self.appearance);
         }
-        let mut mesh = super::actor_body(self.outfit, false);
+        let mut mesh = super::actor_body(self.outfit, false, self.appearance);
         match self.tool {
             1 => {
                 mesh.block(0.44, 0.18, 0.04, [0.055, 1.52, 0.055], [0.58, 0.37, 0.24]);
@@ -99,6 +101,53 @@ pub fn anchor(w: &World) -> Anchor {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn original_appearance_changes_actor_only_across_tools_and_seated_pose() {
+        let mut w = World::new(42);
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        let base = AvatarPose::of(&w);
+        let terrain = super::super::terrain(&w);
+        for style in 0..4 {
+            let previous = w.appearance_code();
+            let appearance = driftwillow_world::appearance::Appearance {
+                skin: 4,
+                hair: 2,
+                eyes: 1,
+                style,
+            };
+            assert_eq!(
+                w.change_appearance(u32::from(previous), u32::from(appearance.encode().unwrap())),
+                1
+            );
+            let pose = AvatarPose::of(&w);
+            assert_ne!(pose, base);
+            assert_ne!(pose.mesh().bytes, base.mesh().bytes);
+            for tool in 1..=5 {
+                assert_ne!(
+                    AvatarPose { tool, ..pose }.mesh().bytes,
+                    AvatarPose { tool, ..base }.mesh().bytes
+                );
+            }
+            assert_ne!(
+                AvatarPose {
+                    seated: true,
+                    ..pose
+                }
+                .mesh()
+                .bytes,
+                AvatarPose {
+                    seated: true,
+                    ..base
+                }
+                .mesh()
+                .bytes
+            );
+            assert_eq!(super::super::terrain(&w).bytes, terrain.bytes);
+            assert_eq!(AvatarPose::of(&World::load(&w.save()).unwrap()), pose);
+        }
+    }
     #[test]
     fn tools_and_seat_are_data_driven() {
         let w = World::new(42);

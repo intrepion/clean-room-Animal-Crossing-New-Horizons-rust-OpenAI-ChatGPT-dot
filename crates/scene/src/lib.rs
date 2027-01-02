@@ -340,9 +340,25 @@ pub fn actor() -> Mesh {
     actor_for(0)
 }
 pub fn actor_for(outfit: u8) -> Mesh {
-    actor_body(outfit, false)
+    actor_body(
+        outfit,
+        false,
+        driftwillow_world::appearance::Appearance::default(),
+    )
 }
-fn actor_body(outfit: u8, seated: bool) -> Mesh {
+fn actor_body(
+    outfit: u8,
+    seated: bool,
+    appearance: driftwillow_world::appearance::Appearance,
+) -> Mesh {
+    let [skin, hair, eyes] = appearance.palette().map(|rgb| {
+        [
+            ((rgb >> 16) & 255) as f32 / 255.,
+            ((rgb >> 8) & 255) as f32 / 255.,
+            (rgb & 255) as f32 / 255.,
+        ]
+    });
+
     let (coat, boots) = match outfit {
         2 => ([0.47, 0.61, 0.40], [0.28, 0.35, 0.33]),
         3 => ([0.72, 0.42, 0.50], [0.39, 0.31, 0.42]),
@@ -360,12 +376,12 @@ fn actor_body(outfit: u8, seated: bool) -> Mesh {
     }
     let y = |h: f32| h - if seated { 0.19 } else { 0. };
     mesh.block(0., y(0.2), 0., [0.43, 0.53, 0.33], coat);
-    mesh.block(0., y(0.73), 0., [0.54, 0.49, 0.53], [0.9, 0.72, 0.59]);
-    mesh.block(0., y(1.18), -0.035, [0.58, 0.16, 0.57], [0.4, 0.28, 0.25]);
+    mesh.block(0., y(0.73), 0., [0.54, 0.49, 0.53], skin);
+    mesh.block(0., y(1.18), -0.035, [0.58, 0.16, 0.57], hair);
     // Small, original facial landmarks on local +Z; camera uniform rotates them
     // with the authoritative facing without rebuilding vertex buffers.
     for x in [-0.115, 0.115] {
-        mesh.block(x, y(0.97), 0.269, [0.065, 0.075, 0.025], [0.13, 0.18, 0.19]);
+        mesh.block(x, y(0.97), 0.269, [0.065, 0.075, 0.025], eyes);
         mesh.block(
             x * 1.55,
             y(0.88),
@@ -374,7 +390,7 @@ fn actor_body(outfit: u8, seated: bool) -> Mesh {
             [0.82, 0.49, 0.39],
         );
     }
-    mesh.block(0., y(0.9), 0.29, [0.075, 0.055, 0.06], [0.84, 0.58, 0.44]);
+    mesh.block(0., y(0.9), 0.29, [0.075, 0.055, 0.06], skin);
     mesh.block(
         0.,
         y(0.82),
@@ -382,13 +398,36 @@ fn actor_body(outfit: u8, seated: bool) -> Mesh {
         [0.075, 0.025, 0.025],
         [0.47, 0.27, 0.24],
     );
-    mesh.block(0., y(1.17), 0.3, [0.6, 0.07, 0.18], [0.44, 0.32, 0.28]);
+    mesh.block(0., y(1.17), 0.3, [0.6, 0.07, 0.18], hair);
+    match appearance.style {
+        1 => mesh.block(-0.13, y(1.30), 0.08, [0.32, 0.10, 0.38], hair),
+        2 => {
+            for x in [-0.19, 0., 0.19] {
+                mesh.block(x, y(1.31), -0.04, [0.23, 0.12, 0.28], hair);
+            }
+        }
+        3 => mesh.block(0., y(1.34), -0.20, [0.25, 0.24, 0.25], hair),
+        _ => {}
+    }
 
     mesh
 }
 /// Original held-net geometry with distinct carry and brace silhouettes.
 pub fn actor_net(outfit: u8, equipped: bool, aiming: bool) -> Mesh {
-    let mut mesh = actor_for(outfit);
+    actor_net_appearance(
+        outfit,
+        equipped,
+        aiming,
+        driftwillow_world::appearance::Appearance::default(),
+    )
+}
+fn actor_net_appearance(
+    outfit: u8,
+    equipped: bool,
+    aiming: bool,
+    appearance: driftwillow_world::appearance::Appearance,
+) -> Mesh {
+    let mut mesh = actor_body(outfit, false, appearance);
     if equipped {
         let (x, y, z) = if aiming {
             (0.46, 0.96, 0.26)

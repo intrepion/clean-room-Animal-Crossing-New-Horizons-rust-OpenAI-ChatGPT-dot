@@ -1691,3 +1691,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.327.0 — browser reviewed explorer appearance editor
 
 - Original accessible preview, 300 cosmetic combinations, cancel without mutation, apply with one actor upload, and persistent reload verified in the real browser.
+
+## v0.328.0 — native original explorer palette and silhouettes
+
+- Shared Rust native avatar includes appearance in mesh cache identity, tested across all tools and seated poses without terrain mutation.

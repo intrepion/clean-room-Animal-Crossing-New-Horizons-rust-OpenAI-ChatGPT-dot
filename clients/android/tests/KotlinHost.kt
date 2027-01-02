@@ -244,6 +244,18 @@ fun main() {
             check(guide.entries.last().habitat.contains("April through October"))
             check(FieldGuidePresentation.review(a)!!.entries.all{it.progress=="Not discovered"})
             check(b.restore(guideBefore))
+            check(a.rugStyle()==0&&a.changeRug(0,1)==0)
+            val rugBefore=b.snapshot()!!
+            val rugFixture=java.io.File("web/tests/fixtures/dw54-developed-interchange.hex").readText().trim().toByteArray()
+            check(b.restore(rugFixture))
+            repeat(5){check(b.step(-100,0,true))}
+            repeat(80){check(b.step(0,100,true))}
+            val rugAction=IntArray(3);check(b.interact(rugAction))
+            check(b.purchaseImprovement(7)==1 && b.purchaseImprovement(7)==3)
+            check(b.interact(rugAction)&&b.rugStyle()==1)
+            check(b.changeRug(2,3)==3&&b.changeRug(1,2)==1&&b.rugStyle()==2)
+            check(b.restore(b.snapshot()!!)&&b.rugStyle()==2)
+            check(b.restore(rugBefore))
             val camera=FloatArray(35)
             check(a.fillCamera(0,720,1280,camera))
             check(camera[9]>0f)

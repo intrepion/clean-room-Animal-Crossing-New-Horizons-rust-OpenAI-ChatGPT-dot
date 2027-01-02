@@ -218,6 +218,12 @@ JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_fillNatur
     (*env)->SetIntArrayRegion(env,output,0,28,fields);
     return (*env)->ExceptionCheck(env)?JNI_FALSE:JNI_TRUE;
 }
+JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_rugStyle(JNIEnv *env,jclass cls,jlong handle){
+    (void)env;(void)cls;uint32_t result=dw_mobile_rug_style((uint64_t)handle);return result==UINT32_MAX?-1:(jint)result;
+}
+JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_changeRug(JNIEnv *env,jclass cls,jlong handle,jint expected,jint design){
+    (void)env;(void)cls;uint32_t result=dw_mobile_change_rug((uint64_t)handle,(uint32_t)expected,(uint32_t)design);return result==UINT32_MAX?-1:(jint)result;
+}
 JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_fillCamera(JNIEnv *env,jclass cls,jlong handle,jint view,jint width,jint height,jfloatArray output){
     (void)cls;if(output==NULL||(*env)->GetArrayLength(env,output)<35||width<0||height<0)return JNI_FALSE;
     DwMobileCameraV1 f=dw_mobile_camera((uint64_t)handle,(uint32_t)view,(uint32_t)width,(uint32_t)height);

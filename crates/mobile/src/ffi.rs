@@ -543,6 +543,17 @@ pub unsafe extern "C" fn dw_mobile_nature_review(id: u64, out: *mut u32, capacit
         N
     })
 }
+/// Separate scalar rug review preserves the existing v1 style ABI.
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_rug_style(id: u64) -> u32 {
+    access(u32::MAX, |s| s.rug_style(id).unwrap_or(u32::MAX))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_change_rug(id: u64, expected: u32, design: u32) -> u32 {
+    access(u32::MAX, |s| {
+        s.change_rug(id, expected, design).unwrap_or(u32::MAX)
+    })
+}
 /// 35 native floats: sky RGB, terrain uniform 16 floats, actor uniform 16 floats.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -1015,6 +1026,10 @@ mod tests {
         assert_eq!(dw_mobile_style_review(0), MobileStyleV1::default());
         assert_eq!(dw_mobile_change_style(a, 0, 0), 0);
         assert_eq!(dw_mobile_change_style(0, 0, 0), u32::MAX);
+        assert_eq!(dw_mobile_rug_style(a), 0);
+        assert_eq!(dw_mobile_rug_style(0), u32::MAX);
+        assert_eq!(dw_mobile_change_rug(a, 0, 1), 0);
+        assert_eq!(dw_mobile_change_rug(0, 0, 1), u32::MAX);
         let mut nature = [99u32; 29];
         // SAFETY: caller buffers have their declared capacities.
         unsafe {

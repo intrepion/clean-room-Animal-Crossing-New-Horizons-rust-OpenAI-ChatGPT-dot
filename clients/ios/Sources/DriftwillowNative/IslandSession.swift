@@ -217,6 +217,12 @@ public final class IslandSession {
         guard output.count>=28 else{return false}
         return output.withUnsafeMutableBufferPointer{dw_mobile_nature_review(handle,$0.baseAddress,$0.count)==28}
     }
+    public func rugStyle()->UInt32?{
+        let rug=dw_mobile_rug_style(handle);return rug==UInt32.max ? nil:rug
+    }
+    public func changeRug(expected:UInt32,design:UInt32)->UInt32?{
+        let result=dw_mobile_change_rug(handle,expected,design);return result==UInt32.max ? nil:result
+    }
     public func camera(view:UInt32,width:UInt32,height:UInt32)->DwMobileCameraV1? {
         let f=dw_mobile_camera(handle,view,width,height)
         return f.valid==1 ? f : nil

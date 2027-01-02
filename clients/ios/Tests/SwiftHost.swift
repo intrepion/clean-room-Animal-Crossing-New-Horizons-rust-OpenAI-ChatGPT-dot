@@ -215,6 +215,18 @@ struct SwiftHost {
         precondition(guide.entries.last!.habitat.contains("April through October"))
         precondition(NativeFieldGuide.read(a)!.entries.allSatisfy{$0.progress=="Not discovered"})
         precondition(b.restore(guideBefore))
+        precondition(a.rugStyle()==0&&a.changeRug(expected:0,design:1)==0)
+        let rugBefore=b.snapshot()!
+        let rugFixture=try! String(contentsOfFile:"web/tests/fixtures/dw54-developed-interchange.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
+        precondition(b.restore(Data(rugFixture.utf8)))
+        for _ in 0..<5{precondition(b.step(dx:-100,dz:0,running:true))}
+        for _ in 0..<80{precondition(b.step(dx:0,dz:100,running:true))}
+        precondition(b.interact()?.code==1)
+        precondition(b.purchaseImprovement(7)==1 && b.purchaseImprovement(7)==3)
+        precondition(b.interact()?.code==1 && b.rugStyle()==1)
+        precondition(b.changeRug(expected:2,design:3)==3 && b.changeRug(expected:1,design:2)==1 && b.rugStyle()==2)
+        precondition(b.restore(b.snapshot()!)&&b.rugStyle()==2)
+        precondition(b.restore(rugBefore))
         precondition(a.camera(view:0,width:720,height:1280)?.valid==1)
         precondition(a.camera(view:3,width:720,height:1280)==nil)
         guard let g=a.prepareGeometry() else { fatalError("geometry") }

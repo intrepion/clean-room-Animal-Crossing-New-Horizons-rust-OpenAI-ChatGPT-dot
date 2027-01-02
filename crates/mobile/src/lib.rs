@@ -388,6 +388,16 @@ impl Sessions {
     pub fn atlas_review(&self, id: Handle) -> Option<atlas::AtlasReview> {
         self.world(id).map(atlas::AtlasReview::of)
     }
+    pub fn rug_style(&self, id: Handle) -> Option<u32> {
+        self.world(id).map(|w| u32::from(w.woven_rug()))
+    }
+    pub fn change_rug(&mut self, id: Handle, expected: u32, design: u32) -> Option<u32> {
+        let i = self.index(id)?;
+        let slot = self.slots.get_mut(i)?.as_mut()?;
+        let result = slot.world.change_woven_rug(expected, design);
+        slot.static_dirty |= result == 1 && expected != design;
+        Some(result)
+    }
     pub fn style_review(&self, id: Handle) -> Option<style::StyleReview> {
         self.world(id).map(style::StyleReview::of)
     }
@@ -491,7 +501,7 @@ impl Sessions {
         let i = self.index(id)?;
         let slot = self.slots.get_mut(i)?.as_mut()?;
         let result = driftwillow_world::improvements::purchase(&mut slot.world, item);
-        slot.static_dirty |= result == 1;
+        slot.static_dirty |= result == 1 && item != 7;
         Some(result)
     }
     /// Packed state: bit 0 permit, bit 1 active, bits 8–15 material, bits 16–23 target outcome.
@@ -760,6 +770,46 @@ mod tests {
             assert_eq!(word & 127, old);
         }
         assert_eq!(s.snapshot(id), before);
+    }
+    #[test]
+    fn woven_rug_keeps_outdoor_mesh_and_only_refreshes_cottage_terrain() {
+        let mut s = Sessions::default();
+        let id = s.create(42).unwrap();
+        assert_eq!(s.rug_style(0), None);
+        assert_eq!(s.change_rug(0, 1, 2), None);
+        let mut w = World::load_hex(
+            include_str!("../../../web/tests/fixtures/dw54-developed-interchange.hex").trim(),
+        )
+        .unwrap();
+        for _ in 0..5 {
+            w.step(-100, 0, true);
+        }
+        for _ in 0..80 {
+            w.step(0, 100, true);
+        }
+        assert!(w.leave_cottage());
+        assert!(s.restore(id, &w.save_hex()));
+        let geometry = s.prepare_geometry(id).unwrap();
+        assert_eq!(s.rug_style(id), Some(0));
+        assert_eq!(s.purchase_improvement(id, 7), Some(1));
+        assert_eq!(s.refresh_geometry(id), Some((geometry, 0)));
+        assert_eq!(s.change_rug(id, 1, 2), Some(0));
+        assert!(s.interact(id).is_some());
+        let initial = s.prepare_geometry(id).unwrap();
+        assert_eq!(s.rug_style(id), Some(1));
+        assert_eq!(s.change_rug(id, 2, 3), Some(3));
+        assert_eq!(s.refresh_geometry(id), Some((initial, 0)));
+        assert_eq!(s.change_rug(id, 1, 1), Some(1));
+        assert_eq!(s.refresh_geometry(id), Some((initial, 0)));
+        assert_eq!(s.change_rug(id, 1, 2), Some(1));
+        assert_eq!(s.refresh_geometry(id).unwrap().1, 1);
+        assert_eq!(s.rug_style(id), Some(2));
+        assert_eq!(
+            World::load_hex(&s.snapshot(id).unwrap())
+                .unwrap()
+                .woven_rug(),
+            2
+        );
     }
     #[test]
     fn cottage_style_rebuilds_only_changed_native_geometry() {

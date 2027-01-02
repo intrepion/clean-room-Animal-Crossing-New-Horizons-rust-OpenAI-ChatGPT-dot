@@ -61,6 +61,8 @@ int main(void) {
     assert(dw_mobile_nature_review(a,nature,27)==28&&nature[0]==99);
     assert(dw_mobile_nature_review(a,nature,29)==28&&nature[28]==99);
     assert(nature[3]==4&&nature[23]==13);
+    assert(dw_mobile_rug_style(a)==0&&dw_mobile_rug_style(0)==UINT32_MAX);
+    assert(dw_mobile_change_rug(a,0,1)==0);
     uint32_t pockets[30]={0};
     assert(dw_mobile_pockets(a,pockets,30)==30);
     assert(dw_mobile_activate_pocket(a,0,pockets[0])==0);

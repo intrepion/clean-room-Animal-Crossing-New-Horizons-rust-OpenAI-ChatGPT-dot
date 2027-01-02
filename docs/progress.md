@@ -1074,3 +1074,8 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 
 - Shared catalog ID 7 costs 80 coins, raw-wgpu desktop counter and HUD expose the item, G changes the pattern indoors, and genuine inventory tests verify one charge.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 71 Node tests, and 130 browser tests per route passed.
+
+## v0.199.0 — native reviewed rug style ABI and selective terrain refresh
+
+- Separate scalar C/JNI/Swift adapter preserves existing v1 style ABI; outdoor purchase avoids any mesh update, stale and same-design changes are no-ops, and an actual design refreshes only cottage terrain.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 71 Node tests, and 130 browser tests per route passed.

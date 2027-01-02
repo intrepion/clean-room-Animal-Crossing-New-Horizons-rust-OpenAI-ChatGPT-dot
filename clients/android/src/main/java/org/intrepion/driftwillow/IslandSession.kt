@@ -52,6 +52,8 @@ internal object NativeIsland {
     @JvmStatic external fun changeStyle(handle:Long,kind:Int,expected:Int):Int
     @JvmStatic external fun fillAtlasReview(handle:Long,output:IntArray):Boolean
     @JvmStatic external fun fillNatureReview(handle:Long,output:IntArray):Boolean
+    @JvmStatic external fun rugStyle(handle:Long):Int
+    @JvmStatic external fun changeRug(handle:Long,expected:Int,design:Int):Int
     @JvmStatic external fun fillCamera(handle:Long,view:Int,width:Int,height:Int,output:FloatArray):Boolean
     @JvmStatic external fun prepareGeometry(handle:Long,output:LongArray):Boolean
     @JvmStatic external fun fillGeometry(handle:Long,token:Long,kind:Int,output:ByteBuffer):Boolean
@@ -225,6 +227,8 @@ class IslandSession private constructor(private var handle: Long) : AutoCloseabl
     fun changeStyle(kind:Int,expected:Int):Int?=NativeIsland.changeStyle(handle,kind,expected).takeIf{it>=0}
     fun fillAtlasReview(output:IntArray):Boolean=output.size>=IslandAtlas.SIZE&&NativeIsland.fillAtlasReview(handle,output)
     fun fillNatureReview(output:IntArray):Boolean=output.size>=28&&NativeIsland.fillNatureReview(handle,output)
+    fun rugStyle():Int?=NativeIsland.rugStyle(handle).takeIf{it>=0}
+    fun changeRug(expected:Int,design:Int):Int?=NativeIsland.changeRug(handle,expected,design).takeIf{it>=0}
     fun craftRecipe(recipe:Int):Int?=NativeIsland.craftRecipe(handle,recipe).takeIf{it>=0}
     fun fillCamera(view:Int,width:Int,height:Int,output:FloatArray):Boolean=NativeIsland.fillCamera(handle,view,width,height,output)
     fun prepareGeometry(output:LongArray):Boolean=NativeIsland.prepareGeometry(handle,output)

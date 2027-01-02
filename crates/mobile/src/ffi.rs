@@ -184,6 +184,34 @@ pub unsafe extern "C" fn dw_mobile_pockets(id: u64, out: *mut u32, capacity: usi
     }
     count
 }
+/// Coherent 34-word pocket and landscaping review. Null/short storage queries size only.
+/// # Safety
+/// A non-null sufficient buffer must provide aligned writable capacity for 34 words.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dw_mobile_snack_review(id: u64, out: *mut u32, capacity: usize) -> usize {
+    let Some(words) = access(None, |s| s.snack_review(id)) else {
+        return 0;
+    };
+    if !out.is_null() && capacity >= words.len() {
+        // SAFETY: caller provides writable capacity and source is a private stack array.
+        unsafe {
+            std::ptr::copy_nonoverlapping(words.as_ptr(), out, words.len());
+        }
+    }
+    words.len()
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_eat_reviewed(
+    id: u64,
+    index: usize,
+    expected: u32,
+    charges: u32,
+) -> u32 {
+    access(u32::MAX, |s| {
+        s.eat_reviewed(id, index, expected, charges)
+            .unwrap_or(u32::MAX)
+    })
+}
 #[unsafe(no_mangle)]
 pub extern "C" fn dw_mobile_activate_pocket(id: u64, index: usize, expected: u32) -> u32 {
     access(u32::MAX, |s| {
@@ -2404,6 +2432,19 @@ mod tests {
             assert_eq!(slots[30], u32::MAX);
             assert_eq!(dw_mobile_pockets(0, slots.as_mut_ptr(), 30), 0);
         }
+        let mut review = [99; 35];
+        // SAFETY: aligned stack storage; null/short requests write nothing.
+        unsafe {
+            assert_eq!(dw_mobile_snack_review(id, std::ptr::null_mut(), 0), 34);
+            assert_eq!(dw_mobile_snack_review(id, review.as_mut_ptr(), 33), 34);
+            assert_eq!(review, [99; 35]);
+            assert_eq!(dw_mobile_snack_review(id, review.as_mut_ptr(), 35), 34);
+            assert_eq!(review[..4], [1, 0, 0, 0]);
+            assert_eq!(review[34], 99);
+            assert_eq!(dw_mobile_snack_review(0, review.as_mut_ptr(), 35), 0);
+        }
+        assert_eq!(dw_mobile_eat_reviewed(0, 0, 0, 0), u32::MAX);
+        assert_eq!(dw_mobile_eat_reviewed(id, 0, 0, 0), 0);
         assert_eq!(dw_mobile_activate_pocket(id, 0, 0), 0);
         assert_eq!(dw_mobile_activate_pocket(0, 0, 0), u32::MAX);
         assert_eq!(dw_mobile_destroy(id), 1);

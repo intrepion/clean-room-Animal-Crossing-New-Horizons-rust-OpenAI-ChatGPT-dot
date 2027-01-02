@@ -1932,3 +1932,7 @@ outdoor p50_ns=256 p99_ns=308 checksum=8519680
 ## v0.380.0 — native pocket snack and mature-tree feedback
 
 - Original native desktop pocket modal offers a separate explicit snack action, live landscaping charges, and adult-tree labels; planting remains a separate action. Actual WASM-grown fruit fixture verifies consumption, stale selection refusal, mature lift, portable restore, and replant.
+
+## v0.381.0 — portable checked snack review
+
+- One bounded 34-word coherent review gives native clients actual pocket slots, fruit count, landscaping charges, and potted growth. A separate reviewed eat operation rejects stale quantity, slot, and charge state without changing planting. Rust, C, Kotlin, and Swift host checks verify actual retained fruit and conservation.

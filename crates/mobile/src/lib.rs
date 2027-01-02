@@ -436,6 +436,19 @@ impl Sessions {
     pub fn pockets(&self, id: Handle) -> Option<[u32; pocket::POCKET_COUNT]> {
         self.world(id).map(pocket::snapshot)
     }
+    pub fn snack_review(&self, id: Handle) -> Option<[u32; 34]> {
+        self.world(id).map(pocket::snack_review)
+    }
+    pub fn eat_reviewed(
+        &mut self,
+        id: Handle,
+        index: usize,
+        expected: u32,
+        charges: u32,
+    ) -> Option<u32> {
+        self.world_mut(id)
+            .map(|w| pocket::eat_reviewed(w, index, expected, charges))
+    }
     pub fn activate_pocket(&mut self, id: Handle, index: usize, expected: u32) -> Option<u32> {
         let i = self.index(id)?;
         let slot = self.slots.get_mut(i)?.as_mut()?;

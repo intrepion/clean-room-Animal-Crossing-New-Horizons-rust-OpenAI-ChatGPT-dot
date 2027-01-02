@@ -20,6 +20,9 @@ typedef struct DwMobileInteractionV1 {uint32_t valid,kind,code;} DwMobileInterac
 DwMobileInteractionV1 dw_mobile_interact(uint64_t id);
 /* Packed lower16 item/upper16 count; zero empty, 30 words required. */
 size_t dw_mobile_pockets(uint64_t id,uint32_t *out,size_t capacity);
+/* Review: [version, charges, fruit count, potted stage, 30 packed slots]; no write when short. */
+size_t dw_mobile_snack_review(uint64_t id,uint32_t *out,size_t capacity);
+uint32_t dw_mobile_eat_reviewed(uint64_t id,size_t index,uint32_t expected,uint32_t charges);
 uint32_t dw_mobile_activate_pocket(uint64_t id,size_t index,uint32_t expected);
 /* Recipe uses stable item ID. Results 0 invalid, 1 built, 2 owned, 3 materials, 4 workbench, 5 full. */
 uint32_t dw_mobile_recipe_preview(uint64_t id,uint32_t recipe);

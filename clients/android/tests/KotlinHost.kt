@@ -50,6 +50,17 @@ fun main() {
             check(a.islandStamps()==0 && a.landscapeState()==256)
             check(a.toggleLandscape()==0 && a.selectLandscapeMaterial(1)==0)
             val previous=checkNotNull(b.snapshot())
+            val snack=java.io.File("web/tests/fixtures/mature-transplant-tree.hex").readText().trim().toByteArray()
+            val review=IntArray(35){99}
+            check(b.restore(snack)&&b.fillSnackReview(review)&&review[34]==99)
+            check(review.take(4)==listOf(1,0,1,0))
+            val snackIndex=(4 until 34).first{(review[it] and 65535)==8}-4
+            val snackWord=review[4+snackIndex]
+            check(b.eatReviewed(-1,snackWord,0)==null)
+            check(b.eatReviewed(snackIndex,snackWord,1)==0)
+            check(b.eatReviewed(snackIndex,snackWord,0)==1)
+            check(b.fillSnackReview(review)&&review.take(4)==listOf(1,1,0,0))
+            check(b.eatReviewed(snackIndex,snackWord,0)==0&&b.restore(previous))
             val fixture=java.io.File("web/tests/fixtures/dw34-boardwalk.hex").readText().trim().toByteArray()
             check(b.restore(fixture) && (checkNotNull(b.landscapeState()) and 1)==1)
             check(b.toggleLandscape()==1 && b.selectLandscapeMaterial(3)==1)

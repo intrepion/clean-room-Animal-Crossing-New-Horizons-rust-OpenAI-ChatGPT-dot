@@ -103,6 +103,14 @@ public final class IslandSession {
         guard output.count>=30 else{return false}
         return output.withUnsafeMutableBufferPointer{dw_mobile_pockets(handle,$0.baseAddress,$0.count)==30}
     }
+    public func fillSnackReview(_ output:inout [UInt32])->Bool{
+        guard output.count>=34 else{return false}
+        return output.withUnsafeMutableBufferPointer{dw_mobile_snack_review(handle,$0.baseAddress,$0.count)==34}
+    }
+    public func eatReviewed(index:Int,expected:UInt32,charges:UInt32)->UInt32?{
+        guard index>=0 else{return nil}
+        let code=dw_mobile_eat_reviewed(handle,index,expected,charges);return code==UInt32.max ? nil:code
+    }
     public func activatePocket(index:Int,expected:UInt32)->UInt32? {
         guard index>=0 else{return nil}
         let code=dw_mobile_activate_pocket(handle,index,expected)

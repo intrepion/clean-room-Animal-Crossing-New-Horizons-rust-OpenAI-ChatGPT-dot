@@ -25,6 +25,8 @@ internal object NativeIsland {
     @JvmStatic external fun toolAction(handle:Long,output:IntArray):Boolean
     @JvmStatic external fun interact(handle:Long,output:IntArray):Boolean
     @JvmStatic external fun fillPockets(handle:Long,output:IntArray):Boolean
+    @JvmStatic external fun fillSnackReview(handle:Long,output:IntArray):Boolean
+    @JvmStatic external fun eatReviewed(handle:Long,index:Int,expected:Int,charges:Int):Int
     @JvmStatic external fun activatePocket(handle:Long,index:Int,expected:Int):Int
     @JvmStatic external fun recipePreview(handle:Long,recipe:Int):Int
     @JvmStatic external fun improvementPreview(handle:Long,item:Int):Int
@@ -258,6 +260,8 @@ class IslandSession private constructor(private var handle: Long) : AutoCloseabl
     fun interact(output:IntArray):Boolean=NativeIsland.interact(handle,output)
 
     fun fillPockets(output:IntArray):Boolean=NativeIsland.fillPockets(handle,output)
+    fun fillSnackReview(output:IntArray):Boolean=NativeIsland.fillSnackReview(handle,output)
+    fun eatReviewed(index:Int,expected:Int,charges:Int):Int?=NativeIsland.eatReviewed(handle,index,expected,charges).takeIf{it>=0}
     fun activatePocket(index:Int,expected:Int):Int?=NativeIsland.activatePocket(handle,index,expected).takeIf{it>=0}
     fun recipePreview(recipe:Int):Int?=NativeIsland.recipePreview(handle,recipe).takeIf{it>=0}
     fun improvementPreview(item:Int):Int?=NativeIsland.improvementPreview(handle,item).takeIf{it>=0}

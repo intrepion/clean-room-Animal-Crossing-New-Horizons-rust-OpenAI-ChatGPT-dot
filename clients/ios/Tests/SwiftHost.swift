@@ -40,6 +40,17 @@ struct SwiftHost {
         precondition(a.toggleLandscape()==0 && a.selectLandscapeMaterial(1)==0)
         let fixture=try! String(contentsOfFile:"web/tests/fixtures/dw34-boardwalk.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
         let previous=b.snapshot()!
+        let snack=try! String(contentsOfFile:"web/tests/fixtures/mature-transplant-tree.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
+        var review=[UInt32](repeating:99,count:35)
+        precondition(b.restore(Data(snack.utf8))&&b.fillSnackReview(&review)&&review[34]==99)
+        precondition(Array(review[..<4])==[1,0,1,0])
+        let snackIndex=(4..<34).first{review[$0]&65535==8}!-4
+        let snackWord=review[4+snackIndex]
+        precondition(b.eatReviewed(index:-1,expected:snackWord,charges:0)==nil)
+        precondition(b.eatReviewed(index:snackIndex,expected:snackWord,charges:1)==0)
+        precondition(b.eatReviewed(index:snackIndex,expected:snackWord,charges:0)==1)
+        precondition(b.fillSnackReview(&review)&&Array(review[..<4])==[1,1,0,0])
+        precondition(b.eatReviewed(index:snackIndex,expected:snackWord,charges:0)==0&&b.restore(previous))
         precondition(b.restore(Data(fixture.utf8)))
         precondition(b.landscapeState()! & 1 == 1)
         precondition(b.toggleLandscape()==1 && b.selectLandscapeMaterial(3)==1)

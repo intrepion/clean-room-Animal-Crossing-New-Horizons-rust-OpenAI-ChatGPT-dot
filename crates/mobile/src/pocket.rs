@@ -10,6 +10,31 @@ fn packed(slot: Option<(Item, u16)>) -> u32 {
 pub fn snapshot(w: &World) -> [u32; POCKET_COUNT] {
     std::array::from_fn(|i| packed(w.pockets.slot(i)))
 }
+/// Coherent review: version, landscaping charges, retained fruit, potted growth, and 30 slots.
+pub fn snack_review(w: &World) -> [u32; 34] {
+    let mut out = [0u32; 34];
+    out[..4].copy_from_slice(&[
+        1,
+        w.transplant_charges(),
+        u32::from(w.pockets.fruit()),
+        u32::from(w.potted_stage()),
+    ]);
+    out[4..].copy_from_slice(&snapshot(w));
+    out
+}
+/// A different action from activating (planting) a fruit. Compare the reviewed slot and charges.
+pub fn eat_reviewed(w: &mut World, index: usize, expected: u32, charges: u32) -> u32 {
+    let Some((item, count)) = w.pockets.slot(index) else {
+        return 0;
+    };
+    if item != Item::Sunpear
+        || packed(Some((item, count))) != expected
+        || w.transplant_charges() != charges
+    {
+        return 0;
+    }
+    w.eat_sunpear()
+}
 /// Reject a stale kind/count, empty slot, or out-of-range selection before dispatch.
 /// Returns the original authoritative action status, zero for unsupported/stale selections.
 pub fn activate(w: &mut World, index: usize, expected: u32) -> u32 {
@@ -50,6 +75,32 @@ mod tests {
             .position(|&packed| packed & 65535 == item as u32)
             .unwrap();
         (index, slots[index])
+    }
+    #[test]
+    fn snack_review_rejects_stale_selection_and_keeps_planting_separate() {
+        let mut w = World::load_hex(
+            include_str!("../../../web/tests/fixtures/mature-transplant-tree.hex").trim(),
+        )
+        .unwrap();
+        let (slot, word) = select(&w, Item::Sunpear);
+        let (shovel, tool) = select(&w, Item::Shovel);
+        let initial = w.save_hex();
+        assert_eq!(snack_review(&w)[..4], [1, 0, 1, 0]);
+        assert_eq!(eat_reviewed(&mut w, usize::MAX, word, 0), 0);
+        assert_eq!(eat_reviewed(&mut w, shovel, tool, 0), 0);
+        assert_eq!(eat_reviewed(&mut w, slot, word ^ 65536, 0), 0);
+        assert_eq!(eat_reviewed(&mut w, slot, word, 1), 0);
+        assert_eq!(w.save_hex(), initial);
+        assert_eq!(eat_reviewed(&mut w, slot, word, 0), 1);
+        assert_eq!(snack_review(&w)[..4], [1, 1, 0, 0]);
+        assert_eq!(eat_reviewed(&mut w, slot, word, 0), 0);
+        assert_eq!(activate(&mut w, shovel, tool), 1);
+        assert_eq!(w.dig_action(), 13);
+        assert_eq!(snack_review(&w)[..4], [1, 0, 0, 4]);
+        let mut w = World::load_hex(&w.save_hex()).unwrap();
+        let (tree, tree_word) = select(&w, Item::PottedSapling);
+        assert_eq!(activate(&mut w, tree, tree_word), 1);
+        assert_eq!(snack_review(&w)[..4], [1, 0, 0, 0]);
     }
     #[test]
     fn exact_stacks_and_stale_selection_guard() {

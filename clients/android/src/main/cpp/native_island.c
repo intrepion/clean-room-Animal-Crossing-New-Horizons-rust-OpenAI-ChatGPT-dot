@@ -96,6 +96,18 @@ JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_fillPocke
     (*env)->SetIntArrayRegion(env,output,0,30,values);
     return (*env)->ExceptionCheck(env)?JNI_FALSE:JNI_TRUE;
 }
+JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_fillSnackReview(JNIEnv *env,jclass cls,jlong handle,jintArray output){
+    (void)cls;if(output==NULL||(*env)->GetArrayLength(env,output)<34)return JNI_FALSE;
+    uint32_t packed[34];if(dw_mobile_snack_review((uint64_t)handle,packed,34)!=34)return JNI_FALSE;
+    jint values[34];for(size_t i=0;i<34;i++)values[i]=(jint)packed[i];
+    (*env)->SetIntArrayRegion(env,output,0,34,values);
+    return (*env)->ExceptionCheck(env)?JNI_FALSE:JNI_TRUE;
+}
+JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_eatReviewed(JNIEnv *env,jclass cls,jlong handle,jint index,jint expected,jint charges){
+    (void)env;(void)cls;if(index<0||charges<0)return -1;
+    uint32_t code=dw_mobile_eat_reviewed((uint64_t)handle,(size_t)index,(uint32_t)expected,(uint32_t)charges);
+    return code==UINT32_MAX?-1:(jint)code;
+}
 JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_activatePocket(JNIEnv *env,jclass cls,jlong handle,jint index,jint expected){
     (void)env;(void)cls;if(index<0)return -1;
     uint32_t code=dw_mobile_activate_pocket((uint64_t)handle,(size_t)index,(uint32_t)expected);

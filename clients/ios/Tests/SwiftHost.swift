@@ -231,6 +231,15 @@ struct SwiftHost {
         precondition(b.changeRug(expected:2,design:3)==3 && b.changeRug(expected:1,design:2)==1 && b.rugStyle()==2)
         precondition(IslandMenus.style(b)!.first{$0.id==3}!.detail=="Sunset")
         precondition(b.restore(b.snapshot()!)&&b.rugStyle()==2)
+        var pose=[UInt32](repeating:99,count:8)
+        precondition(b.fillRugPose(&pose)&&pose[7]==99&&pose[5]==0&&pose[6]==12)
+        var shortPose=[UInt32](repeating:99,count:6)
+        precondition(!b.fillRugPose(&shortPose))
+        let poseBaseline=b.snapshot()!
+        let candidate=b.adjustRugPose(candidate:0,dx:1,dz:1,rotate:true)!
+        precondition(candidate==85&&b.previewRugPose(expected:0,desired:candidate)==1&&b.snapshot()==poseBaseline)
+        precondition(b.changeRugPose(expected:0,desired:candidate)==1 && b.changeRugPose(expected:0,desired:1)==3 && b.fillRugPose(&pose)&&pose[6]==85)
+        precondition(b.changeRugPose(expected:candidate,desired:1)==1&&b.fillRugPose(&pose)&&pose[6]==0)
         precondition(b.restore(rugBefore))
         precondition(a.camera(view:0,width:720,height:1280)?.valid==1)
         precondition(a.camera(view:3,width:720,height:1280)==nil)

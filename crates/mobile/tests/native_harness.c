@@ -63,6 +63,10 @@ int main(void) {
     assert(nature[3]==4&&nature[23]==13);
     assert(dw_mobile_rug_style(a)==0&&dw_mobile_rug_style(0)==UINT32_MAX);
     assert(dw_mobile_change_rug(a,0,1)==0);
+    uint32_t pose[8];for(size_t i=0;i<8;i++)pose[i]=99;
+    assert(dw_mobile_rug_pose_review(a,pose,6)==7&&pose[0]==99);
+    assert(dw_mobile_rug_pose_review(a,pose,8)==7&&pose[0]==1&&pose[7]==99);
+    assert(dw_mobile_change_rug_pose(a,0,1)==0);
     uint32_t pockets[30]={0};
     assert(dw_mobile_pockets(a,pockets,30)==30);
     assert(dw_mobile_activate_pocket(a,0,pockets[0])==0);

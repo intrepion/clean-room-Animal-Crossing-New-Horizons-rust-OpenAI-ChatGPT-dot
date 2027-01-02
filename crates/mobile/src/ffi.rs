@@ -554,6 +554,58 @@ pub extern "C" fn dw_mobile_change_rug(id: u64, expected: u32, design: u32) -> u
         s.change_rug(id, expected, design).unwrap_or(u32::MAX)
     })
 }
+/// 7 words: valid, design, indoors, width, depth, current pose, visible pose.
+/// # Safety
+/// Non-null sufficient output must point to 7 aligned writable u32 words.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dw_mobile_rug_pose_review(
+    id: u64,
+    out: *mut u32,
+    capacity: usize,
+) -> usize {
+    access(0, |s| {
+        let Some(words) = s.rug_pose_review(id) else {
+            return 0;
+        };
+        if out.is_null() || capacity < 7 {
+            return 7;
+        }
+        // SAFETY: caller guarantees writable storage.
+        unsafe {
+            std::ptr::copy_nonoverlapping(words.as_ptr(), out, 7);
+        }
+        7
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_adjust_rug_pose(
+    id: u64,
+    candidate: u32,
+    dx: i32,
+    dz: i32,
+    rotate: u32,
+) -> u32 {
+    if rotate > 1 {
+        return u32::MAX;
+    }
+    access(u32::MAX, |s| {
+        s.adjust_rug_pose(id, candidate, dx, dz, rotate == 1)
+            .unwrap_or(u32::MAX)
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_preview_rug_pose(id: u64, expected: u32, desired: u32) -> u32 {
+    access(u32::MAX, |s| {
+        s.preview_rug_pose(id, expected, desired)
+            .unwrap_or(u32::MAX)
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_change_rug_pose(id: u64, expected: u32, desired: u32) -> u32 {
+    access(u32::MAX, |s| {
+        s.change_rug_pose(id, expected, desired).unwrap_or(u32::MAX)
+    })
+}
 /// 35 native floats: sky RGB, terrain uniform 16 floats, actor uniform 16 floats.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -1030,6 +1082,23 @@ mod tests {
         assert_eq!(dw_mobile_rug_style(0), u32::MAX);
         assert_eq!(dw_mobile_change_rug(a, 0, 1), 0);
         assert_eq!(dw_mobile_change_rug(0, 0, 1), u32::MAX);
+        let mut pose = [99u32; 8];
+        // SAFETY: actual caller provides storage or a null count query.
+        unsafe {
+            assert_eq!(dw_mobile_rug_pose_review(a, std::ptr::null_mut(), 0), 7);
+            assert_eq!(dw_mobile_rug_pose_review(a, pose.as_mut_ptr(), 6), 7);
+            assert_eq!(pose, [99; 8]);
+            assert_eq!(dw_mobile_rug_pose_review(a, pose.as_mut_ptr(), 8), 7);
+            assert_eq!(pose, [1, 0, 0, 6, 5, 0, 0, 99]);
+            assert_eq!(dw_mobile_rug_pose_review(0, pose.as_mut_ptr(), 8), 0);
+        }
+        assert_eq!(dw_mobile_adjust_rug_pose(a, 0, 1, 0, 2), u32::MAX);
+        assert_eq!(dw_mobile_adjust_rug_pose(a, 0, 1, 0, 0), u32::MAX);
+        assert_eq!(dw_mobile_preview_rug_pose(a, 0, 1), 0);
+        assert_eq!(dw_mobile_preview_rug_pose(0, 0, 1), u32::MAX);
+        assert_eq!(dw_mobile_change_rug_pose(a, 0, 1), 0);
+        assert_eq!(dw_mobile_change_rug_pose(0, 0, 1), u32::MAX);
+
         let mut nature = [99u32; 29];
         // SAFETY: caller buffers have their declared capacities.
         unsafe {

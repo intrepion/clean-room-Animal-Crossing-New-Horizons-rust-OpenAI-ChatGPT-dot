@@ -54,6 +54,10 @@ internal object NativeIsland {
     @JvmStatic external fun fillNatureReview(handle:Long,output:IntArray):Boolean
     @JvmStatic external fun rugStyle(handle:Long):Int
     @JvmStatic external fun changeRug(handle:Long,expected:Int,design:Int):Int
+    @JvmStatic external fun fillRugPose(handle:Long,output:IntArray):Boolean
+    @JvmStatic external fun adjustRugPose(handle:Long,candidate:Int,dx:Int,dz:Int,rotate:Boolean):Int
+    @JvmStatic external fun previewRugPose(handle:Long,expected:Int,desired:Int):Int
+    @JvmStatic external fun changeRugPose(handle:Long,expected:Int,desired:Int):Int
     @JvmStatic external fun fillCamera(handle:Long,view:Int,width:Int,height:Int,output:FloatArray):Boolean
     @JvmStatic external fun prepareGeometry(handle:Long,output:LongArray):Boolean
     @JvmStatic external fun fillGeometry(handle:Long,token:Long,kind:Int,output:ByteBuffer):Boolean
@@ -229,6 +233,10 @@ class IslandSession private constructor(private var handle: Long) : AutoCloseabl
     fun fillNatureReview(output:IntArray):Boolean=output.size>=28&&NativeIsland.fillNatureReview(handle,output)
     fun rugStyle():Int?=NativeIsland.rugStyle(handle).takeIf{it>=0}
     fun changeRug(expected:Int,design:Int):Int?=NativeIsland.changeRug(handle,expected,design).takeIf{it>=0}
+    fun fillRugPose(output:IntArray):Boolean=output.size>=7&&NativeIsland.fillRugPose(handle,output)
+    fun adjustRugPose(candidate:Int,dx:Int,dz:Int,rotate:Boolean):Int?=NativeIsland.adjustRugPose(handle,candidate,dx,dz,rotate).takeIf{it>=0}
+    fun previewRugPose(expected:Int,desired:Int):Int?=NativeIsland.previewRugPose(handle,expected,desired).takeIf{it>=0}
+    fun changeRugPose(expected:Int,desired:Int):Int?=NativeIsland.changeRugPose(handle,expected,desired).takeIf{it>=0}
     fun craftRecipe(recipe:Int):Int?=NativeIsland.craftRecipe(handle,recipe).takeIf{it>=0}
     fun fillCamera(view:Int,width:Int,height:Int,output:FloatArray):Boolean=NativeIsland.fillCamera(handle,view,width,height,output)
     fun prepareGeometry(output:LongArray):Boolean=NativeIsland.prepareGeometry(handle,output)

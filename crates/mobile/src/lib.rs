@@ -388,6 +388,41 @@ impl Sessions {
     pub fn atlas_review(&self, id: Handle) -> Option<atlas::AtlasReview> {
         self.world(id).map(atlas::AtlasReview::of)
     }
+    pub fn rug_pose_review(&self, id: Handle) -> Option<[u32; 7]> {
+        self.world(id).map(|w| {
+            let (width, depth) = w.room_size();
+            [
+                1,
+                u32::from(w.woven_rug()),
+                u32::from(w.room().is_some()),
+                width as u32,
+                depth as u32,
+                w.rug_pose(),
+                w.rug_placement().and_then(|p| p.packed()).unwrap_or(0),
+            ]
+        })
+    }
+    pub fn adjust_rug_pose(
+        &self,
+        id: Handle,
+        candidate: u32,
+        dx: i32,
+        dz: i32,
+        rotate: bool,
+    ) -> Option<u32> {
+        self.world(id)?.adjust_rug_pose(candidate, dx, dz, rotate)
+    }
+    pub fn preview_rug_pose(&self, id: Handle, expected: u32, desired: u32) -> Option<u32> {
+        self.world(id)
+            .map(|w| w.rug_pose_preview(expected, desired))
+    }
+    pub fn change_rug_pose(&mut self, id: Handle, expected: u32, desired: u32) -> Option<u32> {
+        let i = self.index(id)?;
+        let slot = self.slots.get_mut(i)?.as_mut()?;
+        let status = slot.world.change_rug_pose(expected, desired);
+        slot.static_dirty |= status == 1 && expected != desired;
+        Some(status)
+    }
     pub fn rug_style(&self, id: Handle) -> Option<u32> {
         self.world(id).map(|w| u32::from(w.woven_rug()))
     }
@@ -770,6 +805,48 @@ mod tests {
             assert_eq!(word & 127, old);
         }
         assert_eq!(s.snapshot(id), before);
+    }
+    #[test]
+    fn native_reviewed_rug_placement_rebuilds_only_terrain_and_keeps_preview_read_only() {
+        let mut s = Sessions::default();
+        let id = s.create(42).unwrap();
+        assert_eq!(s.rug_pose_review(0), None);
+        assert_eq!(s.adjust_rug_pose(0, 0, 1, 0, false), None);
+        assert_eq!(s.preview_rug_pose(0, 0, 1), None);
+        assert_eq!(s.change_rug_pose(0, 0, 1), None);
+        assert_eq!(s.rug_pose_review(id), Some([1, 0, 0, 6, 5, 0, 0]));
+        let mut w = World::load_hex(
+            include_str!("../../../web/tests/fixtures/dw54-developed-interchange.hex").trim(),
+        )
+        .unwrap();
+        for _ in 0..5 {
+            w.step(-100, 0, true);
+        }
+        for _ in 0..80 {
+            w.step(0, 100, true);
+        }
+        assert!(w.leave_cottage());
+        assert_eq!(w.buy_woven_rug(), 1);
+        assert!(w.enter_cottage());
+        assert!(s.restore(id, &w.save_hex()));
+        let g = s.prepare_geometry(id).unwrap();
+        let snapshot = s.snapshot(id);
+        assert_eq!(s.rug_pose_review(id), Some([1, 1, 1, 8, 7, 0, 12]));
+        let candidate = s.adjust_rug_pose(id, 0, 1, 1, true).unwrap();
+        assert_eq!(candidate, 85);
+        assert_eq!(s.preview_rug_pose(id, 0, candidate), Some(1));
+        assert_eq!(s.snapshot(id), snapshot);
+        assert_eq!(s.refresh_geometry(id), Some((g, 0)));
+        assert_eq!(s.change_rug_pose(id, 0, 0), Some(1));
+        assert_eq!(s.refresh_geometry(id), Some((g, 0)));
+        assert_eq!(s.change_rug_pose(id, 0, candidate), Some(1));
+        let (g2, changed) = s.refresh_geometry(id).unwrap();
+        assert_eq!(changed, 1);
+        assert_eq!(s.change_rug_pose(id, 0, 1), Some(3));
+        assert_eq!(s.refresh_geometry(id), Some((g2, 0)));
+        assert_eq!(s.change_rug_pose(id, candidate, 1), Some(1));
+        assert_eq!(s.refresh_geometry(id).unwrap().1, 1);
+        assert_eq!(s.rug_pose_review(id), Some([1, 1, 1, 8, 7, 1, 0]));
     }
     #[test]
     fn woven_rug_keeps_outdoor_mesh_and_only_refreshes_cottage_terrain() {

@@ -223,6 +223,19 @@ public final class IslandSession {
     public func changeRug(expected:UInt32,design:UInt32)->UInt32?{
         let result=dw_mobile_change_rug(handle,expected,design);return result==UInt32.max ? nil:result
     }
+    public func fillRugPose(_ output:inout [UInt32])->Bool{
+        guard output.count>=7 else{return false}
+        return output.withUnsafeMutableBufferPointer{dw_mobile_rug_pose_review(handle,$0.baseAddress,$0.count)==7}
+    }
+    public func adjustRugPose(candidate:UInt32,dx:Int32,dz:Int32,rotate:Bool)->UInt32?{
+        let code=dw_mobile_adjust_rug_pose(handle,candidate,dx,dz,rotate ? 1:0);return code==UInt32.max ? nil:code
+    }
+    public func previewRugPose(expected:UInt32,desired:UInt32)->UInt32?{
+        let code=dw_mobile_preview_rug_pose(handle,expected,desired);return code==UInt32.max ? nil:code
+    }
+    public func changeRugPose(expected:UInt32,desired:UInt32)->UInt32?{
+        let code=dw_mobile_change_rug_pose(handle,expected,desired);return code==UInt32.max ? nil:code
+    }
     public func camera(view:UInt32,width:UInt32,height:UInt32)->DwMobileCameraV1? {
         let f=dw_mobile_camera(handle,view,width,height)
         return f.valid==1 ? f : nil

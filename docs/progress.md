@@ -1109,3 +1109,8 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 
 - Raw-wgpu native floor-plan menu with keyboard/controller command navigation, review-only preview, stale rejection, rotary adjustment, stow, center, and selective rebuild; shared authoritative nudge calculation.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 73 Node tests, and 131 browser tests per route passed.
+
+## v0.206.0 — native rug pose review and bounded platform adapters
+
+- Seven-word read-only review with scalar candidate adjustment, preview and confirmation; short buffers rejected, both actual native host interfaces and terrain-only refresh.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 73 Node tests, and 131 browser tests per route passed.

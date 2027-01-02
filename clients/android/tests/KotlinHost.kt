@@ -260,6 +260,14 @@ fun main() {
             check(b.changeRug(2,3)==3&&b.changeRug(1,2)==1&&b.rugStyle()==2)
             check(checkNotNull(IslandMenus.style(b)).single{it.kind==3}.label=="Woven rug: Sunset")
             check(b.restore(b.snapshot()!!)&&b.rugStyle()==2)
+            val pose=IntArray(8){99}
+            check(b.fillRugPose(pose)&&pose[7]==99&&pose[5]==0&&pose[6]==12)
+            check(!b.fillRugPose(IntArray(6)))
+            val poseBaseline=b.snapshot()!!
+            val candidate=b.adjustRugPose(0,1,1,true)!!
+            check(candidate==85&&b.previewRugPose(0,candidate)==1&&b.snapshot()!!.contentEquals(poseBaseline))
+            check(b.changeRugPose(0,candidate)==1&&b.changeRugPose(0,1)==3&&b.fillRugPose(pose)&&pose[6]==85)
+            check(b.changeRugPose(candidate,1)==1&&b.fillRugPose(pose)&&pose[6]==0)
             check(b.restore(rugBefore))
             val camera=FloatArray(35)
             check(a.fillCamera(0,720,1280,camera))

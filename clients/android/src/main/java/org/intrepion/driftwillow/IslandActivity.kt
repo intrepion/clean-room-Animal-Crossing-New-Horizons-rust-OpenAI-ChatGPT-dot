@@ -106,6 +106,7 @@ class IslandActivity:Activity() {
             {menu->runOnUiThread{if(alive)showRoof(menu)}},
             {menu->runOnUiThread{if(alive)showCare(menu)}},
             {menu->runOnUiThread{if(alive)showNature(menu)}},
+            {menu->runOnUiThread{if(alive)showMail(menu)}},
             {menu->runOnUiThread{if(alive)showFence(menu)}},
             {options,stamps->runOnUiThread{if(alive)showMilestones(options,stamps)}},
             {menu->runOnUiThread{if(alive)showNeighbor(menu)}},
@@ -145,7 +146,7 @@ class IslandActivity:Activity() {
         }
         root.addView(utilities)
         val menus=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
-        for((title,request) in listOf<Pair<String,()->Unit>>("Craft" to {renderer.requestRecipes()},"Home" to {renderer.requestImprovements()},"Paths" to {renderer.requestLandscape()},"Trade" to {renderer.requestTrade()},"Market" to {renderer.requestMarket()},"Seeds" to {renderer.requestCultivar()},"Roof" to {renderer.requestRoof()},"Care" to {renderer.requestCare()},"Fence" to {renderer.requestFence()},"Nature" to {renderer.requestNature()},"Journal" to {renderer.requestMilestones()},"Map" to {renderer.requestAtlas()})){
+        for((title,request) in listOf<Pair<String,()->Unit>>("Craft" to {renderer.requestRecipes()},"Home" to {renderer.requestImprovements()},"Paths" to {renderer.requestLandscape()},"Trade" to {renderer.requestTrade()},"Market" to {renderer.requestMarket()},"Seeds" to {renderer.requestCultivar()},"Roof" to {renderer.requestRoof()},"Care" to {renderer.requestCare()},"Fence" to {renderer.requestFence()},"Mail" to {renderer.requestMail()},"Nature" to {renderer.requestNature()},"Journal" to {renderer.requestMilestones()},"Map" to {renderer.requestAtlas()})){
             menus.addView(Button(this).apply{text=title;isAllCaps=false;minWidth=0;minimumWidth=0;setPadding(4,0,4,0);textSize=12f;setOnClickListener{surface.queueEvent{request()}}},LinearLayout.LayoutParams(-2,-2,1f))
         }
         root.addView(android.widget.HorizontalScrollView(this).apply{isFillViewport=true;isHorizontalScrollBarEnabled=false;addView(menus)})
@@ -495,6 +496,23 @@ class IslandActivity:Activity() {
             .setNegativeButton("Cancel"){_,_->surface.queueEvent{renderer.closeModal()}}
             .setOnCancelListener{surface.queueEvent{renderer.closeModal()}}.create()
         dialog.show();dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled=menu.canApply(desired)
+    }
+    private fun showMail(menu:MailMenu){
+        val content=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(24,12,24,12)}
+        content.addView(TextView(this).apply{text="${menu.unread} unread · ${menu.cards.size} / 7 postcards";textSize=16f})
+        var dialog:AlertDialog?=null
+        if(menu.cards.isEmpty())content.addView(TextView(this).apply{text="No postcards yet. Check again on a new island day."})
+        for(card in menu.cards){
+            content.addView(TextView(this).apply{text=card.sender+" · "+card.date+(if(card.read)" · Read" else " · New");setPadding(0,16,0,4);textSize=17f})
+            content.addView(TextView(this).apply{text=card.text;textSize=15f})
+            content.addView(Button(this).apply{text=if(card.read)"Read" else "Mark as read";isAllCaps=false;isEnabled=!card.read
+                contentDescription="Read postcard from "+card.sender+", "+card.date
+                setOnClickListener{dialog?.dismiss();surface.queueEvent{renderer.commitMail(card.day,card.kind)}}
+            })
+        }
+        dialog=AlertDialog.Builder(this).setTitle("Island mail").setView(android.widget.ScrollView(this).apply{addView(content)})
+            .setPositiveButton("Close"){_,_->surface.queueEvent{renderer.closeModal()}}
+            .setOnCancelListener{surface.queueEvent{renderer.closeModal()}}.show()
     }
     private fun showNature(menu:NatureMenu){
         AlertDialog.Builder(this).setTitle("Nature journal").setMessage(menu.detail())

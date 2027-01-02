@@ -79,6 +79,9 @@ class IslandRenderer(
     private var shownPockets=Long.MIN_VALUE
     private var shownCapacity=Long.MIN_VALUE
     private var shownMinute:LocalDateTime?=null
+    private val mailFields=IntArray(18)
+    private var unreadMail=0
+    private var shownMail=-1
     private var lastHint:Int?=null
 
     private fun glShader(type:Int,asset:String):Int{
@@ -140,10 +143,13 @@ class IslandRenderer(
         GLES30.glViewport(0,0,width,height);planner.invalidate()
         requestDraw()
     }
+    private fun refreshMailBadge(){
+        if(island?.fillMailReview(mailFields)==true)unreadMail=mailFields[2]
+    }
     private fun syncClock(){
         val now=LocalDateTime.now().withSecond(0).withNano(0)
         if(now!=civilMinute){
-            if(island?.observeLocalClock(clock,now)==true)civilMinute=now
+            if(island?.observeLocalClock(clock,now)==true){civilMinute=now;refreshMailBadge()}
         }
     }
     private fun reportHud(s:IslandSession){
@@ -154,10 +160,10 @@ class IslandRenderer(
             if(hint==19)notify("A fish is biting! Interact now.")
         }
         val coins=frame[IslandFrame.COINS];val pockets=frame[IslandFrame.POCKETS];val capacity=frame[IslandFrame.CAPACITY]
-        if(coins==shownCoins&&pockets==shownPockets&&capacity==shownCapacity&&civilMinute==shownMinute)return
-        shownCoins=coins;shownPockets=pockets;shownCapacity=capacity;shownMinute=civilMinute
+        if(coins==shownCoins&&pockets==shownPockets&&capacity==shownCapacity&&civilMinute==shownMinute&&unreadMail==shownMail)return
+        shownCoins=coins;shownPockets=pockets;shownCapacity=capacity;shownMinute=civilMinute;shownMail=unreadMail
         val time=civilMinute?.let{String.format(java.util.Locale.ROOT,"%02d:%02d",it.hour,it.minute)}?:"--:--"
-        hudChanged("$time   •   Coins $coins   •   Pockets $pockets/$capacity")
+        hudChanged("$time   •   Coins $coins   •   Pockets $pockets/$capacity   •   Mail $unreadMail")
     }
     private fun uploadChanged(s:IslandSession,flags:Int){
         for(i in 0..1){
@@ -337,6 +343,27 @@ class IslandRenderer(
         val result=if(menu.canApply(design))s.changeFence(menu.target,menu.expected,design)?:0 else 0
         notify(when(result){1->"Cedar fence placed.";2->"Cedar fence lifted to stock.";3->"Tile blocked.";4->"No free segments.";5->"Target changed. Review again.";6->"Would disconnect reachable land.";else->"Fence unavailable."})
         finishMenu(s)
+    }
+    fun requestMail(){
+        val s=island?:return
+        if(paused||modal||graphicsFailed)return
+        syncClock()
+        val menu=MailMenu.from(s)?:return
+        if(!menu.available){notify("Face the cottage counter to check island mail.");return}
+        modal=true;resetInput();mailRequested(menu)
+    }
+    fun commitMail(day:Int,kind:Int){
+        if(!modal)return
+        if(paused||graphicsFailed){closeModal();notify("Mail review canceled.");return}
+        val s=island?:return
+        syncClock()
+        val code=s.readMail(day,kind)?:0
+        notify(when(code){1->"Postcard marked as read.";2->"Face the cottage counter.";3->"The postcard changed. Review again.";4->"Already read.";else->"Mail unavailable."})
+        if(code==1)saveIsland()
+        refreshMailBadge()
+        val updated=MailMenu.from(s)
+        if(updated==null||!updated.available){finishMenu(s);return}
+        reportHud(s);mailRequested(updated)
     }
     fun requestNature(){
         val s=island?:return

@@ -1517,3 +1517,8 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.284.0 — bounded mobile postcard review and shared text bridge
 
 - Eighteen-word C/JNI/Swift review, checked read action, bounded exact original ASCII text, and genuine WASM-authored mailbox fixture. C static/dynamic, Swift, and Kotlin verify no mutation on review, unchanged geometry, and exact persistent read state.
+
+## v0.285.0 — Android original island mailbox
+
+- Native scrollable postcard archive at the cottage counter, shared authored text, dates, unread badges, explicit read, and immediate local save. Modal input stays neutral; the HUD refreshes the unread count only at clock or read updates.
+- Kotlin JNI host checked the real mailbox fixture before and after reading. Actual Android SDK compilation required before counting.

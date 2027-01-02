@@ -446,3 +446,25 @@ data class NatureMenu(val rows:List<NatureRow>){
         }
     }
 }
+
+data class MailCard(val day:Int,val kind:Int,val read:Boolean,val text:String){
+    val date:String get()=day.toString().padStart(8,'0').let{it.substring(0,4)+"-"+it.substring(4,6)+"-"+it.substring(6)}
+    val sender:String get()=if(kind<7)"Alder Finch" else "Mira Sedge"
+}
+data class MailMenu(val available:Boolean,val unread:Int,val cards:List<MailCard>){
+    companion object{
+        fun from(session:IslandSession):MailMenu?{
+            val f=IntArray(18)
+            if(!session.fillMailReview(f)||f[0]!=1||f[1] !in 0..1||f[3] !in 0..7||f[2] !in 0..f[3])return null
+            val cards=ArrayList<MailCard>(f[3])
+            for(i in 0 until f[3]){
+                val day=f[4+i*2];val code=f[5+i*2];val kind=code and 127
+                if(day !in 10101..99991231||kind !in 1..12||code !in 1..140)return null
+                val text=session.mailText(kind)?:return null
+                cards.add(MailCard(day,kind,code and 128!=0,text))
+            }
+            if(cards.count{!it.read}!=f[2])return null
+            return MailMenu(f[1]==1,f[2],cards)
+        }
+    }
+}

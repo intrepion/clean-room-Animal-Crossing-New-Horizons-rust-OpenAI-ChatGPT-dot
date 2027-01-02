@@ -168,10 +168,15 @@ fun main() {
             val postFields=IntArray(19){99};val shortPost=IntArray(17){99}
             check(!b.fillMailReview(shortPost)&&shortPost.all{it==99})
             check(b.restore(postDoc)&&b.fillMailReview(postFields)&&postFields[18]==99&&postFields[2]==1&&postFields[4]==20270103)
+            val postMenu=MailMenu.from(b)!!
+            check(postMenu.available&&postMenu.unread==1&&postMenu.cards.single().date=="2027-01-03")
+            val row=postMenu.cards.single();check(!row.read&&row.sender=="Alder Finch"&&row.text==b.mailText(row.kind))
             val postKind=postFields[5];val postText=b.mailText(postKind)!!
             check(postText.length>40&&b.mailText(0)==null&&b.snapshot()!!.contentEquals(postDoc))
             check(b.readMail(20270103,postKind)==1&&b.readMail(20270103,postKind)==4)
             check(b.fillMailReview(postFields)&&postFields[2]==0&&postFields[5]==postKind or 128)
+            val readMenu=MailMenu.from(b)!!
+            check(readMenu.unread==0&&readMenu.cards.single().read&&readMenu.cards.single().text==postText)
             check(b.restore(postOriginal))
             val furnitureOriginal=b.snapshot()!!
             val corner=java.io.File("web/tests/fixtures/corner-seat.hex").readText().trim().toByteArray()

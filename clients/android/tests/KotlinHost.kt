@@ -322,7 +322,10 @@ fun main() {
             val careBefore=b.snapshot()!!;val careFixture=java.io.File("web/tests/fixtures/care-last-shell.hex").readText().trim().toByteArray()
             check(b.restore(careFixture));val care=IntArray(9){99}
             check(b.fillCareReview(care)&&care.contentEquals(intArrayOf(1,20270101,1,1,1,1,0,0,99)))
-            check(b.claimCareReward(20270101)==2&&b.pickup()==1&&b.claimCareReward(20270101)==1)
+            val incomplete=checkNotNull(CareMenu.from(b));check(!incomplete.ready()&&incomplete.detail().contains("1 / 2"))
+            check(b.claimCareReward(20270101)==2&&b.pickup()==1)
+            val complete=checkNotNull(CareMenu.from(b));check(complete.ready()&&complete.detail().contains("2 / 2"))
+            check(b.claimCareReward(20270101)==1)
             check(b.fillCareReview(care)&&care.contentEquals(intArrayOf(1,20270101,1,2,1,1,1,1,99)))
             check(b.claimCareReward(20270101)==3&&b.restore(careBefore))
             val camera=FloatArray(35)

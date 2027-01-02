@@ -29,6 +29,7 @@ class IslandRenderer(
     private val marketRequested:(MarketMenu)->Unit,
     private val cultivarRequested:(CultivarMenu)->Unit,
     private val roofRequested:(RoofMenu)->Unit,
+    private val careRequested:(CareMenu)->Unit,
     private val milestonesRequested:(List<MilestoneOption>,Int)->Unit,
     private val neighborRequested:(NeighborMenu)->Unit,
     private val chestRequested:(ChestMenu)->Unit,
@@ -315,6 +316,20 @@ class IslandRenderer(
             val result=s.giftReviewed(menu.who,menu.day,option.item)?:0
             notify(if(result==1)IslandFeedback.neighborName(menu.who)+" accepted your gift." else IslandFeedback.giftStatus(result))
         }
+        finishMenu(s)
+    }
+    fun requestCare(){
+        val s=island?:return
+        if(paused||modal||graphicsFailed)return
+        val menu=CareMenu.from(s)?:return
+        modal=true;resetInput();careRequested(menu)
+    }
+    fun commitCare(menu:CareMenu){
+        if(!modal)return
+        if(paused||graphicsFailed){closeModal();notify("Daily care canceled.");return}
+        val s=island?:return
+        val result=if(menu.ready())s.claimCareReward(menu.day)?:0 else 0
+        notify(when(result){1->"Daily island care: 40 coins earned.";3->"Today's reward already claimed.";4->"The island day changed. Review again.";else->"Finish today's three goals first."})
         finishMenu(s)
     }
     fun requestRoof(){

@@ -1364,3 +1364,8 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - Eight-word review, real pickup fixture, one reward, stale day rejection, no terrain rebuild after claim.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 84 Node tests, and 139 browser tests per route passed.
+
+## v0.253.0 — native Android daily care menu
+
+- Original Android dialog with disabled claim until complete, reward receipt, and close; hosted SDK assembly required.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 84 Node tests, and 139 browser tests per route passed.

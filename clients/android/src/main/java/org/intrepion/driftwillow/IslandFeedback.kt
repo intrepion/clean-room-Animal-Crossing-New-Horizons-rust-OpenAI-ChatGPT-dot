@@ -404,3 +404,15 @@ data class RoofMenu(val expected:Int){
     }
     fun canApply(design:Int)=design in 0..3&&design!=expected
 }
+
+data class CareMenu(val day:Int,val kind:Int,val shells:Int,val greeted:Int,val activity:Int,val claimed:Boolean,val rewards:Int){
+    companion object{
+        private val names=listOf("","Gather a tree branch","Catch a fish","Gather a stone","Gather a piece of wood","Catch an insect")
+        fun from(session:IslandSession):CareMenu?{
+            val f=IntArray(8)
+            return if(session.fillCareReview(f)&&f[0]==1&&f[1]>=0&&f[2] in 0..5&&f[3] in 0..2&&f[4] in 0..1&&f[5] in 0..1&&f[6] in 0..1&&f[7]>=0)CareMenu(f[1],f[2],f[3],f[4],f[5],f[6]==1,f[7]) else null
+        }
+    }
+    fun ready()=kind!=0&&shells==2&&greeted==1&&activity==1&&!claimed
+    fun detail()=if(kind==0)"Next goals arrive at 5 AM." else "Island day $day • resets at 5 AM\nCollect two shells: $shells / 2\nGreet Alder Finch: $greeted / 1\n${names[kind]}: $activity / 1\nDaily rewards earned: $rewards"+if(claimed)"\nToday's reward claimed." else ""
+}

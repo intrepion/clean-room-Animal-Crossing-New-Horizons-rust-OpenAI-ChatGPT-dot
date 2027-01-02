@@ -43,7 +43,7 @@ impl StorageReview {
     }
 }
 pub fn preview(w: &World, kind: u32, count: u32, deposit: bool) -> u32 {
-    w.clone().storage_transfer(kind, count, deposit)
+    w.storage_preview(kind, count, deposit)
 }
 /// Existing World results 1..6; 7 means the previously displayed counts changed.
 pub fn transfer_reviewed(

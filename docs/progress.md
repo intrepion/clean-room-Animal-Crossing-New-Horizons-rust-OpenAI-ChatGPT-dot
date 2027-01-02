@@ -1837,3 +1837,34 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - Genuine catch-day fixture earns the pier and event stamps once, verifies both state identities, and reopens canonical progress offline in the browser and native hosts.
 - A regression test earns exactly 320 shell coins, funds the pier, catches three event fish, claims 120 coins, buys the 200-coin bench, and reloads the zero-balance save. Validated event earnings are decoded before dependent purchase checks.
+
+## v0.364.0 — clone-free shared home chest review
+
+- Review plans copy only the bounded pocket record and one chest count, replacing whole-island copies in desktop/iOS/Android previews. Recalculate on commit; preserve every result and snapshot. Paired uninstrumented native benchmarks cover 390 reviewed and committed cases across three genuine fixtures.
+
+Exact serial A/B results (nanoseconds per 130-review batch):
+
+```text
+pair 1
+shell_chest p50_ns=36408 p99_ns=37770 checksum=15433728
+fish_chest p50_ns=36486 p99_ns=38196 checksum=15040512
+outdoor p50_ns=36888 p99_ns=38486 checksum=8519680
+shell_chest p50_ns=575 p99_ns=750 checksum=15433728
+fish_chest p50_ns=567 p99_ns=712 checksum=15040512
+outdoor p50_ns=268 p99_ns=378 checksum=8519680
+pair 2
+shell_chest p50_ns=38016 p99_ns=39020 checksum=15433728
+fish_chest p50_ns=38076 p99_ns=39277 checksum=15040512
+outdoor p50_ns=38045 p99_ns=39100 checksum=8519680
+shell_chest p50_ns=592 p99_ns=792 checksum=15433728
+fish_chest p50_ns=585 p99_ns=747 checksum=15040512
+outdoor p50_ns=269 p99_ns=324 checksum=8519680
+pair 3
+shell_chest p50_ns=39209 p99_ns=40259 checksum=15433728
+fish_chest p50_ns=38192 p99_ns=40031 checksum=15040512
+outdoor p50_ns=37791 p99_ns=39684 checksum=8519680
+shell_chest p50_ns=567 p99_ns=654 checksum=15433728
+fish_chest p50_ns=562 p99_ns=664 checksum=15040512
+outdoor p50_ns=256 p99_ns=308 checksum=8519680
+
+```

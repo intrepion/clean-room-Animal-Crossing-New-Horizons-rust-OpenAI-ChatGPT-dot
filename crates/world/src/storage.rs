@@ -1,5 +1,14 @@
 //! Bounded home chest for harvested materials. Transfers conserve the material ledger.
-use super::{TILE, World, pockets::Item, room::Room};
+use super::{
+    TILE, World,
+    pockets::{Item, Pockets},
+    room::Room,
+};
+struct StoragePlan {
+    pockets: Pockets,
+    index: usize,
+    stored: u16,
+}
 pub const STORAGE_LIMIT: u16 = 100;
 impl World {
     pub fn stored_material(&self, kind: u32) -> u16 {
@@ -30,11 +39,10 @@ impl World {
         let z = (room.z + room.facing.1 * 750).div_euclid(TILE);
         Room::furniture(x, z, self.room_layout()) == 3
     }
-    /// 1 moved, 2 not at chest, 3 invalid, 4 insufficient source,
-    /// 5 chest full, 6 pockets full.
-    pub fn storage_transfer(&mut self, kind: u32, count: u32, deposit: bool) -> u32 {
+    /// One bounded read-only mutation plan, never a full-island clone.
+    fn storage_plan(&self, kind: u32, count: u32, deposit: bool) -> Result<StoragePlan, u32> {
         if !self.at_storage() {
-            return 2;
+            return Err(2);
         }
         let (index, item) = match kind {
             1 => (0, Item::Shell),
@@ -49,37 +57,85 @@ impl World {
             16 => (9, Item::Stone),
             18 => (10, Item::Wood),
             20 => (11, Item::Copperwake),
-            _ => return 3,
+            _ => return Err(3),
         };
         if !(1..=u32::from(STORAGE_LIMIT)).contains(&count) {
-            return 3;
+            return Err(3);
         }
         let count = count as u16;
-        if deposit {
+        let mut pockets = self.pockets;
+        let stored = if deposit {
             if self.home_storage.iter().map(|&v| u32::from(v)).sum::<u32>() + u32::from(count)
                 > u32::from(STORAGE_LIMIT)
             {
-                return 5;
+                return Err(5);
             }
-            if !self.pockets.remove_material(item, count) {
-                return 4;
+            if !pockets.remove_material(item, count) {
+                return Err(4);
             }
-            self.home_storage[index] += count;
+            self.home_storage[index] + count
         } else {
             if self.home_storage[index] < count {
-                return 4;
+                return Err(4);
             }
-            if !self.pockets.insert(item, count) {
-                return 6;
+            if !pockets.insert(item, count) {
+                return Err(6);
             }
-            self.home_storage[index] -= count;
-        }
+            self.home_storage[index] - count
+        };
+        Ok(StoragePlan {
+            pockets,
+            index,
+            stored,
+        })
+    }
+    /// 1 ready, 2 not at chest, 3 invalid, 4 insufficient source,
+    /// 5 chest full, 6 pockets full.
+    pub fn storage_preview(&self, kind: u32, count: u32, deposit: bool) -> u32 {
+        self.storage_plan(kind, count, deposit)
+            .map_or_else(|code| code, |_| 1)
+    }
+    /// Recalculate against the current island and apply only the two changed records.
+    pub fn storage_transfer(&mut self, kind: u32, count: u32, deposit: bool) -> u32 {
+        let plan = match self.storage_plan(kind, count, deposit) {
+            Ok(plan) => plan,
+            Err(code) => return code,
+        };
+        self.pockets = plan.pockets;
+        self.home_storage[plan.index] = plan.stored;
         1
     }
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn immutable_storage_review_matches_commit_on_each_genuine_fixture() {
+        for fixture in [
+            include_str!("../../../web/tests/fixtures/dw38-stored-shell.hex"),
+            include_str!("../../../web/tests/fixtures/dw39-stored-garden.hex"),
+            include_str!("../../../web/tests/fixtures/copperwake-chest.hex"),
+            include_str!("../../../web/tests/fixtures/copperwake-shore.hex"),
+        ] {
+            let w = World::load_hex(fixture.trim()).unwrap();
+            let before = w.save();
+            for kind in [1, 2, 6, 8, 4, 5, 10, 12, 13, 16, 18, 20, 99] {
+                for count in [0, 1, 2, 100, 101] {
+                    for deposit in [false, true] {
+                        let reviewed = w.storage_preview(kind, count, deposit);
+                        let mut copy = w.clone();
+                        assert_eq!(reviewed, copy.storage_transfer(kind, count, deposit));
+                        assert_eq!(w.save(), before);
+                        if reviewed != 1 {
+                            assert_eq!(copy.save(), before);
+                        } else {
+                            assert_eq!(World::load(&copy.save()).unwrap().save(), copy.save());
+                        }
+                    }
+                }
+            }
+        }
+    }
     #[test]
     fn chest_transaction_requires_location_and_conserves_all_items() {
         let mut w = World::new(42);

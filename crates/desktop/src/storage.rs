@@ -49,7 +49,7 @@ impl StoragePanel {
                 p.copperwake(),
             ],
             stored: KINDS.map(|kind| w.stored_material(kind)),
-            status: w.clone().storage_transfer(KINDS[cursor], amount, deposit),
+            status: w.storage_preview(KINDS[cursor], amount, deposit),
         }
     }
     pub fn moved(self, delta: i32) -> usize {

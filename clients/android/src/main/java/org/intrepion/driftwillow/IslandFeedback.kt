@@ -393,3 +393,14 @@ data class CultivarMenu(val mask:Int,val x:Int,val z:Int){
     }
     fun ready(design:Int):Boolean=design in 0..3&&((mask ushr design)and 1)==1
 }
+
+data class RoofMenu(val expected:Int){
+    companion object{
+        val names=listOf("Clay","Seaglass","Juniper","Dusk plum")
+        fun from(session:IslandSession):RoofMenu?{
+            val f=IntArray(3)
+            return if(session.fillRoofReview(f)&&f[0]==1&&f[1]==1&&f[2] in 0..3)RoofMenu(f[2]) else null
+        }
+    }
+    fun canApply(design:Int)=design in 0..3&&design!=expected
+}

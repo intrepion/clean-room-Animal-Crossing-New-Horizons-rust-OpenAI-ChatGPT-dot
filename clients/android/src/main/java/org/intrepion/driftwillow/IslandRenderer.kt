@@ -28,6 +28,7 @@ class IslandRenderer(
     private val tradeRequested:(List<TradeOption>,Long)->Unit,
     private val marketRequested:(MarketMenu)->Unit,
     private val cultivarRequested:(CultivarMenu)->Unit,
+    private val roofRequested:(RoofMenu)->Unit,
     private val milestonesRequested:(List<MilestoneOption>,Int)->Unit,
     private val neighborRequested:(NeighborMenu)->Unit,
     private val chestRequested:(ChestMenu)->Unit,
@@ -314,6 +315,21 @@ class IslandRenderer(
             val result=s.giftReviewed(menu.who,menu.day,option.item)?:0
             notify(if(result==1)IslandFeedback.neighborName(menu.who)+" accepted your gift." else IslandFeedback.giftStatus(result))
         }
+        finishMenu(s)
+    }
+    fun requestRoof(){
+        val s=island?:return
+        if(paused||modal||graphicsFailed)return
+        val menu=RoofMenu.from(s)
+        if(menu==null){notify("Face your expanded cottage to change the roof finish.");return}
+        modal=true;resetInput();roofRequested(menu)
+    }
+    fun commitRoof(menu:RoofMenu,design:Int){
+        if(!modal)return
+        if(paused||graphicsFailed){closeModal();notify("Roof selection canceled.");return}
+        val s=island?:return
+        val result=if(menu.canApply(design))s.changeRoofFinish(menu.expected,design)?:0 else 0
+        notify(when(result){1->RoofMenu.names[design]+" cottage roof applied.";3->"Roof changed. Review again.";else->"Roof finish unavailable."})
         finishMenu(s)
     }
     fun requestCultivar(){

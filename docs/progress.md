@@ -1334,3 +1334,8 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - Bounded C/JNI/Swift three-word review, checked application, exact portable state, and terrain-only refresh.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 83 Node tests, and 138 browser tests per route passed.
+
+## v0.247.0 — Android original roof finish review
+
+- Native Android reviewed roof chooser, cancel and explicit Apply, with hosted SDK assembly required.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 83 Node tests, and 138 browser tests per route passed.

@@ -1,6 +1,7 @@
 //! Original island milestones derived solely from the validated lifetime ledger.
 use super::World;
-pub const TARGETS: [u32; 10] = [5, 3, 3, 3, 3, 1, 2, 5, 5, 2];
+// Fifteen IDs preserve both 16-bit lanes of the native protocol, including its signed sentinel.
+pub const TARGETS: [u32; 15] = [5, 3, 3, 3, 3, 1, 2, 5, 5, 2, 3, 2, 1, 1, 3];
 pub fn milestone_target(id: u32) -> u32 {
     TARGETS.get(id as usize).copied().unwrap_or(0)
 }
@@ -68,6 +69,15 @@ impl World {
             7 => self.stones_gathered(),
             8 => self.wood_gathered(),
             9 => self.mira_errands(),
+            10 => self.care_rewards(),
+            11 => self.trail_badges().count_ones(),
+            12 => self.catch_day_rewards(),
+            13 => u32::from(self.north_pier()),
+            14 => {
+                u32::from(self.fish_caught() > 0)
+                    + u32::from(self.moonstripe_caught() > 0)
+                    + u32::from(self.copperwake_caught() > 0)
+            }
             _ => 0,
         }
     }
@@ -88,7 +98,7 @@ mod tests {
     fn earned_progress_is_lifetime_based_and_stable() {
         let mut fresh = World::new(42);
         assert_eq!(fresh.island_stamps(), 0);
-        assert_eq!(fresh.claim_milestone(10), 0);
+        assert_eq!(fresh.claim_milestone(15), 0);
         assert_eq!(fresh.claim_milestone(0), 0);
         fresh.shells_gathered = 5;
         fresh.sold_shells = 5;
@@ -123,6 +133,58 @@ mod tests {
         assert_eq!(w.milestone_mask(), 1023 ^ (1 << 6));
         w.wood_gathered = 4;
         assert_eq!(w.milestone_mask(), 1023 ^ (1 << 6) ^ (1 << 8));
+    }
+    #[test]
+    fn five_new_island_milestones_use_permanent_progress_and_claim_once() {
+        use crate::{TILE, calendar::CivilTime, trail::STATIONS};
+        let mut w = World::new(42);
+        for id in 10..15 {
+            assert_eq!(w.milestone_progress(id), 0);
+            assert_eq!(w.claim_milestone(id), 0);
+        }
+        let first = CivilTime::new(2027, 1, 2, 12, 0).unwrap();
+        let second = CivilTime::new(2027, 3, 6, 12, 0).unwrap();
+        for time in [first, second] {
+            w.refresh_day(time);
+            for (i, (x, z)) in STATIONS.into_iter().enumerate() {
+                w.x = x * TILE + 500;
+                w.z = z * TILE + 500;
+                assert_eq!(
+                    w.stamp_trail(time, time.date_key(), i as u32 + 1),
+                    if i == 3 { 2 } else { 1 }
+                );
+            }
+        }
+        assert_eq!(w.milestone_progress(11), 2);
+        assert_eq!(w.claim_milestone(11), 1);
+        assert_eq!(w.claim_milestone(11), 2);
+        let saved = w.save();
+        assert_eq!(World::load(&saved).unwrap().save(), saved);
+        // The independent lifetime care count must reach its exact threshold.
+        w.care.claims = 2;
+        assert_eq!(w.claim_milestone(10), 0);
+        w.care.claims = 3;
+        assert_eq!(w.claim_milestone(10), 1);
+        let mut w =
+            World::load_hex(include_str!("../../../web/tests/fixtures/catch-day-ready.hex").trim())
+                .unwrap();
+        let time = CivilTime::new(2027, 1, 17, 12, 0).unwrap();
+        assert_eq!(w.claim_milestone(12), 0);
+        assert_eq!(w.claim_milestone(13), 1);
+        assert_eq!(w.claim_catch_day(time, 20270117), 1);
+        assert_eq!(w.claim_milestone(12), 1);
+        assert_eq!(w.claim_milestone(12), 2);
+        assert_eq!(w.claim_milestone(13), 2);
+        let saved = w.save();
+        assert_eq!(World::load(&saved).unwrap().save(), saved);
+        w.fish_caught = 1;
+        w.moonstripe_caught = 1;
+        w.copperwake_caught = 0;
+        assert_eq!(w.milestone_progress(14), 2);
+        assert_eq!(w.claim_milestone(14), 0);
+        w.copperwake_caught = 1;
+        assert_eq!(w.claim_milestone(14), 1);
+        assert_eq!(w.milestone_claims() & (1 << 15), 0);
     }
     #[test]
     fn wardrobe_spends_one_earned_stamp_and_changes_outfit_only_at_home() {

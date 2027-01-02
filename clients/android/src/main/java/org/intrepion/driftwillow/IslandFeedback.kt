@@ -90,10 +90,10 @@ object IslandFeedback {
         1->"Transfer complete.";2->"Face the home chest.";3->"Invalid transfer.";4->"Not enough items.";5->"The chest is full.";6->"Your pockets are full.";7->"Storage contents changed. Review again.";else->"Storage unavailable."
     }
     fun milestoneName(id:Int):String=when(id){
-        0->"Shore Walker";1->"Patient Angler";2->"Garden Keeper";3->"Orchard Planter";4->"Collection Maker";5->"Room to Grow";6->"Good Neighbor";7->"Stone Gatherer";8->"Timber Tender";9->"Helping Hand";else->"Unknown milestone"
+        0->"Shore Walker";1->"Patient Angler";2->"Garden Keeper";3->"Orchard Planter";4->"Collection Maker";5->"Room to Grow";6->"Good Neighbor";7->"Stone Gatherer";8->"Timber Tender";9->"Helping Hand";10->"Daily Care";11->"Tideglass Seasons";12->"Northlight Catch";13->"Pier Builder";14->"Fish Variety";else->"Unknown milestone"
     }
     fun milestoneStatus(state:Int,id:Int):String=when{
-        id !in 0..9->"Unavailable"
+        id !in 0..14->"Unavailable"
         state and (1 shl (16+id))!=0->"Claimed"
         state and (1 shl id)!=0->"Claim stamp"
         else->"In progress"
@@ -163,7 +163,7 @@ object IslandMenus {
     }
     fun milestones(session:IslandSession):List<MilestoneOption>? {
         val state=session.milestoneState()?:return null
-        return (0..9).map{id->
+        return (0..14).map{id->
             val encoded=session.milestoneProgress(id)?:0
             MilestoneOption(id,encoded ushr 16,encoded and 65535,IslandFeedback.milestoneStatus(state,id),(state and (1 shl id))!=0 && (state and (1 shl (16+id)))==0)
         }

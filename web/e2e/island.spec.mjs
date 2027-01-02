@@ -1162,7 +1162,7 @@ test('earned cottage expansion gives actual larger floor space and a new exit an
  const raw=await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'));const bytes=Buffer.from(raw,'hex');
  // Room-coordinate fields are verified separately through the shared engine ABI.
  await expect(page.locator('#context-hint')).not.toContainText('Leave cottage');
- expect(bytes.subarray(0,4).toString()).toBe('DW70');
+ expect(bytes.subarray(0,4).toString()).toBe('DW71');
 });
 test('3D bench seating changes the actor without rebuilding static terrain',async({page})=>{
  const save=await atPlacedBench();await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
@@ -1317,7 +1317,7 @@ test('search the island landmark directory and locate actual furniture without m
 
 test('island milestones show real lifetime progress after timber sale and reload',async({page})=>{
  const save=await atWoodCounter();await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
- await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('e');await page.getByRole('button',{name:'Sell wood · 30'}).click();await page.keyboard.press('j');const journal=page.getByRole('dialog',{name:'Nature journal'});await expect(journal.locator('#milestone-list li')).toHaveCount(10);await expect(journal.locator('#milestone-list li').filter({hasText:'Timber tender'})).toContainText('2 / 5');
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('e');await page.getByRole('button',{name:'Sell wood · 30'}).click();await page.keyboard.press('j');const journal=page.getByRole('dialog',{name:'Nature journal'});await expect(journal.locator('#milestone-list li')).toHaveCount(15);await expect(journal.locator('#milestone-list li').filter({hasText:'Timber tender'})).toContainText('2 / 5');
  await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('j');await expect(journal.locator('#milestone-list li').filter({hasText:'Timber tender'})).toContainText('2 / 5');
 });
 

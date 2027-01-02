@@ -53,7 +53,7 @@ enum IslandMenus {
         ["Shells","Silverfin","Moonstripe","Dawnbells","Sunpears","Fossils","Cedarwings","Amber lantern moths","Stones","Wood","Copperwake"]
     }
     static var milestoneNames:[String]{
-        ["Shore Walker","Patient Angler","Garden Keeper","Orchard Planter","Collection Maker","Room to Grow","Good Neighbor","Stone Gatherer","Timber Tender","Helping Hand"]
+        ["Shore Walker","Patient Angler","Garden Keeper","Orchard Planter","Collection Maker","Room to Grow","Good Neighbor","Stone Gatherer","Timber Tender","Helping Hand","Daily Care","Tideglass Seasons","Northlight Catch","Pier Builder","Fish Variety"]
     }
     static func donationStatus(_ code:UInt32)->String {
         switch code{case 1:return "Ready to donate";case 2:return "Face the cottage counter";case 3:return "No retained specimen";case 4:return "Already exhibited";case 5:return "Island ledger unavailable";default:return "Donation unavailable"}

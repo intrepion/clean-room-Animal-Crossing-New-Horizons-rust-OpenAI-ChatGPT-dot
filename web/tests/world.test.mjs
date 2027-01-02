@@ -92,7 +92,7 @@ test('real v0.10 snapshot loads into mixed-item inventory and migrates without c
  const {restoreSnapshot,encodeSnapshot}=await import('../src/save.js');
  const old=(await readFile(new URL('./fixtures/v0.10-save.hex',import.meta.url),'utf8')).trim();
  assert.equal(old.slice(0,8),'44573031');assert.equal(restoreSnapshot(w,old),true);
- const upgraded=encodeSnapshot(w);assert.equal(upgraded.slice(0,8),'44573730');assert.equal(upgraded.slice(8,52),old.slice(8,52));
+ const upgraded=encodeSnapshot(w);assert.equal(upgraded.slice(0,8),'44573731');assert.equal(upgraded.slice(8,52),old.slice(8,52));
  assert.equal(w.collected_count(),0);
 });
 test('original terrain coloring is deterministic, and foam only follows sea edges',async()=>{
@@ -217,7 +217,7 @@ test('genuine DW18 fruit gift migrates into the current schema without granting 
  assert.equal(old.slice(0,8),'44573138');assert.equal(old.length,2028);
  assert.ok(restoreSnapshot(w,old));w.clock_set(2027,1,1,5,0);w.refresh_day();
  assert.equal(w.alder_friendship(),4);assert.equal(w.fruit_count(),0);assert.equal(w.gift_alder_flower(),2);
- const migrated=encodeSnapshot(w);assert.equal(migrated.slice(0,8),'44573730');assert.equal(migrated.length,5956);assert.ok(restoreSnapshot(w,migrated));
+ const migrated=encodeSnapshot(w);assert.equal(migrated.slice(0,8),'44573731');assert.equal(migrated.length,5956);assert.ok(restoreSnapshot(w,migrated));
 });
 
 test('real DW19 flower gift migrates into the current schema with no shovel or holes',async()=>{
@@ -455,7 +455,7 @@ test('landmark directory uses actual resident and furniture inventory without te
 
 test('shared lifetime milestone progress survives genuine sold timber save',async()=>{
  const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
- const {restoreSnapshot}=await import('../src/save.js');const old=(await readFile(new URL('./fixtures/dw49-wood-sale.hex',import.meta.url),'utf8')).trim();assert.ok(restoreSnapshot(w,old));assert.equal(w.wood_count(),1);assert.equal(w.milestone_progress(8),2);assert.equal(w.milestone_target(8),5);assert.equal(w.milestone_target(10),0);assert.equal(w.milestone_mask()&(1<<8),0);
+ const {restoreSnapshot}=await import('../src/save.js');const old=(await readFile(new URL('./fixtures/dw49-wood-sale.hex',import.meta.url),'utf8')).trim();assert.ok(restoreSnapshot(w,old));assert.equal(w.wood_count(),1);assert.equal(w.milestone_progress(8),2);assert.equal(w.milestone_target(8),5);assert.equal(w.milestone_target(15),0);assert.equal(w.milestone_mask()&(1<<8),0);
 });
 
 test('genuine DW51 earned progress migrates without granting a claimed stamp',async()=>{
@@ -547,7 +547,7 @@ test('controller panel gate maps physical profiles, action priority, and neutral
 test('portable interchange canonical developed island',async()=>{
  const {encodeSnapshot,restoreSnapshot,validateSnapshot,portablePayload,PORTABLE_DOCUMENT_LIMIT}=await import('../src/save.js');
  const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
- const fixture=await readFile(new URL('./fixtures/dw54-developed-interchange.hex',import.meta.url),'utf8'),expected=(await readFile(new URL('./fixtures/dw70-developed-interchange.hex',import.meta.url),'utf8')).trim();
+ const fixture=await readFile(new URL('./fixtures/dw54-developed-interchange.hex',import.meta.url),'utf8'),expected=(await readFile(new URL('./fixtures/dw71-developed-interchange.hex',import.meta.url),'utf8')).trim();
  w.reset(42);const initial=encodeSnapshot(w);
  assert.ok(validateSnapshot(w,portablePayload(fixture)));assert.equal(encodeSnapshot(w),initial);
  assert.equal(portablePayload(expected+'\r\n'),expected);
@@ -579,7 +579,7 @@ test('woven rug purchase and reviewed design preserve earned ledger and DW54 mig
  const {restoreSnapshot,encodeSnapshot}=await import('../src/save.js');
  const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
  const old=(await readFile(new URL('./fixtures/dw54-developed-interchange.hex',import.meta.url),'utf8')).trim();
- const expected=(await readFile(new URL('./fixtures/dw70-developed-interchange.hex',import.meta.url),'utf8')).trim();
+ const expected=(await readFile(new URL('./fixtures/dw71-developed-interchange.hex',import.meta.url),'utf8')).trim();
  assert.ok(restoreSnapshot(w,old));assert.equal(encodeSnapshot(w),expected);
  assert.equal(w.woven_rug(),0);assert.equal(w.balance(),80n);
  // Leave the developed island's actual storage chest via the cottage door.
@@ -610,7 +610,7 @@ test('reviewed floor rug relocation, rotation, and stowing preserve balance and 
  const {restoreSnapshot,encodeSnapshot}=await import('../src/save.js');
  const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
  const prior=(await readFile(new URL('./fixtures/dw55-developed-interchange.hex',import.meta.url),'utf8')).trim();
- const current=(await readFile(new URL('./fixtures/dw70-developed-interchange.hex',import.meta.url),'utf8')).trim();
+ const current=(await readFile(new URL('./fixtures/dw71-developed-interchange.hex',import.meta.url),'utf8')).trim();
  assert.ok(restoreSnapshot(w,prior));assert.equal(encodeSnapshot(w),current);
  for(let i=0;i<5;i++)w.step(-100,0,1);for(let i=0;i<80;i++)w.step(0,100,1);
  assert.equal(w.leave_cottage(),1);assert.equal(w.buy_woven_rug(),1);assert.equal(w.enter_cottage(),1);
@@ -641,7 +641,7 @@ test('solid original side table uses earned coins without blocking doorway and s
  const {restoreSnapshot,encodeSnapshot}=await import('../src/save.js');
  const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
  const prior=(await readFile(new URL('./fixtures/dw56-developed-interchange.hex',import.meta.url),'utf8')).trim();
- const current=(await readFile(new URL('./fixtures/dw70-developed-interchange.hex',import.meta.url),'utf8')).trim();
+ const current=(await readFile(new URL('./fixtures/dw71-developed-interchange.hex',import.meta.url),'utf8')).trim();
  assert.ok(restoreSnapshot(w,prior));assert.equal(encodeSnapshot(w),current);assert.equal(w.side_table(),0);
  const {atExpansionCounter}=await import('../e2e/fixtures.mjs');
  assert.ok(restoreSnapshot(w,await atExpansionCounter()));const coins=w.balance();
@@ -669,7 +669,7 @@ test('original two-tile window seat can rotate, coexist with side table, and mig
  const {restoreSnapshot,encodeSnapshot}=await import('../src/save.js');
  const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
  const prior=(await readFile(new URL('./fixtures/dw57-developed-interchange.hex',import.meta.url),'utf8')).trim();
- const current=(await readFile(new URL('./fixtures/dw70-developed-interchange.hex',import.meta.url),'utf8')).trim();
+ const current=(await readFile(new URL('./fixtures/dw71-developed-interchange.hex',import.meta.url),'utf8')).trim();
  assert.ok(restoreSnapshot(w,prior));assert.equal(encodeSnapshot(w),current);assert.equal(w.window_seat(),0);
  const {atExpansionCounter}=await import('../e2e/fixtures.mjs');assert.ok(restoreSnapshot(w,await atExpansionCounter()));
  assert.equal(w.buy_window_seat(),1);assert.equal(w.buy_side_table(),1);assert.equal(w.balance(),300n);
@@ -698,7 +698,7 @@ test('saltroot market exact earned purchases, reviewed resale, expiry and DW58 m
  const {restoreSnapshot,encodeSnapshot}=await import('../src/save.js');
  const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
  const old=(await readFile(new URL('./fixtures/dw58-developed-interchange.hex',import.meta.url),'utf8')).trim();
- const expected=(await readFile(new URL('./fixtures/dw70-developed-interchange.hex',import.meta.url),'utf8')).trim();
+ const expected=(await readFile(new URL('./fixtures/dw71-developed-interchange.hex',import.meta.url),'utf8')).trim();
  assert.ok(restoreSnapshot(w,old));assert.equal(encodeSnapshot(w),expected);assert.equal(w.market_held(),0);
  const {atExpansionCounter}=await import('../e2e/fixtures.mjs');assert.ok(restoreSnapshot(w,await atExpansionCounter()));
  w.clock_set(2027,1,3,5,0);w.refresh_day();const buy=w.market_quote()>>>8,slot=w.market_review_slot(),before=w.balance();
@@ -718,7 +718,7 @@ test('dawnbell primary strains propagate, discover hybrid, and preserve DW59 gar
  const {restoreSnapshot,encodeSnapshot}=await import('../src/save.js');
  const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
  const old=(await readFile(new URL('./fixtures/dw59-developed-interchange.hex',import.meta.url),'utf8')).trim();
- const expected=(await readFile(new URL('./fixtures/dw70-developed-interchange.hex',import.meta.url),'utf8')).trim();
+ const expected=(await readFile(new URL('./fixtures/dw71-developed-interchange.hex',import.meta.url),'utf8')).trim();
  assert.ok(restoreSnapshot(w,old));assert.equal(encodeSnapshot(w),expected);assert.equal(w.cultivar_mask(),3);
  const {atCultivarParent}=await import('../e2e/fixtures.mjs');assert.ok(restoreSnapshot(w,await atCultivarParent()));
  w.clock_set(2027,1,1,12,0);w.refresh_day();assert.equal(w.plant_cultivar(2),4);
@@ -760,7 +760,7 @@ test('cottage roof remains original on DW60 migration and paid expansion permits
  const {restoreSnapshot,encodeSnapshot}=await import('../src/save.js');
  const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
  const old=(await readFile(new URL('./fixtures/dw60-developed-interchange.hex',import.meta.url),'utf8')).trim();
- const expected=(await readFile(new URL('./fixtures/dw70-developed-interchange.hex',import.meta.url),'utf8')).trim();
+ const expected=(await readFile(new URL('./fixtures/dw71-developed-interchange.hex',import.meta.url),'utf8')).trim();
  assert.ok(restoreSnapshot(w,old));assert.equal(encodeSnapshot(w),expected);assert.equal(w.roof_finish(),0);
  const {atExpansionCounter}=await import('../e2e/fixtures.mjs');assert.ok(restoreSnapshot(w,await atExpansionCounter()));
  assert.equal(w.change_roof_finish(0,3),0);assert.equal(w.buy_cottage_expansion(),1);
@@ -787,7 +787,7 @@ test('daily island care uses actual island actions and exact single-reward persi
  const {decodeCareWord}=await import('../src/care-board.js');const {restoreSnapshot,encodeSnapshot}=await import('../src/save.js');
  const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
  const old=(await readFile(new URL('./fixtures/dw61-developed-interchange.hex',import.meta.url),'utf8')).trim();
- const expected=(await readFile(new URL('./fixtures/dw70-developed-interchange.hex',import.meta.url),'utf8')).trim();
+ const expected=(await readFile(new URL('./fixtures/dw71-developed-interchange.hex',import.meta.url),'utf8')).trim();
  assert.ok(restoreSnapshot(w,old));assert.equal(encodeSnapshot(w),expected);assert.equal(decodeCareWord(w.care_word()),null);
  const {atCareLastShell}=await import('../e2e/fixtures.mjs');assert.ok(restoreSnapshot(w,await atCareLastShell()));
  assert.deepEqual(decodeCareWord(w.care_word()),{kind:1,shells:1,greeted:1,activity:1,claimed:0,complete:false});
@@ -811,7 +811,7 @@ test('original fence art rotates rails and shared reviewed fence shop preserves 
  const {restoreSnapshot,encodeSnapshot}=await import('../src/save.js');
  const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
  const old=(await readFile(new URL('./fixtures/dw62-developed-interchange.hex',import.meta.url),'utf8')).trim();
- const expected=(await readFile(new URL('./fixtures/dw70-developed-interchange.hex',import.meta.url),'utf8')).trim();
+ const expected=(await readFile(new URL('./fixtures/dw71-developed-interchange.hex',import.meta.url),'utf8')).trim();
  assert.ok(restoreSnapshot(w,old));assert.equal(encodeSnapshot(w),expected);assert.equal(w.fence_owned(),0);
  const {atFenceSite}=await import('../e2e/fixtures.mjs');assert.ok(restoreSnapshot(w,await atFenceSite()));
  const t=w.fence_target(),x=(t-1)%32,z=Math.floor((t-1)/32),before=encodeSnapshot(w);
@@ -834,7 +834,7 @@ test('atlas and original WebGL mesh follow checked fence rotation and lift',asyn
 
 test('original copperwake migrates separately and uses real seasonal catch, donation and sale',async()=>{
  const {restoreSnapshot,encodeSnapshot}=await import('../src/save.js');const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
- const old=(await readFile(new URL('./fixtures/dw63-developed-interchange.hex',import.meta.url),'utf8')).trim(),expected=(await readFile(new URL('./fixtures/dw70-developed-interchange.hex',import.meta.url),'utf8')).trim();
+ const old=(await readFile(new URL('./fixtures/dw63-developed-interchange.hex',import.meta.url),'utf8')).trim(),expected=(await readFile(new URL('./fixtures/dw71-developed-interchange.hex',import.meta.url),'utf8')).trim();
  assert.ok(restoreSnapshot(w,old));assert.equal(encodeSnapshot(w),expected);assert.equal(w.copperwake_caught(),0);
  const {atCopperwakeCounter}=await import('../e2e/fixtures.mjs');assert.ok(restoreSnapshot(w,await atCopperwakeCounter()));
  assert.equal(w.copperwake_caught(),2);assert.equal(w.copperwake_count(),2);assert.equal(w.fish_count()+w.moonstripe_count(),0);

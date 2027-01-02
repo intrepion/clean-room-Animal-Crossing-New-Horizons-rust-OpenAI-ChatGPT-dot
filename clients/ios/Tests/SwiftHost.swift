@@ -260,7 +260,7 @@ struct SwiftHost {
         let card=postMenu.cards[0]
         precondition(card.sender=="Alder Finch"&&card.date=="2027-01-03" && !card.read && card.text==b.mailText(card.kind))
         let postKind=postFields[5],postText=b.mailText(postFields[5])!
-        precondition(postText.count>40&&b.mailText(0)==nil&&b.snapshot()==Data((try! String(contentsOfFile:"web/tests/fixtures/dw70-mail-counter.hex",encoding:.utf8)).trimmingCharacters(in:.whitespacesAndNewlines).utf8))
+        precondition(postText.count>40&&b.mailText(0)==nil&&b.snapshot()==Data((try! String(contentsOfFile:"web/tests/fixtures/dw71-mail-counter.hex",encoding:.utf8)).trimmingCharacters(in:.whitespacesAndNewlines).utf8))
         precondition(b.readMail(day:20270103,kind:postKind)==1&&b.readMail(day:20270103,kind:postKind)==4)
         precondition(b.fillMailReview(&postFields)&&postFields[2]==0&&postFields[5]==postKind|128)
         let readMenu=NativeMailMenu.read(b)!
@@ -315,7 +315,7 @@ struct SwiftHost {
         if let directory=ProcessInfo.processInfo.environment["DRIFTWILLOW_INTERCHANGE"]{
             let folder=URL(fileURLWithPath:directory,isDirectory:true)
             let document=NativeBackup.read(folder.appendingPathComponent("desktop.driftwillow"))!
-            let expected=Data((try! String(contentsOfFile:"web/tests/fixtures/dw70-developed-interchange.hex",encoding:.utf8)).trimmingCharacters(in:.whitespacesAndNewlines).utf8)
+            let expected=Data((try! String(contentsOfFile:"web/tests/fixtures/dw71-developed-interchange.hex",encoding:.utf8)).trimmingCharacters(in:.whitespacesAndNewlines).utf8)
             precondition(document==expected)
             let original=b.snapshot()!
             let durable=folder.appendingPathComponent("ios-review-durable.hex")

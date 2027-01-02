@@ -1850,7 +1850,7 @@ mod tests {
         assert_eq!(s.donation_preview(id, 10), Some(2));
         assert_eq!(s.donate(id, 10), Some(2));
         assert_eq!(s.milestone_progress(id, 0), Some(5 << 16));
-        assert_eq!(s.milestone_progress(id, 10), Some(0));
+        assert_eq!(s.milestone_progress(id, 15), Some(0));
         assert_eq!(s.milestone_state(id), Some(0));
         assert_eq!(s.claim_milestone(id, 0), Some(0));
         let mut w = World::load_hex(

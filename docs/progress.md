@@ -1828,3 +1828,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.361.0 — iOS nature journal upcoming island events
 
 - SwiftUI nature journal displays the same original event dates, windows, and pier prerequisite, with checked native model and host tests.
+
+## v0.362.0 — five additional lifetime island stamps
+
+- Added daily care, Tideglass seasons, Northlight Catch Day, pier construction, and fish variety milestones. Fifteen entries and the two 16-bit protocol lanes preserve native signed sentinels. DW71 same-size migration honors all old claims, rejects forged new bits in legacy saves and unearned claims, and preserves canonical cross-client snapshots. All journal clients show the new catalog.

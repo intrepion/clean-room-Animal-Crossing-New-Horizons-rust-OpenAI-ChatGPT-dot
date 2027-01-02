@@ -12,6 +12,11 @@ const LABELS: [&str; N] = [
     "STONE GATHERER",
     "TIMBER TENDER",
     "HELPING HAND",
+    "DAILY CARE",
+    "TIDEGLASS SEASONS",
+    "NORTHLIGHT CATCH",
+    "PIER BUILDER",
+    "FISH VARIETY",
 ];
 const SPECIES: [&str; 6] = [
     "SILVERFIN",
@@ -191,7 +196,7 @@ mod tests {
     fn native_journal_claims_once_and_collections_use_actual_donations() {
         let mut w = World::new(42);
         let empty = JournalPanel::new(&w, 99, false);
-        assert_eq!(empty.cursor, 9);
+        assert_eq!(empty.cursor, 14);
         assert_eq!(empty.moved(1), 0);
         assert_eq!(empty.activate(&mut w), 0);
         assert!(empty.lines()[1].contains("IN PROGRESS"));

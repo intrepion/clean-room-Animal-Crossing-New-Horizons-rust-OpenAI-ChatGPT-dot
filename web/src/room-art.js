@@ -110,9 +110,30 @@ export function drawRoom(ctx,width,height,world,drawPlayer){
   poly([[x+.07,z+.08,.7],[x+.93,z+.08,.7],[x+.93,z+.88,.7],[x+.07,z+.88,.7]],'#d7ac78');
   poly([[x+.29,z+.12,.705],[x+.69,z+.12,.705],[x+.69,z+.82,.705],[x+.29,z+.82,.705]],'#6f9c8c');
  }
+ const seat=decodeRugPose(world.window_seat());
+ function drawSeat(){
+  if(!seat)return;
+  const {x,z,turned}=seat,w=turned?1:2,d=turned?2:1;
+  rect(x+.06,z+.08,w-.12,d-.16,'#81684d');
+  poly([[x+.06,z+d-.08,.1],[x+w-.06,z+d-.08,.1],[x+w-.06,z+d-.08,.4],[x+.06,z+d-.08,.4]],'#a97151');
+  poly([[x+.06,z+.08,.4],[x+w-.06,z+.08,.4],[x+w-.06,z+d-.08,.4],[x+.06,z+d-.08,.4]],'#d6a66c');
+  for(let i=0;i<2;i++){
+   const sx=x+(turned?0:i),sz=z+(turned?i:0);
+   poly([[sx+.13,sz+.14,.52],[sx+.87,sz+.14,.52],[sx+.87,sz+.86,.52],[sx+.13,sz+.86,.52]],'#79a39c');
+   poly([[sx+.13,sz+.86,.4],[sx+.87,sz+.86,.4],[sx+.87,sz+.86,.52],[sx+.13,sz+.86,.52]],'#537b75');
+   poly([[sx+.28,sz+.19,.535],[sx+.64,sz+.19,.535],[sx+.64,sz+.44,.535],[sx+.28,sz+.44,.535]],'#e4c99a');
+  }
+ }
+ const seatDepth=seat?seat.z+(seat.turned?1.5:.5):0;
+ const seatInFront=!!seat&&world.room_z()/1000<seatDepth&&!world.room_resting();
+ if(!seatInFront)drawSeat();
  const tableInFront=!!table&&world.room_z()/1000<table.z+.5&&!world.room_resting();
  if(!tableInFront)drawSideTable();
  if(world.room_resting()){
+  const fx=Math.floor((world.room_x()+world.room_fx()*750)/1000),fz=Math.floor((world.room_z()+world.room_fz()*750)/1000);
+  if(world.room_furniture(fx,fz)===5){
+   const [a,b]=pt(fx+.5,fz+.5,.52);drawPlayer(a,b,u*.65,-world.room_fx(),-world.room_fz());return;
+  }
   const x=world.cottage_layout()?1:0;
   const head=pt(x+.5,.48,.35),body=pt(x+.5,1.15,.33);
   ctx.fillStyle='#e6b997';ctx.beginPath();ctx.ellipse(head[0],head[1],u*.22,u*.20,0,0,Math.PI*2);ctx.fill();
@@ -124,4 +145,5 @@ export function drawRoom(ctx,width,height,world,drawPlayer){
  const [px,py]=pt(world.room_x()/1000,world.room_z()/1000);
  drawPlayer(px,py,u*.84,world.room_fx(),world.room_fz());
  if(tableInFront)drawSideTable();
+ if(seatInFront)drawSeat();
 }

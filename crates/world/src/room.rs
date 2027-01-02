@@ -335,7 +335,7 @@ impl World {
         1
     }
     pub fn window_seat_preview(&self, expected: u32, desired: u32) -> u32 {
-        if self.room.is_none() || self.window_seat == 0 {
+        if self.room.is_none_or(|room| room.resting) || self.window_seat == 0 {
             return 0;
         }
         if expected != self.window_seat() {
@@ -848,7 +848,9 @@ mod tests {
             w.step(0, -100, true);
         }
         assert!(w.room().unwrap().z >= 3180);
+        assert_eq!(w.context_hint(), 13);
         assert_eq!(w.use_furniture(), 1);
+        assert_eq!(w.change_window_seat(pose, 1), 0);
         assert_eq!(w.use_furniture(), 2);
         let rotated = 2 + 2 + 8 + 64;
         assert_eq!(w.change_window_seat(pose, rotated), 1);

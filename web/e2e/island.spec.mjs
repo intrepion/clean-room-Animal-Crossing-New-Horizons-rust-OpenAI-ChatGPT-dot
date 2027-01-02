@@ -1593,3 +1593,22 @@ test('cottage expansion stows obstructing furniture and saves owned item',async(
  await dialog.getByRole('button',{name:'Apply side table arrangement'}).click();
  await expect(page.locator('#balance')).toHaveText('0');
 });
+
+test('window seat purchase, two-tile rotation preview, cancellation and exact reload',async({page})=>{
+ const save=await atExpansionCounter();await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.setFixedTime(new Date(2027,0,1,12,0));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('e');await page.getByRole('button',{name:'Window seat · 160'}).click();await expect(page.locator('#balance')).toHaveText('420');
+ await page.getByRole('button',{name:'Enter cottage'}).click();await page.getByRole('button',{name:'Save island'}).click();
+ const baseline=await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'));
+ const view=await page.locator('#world').evaluate(c=>c.toDataURL());
+ const arrange=page.getByRole('button',{name:'Arrange window seat'}),dialog=page.getByRole('dialog',{name:'Arrange window seat'});
+ await arrange.click();await expect(dialog.getByRole('button',{name:'Column 6, row 1 blocked'})).toBeDisabled();
+ await dialog.getByRole('button',{name:'Column 3, row 3',exact:true}).click();await expect(page.locator('#seat-grid button[data-selected="true"]')).toHaveCount(2);
+ await page.keyboard.press('Escape');expect(await page.evaluate(()=>localStorage.getItem('driftwillow:island:v1'))).toBe(baseline);
+ await arrange.click();await dialog.getByRole('button',{name:'Column 3, row 2',exact:true}).click();
+ await dialog.getByRole('button',{name:'Rotate seat'}).click();await expect(page.locator('#seat-status')).toContainText('vertical');await expect(page.locator('#seat-grid button[data-selected="true"]')).toHaveCount(2);
+ await dialog.getByRole('button',{name:'Apply window seat arrangement'}).click();await expect(dialog).not.toBeVisible();await expect.poll(()=>page.locator('#world').evaluate(c=>c.toDataURL())).not.toBe(view);
+ await page.reload();await arrange.click();await expect(page.locator('#seat-status')).toHaveText('Column 3, row 2 · vertical');
+ await dialog.getByRole('button',{name:'Stow window seat'}).click();await dialog.getByRole('button',{name:'Apply window seat arrangement'}).click();await page.reload();await arrange.click();
+ await expect(page.locator('#seat-status')).toContainText('Window seat stowed');await expect(page.locator('#balance')).toHaveText('420');
+});

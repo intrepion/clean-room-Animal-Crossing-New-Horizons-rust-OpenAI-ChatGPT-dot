@@ -1,6 +1,6 @@
 //! Read-only contextual control hints used by keyboard, touch, and controller frontends.
 //! The codes deliberately depend on the same facing footprint and scene state as actions.
-use super::{Action, TILE, World, room::Room};
+use super::{Action, TILE, World};
 impl World {
     pub fn context_hint(&self) -> u32 {
         if let Some(room) = self.room() {
@@ -12,8 +12,8 @@ impl World {
             }
             let x = (room.x + room.facing.0 * 750).div_euclid(TILE);
             let z = (room.z + room.facing.1 * 750).div_euclid(TILE);
-            return match Room::furniture(x, z, self.room_layout()) {
-                1 => 13,
+            return match self.cottage_furniture(x, z) {
+                1 | 5 => 13,
                 2 => {
                     if self.collection_mask() != 0 {
                         33

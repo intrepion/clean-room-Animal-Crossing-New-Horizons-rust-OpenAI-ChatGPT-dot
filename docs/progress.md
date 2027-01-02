@@ -1173,3 +1173,8 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 - Real 160-coin purchase, horizontal or vertical solid two-cell footprint, resting interaction, independent original table placement, and combined reachability checks.
 - Expansion preserves ownership and stows conflicting furniture; old DW57 islands migrate with an unowned seat.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 76 Node tests, 133 browser tests per route, and exact native/web portable interchange passed.
+
+## v0.218.0 — browser two-tile window seat purchase and reviewed rotation
+
+- Buy once, review either orientation and two occupied cells, cancel or apply, stow, and restore. Original upholstered artwork and the actual shared seated anchor; no movement while editing.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 76 Node tests, and 134 browser tests per route passed.

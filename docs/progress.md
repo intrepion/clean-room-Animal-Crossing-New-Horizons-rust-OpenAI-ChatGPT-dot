@@ -1619,3 +1619,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.309.0 — clone-free neighbor gift reviews
 
 - Read-only exact gift review uses the same authoritative preconditions as delivery. Three paired optimized Rust benchmarks measure native menu review costs, with equal results and canonical snapshots.
+
+## v0.310.0 — original Saturday Tideglass Trail calendar
+
+- Four original shore stations lie on the fixed sand ring. Local Saturday 05:00-22:00, adopted day, and exact standing position are verified.

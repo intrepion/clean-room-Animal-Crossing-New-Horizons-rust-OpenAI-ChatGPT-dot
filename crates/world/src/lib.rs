@@ -29,6 +29,7 @@ pub mod rocks;
 pub mod room;
 pub mod save;
 pub mod storage;
+pub mod trail;
 pub mod tree;
 pub mod weather;
 pub mod wildlife;

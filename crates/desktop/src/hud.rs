@@ -17,6 +17,7 @@ pub struct Hud {
     pub view: View,
     pub inside: bool,
     pub rug: u8,
+    pub rug_panel: Option<crate::rug::RugPanel>,
     pub aiming: bool,
     pub controller: Option<super::pad::Profile>,
     pub path: u8,
@@ -46,6 +47,7 @@ impl Hud {
             } else {
                 0
             },
+            rug_panel: None,
             aiming: world.net_aiming(),
             controller: None,
             path: if world.path_mode() {
@@ -125,9 +127,9 @@ impl Hud {
                     _ => "",
                 },
                 match self.rug {
-                    1 => "  G RUG TIDEGRASS",
-                    2 => "  G RUG SUNSET",
-                    3 => "  G RUG STORM",
+                    1 => "  G RUG TIDEGRASS Y ARRANGE",
+                    2 => "  G RUG SUNSET Y ARRANGE",
+                    3 => "  G RUG STORM Y ARRANGE",
                     _ => "",
                 }
             ),
@@ -145,39 +147,44 @@ impl Hud {
         if let Some(atlas) = self.atlas {
             return atlas.mesh(width, height);
         }
-        let lines = self.resident.map_or_else(
+        let lines = self.rug_panel.map_or_else(
             || {
-                self.storage.map_or_else(
+                self.resident.map_or_else(
                     || {
-                        self.journal.map_or_else(
+                        self.storage.map_or_else(
                             || {
-                                self.shop.map_or_else(
+                                self.journal.map_or_else(
                                     || {
-                                        self.trade.map_or_else(
+                                        self.shop.map_or_else(
                                             || {
-                                                self.bench.map_or_else(
+                                                self.trade.map_or_else(
                                                     || {
-                                                        self.pocket.map_or_else(
-                                                            || Vec::from(self.lines()),
-                                                            PocketPanel::lines,
+                                                        self.bench.map_or_else(
+                                                            || {
+                                                                self.pocket.map_or_else(
+                                                                    || Vec::from(self.lines()),
+                                                                    PocketPanel::lines,
+                                                                )
+                                                            },
+                                                            BenchPanel::lines,
                                                         )
                                                     },
-                                                    BenchPanel::lines,
+                                                    TradePanel::lines,
                                                 )
                                             },
-                                            TradePanel::lines,
+                                            ShopPanel::lines,
                                         )
                                     },
-                                    ShopPanel::lines,
+                                    JournalPanel::lines,
                                 )
                             },
-                            JournalPanel::lines,
+                            StoragePanel::lines,
                         )
                     },
-                    StoragePanel::lines,
+                    ResidentPanel::lines,
                 )
             },
-            ResidentPanel::lines,
+            crate::rug::RugPanel::lines,
         );
         let columns = lines.iter().map(String::len).max().unwrap_or(0) as f32;
         let w = width.max(1) as f32;

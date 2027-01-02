@@ -1104,3 +1104,8 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 
 - Native shared terrain mesh matches browser footprint and orientation; stow restores unowned bare native floor, with exact persisted geometry.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 73 Node tests, and 131 browser tests per route passed.
+
+## v0.205.0 — desktop rug arranging menu and shared candidate adjustment
+
+- Raw-wgpu native floor-plan menu with keyboard/controller command navigation, review-only preview, stale rejection, rotary adjustment, stow, center, and selective rebuild; shared authoritative nudge calculation.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 73 Node tests, and 131 browser tests per route passed.

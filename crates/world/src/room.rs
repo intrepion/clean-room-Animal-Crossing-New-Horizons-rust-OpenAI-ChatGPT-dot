@@ -144,6 +144,37 @@ impl World {
         }
         RugPlacement::unpack(u32::from(self.rug_pose))
     }
+    /// Read a proposed valid visible footprint without changing the current rug.
+    pub fn preview_rug_placement(&self, desired: u32) -> Option<RugPlacement> {
+        if self.woven_rug == 0 || desired == 1 || !self.valid_rug_pose(desired) {
+            return None;
+        }
+        if desired == 0 {
+            let (width, _) = self.room_size();
+            return Some(RugPlacement {
+                x: ((width - 4) / 2) as u32,
+                z: 1,
+                turned: false,
+            });
+        }
+        RugPlacement::unpack(desired)
+    }
+    /// Nudge or rotate a valid reviewed candidate, clamping to the legal footprint.
+    pub fn adjust_rug_pose(&self, candidate: u32, dx: i32, dz: i32, rotate: bool) -> Option<u32> {
+        if self.room.is_none() || self.woven_rug == 0 || !self.valid_rug_pose(candidate) {
+            return None;
+        }
+        let p = self.preview_rug_placement(if candidate == 1 { 0 } else { candidate })?;
+        let turned = p.turned ^ rotate;
+        let (width, depth) = self.room_size();
+        let (w, d) = RugPlacement { x: 0, z: 0, turned }.footprint();
+        RugPlacement {
+            x: (p.x as i32 + dx.clamp(-1, 1)).clamp(0, width - w as i32) as u32,
+            z: (p.z as i32 + dz.clamp(-1, 1)).clamp(0, depth - 1 - d as i32) as u32,
+            turned,
+        }
+        .packed()
+    }
     /// Validate the complete proposed pose without mutating furniture, player, or balance.
     /// 1 ready, 0 unavailable, 2 out of bounds, 3 stale reviewed position.
     pub fn rug_pose_preview(&self, expected: u32, desired: u32) -> u32 {
@@ -545,6 +576,7 @@ mod tests {
         assert!(w.leave_cottage());
         assert_eq!(w.buy_woven_rug(), 1);
         assert!(w.enter_cottage());
+        assert_eq!(w.adjust_rug_pose(1, 1, 0, false), Some(13));
         assert_eq!(
             w.rug_placement(),
             Some(RugPlacement {

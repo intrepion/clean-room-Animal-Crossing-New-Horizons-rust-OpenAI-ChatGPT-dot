@@ -9,6 +9,7 @@ pub mod menu;
 pub mod pad;
 pub mod pocket;
 pub mod resident;
+pub mod rug;
 pub mod savefile;
 pub mod shop;
 pub mod storage;

@@ -16,6 +16,7 @@ pub enum Menu {
     Storage(usize, u32, bool),
     Resident(usize),
     Atlas(i32, i32),
+    Rug(u32, u32),
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MenuCommand {
@@ -48,6 +49,7 @@ impl Menu {
         hud.storage = None;
         hud.resident = None;
         hud.atlas = None;
+        hud.rug_panel = None;
         match self {
             Self::None => {}
             Self::Pockets(c) => hud.pocket = Some(PocketPanel::new(w, c)),
@@ -58,6 +60,9 @@ impl Menu {
             Self::Storage(c, q, d) => hud.storage = Some(StoragePanel::new(w, c, q, d)),
             Self::Resident(c) => hud.resident = Some(ResidentPanel::new(w, time, c)),
             Self::Atlas(x, z) => hud.atlas = Some(crate::atlas::Atlas::new(w, (x, z))),
+            Self::Rug(expected, candidate) => {
+                hud.rug_panel = Some(crate::rug::RugPanel::new(w, expected, candidate))
+            }
         }
         hud
     }
@@ -144,6 +149,29 @@ impl Menu {
                     _ => {}
                 }
             }
+            Self::Rug(expected, candidate) => {
+                let next = match command {
+                    Up => w.adjust_rug_pose(candidate, 0, -1, false),
+                    Down => w.adjust_rug_pose(candidate, 0, 1, false),
+                    Left => w.adjust_rug_pose(candidate, -1, 0, false),
+                    Right => w.adjust_rug_pose(candidate, 1, 0, false),
+                    Tab => w.adjust_rug_pose(candidate, 0, 0, true),
+                    Mark => Some(1),
+                    PageUp => Some(0),
+                    Activate => {
+                        if w.change_rug_pose(expected, candidate) == 1 {
+                            result.changed = expected != candidate;
+                            result.rebuild = result.changed;
+                            *self = Self::Rug(candidate, candidate);
+                        }
+                        None
+                    }
+                    _ => None,
+                };
+                if let Some(next) = next {
+                    *self = Self::Rug(expected, next);
+                }
+            }
             Self::Atlas(x, z) => {
                 let direction = match command {
                     Up => (0, -1),
@@ -185,6 +213,7 @@ mod tests {
             Menu::Storage(0, 1, true),
             Menu::Resident(0),
             Menu::Atlas(0, 0),
+            Menu::Rug(0, 0),
         ];
         for m in menu_values {
             let hud = m.overlay(Hud::new(&w, t, crate::View::Island, false, false), &w, t);
@@ -197,7 +226,8 @@ mod tests {
                     hud.journal.is_some(),
                     hud.storage.is_some(),
                     hud.resident.is_some(),
-                    hud.atlas.is_some()
+                    hud.atlas.is_some(),
+                    hud.rug_panel.is_some()
                 ]
                 .into_iter()
                 .filter(|x| *x)
@@ -238,6 +268,81 @@ mod tests {
         assert_eq!(trade, Menu::Trade(0, 1));
         assert!(trade.apply(&mut w, t, MenuCommand::Activate).changed);
         assert_eq!(trade, Menu::Trade(0, 0));
+    }
+    #[test]
+    fn rug_menu_preview_confirm_stale_and_stow_use_shared_authority() {
+        let mut w = World::load_hex(
+            include_str!("../../../web/tests/fixtures/dw54-developed-interchange.hex").trim(),
+        )
+        .unwrap();
+        let t = CivilTime::default_epoch();
+        assert!(!crate::rug::RugPanel::can_open(&w));
+        for _ in 0..5 {
+            w.step(-100, 0, true);
+        }
+        for _ in 0..80 {
+            w.step(0, 100, true);
+        }
+        assert!(w.leave_cottage());
+        assert_eq!(w.buy_woven_rug(), 1);
+        assert!(!crate::rug::RugPanel::can_open(&w));
+        assert!(w.enter_cottage());
+        assert!(crate::rug::RugPanel::can_open(&w));
+        assert!(crate::rug::RugPanel::new(&w, 0, 0).lines()[1].contains("STRAIGHT"));
+        let mut m = Menu::Rug(0, 0);
+        let before = w.clone();
+        assert!(!m.apply(&mut w, t, MenuCommand::Tab).changed);
+        assert!(!m.apply(&mut w, t, MenuCommand::Right).changed);
+        assert_eq!(w, before);
+        let panel = m
+            .overlay(Hud::new(&w, t, crate::View::Island, false, false), &w, t)
+            .rug_panel
+            .unwrap();
+        assert!(panel.lines()[1].contains("ROTATED"));
+        assert_eq!(panel.status, 1);
+        let hud = m.overlay(Hud::new(&w, t, crate::View::Island, false, false), &w, t);
+        assert!(hud.mesh(320, 240).count() > 0);
+        assert!(m.apply(&mut w, t, MenuCommand::Activate).rebuild);
+        assert_ne!(w.rug_pose(), 0);
+        assert!(!m.apply(&mut w, t, MenuCommand::Activate).changed);
+        let mut stale = Menu::Rug(0, 1);
+        assert!(!stale.apply(&mut w, t, MenuCommand::Activate).changed);
+        assert!(
+            stale
+                .overlay(Hud::new(&w, t, crate::View::Island, false, false), &w, t)
+                .rug_panel
+                .unwrap()
+                .lines()
+                .iter()
+                .any(|s| s == "ARRANGEMENT CHANGED")
+        );
+        assert!(!m.apply(&mut w, t, MenuCommand::Mark).changed);
+        assert!(m.apply(&mut w, t, MenuCommand::Activate).changed);
+        assert_eq!(w.rug_placement(), None);
+        assert!(!m.apply(&mut w, t, MenuCommand::PageUp).changed);
+        assert!(m.apply(&mut w, t, MenuCommand::Activate).changed);
+        assert_eq!(w.rug_pose(), 0);
+        assert_eq!(w.balance(), 0);
+        // Every validation state is exposed without mutating the live island.
+        let invalid = crate::rug::RugPanel::new(&w, 0, 129);
+        assert!(invalid.lines().iter().any(|s| s == "DOES NOT FIT"));
+        let empty = World::new(42);
+        assert!(
+            crate::rug::RugPanel::new(&empty, 0, 0)
+                .lines()
+                .iter()
+                .any(|s| s == "UNAVAILABLE")
+        );
+        assert_eq!(empty.adjust_rug_pose(0, 1, 0, false), None);
+        assert_eq!(w.adjust_rug_pose(129, 1, 0, false), None);
+        assert_eq!(w.preview_rug_placement(129), None);
+        assert_eq!(w.adjust_rug_pose(1, 1, 0, false), Some(13));
+        let mut unowned = World::new(42);
+        unowned.x = 13500;
+        unowned.z = 14250;
+        unowned.facing = (0, -1);
+        assert!(unowned.enter_cottage());
+        assert_eq!(unowned.adjust_rug_pose(0, 1, 0, false), None);
     }
     #[test]
     fn explicit_menu_actions_share_real_transactions_and_rebuild_only_when_needed() {

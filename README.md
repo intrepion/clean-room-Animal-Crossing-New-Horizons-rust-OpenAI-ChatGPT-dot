@@ -56,6 +56,7 @@ The native preview uses the same authoritative world, local civil time, seasonal
 | B / T / U | Workbench / reviewed trade / island improvements (face the cottage) |
 | Arrows, Enter, Space, Tab | Navigate prompts, equip/place/plant a selected pocket item, mark trade rows, claim earned stamps, donate one specimen at the counter, and switch journal pages as labeled |
 | R / V / O / G | Indoors: change furniture arrangement, owned decor, owned outfit, or woven rug pattern |
+| Y | Arrange owned rug indoors: arrows move, Tab rotates, Space stows, Page Up centers, Enter applies, Esc cancels |
 | Escape | Close a menu, pause, or resume |
 | F5 / F12 | Save / export a separate draft |
 

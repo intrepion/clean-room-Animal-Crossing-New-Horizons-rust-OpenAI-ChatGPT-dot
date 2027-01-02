@@ -1069,3 +1069,8 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 
 - The same original three palettes and geometric woven motif rendered into native terrain mesh with shallow depth separation, no collision change, and exact save restoration.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 71 Node tests, and 130 browser tests per route passed.
+
+## v0.198.0 — desktop woven rug counter catalog and indoor control
+
+- Shared catalog ID 7 costs 80 coins, raw-wgpu desktop counter and HUD expose the item, G changes the pattern indoors, and genuine inventory tests verify one charge.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 71 Node tests, and 130 browser tests per route passed.

@@ -16,6 +16,7 @@ pub struct Hud {
     pub hint: u32,
     pub view: View,
     pub inside: bool,
+    pub rug: u8,
     pub aiming: bool,
     pub controller: Option<super::pad::Profile>,
     pub path: u8,
@@ -40,6 +41,11 @@ impl Hud {
             hint: world.context_hint(),
             view,
             inside: world.room().is_some(),
+            rug: if world.room().is_some() {
+                world.woven_rug()
+            } else {
+                0
+            },
             aiming: world.net_aiming(),
             controller: None,
             path: if world.path_mode() {
@@ -109,13 +115,19 @@ impl Hud {
                 self.balance
             ),
             format!(
-                "POCKET {}/{}  {view}{}",
+                "POCKET {}/{}  {view}{}{}",
                 self.pockets,
                 self.capacity,
                 match self.path {
                     1 => "  EARTH",
                     2 => "  STONE",
                     3 => "  BOARDWALK",
+                    _ => "",
+                },
+                match self.rug {
+                    1 => "  G RUG TIDEGRASS",
+                    2 => "  G RUG SUNSET",
+                    3 => "  G RUG STORM",
                     _ => "",
                 }
             ),

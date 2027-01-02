@@ -55,7 +55,7 @@ The native preview uses the same authoritative world, local civil time, seasonal
 | M / D-pad up | Open read-only 32×32 island atlas outdoors; arrows inspect, M/Esc/back closes |
 | B / T / U | Workbench / reviewed trade / island improvements (face the cottage) |
 | Arrows, Enter, Space, Tab | Navigate prompts, equip/place/plant a selected pocket item, mark trade rows, claim earned stamps, donate one specimen at the counter, and switch journal pages as labeled |
-| R / V / O | Indoors: change furniture arrangement, owned decor, or owned outfit |
+| R / V / O / G | Indoors: change furniture arrangement, owned decor, owned outfit, or woven rug pattern |
 | Escape | Close a menu, pause, or resume |
 | F5 / F12 | Save / export a separate draft |
 

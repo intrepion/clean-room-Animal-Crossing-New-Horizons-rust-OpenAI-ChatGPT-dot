@@ -4,10 +4,10 @@ use crate::{
     World,
     furniture::BENCH_COST,
     paths::PATH_PERMIT_COST,
-    room::{DECOR_COST, EXPANSION_COST},
+    room::{DECOR_COST, EXPANSION_COST, RUG_COST},
 };
 
-pub const COUNT: usize = 7;
+pub const COUNT: usize = 8;
 pub const COST: [u64; COUNT] = [
     BENCH_COST,
     EXPANSION_COST,
@@ -16,8 +16,9 @@ pub const COST: [u64; COUNT] = [
     1,
     2,
     0,
+    RUG_COST,
 ];
-/// Stable improvement IDs 0–3 cost coins; 4–5 cost stamps; 6 is free.
+/// Stable improvement IDs 0–3 and 7 cost coins; 4–5 cost stamps; 6 is free.
 /// A result of 0 indicates an unknown ID. Other results follow the specific transaction.
 pub fn purchase(w: &mut World, id: u32) -> u32 {
     match id {
@@ -28,6 +29,7 @@ pub fn purchase(w: &mut World, id: u32) -> u32 {
         4 => w.redeem_wardrobe(),
         5 => w.redeem_pocket_upgrade(),
         6 => w.invite_mira(),
+        7 => w.buy_woven_rug(),
         _ => 0,
     }
 }
@@ -46,8 +48,8 @@ mod tests {
             assert_eq!(preview(&w, id), 2);
             assert_eq!(purchase(&mut w, id), 2);
         }
-        assert_eq!(preview(&w, 7), 0);
-        assert_eq!(purchase(&mut w, 7), 0);
+        assert_eq!(preview(&w, 8), 0);
+        assert_eq!(purchase(&mut w, 8), 0);
         assert_eq!(w, before);
         w.x = 13500;
         w.z = 14250;
@@ -57,6 +59,7 @@ mod tests {
             assert_eq!(preview(&w, id), 4);
         }
         assert_eq!(preview(&w, 6), 5);
+        assert_eq!(preview(&w, 7), 4);
         assert_eq!(w, before);
     }
 }

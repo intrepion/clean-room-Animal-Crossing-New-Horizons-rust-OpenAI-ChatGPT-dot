@@ -12,6 +12,7 @@ const LABELS: [&str; N] = [
     "WARDROBE",
     "POCKET EXPANSION",
     "INVITE MIRA",
+    "WOVEN RUG",
 ];
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ShopPanel {
@@ -41,7 +42,7 @@ impl ShopPanel {
             format!("COINS {}  STAMPS {}", self.balance, self.stamps),
         ];
         for (i, label) in LABELS.iter().enumerate() {
-            let unit = if i < 4 {
+            let unit = if i < 4 || i == 7 {
                 "COINS"
             } else if i == 6 {
                 "FREE"
@@ -82,7 +83,7 @@ mod tests {
     fn real_earned_coins_spent_once_and_preview_never_changes_state() {
         let mut w = World::new(42);
         assert!(!ShopPanel::can_open(&w));
-        assert_eq!(ShopPanel::activate(&mut w, 7), 0);
+        assert_eq!(ShopPanel::activate(&mut w, 8), 0);
         assert_eq!(ShopPanel::activate(&mut w, usize::MAX), 0);
         assert_eq!(ShopPanel::activate(&mut w, 0), 2);
         w.x = 13500;
@@ -90,7 +91,7 @@ mod tests {
         w.facing = (0, -1);
         assert!(ShopPanel::can_open(&w));
         let poor = ShopPanel::new(&w, 99);
-        assert_eq!(poor.cursor, 6);
+        assert_eq!(poor.cursor, 7);
         assert_eq!(poor.moved(1), 0);
         assert!(poor.lines()[2].contains("NEED FUNDS"));
         assert!(poor.lines()[8].contains("EXPAND FIRST"));
@@ -147,8 +148,54 @@ mod tests {
         }
         assert_eq!(ShopPanel::activate(&mut expanded, 5), 1);
         assert_eq!(expanded.pockets.capacity(), 30);
+        let mut rug = World::load_hex(
+            include_str!("../../../web/tests/fixtures/dw54-developed-interchange.hex").trim(),
+        )
+        .unwrap();
+        for _ in 0..5 {
+            rug.step(-100, 0, true);
+        }
+        for _ in 0..80 {
+            rug.step(0, 100, true);
+        }
+        assert!(rug.leave_cottage());
+        let original = rug.clone();
+        let panel = ShopPanel::new(&rug, 7);
+        assert!(panel.lines()[9].contains("WOVEN RUG"));
+        assert!(panel.lines()[9].contains("READY"));
+        assert_eq!(rug, original);
+        assert_eq!(ShopPanel::activate(&mut rug, 7), 1);
+        assert_eq!(rug.balance(), 0);
+        assert_eq!(ShopPanel::activate(&mut rug, 7), 3);
+        assert!(rug.enter_cottage());
+        let hud = crate::hud::Hud::new(
+            &rug,
+            driftwillow_world::calendar::CivilTime::default_epoch(),
+            crate::View::Island,
+            false,
+            false,
+        );
+        assert!(hud.lines()[1].contains("G RUG TIDEGRASS"));
+        assert_eq!(rug.change_woven_rug(1, 2), 1);
+        let hud = crate::hud::Hud::new(
+            &rug,
+            driftwillow_world::calendar::CivilTime::default_epoch(),
+            crate::View::Island,
+            false,
+            false,
+        );
+        assert!(hud.lines()[1].contains("G RUG SUNSET"));
+        assert_eq!(rug.change_woven_rug(2, 3), 1);
+        let hud = crate::hud::Hud::new(
+            &rug,
+            driftwillow_world::calendar::CivilTime::default_epoch(),
+            crate::View::Island,
+            false,
+            false,
+        );
+        assert!(hud.lines()[1].contains("G RUG STORM"));
         let mut synthetic = ShopPanel::new(&w, 0);
-        synthetic.status = [0, 2, 5, 1, 3, 4, 4];
-        assert_eq!(synthetic.lines().len(), 10);
+        synthetic.status = [0, 2, 5, 1, 3, 4, 4, 1];
+        assert_eq!(synthetic.lines().len(), 11);
     }
 }

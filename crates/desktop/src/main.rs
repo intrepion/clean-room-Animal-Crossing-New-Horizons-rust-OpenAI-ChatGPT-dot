@@ -1197,7 +1197,7 @@ impl App {
                     self.close_armed = false;
                 }
             }
-            KeyCode::KeyR | KeyCode::KeyV | KeyCode::KeyO
+            KeyCode::KeyR | KeyCode::KeyV | KeyCode::KeyO | KeyCode::KeyG
                 if pressed && !repeat && self.world.room().is_some() =>
             {
                 let result = match code {
@@ -1207,6 +1207,10 @@ impl App {
                             == 1
                     }
                     KeyCode::KeyV => self.world.cycle_room_decor() != 0,
+                    KeyCode::KeyG => {
+                        let current = u32::from(self.world.woven_rug());
+                        self.world.change_woven_rug(current, current % 3 + 1) == 1
+                    }
                     _ => self.world.cycle_outfit() != 0,
                 };
                 if result {

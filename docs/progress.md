@@ -1912,3 +1912,7 @@ outdoor p50_ns=256 p99_ns=308 checksum=8519680
 ## v0.375.0 — coherent native maximum transfer review
 
 - Bounded v4 51-word storage observation preserves v3 fields and includes all twelve deposit and withdrawal maxima from one shared session. Capacity checks and actual 120-shell transfer prove native C/JNI/Swift parity.
+
+## v0.376.0 — Android reviewed maximum chest selection
+
+- Android quantity dialogs display exact engine maximum for both directions, provide Select maximum without committing, and reject unavailable directions. Kotlin host verifies actual large chest model.

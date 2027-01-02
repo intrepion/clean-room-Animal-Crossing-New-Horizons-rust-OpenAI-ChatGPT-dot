@@ -112,7 +112,7 @@ data class TradeOption(val id:Int,val donation:Boolean,val quote:Int,val result:
 data class MilestoneOption(val id:Int,val goal:Int,val progress:Int,val status:String,val ready:Boolean)
 data class NeighborOption(val item:Int,val ready:Boolean,val label:String,val errand:Boolean=false)
 data class NeighborMenu(val who:Int,val day:Int,val line:String,val friendship:Int,val errand:Int,val kind:Int,val reward:Int,val options:List<NeighborOption>)
-data class ChestRow(val kind:Int,val held:Int,val stored:Int,val expected:Long)
+data class ChestRow(val kind:Int,val held:Int,val stored:Int,val expected:Long,val depositMax:Int,val withdrawMax:Int)
 data class ChestMenu(val total:Int,val capacity:Int,val rows:List<ChestRow>)
 data class HomeStyleOption(val kind:Int,val expected:Int,val ready:Boolean,val label:String)
 object IslandMenus {
@@ -133,10 +133,14 @@ object IslandMenus {
         )
     }
     fun chest(session:IslandSession):ChestMenu?{
-        val f=IntArray(27)
-        if(!session.fillStorageReviewV3(f)||f[IslandStorageV2.AT_CHEST]==0||f[26] !in listOf(100,200)||f[1] !in 0..f[26])return null
+        val f=IntArray(51)
+        if(!session.fillStorageReviewV4(f)||f[IslandStorageV2.AT_CHEST]==0||f[26] !in listOf(100,200)||f[1] !in 0..f[26])return null
         val kinds=IslandStorageV2.kinds
-        val rows=kinds.indices.map{i->ChestRow(kinds[i],f[IslandStorageV2.HELD+i],f[IslandStorageV2.STORED+i],IslandStorageV2.expectation(f,i)!!)}
+        val rows=kinds.indices.map{i->
+            val held=f[IslandStorageV2.HELD+i];val stored=f[IslandStorageV2.STORED+i];val deposit=f[27+i];val withdraw=f[39+i]
+            if(deposit !in 0..minOf(held,f[26]-f[1])||withdraw !in 0..stored)return null
+            ChestRow(kinds[i],held,stored,IslandStorageV2.expectation(f,i)!!,deposit,withdraw)
+        }
         return ChestMenu(f[IslandStorageV2.TOTAL],f[26],rows)
     }
     fun neighbor(session:IslandSession):NeighborMenu?{

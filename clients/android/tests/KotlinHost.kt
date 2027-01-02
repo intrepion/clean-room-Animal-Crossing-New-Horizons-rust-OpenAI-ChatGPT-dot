@@ -238,7 +238,7 @@ fun main() {
             check(b.purchaseImprovement(12)==1&&b.purchaseImprovement(12)==3&&b.islandStamps()==0)
             val expandedDoc=java.io.File("web/tests/fixtures/dw72-expanded-chest.hex").readText().trim().toByteArray()
             check(b.restore(expandedDoc));val capacity=IntArray(28){99}
-            val expandedMenu=IslandMenus.chest(b)!!;check(expandedMenu.total==120&&expandedMenu.capacity==200&&expandedMenu.rows[0].stored==120)
+            val expandedMenu=IslandMenus.chest(b)!!;check(expandedMenu.total==120&&expandedMenu.capacity==200&&expandedMenu.rows[0].stored==120&&expandedMenu.rows[0].depositMax==0&&expandedMenu.rows[0].withdrawMax==120)
             check(IslandFeedback.improvementName(12)=="Home chest expansion"&&IslandFeedback.improvementPrice(12,3)=="3 island stamps")
             check(IslandFeedback.improvement(12,4)=="Need more island stamps"&&IslandFeedback.improvement(12,5)=="Expand your cottage first")
             check(!b.fillStorageReviewV3(IntArray(26))&&b.fillStorageReviewV3(capacity))
@@ -248,6 +248,7 @@ fun main() {
             check(b.storageTransferReviewed(1,120,false,IslandStorageV2.expectation(capacity,0)!!)==1)
             check(b.fillStorageReviewV3(capacity)&&capacity[2]==120&&capacity[1]==0)
             check(b.fillStorageReviewV4(maxima)&&maxima[27]==120&&maxima[39]==0)
+            check(IslandMenus.chest(b)!!.rows[0].depositMax==120&&IslandMenus.chest(b)!!.rows[0].withdrawMax==0)
             check(b.restore(largeChestOriginal))
             val catchOriginal=b.snapshot()!!
             val catchFixture=java.io.File("web/tests/fixtures/catch-day-ready.hex").readText().trim().toByteArray()

@@ -446,20 +446,27 @@ class IslandActivity:Activity() {
         val labels=menu.rows.map{row->IslandFeedback.itemName(row.kind)+" — Held "+row.held+" • Stored "+row.stored}.toTypedArray()
         AlertDialog.Builder(this).setTitle("Home chest • "+menu.total+"/"+menu.capacity).setItems(labels){_,index->
             val row=menu.rows[index]
-            val depositMax=minOf(row.held,menu.capacity-menu.total)
-            val withdrawMax=row.stored
+            val depositMax=row.depositMax
+            val withdrawMax=row.withdrawMax
             val choices=listOfNotNull(if(depositMax>0)true else null,if(withdrawMax>0)false else null)
             if(choices.isEmpty()){
-                status.text=if(menu.total==menu.capacity&&row.held>0)"The chest is full." else "Nothing to transfer."
+                status.text=if(menu.total==menu.capacity&&row.held>0)"The chest is full." else if(row.stored>0)"Your pockets are full." else "Nothing to transfer."
                 surface.queueEvent{renderer.closeModal()}
             }else{
                 AlertDialog.Builder(this).setTitle(IslandFeedback.itemName(row.kind))
-                    .setItems(choices.map{if(it)"Deposit" else "Withdraw"}.toTypedArray()){_,selection->
+                    .setItems(choices.map{if(it)"Deposit (up to $depositMax)" else "Withdraw (up to $withdrawMax)"}.toTypedArray()){_,selection->
                         val deposit=choices[selection]
                         val max=if(deposit)depositMax else withdrawMax
                         val amount=android.widget.NumberPicker(this).apply{minValue=1;maxValue=max;value=1;wrapSelectorWheel=false}
                         AlertDialog.Builder(this).setTitle(if(deposit)"Deposit quantity" else "Withdraw quantity")
-                            .setMessage(IslandFeedback.itemName(row.kind)).setView(amount)
+                            .setMessage(IslandFeedback.itemName(row.kind)).setView(LinearLayout(this@IslandActivity).apply{
+                                orientation=LinearLayout.VERTICAL
+                                addView(amount)
+                                addView(android.widget.Button(this@IslandActivity).apply{
+                                    text="Select maximum ($max)"
+                                    setOnClickListener{amount.value=max}
+                                })
+                            })
                             .setPositiveButton("Transfer"){_,_->val count=amount.value;surface.queueEvent{renderer.commitChest(row,count,deposit)}}
                             .setNegativeButton("Cancel"){_,_->surface.queueEvent{renderer.closeModal()}}
                             .setOnCancelListener{surface.queueEvent{renderer.closeModal()}}.show()

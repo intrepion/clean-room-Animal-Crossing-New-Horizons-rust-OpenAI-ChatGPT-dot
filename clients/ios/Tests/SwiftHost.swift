@@ -133,6 +133,18 @@ struct SwiftHost {
         let copperSlot=copperSlots.firstIndex{$0&65535==20}!
         precondition(b.activatePocket(index:copperSlot,expected:copperSlots[copperSlot])==1)
         precondition(b.restore(copperOriginal))
+        let furnitureOriginal=b.snapshot()!
+        let corner=try! String(contentsOfFile:"web/tests/fixtures/corner-seat.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
+        let legacyCorner=try! String(contentsOfFile:"web/tests/fixtures/legacy-corner-seat.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
+        precondition(b.restore(Data(corner.utf8)))
+        precondition(!NativeTablePoseMenu.read(b)!.ready(18))
+        precondition(b.restore(Data(legacyCorner.utf8)))
+        let blockedSeat=NativeSeatPoseMenu.read(b)!
+        precondition(!blockedSeat.ready(1)&&blockedSeat.label(1).contains("side table first"))
+        let recoveryTable=NativeTablePoseMenu.read(b)!
+        precondition(recoveryTable.ready(1)&&b.changeTable(expected:18,desired:1)==1)
+        precondition(NativeSeatPoseMenu.read(b)!.ready(1)&&b.changeSeat(expected:66,desired:1)==1)
+        precondition(b.restore(furnitureOriginal))
         precondition(IslandMenus.chest(a)==nil)
         let chestOriginal=b.snapshot()!
         let chestFixture=try! String(contentsOfFile:"web/tests/fixtures/dw38-stored-shell.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)

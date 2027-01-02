@@ -1493,3 +1493,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.278.0 — Android authoritative stow readiness and live Apply state
 
 - Android uses the authoritative stow preview, with live Apply enablement and guidance to move another furnishing first. Kotlin host verifies an actual legacy save and recovery.
+
+## v0.279.0 — iOS authoritative stow readiness and recovery guidance
+
+- SwiftUI uses the same checked stow readiness, labels blocked stows, and preserves the recovery path. Swift host tests the actual legacy fixture.

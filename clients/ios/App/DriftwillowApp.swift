@@ -347,7 +347,7 @@ private struct NativeSeatArrangementView:View{
     var body:some View{
         ScrollView{
             VStack(alignment:.leading,spacing:10){
-                Text(menu.label(candidate)+(candidate==1 ? (turned ? " · vertical":" · horizontal"):"")).font(.headline)
+                Text(menu.label(candidate)+(candidate==1 && menu.ready(candidate) ? (turned ? " · vertical":" · horizontal"):"")).font(.headline)
                 Text("Each seat occupies two cells. D is the clear door row. Blocked footprints cannot be applied.").font(.caption)
                 Grid(horizontalSpacing:2,verticalSpacing:2){
                     ForEach(0..<menu.depth,id:\.self){z in
@@ -381,7 +381,7 @@ private struct NativeTableArrangementView:View{
     var body:some View{
         ScrollView{
             VStack(alignment:.leading,spacing:10){
-                Text(menu.label(candidate)).font(.headline)
+                Text(menu.label(candidate)+(candidate != 1 && !menu.ready(candidate) ? " · blocked":"")).font(.headline)
                 Text("D is the clear door row. Blocked tiles cannot be selected.").font(.caption)
                 Grid(horizontalSpacing:2,verticalSpacing:2){
                     ForEach(0..<menu.depth,id:\.self){z in

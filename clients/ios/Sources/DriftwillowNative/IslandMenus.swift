@@ -392,19 +392,20 @@ struct NativeTablePoseMenu{
     let expected:UInt32
     let low:UInt32
     let high:UInt32
+    let canStow:Bool
     static func read(_ island:IslandSession)->Self?{
         var f=[UInt32](repeating:0,count:7)
         guard island.fillTableReview(&f),f[0]==1,f[1]==1,f[4]>0,(6...8).contains(f[2]),(5...7).contains(f[3]) else{return nil}
-        return Self(width:Int(f[2]),depth:Int(f[3]),expected:f[4],low:f[5],high:f[6])
+        return Self(width:Int(f[2]),depth:Int(f[3]),expected:f[4],low:f[5],high:f[6],canStow:island.previewTable(expected:f[4],desired:1)==1)
     }
     func ready(_ code:UInt32)->Bool{
-        if code==1{return true}
+        if code==1{return canStow}
         guard (2...65).contains(code) else{return false}
         let i=code-2
         return i<32 ? (low>>i)&1==1:(high>>(i-32))&1==1
     }
     func label(_ code:UInt32)->String{
-        guard code>=2 else{return "Side table stowed"}
+        guard code>=2 else{return canStow ? "Side table stowed" : "Move or stow the window seat first."}
         return "Column "+String((code-2)%8+1)+", row "+String((code-2)/8+1)
     }
 }
@@ -412,20 +413,21 @@ struct NativeTablePoseMenu{
 struct NativeSeatPoseMenu{
     let width:Int,depth:Int
     let expected:UInt32,horizontalLow:UInt32,horizontalHigh:UInt32,verticalLow:UInt32,verticalHigh:UInt32
+    let canStow:Bool
     static func read(_ island:IslandSession)->Self?{
         var f=[UInt32](repeating:0,count:9)
         guard island.fillSeatReview(&f),f[0]==1,f[1]==1,(1...129).contains(f[4]),(6...8).contains(f[2]),(5...7).contains(f[3]) else{return nil}
-        return Self(width:Int(f[2]),depth:Int(f[3]),expected:f[4],horizontalLow:f[5],horizontalHigh:f[6],verticalLow:f[7],verticalHigh:f[8])
+        return Self(width:Int(f[2]),depth:Int(f[3]),expected:f[4],horizontalLow:f[5],horizontalHigh:f[6],verticalLow:f[7],verticalHigh:f[8],canStow:island.previewSeat(expected:f[4],desired:1)==1)
     }
     func ready(_ code:UInt32)->Bool{
-        if code==1{return true}
+        if code==1{return canStow}
         guard (2...129).contains(code) else{return false}
         let n=code-2,i=n%64
         let word=n>=64 ? (i<32 ? verticalLow:verticalHigh):(i<32 ? horizontalLow:horizontalHigh)
         return (word>>(i%32))&1==1
     }
     func label(_ code:UInt32)->String{
-        if code==1{return "Window seat stowed"}
+        if code==1{return canStow ? "Window seat stowed" : "Move or stow the side table first."}
         return "Column "+String((code-2)%8+1)+", row "+String(((code-2)/8)%8+1)+(code>=66 ? " · vertical":" · horizontal")
     }
 }

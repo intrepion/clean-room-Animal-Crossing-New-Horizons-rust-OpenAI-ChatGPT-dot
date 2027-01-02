@@ -1555,3 +1555,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.293.0 — Android nature journal seasonal windows
 
 - Native nature journal displays shared time/season window and current open state, with live clock refresh before review. Kotlin actual summer boundary checked.
+
+## v0.294.0 — iOS live nature journal seasonal windows
+
+- SwiftUI nature journal displays authoritative shared windows and refreshes while open on island clock changes. Swift host verifies summer dawn-to-day boundary.

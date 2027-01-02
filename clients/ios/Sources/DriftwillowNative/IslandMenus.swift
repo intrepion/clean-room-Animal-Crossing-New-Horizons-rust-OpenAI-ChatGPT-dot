@@ -508,6 +508,8 @@ struct NativeNatureRow:Identifiable{
     let held:UInt32
     let stored:UInt32
     let exhibited:Bool
+    let window:String
+    let active:Bool
     var state:String{exhibited ? "Displayed" : found>0 ? "Discovered" : "Not yet discovered"}
 }
 struct NativeNatureMenu{
@@ -515,13 +517,15 @@ struct NativeNatureMenu{
     var summary:String{"\(rows.filter{$0.exhibited}.count) / \(rows.count) exhibits · \(rows.filter{$0.found>0}.count) discovered"}
     static func read(_ island:IslandSession)->NativeNatureMenu?{
         var f=[UInt32](repeating:0,count:20)
-        guard island.fillCollectionReview(&f),f[0]==1,f[1]&63==f[1] else{return nil}
+        guard island.fillCollectionReview(&f),f[0]==1,f[1]&63==f[1],let mask=island.wildlifeMask() else{return nil}
         let ids:[UInt32]=[4,5,10,12,13,20]
         let names=["Silverfin","Moonstripe","Fossil","Cedarwing","Amber lantern moth","Copperwake"]
         var rows:[NativeNatureRow]=[]
         for i in ids.indices{
             let exhibited=(f[1]&(UInt32(1)<<i)) != 0
-            rows.append(NativeNatureRow(id:ids[i],name:names[i],found:f[2+i],held:f[8+i],stored:f[14+i],exhibited:exhibited))
+            guard let window=island.wildlifeText(index:UInt32(i),part:1) else{return nil}
+            let active=(mask&(UInt32(1)<<i)) != 0
+            rows.append(NativeNatureRow(id:ids[i],name:names[i],found:f[2+i],held:f[8+i],stored:f[14+i],exhibited:exhibited,window:window,active:active))
         }
         return NativeNatureMenu(rows:rows)
     }

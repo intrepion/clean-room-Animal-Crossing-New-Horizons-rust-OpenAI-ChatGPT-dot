@@ -510,9 +510,10 @@ struct IslandContent:View {
                                 Text(row.name).font(.headline)
                                 Text(row.state)
                                 Text("Found: "+String(row.found)+" · Pockets: "+String(row.held)+" · Chest: "+String(row.stored)).font(.caption)
+                                Text((row.active ? "Window open" : "Outside window")+" · "+row.window).font(.caption)
                             }
                         }
-                        Section{Text("Visit the cottage counter to donate a retained specimen.")}
+                        Section{Text("Windows describe season and time, not a guaranteed catch. Visit the cottage counter to donate a retained specimen.")}
                     }.navigationTitle("Nature journal")
                     .toolbar{ToolbarItem(placement:.cancellationAction){Button("Close"){model.utility=nil}}}
                 }else if menu == .fence,let fence=model.fenceMenu{

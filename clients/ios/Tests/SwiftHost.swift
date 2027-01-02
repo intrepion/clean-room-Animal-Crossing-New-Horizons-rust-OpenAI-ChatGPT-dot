@@ -134,6 +134,16 @@ struct SwiftHost {
         precondition(b.activatePocket(index:copperSlot,expected:copperSlots[copperSlot])==1)
         precondition(b.restore(copperOriginal))
         precondition(b.wildlifeText(index:5,part:0)=="Copperwake"&&b.wildlifeText(index:5,part:1)!.contains("June-August")&&b.wildlifeText(index:6,part:0)==nil)
+        let guideOriginal=b.snapshot()!
+        var guideCalendar=Calendar(identifier:.gregorian);guideCalendar.timeZone=TimeZone(secondsFromGMT:0)!
+        let summerEarly=guideCalendar.date(from:DateComponents(year:2027,month:7,day:1,hour:7,minute:59))!
+        precondition(b.observeLocalClock(summerEarly,timeZone:guideCalendar.timeZone) != nil)
+        let summer=NativeNatureMenu.read(b)!
+        precondition(summer.rows[5].active&&summer.rows[5].window.contains("June-August") && !summer.rows[0].active)
+        let summerLate=guideCalendar.date(from:DateComponents(year:2027,month:7,day:1,hour:8,minute:0))!
+        precondition(b.observeLocalClock(summerLate,timeZone:guideCalendar.timeZone) != nil)
+        precondition(!NativeNatureMenu.read(b)!.rows[5].active&&NativeNatureMenu.read(b)!.rows[0].active)
+        precondition(b.restore(guideOriginal))
         let postOriginal=b.snapshot()!
         let postDoc=try! String(contentsOfFile:"web/tests/fixtures/mail-counter.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
         var postFields=[UInt32](repeating:99,count:19),shortPost=[UInt32](repeating:99,count:17)

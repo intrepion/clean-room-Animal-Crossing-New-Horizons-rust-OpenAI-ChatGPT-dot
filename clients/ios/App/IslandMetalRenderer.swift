@@ -202,6 +202,7 @@ final class IslandModel:ObservableObject {
             mailMenu=menu;unreadMail=menu.unread;choices=[];utility = .mail;resetInput();return
         }
         if selected == .nature {
+            _=island.observeLocalClock()
             guard let nature=NativeNatureMenu.read(island) else{return}
             natureMenu=nature;choices=[];utility = .nature;resetInput();return
         }
@@ -392,6 +393,7 @@ final class IslandModel:ObservableObject {
                     previousMinute=current
                     if island.fillMailReview(&mailFields){unreadMail=mailFields[2]}
                     if utility == .mail{mailMenu=NativeMailMenu.read(island)}
+                    if utility == .nature{natureMenu=NativeNatureMenu.read(island)}
                 }
             }
             lastCivilCheck=now

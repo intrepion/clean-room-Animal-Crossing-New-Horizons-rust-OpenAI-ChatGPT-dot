@@ -40,6 +40,10 @@ internal object NativeIsland {
     @JvmStatic external fun readMail(handle:Long,day:Int,kind:Int):Int
     @JvmStatic external fun mailText(kind:Int):String?
     @JvmStatic external fun weatherOutlook(handle:Long,out:IntArray):Int
+    @JvmStatic external fun fillTrailReview(handle:Long,out:IntArray):Boolean
+    @JvmStatic external fun stampTrail(handle:Long,day:Int,station:Int):Int
+    @JvmStatic external fun trailTile(station:Int):Int
+    @JvmStatic external fun trailText(station:Int):String?
     @JvmStatic external fun conversationCode(handle:Long):Int
     @JvmStatic external fun dialogueText(resident:Int,code:Int):String?
     @JvmStatic external fun wildlifeMask(handle:Long):Int
@@ -258,6 +262,10 @@ class IslandSession private constructor(private var handle: Long) : AutoCloseabl
     fun readMail(day:Int,kind:Int):Int?=NativeIsland.readMail(handle,day,kind).takeIf{it>=0}
     fun mailText(kind:Int):String?=NativeIsland.mailText(kind)
     fun fillWeatherOutlook(out:IntArray):Boolean=NativeIsland.weatherOutlook(handle,out)==1
+    fun fillTrailReview(out:IntArray):Boolean=out.size>=5&&NativeIsland.fillTrailReview(handle,out)
+    fun stampTrail(day:Int,station:Int):Int?=NativeIsland.stampTrail(handle,day,station).takeIf{it>=0}
+    fun trailTile(station:Int):Int=NativeIsland.trailTile(station)
+    fun trailText(station:Int):String?=NativeIsland.trailText(station)
     fun conversationCode():Int?=NativeIsland.conversationCode(handle).takeIf{it>=0}
     fun dialogueText(resident:Int,code:Int):String?=NativeIsland.dialogueText(resident,code)
     fun wildlifeMask():Int?=NativeIsland.wildlifeMask(handle).takeIf{it>=0}

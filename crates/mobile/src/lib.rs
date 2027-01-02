@@ -210,6 +210,16 @@ impl Sessions {
         let slot = self.slots.get(self.index(id)?)?.as_ref()?;
         Some(ClockFrame::of(&slot.world, slot.time, false, 0))
     }
+    pub fn trail_review(&self, id: Handle) -> Option<[u32; 5]> {
+        let slot = self.slots.get(self.index(id)?)?.as_ref()?;
+        let r = slot.world.trail_review(slot.time);
+        Some([r.open_day, r.station, r.visits, r.badges, r.completed])
+    }
+    pub fn stamp_trail(&mut self, id: Handle, day: u32, station: u32) -> Option<u32> {
+        let i = self.index(id)?;
+        let slot = self.slots.get_mut(i)?.as_mut()?;
+        Some(slot.world.stamp_trail(slot.time, day, station))
+    }
     pub fn conversation_code(&self, id: Handle) -> Option<u32> {
         let slot = self.slots.get(self.index(id)?)?.as_ref()?;
         Some(slot.world.conversation_code(slot.time))
@@ -1386,6 +1396,26 @@ mod tests {
             s.errand_reviewed(id, review.day, 1, review.errand_kind),
             Some(2)
         );
+    }
+    #[test]
+    fn native_trail_review_and_stamp_preserve_geometry() {
+        let mut s = Sessions::default();
+        assert_eq!(s.trail_review(0), None);
+        assert_eq!(s.stamp_trail(0, 0, 0), None);
+        let id = s.create(42).unwrap();
+        assert_eq!(s.trail_review(id), Some([0, 0, 0, 0, 0]));
+        let fixture = include_str!("../../../web/tests/fixtures/trail-final-station.hex").trim();
+        assert!(s.restore(id, fixture));
+        s.sync_clock(id, CivilTime::new(2027, 1, 2, 12, 0).unwrap());
+        assert_eq!(s.trail_review(id), Some([20270102, 4, 7, 0, 0]));
+        let before = s.snapshot(id);
+        let mesh = s.prepare_geometry(id).unwrap();
+        assert_eq!(s.stamp_trail(id, 20270102, 3), Some(4));
+        assert_eq!(s.snapshot(id), before);
+        assert_eq!(s.stamp_trail(id, 20270102, 4), Some(2));
+        assert_eq!(s.refresh_geometry(id), Some((mesh, 0)));
+        assert_eq!(s.trail_review(id), Some([20270102, 4, 15, 1, 1]));
+        assert_eq!(s.stamp_trail(id, 20270102, 4), Some(3));
     }
     #[test]
     fn native_conversation_code_uses_current_world_and_adopted_day() {

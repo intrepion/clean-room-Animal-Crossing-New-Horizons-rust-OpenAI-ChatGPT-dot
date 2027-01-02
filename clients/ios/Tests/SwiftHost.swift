@@ -156,6 +156,17 @@ struct SwiftHost {
         precondition(weather.outlook[0].label.hasPrefix("2027-12-01 00:00"))
         precondition(weather.outlook[1].label.hasPrefix("2027-12-01 03:00"))
         precondition(b.restore(guideOriginal))
+        let trailOriginal=b.snapshot()!
+        let trailFixture=try! String(contentsOfFile:"web/tests/fixtures/trail-final-station.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
+        precondition(b.restore(Data(trailFixture.utf8)))
+        let trailTime=guideCalendar.date(from:DateComponents(year:2027,month:1,day:2,hour:12,minute:0))!
+        precondition(b.observeLocalClock(trailTime,timeZone:guideCalendar.timeZone) != nil)
+        var trail=[UInt32](repeating:99,count:6),shortTrail=[UInt32](repeating:99,count:4)
+        precondition(!b.fillTrailReview(&shortTrail)&&b.fillTrailReview(&trail))
+        precondition(trail==[20270102,4,7,0,0,99]&&b.trailText(station:4)=="West shell cove")
+        precondition(b.stampTrail(day:trail[0],station:3)==4&&b.stampTrail(day:trail[0],station:4)==2)
+        precondition(b.fillTrailReview(&trail)&&trail[2]==15&&trail[3]==1&&trail[4]==1)
+        precondition(b.restore(trailOriginal))
         let postOriginal=b.snapshot()!
         let postDoc=try! String(contentsOfFile:"web/tests/fixtures/mail-counter.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
         var postFields=[UInt32](repeating:99,count:19),shortPost=[UInt32](repeating:99,count:17)

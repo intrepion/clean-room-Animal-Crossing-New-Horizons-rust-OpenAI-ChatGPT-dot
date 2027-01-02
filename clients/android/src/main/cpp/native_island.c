@@ -169,6 +169,23 @@ JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_weatherOutloo
     jint values[6];for(size_t i=0;i<6;i++)values[i]=words[i]==UINT32_MAX?-1:(jint)words[i];
     (*env)->SetIntArrayRegion(env,out,0,6,values);return 1;
 }
+JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_fillTrailReview(JNIEnv *env,jclass cls,jlong handle,jintArray out){
+    (void)cls;if(!out||(*env)->GetArrayLength(env,out)<5)return JNI_FALSE;
+    uint32_t words[5];if(dw_mobile_trail_review((uint64_t)handle,words,5)!=5)return JNI_FALSE;
+    jint values[5];for(size_t i=0;i<5;i++)values[i]=(jint)words[i];
+    (*env)->SetIntArrayRegion(env,out,0,5,values);return (*env)->ExceptionCheck(env)?JNI_FALSE:JNI_TRUE;
+}
+JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_stampTrail(JNIEnv *env,jclass cls,jlong handle,jint day,jint station){
+    (void)env;(void)cls;uint32_t r=dw_mobile_trail_stamp((uint64_t)handle,(uint32_t)day,(uint32_t)station);return r==UINT32_MAX?-1:(jint)r;
+}
+JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_trailTile(JNIEnv *env,jclass cls,jint station){
+    (void)env;(void)cls;return (jint)dw_mobile_trail_tile((uint32_t)station);
+}
+JNIEXPORT jstring JNICALL Java_org_intrepion_driftwillow_NativeIsland_trailText(JNIEnv *env,jclass cls,jint station){
+    (void)cls;uint8_t bytes[65];size_t n=dw_mobile_trail_text((uint32_t)station,bytes,64);
+    if(!n||n>64)return NULL;
+    bytes[n]=0;return (*env)->NewStringUTF(env,(const char*)bytes);
+}
 JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_conversationCode(JNIEnv *env,jclass cls,jlong handle){
     (void)env;(void)cls;uint32_t r=dw_mobile_conversation_code((uint64_t)handle);return r==UINT32_MAX?-1:(jint)r;
 }

@@ -421,6 +421,59 @@ pub unsafe extern "C" fn dw_mobile_weather_outlook(
         6
     })
 }
+/// Five words: open day, standing station, visit bits, keepsake bits, completed trails.
+/// # Safety
+/// With sufficient capacity, non-null output must point to five writable u32 words.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dw_mobile_trail_review(id: u64, out: *mut u32, capacity: usize) -> usize {
+    access(0, |s| {
+        let Some(fields) = s.trail_review(id) else {
+            return 0;
+        };
+        if out.is_null() || capacity < 5 {
+            return 5;
+        }
+        // SAFETY: caller supplies sufficient writable capacity.
+        unsafe {
+            std::ptr::copy_nonoverlapping(fields.as_ptr(), out, 5);
+        }
+        5
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_trail_stamp(id: u64, day: u32, station: u32) -> u32 {
+    access(u32::MAX, |s| {
+        s.stamp_trail(id, day, station).unwrap_or(u32::MAX)
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_trail_tile(station: u32) -> u32 {
+    station
+        .checked_sub(1)
+        .and_then(|i| driftwillow_world::trail::STATIONS.get(i as usize))
+        .map_or(0, |&(x, z)| (z * 32 + x + 1) as u32)
+}
+/// ASCII station name, null and short buffers query size.
+/// # Safety
+/// Sufficient non-null output must be writable for the returned size.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dw_mobile_trail_text(
+    station: u32,
+    out: *mut u8,
+    capacity: usize,
+) -> usize {
+    let Some(text) = driftwillow_world::trail::station_name(station) else {
+        return 0;
+    };
+    let n = text.len();
+    if !out.is_null() && capacity >= n {
+        // SAFETY: caller guarantees writable capacity.
+        unsafe {
+            std::ptr::copy_nonoverlapping(text.as_ptr(), out, n);
+        }
+    }
+    n
+}
 #[unsafe(no_mangle)]
 pub extern "C" fn dw_mobile_conversation_code(id: u64) -> u32 {
     access(u32::MAX, |s| s.conversation_code(id).unwrap_or(u32::MAX))
@@ -1482,6 +1535,28 @@ mod tests {
             );
             assert!(weather[2] < 4);
         }
+        // SAFETY: exact writable arrays or explicit query.
+        unsafe {
+            let mut trail = [99u32; 6];
+            assert_eq!(dw_mobile_trail_review(0, trail.as_mut_ptr(), 6), 0);
+            assert_eq!(dw_mobile_trail_review(a, std::ptr::null_mut(), 0), 5);
+            assert_eq!(dw_mobile_trail_review(a, trail.as_mut_ptr(), 4), 5);
+            assert_eq!(trail, [99; 6]);
+            assert_eq!(dw_mobile_trail_review(a, trail.as_mut_ptr(), 6), 5);
+            assert_eq!(trail[5], 99);
+            let mut text = [99u8; 65];
+            let n = dw_mobile_trail_text(4, std::ptr::null_mut(), 0);
+            assert_eq!(dw_mobile_trail_text(4, text.as_mut_ptr(), n - 1), n);
+            assert_eq!(text, [99; 65]);
+            assert_eq!(dw_mobile_trail_text(4, text.as_mut_ptr(), 65), n);
+            assert_eq!(text[n], 99);
+            assert_eq!(&text[..n], b"West shell cove");
+            assert_eq!(dw_mobile_trail_text(5, text.as_mut_ptr(), 65), 0);
+        }
+        assert_eq!(dw_mobile_trail_tile(0), 0);
+        assert_eq!(dw_mobile_trail_tile(1), 80);
+        assert_eq!(dw_mobile_trail_stamp(a, 0, 0), 0);
+        assert_eq!(dw_mobile_trail_stamp(0, 0, 0), u32::MAX);
         assert_eq!(dw_mobile_conversation_code(a), 0);
         assert_eq!(dw_mobile_conversation_code(0), u32::MAX);
         // SAFETY: writable arrays, or null for size query.

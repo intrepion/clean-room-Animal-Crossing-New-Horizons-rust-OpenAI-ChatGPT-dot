@@ -1647,3 +1647,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.316.0 — native desktop Tideglass trail review
 
 - F7 raw-wgpu trail panel shows current station and four keepsakes. Enter stamps checked review, Tab refreshes. No geometry rebuild on stamp.
+
+## v0.317.0 — bounded mobile Tideglass trail bridge
+
+- Five-word C/JNI/Swift authoritative review; bounded station name/coordinate and reviewed stamp. Genuine WASM route fixture verifies native completion and no geometry rebuild.

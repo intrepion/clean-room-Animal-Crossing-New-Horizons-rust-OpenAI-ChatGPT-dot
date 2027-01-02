@@ -180,6 +180,14 @@ fun main() {
             check(weather.outlook.size==2&&weather.outlook.first().label().startsWith("2027-12-01 00:00"))
             check(weather.detail().contains("Island weather outlook")&&weather.detail().contains("2027-12-01 03:00"))
             check(b.restore(guideOriginal))
+            val trailOriginal=b.snapshot()!!
+            val trailFixture=java.io.File("web/tests/fixtures/trail-final-station.hex").readText().trim().toByteArray()
+            check(b.restore(trailFixture)&&b.observeLocalClock(guideClock,LocalDateTime.of(2027,1,2,12,0)))
+            val trail=IntArray(6){99};check(!b.fillTrailReview(IntArray(4))&&b.fillTrailReview(trail))
+            check(trail.contentEquals(intArrayOf(20270102,4,7,0,0,99))&&b.trailText(4)=="West shell cove")
+            check(b.stampTrail(trail[0],3)==4&&b.stampTrail(trail[0],4)==2)
+            check(b.fillTrailReview(trail)&&trail[2]==15&&trail[3]==1&&trail[4]==1)
+            check(b.restore(trailOriginal))
             val postOriginal=b.snapshot()!!
             val postDoc=java.io.File("web/tests/fixtures/mail-counter.hex").readText().trim().toByteArray()
             val postFields=IntArray(19){99};val shortPost=IntArray(17){99}

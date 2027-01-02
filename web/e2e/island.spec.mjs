@@ -1,5 +1,5 @@
 import {readFile} from 'node:fs/promises';
-import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod,atCounterWithGoods,atAlder,atAlderWithShell,besideBed,atGarden,atBloom,atTree,atFullWorkbench,atCanGarden,atShoreCaught,atFruitRecipient,atFlowerRecipient,atDigSite,atFossilSite,atCedarwing,atAmbermoth,besideCollection,atOrchardHole,atCustomFlowerHole,atLandscapeCounter,atLandscapeSite,atBenchSite,atPlacedBench,atExpansionCounter,atStorageChest,atGardenStorageChest,atWildlifeChest,atMiraCounter,atMira,atMiraWithShell,atMiraWithTwig,atRockSite,atStoneCounter,atAxeWorkbench,atWoodSite,atWoodCounter,atLanternWorkbench,atFurnishedExpansionCounter,atCultivarParent,atCareLastShell} from './fixtures.mjs';
+import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod,atCounterWithGoods,atAlder,atAlderWithShell,besideBed,atGarden,atBloom,atTree,atFullWorkbench,atCanGarden,atShoreCaught,atFruitRecipient,atFlowerRecipient,atDigSite,atFossilSite,atCedarwing,atAmbermoth,besideCollection,atOrchardHole,atCustomFlowerHole,atLandscapeCounter,atLandscapeSite,atBenchSite,atPlacedBench,atExpansionCounter,atStorageChest,atGardenStorageChest,atWildlifeChest,atMiraCounter,atMira,atMiraWithShell,atMiraWithTwig,atRockSite,atStoneCounter,atAxeWorkbench,atWoodSite,atWoodCounter,atLanternWorkbench,atFurnishedExpansionCounter,atCultivarParent,atCareLastShell,atFenceSite} from './fixtures.mjs';
 import {test,expect} from '@playwright/test';
 const path=process.env.PAGES==='1'?'/clean-room-Animal-Crossing-New-Horizons-rust-OpenAI-ChatGPT-dot/':'/';
 test('world loads and renders; keyboard movement and interaction work',async({page})=>{
@@ -1731,4 +1731,24 @@ test('open daily board refreshes at 5 AM instead of paying an expired unclaimed 
  await expect(journal.locator('#care-date')).toContainText('2027-01-02');
  await expect(claim).toBeDisabled();await expect(page.locator('#balance')).toHaveText('0');
  await expect(journal.locator('#care-total')).toHaveText('0 daily rewards earned');
+});
+
+test('cedar fence kit costs 100 coins once and unlocks reusable segments',async({page})=>{
+ const save=await atExpansionCounter();await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('e');
+ await page.getByRole('button',{name:'Cedar fence kit · 100'}).click();await expect(page.locator('#balance')).toHaveText('480');
+ await page.getByRole('button',{name:'Cedar fence kit owned'}).click();await expect(page.locator('#balance')).toHaveText('480');
+ await page.reload();await expect(page.getByRole('button',{name:'Arrange cedar fence'})).toBeVisible();
+});
+test('cedar fence arrangement reviews direction and preserves placed and lifted segments',async({page})=>{
+ const save=await atFenceSite();await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.setFixedTime(new Date(2027,0,1,12,0));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ const open=page.getByRole('button',{name:'Arrange cedar fence'}),dialog=page.getByRole('dialog',{name:'Arrange cedar fence'}),apply=dialog.getByRole('button',{name:'Apply fence arrangement'});
+ await open.click();await expect(dialog.locator('#fence-stock')).toHaveText('8 / 8 segments available');
+ await dialog.getByRole('button',{name:'East–west fence'}).click();await expect(apply).toBeEnabled();
+ await dialog.getByRole('button',{name:'Close fence review'}).click();await open.click();await expect(dialog.locator('#fence-stock')).toHaveText('8 / 8 segments available');
+ await dialog.getByRole('button',{name:'East–west fence'}).click();await apply.click();await expect(page.locator('#message')).toContainText('Cedar fence placed');
+ await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await open.click();await expect(dialog.locator('#fence-stock')).toHaveText('7 / 8 segments available');
+ await dialog.getByRole('button',{name:'North–south fence'}).click();await apply.click();await open.click();await expect(dialog.getByRole('button',{name:'North–south fence'})).toHaveAttribute('aria-pressed','true');
+ await dialog.getByRole('button',{name:'Lift fence'}).click();await apply.click();await open.click();await expect(dialog.locator('#fence-stock')).toHaveText('8 / 8 segments available');await expect(page.locator('#balance')).toHaveText('480');
 });

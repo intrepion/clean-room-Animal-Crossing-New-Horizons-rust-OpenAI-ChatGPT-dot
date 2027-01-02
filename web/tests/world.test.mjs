@@ -805,3 +805,17 @@ test('daily care HUD text is derived from bounded progress and distinguishes ear
  assert.equal(careBadge(225),'Daily care · claim ready');
  assert.equal(careBadge(481),'Daily care · reward claimed');
 });
+
+test('original fence art rotates rails and shared reviewed fence shop preserves stock and collision',async()=>{
+ const {fenceParts}=await import('../src/fence-art.js');assert.equal(fenceParts(1).length,4);assert.notDeepEqual(fenceParts(1),fenceParts(2));
+ const {restoreSnapshot,encodeSnapshot}=await import('../src/save.js');
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ const old=(await readFile(new URL('./fixtures/dw62-developed-interchange.hex',import.meta.url),'utf8')).trim();
+ const expected=(await readFile(new URL('./fixtures/dw63-developed-interchange.hex',import.meta.url),'utf8')).trim();
+ assert.ok(restoreSnapshot(w,old));assert.equal(encodeSnapshot(w),expected);assert.equal(w.fence_owned(),0);
+ const {atFenceSite}=await import('../e2e/fixtures.mjs');assert.ok(restoreSnapshot(w,await atFenceSite()));
+ const t=w.fence_target(),x=(t-1)%32,z=Math.floor((t-1)/32),before=encodeSnapshot(w);
+ assert.equal(w.fence_preview(t,0,1),1);assert.equal(encodeSnapshot(w),before);assert.equal(w.change_fence(t+1,0,1),5);
+ assert.equal(w.change_fence(t,0,1),1);assert.equal(w.fence_stock(),7);assert.equal(w.fence_style_at(x,z),1);
+ const saved=encodeSnapshot(w);assert.ok(restoreSnapshot(w,saved));assert.equal(encodeSnapshot(w),saved);assert.equal(w.change_fence(t,1,2),1);assert.equal(w.change_fence(t,2,0),2);assert.equal(w.fence_stock(),8);
+});

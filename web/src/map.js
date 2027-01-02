@@ -12,7 +12,7 @@ export function terrainColor(code){
 export function describeMapTile(world,x,z){
  const code=world.cell(x,z),stage=world.orchard_stage(x,z),style=world.path_style(x,z);
  const land=['Open sea','Sandy shore','Grass'][code%8]||'Unknown terrain';
- const feature=['','Coastal tree','Weathered stone','Shell','Your cottage','Fallen twig','Alder Finch','Dawnbell garden','Young sunpear tree','Cedar bench','Coastal lantern'][Math.floor(code/8)]||'';
+ const feature=['','Coastal tree','Weathered stone','Shell','Your cottage','Fallen twig','Alder Finch','Dawnbell garden','Young sunpear tree','Cedar bench','Coastal lantern','Cedar fence'][Math.floor(code/8)]||'';
  return sector(x*1000,z*1000)+' · '+(style?['','Packed-earth path','Flagstone path','Boardwalk'][style]:stage===4?'Planted sunpear tree':Math.floor(code/8)===6&&world.resident_at(x,z)===2?'Mira Sedge':Math.floor(code/8)===9?'Cedar bench facing '+benchFacing(world.bench_orientation()):Math.floor(code/8)===10?'Coastal lantern · '+(world.lantern_lit()?'lit':'unlit'):feature||land);
 }
 export function mapTile(value,start,extent){return Math.max(0,Math.min(MAP_SIZE-1,Math.floor((value-start)/extent*MAP_SIZE)));}
@@ -31,6 +31,7 @@ export function makeMap(world,canvas,caption,revision=()=>0,summary=null,selecti
     background.fillStyle='#845442';background.fillRect(x*scale,z*scale,scale,scale);
     background.fillStyle='#fff1c7';background.fillRect(x*scale+1,z*scale+1,scale-2,scale-2);
    }else if(Math.floor(code/8)===7){background.fillStyle='#96704e';background.fillRect(x*scale,z*scale,scale,scale);}
+   else if(Math.floor(code/8)===11){background.fillStyle='#a36b42';background.fillRect(x*scale,z*scale,scale,scale);}
    else if(Math.floor(code/8)===10){background.fillStyle='#e4b05e';background.fillRect(x*scale,z*scale,scale,scale);}
    else if(Math.floor(code/8)===9){background.fillStyle='#b98b61';background.fillRect(x*scale,z*scale,scale,scale);}
    else if(Math.floor(code/8)===6){background.fillStyle=world.resident_at(x,z)===2?'#9879a3':'#597f83';background.fillRect(x*scale,z*scale,scale,scale);}

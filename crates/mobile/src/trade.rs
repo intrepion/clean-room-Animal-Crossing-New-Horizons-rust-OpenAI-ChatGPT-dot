@@ -32,7 +32,11 @@ pub fn donate(w: &mut World, item: u32) -> u32 {
     }
 }
 pub fn donation_preview(w: &World, item: u32) -> u32 {
-    donate(&mut w.clone(), item)
+    if matches!(item, 4 | 5 | 10 | 12 | 13 | 20) {
+        w.donation_preview(item)
+    } else {
+        0
+    }
 }
 
 #[cfg(test)]

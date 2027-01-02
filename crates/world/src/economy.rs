@@ -20,7 +20,7 @@ pub enum Sale {
     LedgerFull = 4,
 }
 impl World {
-    /// Five unique species/specimen exhibits, independent of retained inventory.
+    /// Six unique species/specimen exhibits, independent of retained inventory.
     pub fn collection_mask(&self) -> u32 {
         u32::from(self.fish_donated(4))
             | (u32::from(self.fish_donated(5)) << 1)
@@ -243,17 +243,9 @@ impl World {
     }
     /// One cedarwing specimen per island collection; no coin reward.
     pub fn donate_insect(&mut self) -> u32 {
-        if self.interact() != Action::House {
-            return 2;
-        }
-        if self.insect_donated {
-            return 4;
-        }
-        if self.pockets.insects() == 0 {
-            return 3;
-        }
-        if self.insect_disposed() >= u64::from(self.insects_caught) {
-            return 5;
+        let status = self.donation_preview(12);
+        if status != 1 {
+            return status;
         }
         self.pockets.remove_insect();
         self.insect_donated = true;
@@ -266,17 +258,9 @@ impl World {
         self.moth_donated
     }
     pub fn donate_moth(&mut self) -> u32 {
-        if self.interact() != Action::House {
-            return 2;
-        }
-        if self.moth_donated {
-            return 4;
-        }
-        if self.pockets.moths() == 0 {
-            return 3;
-        }
-        if self.moth_disposed() >= u64::from(self.moths_caught) {
-            return 5;
+        let status = self.donation_preview(13);
+        if status != 1 {
+            return status;
         }
         self.pockets.remove_moth();
         self.moth_donated = true;
@@ -316,17 +300,9 @@ impl World {
     /// Donate the first specimen to the island's collection. No currency reward.
     /// 1=accepted, 2=not at counter, 3=empty, 4=already exhibited, 5=invalid ledger.
     pub fn donate_fossil(&mut self) -> u32 {
-        if self.interact() != Action::House {
-            return 2;
-        }
-        if self.fossil_donated {
-            return 4;
-        }
-        if self.pockets.fossils() == 0 {
-            return 3;
-        }
-        if self.fossils_sold >= self.fossils_gathered {
-            return 5;
+        let status = self.donation_preview(10);
+        if status != 1 {
+            return status;
         }
         self.pockets.remove_fossil();
         self.fossil_donated = true;
@@ -375,48 +351,88 @@ impl World {
     /// Permanent exhibit, one of each species. Donation consumes a genuine
     /// retained fish and never credits currency.
     pub fn donate_fish(&mut self, kind: u32) -> u32 {
+        // Preserve the original invalid-fish status and counter precedence.
+        if !matches!(kind, 4 | 5 | 20) {
+            return if self.interact() == Action::House {
+                6
+            } else {
+                2
+            };
+        }
+        let status = self.donation_preview(kind);
+        if status != 1 {
+            return status;
+        }
+        match kind {
+            4 => {
+                self.pockets.remove_fish();
+                self.fish_donations |= 1;
+            }
+            5 => {
+                self.pockets.remove_moonstripe();
+                self.fish_donations |= 2;
+            }
+            _ => {
+                self.pockets.remove_copperwake();
+                self.copperwake_donated = true;
+            }
+        }
+        1
+    }
+    /// Read-only authoritative specimen donation review. No world clone, no mutation.
+    /// Stable item IDs and the same status codes as the checked commit operations.
+    pub fn donation_preview(&self, kind: u32) -> u32 {
         if self.interact() != Action::House {
             return 2;
         }
-        if kind == 20 {
-            if self.copperwake_donated {
-                return 4;
-            }
-            if self.pockets.copperwake() == 0 {
-                return 3;
-            }
-            if self.copperwake_sold >= self.copperwake_caught {
-                return 5;
-            }
-            self.pockets.remove_copperwake();
-            self.copperwake_donated = true;
-            return 1;
-        }
-        let (held, sold, caught, bit) = match kind {
-            4 => (self.pockets.fish(), self.sold_fish, self.fish_caught, 1),
+        let (donated, held, disposed, found) = match kind {
+            4 => (
+                self.fish_donated(4),
+                self.pockets.fish(),
+                u64::from(self.sold_fish),
+                self.fish_caught,
+            ),
             5 => (
+                self.fish_donated(5),
                 self.pockets.moonstripe(),
-                self.sold_moonstripe,
+                u64::from(self.sold_moonstripe),
                 self.moonstripe_caught,
-                2,
+            ),
+            10 => (
+                self.fossil_donated,
+                self.pockets.fossils(),
+                u64::from(self.fossils_sold),
+                self.fossils_gathered,
+            ),
+            12 => (
+                self.insect_donated,
+                self.pockets.insects(),
+                self.insect_disposed(),
+                self.insects_caught,
+            ),
+            13 => (
+                self.moth_donated,
+                self.pockets.moths(),
+                self.moth_disposed(),
+                self.moths_caught,
+            ),
+            20 => (
+                self.copperwake_donated,
+                self.pockets.copperwake(),
+                u64::from(self.copperwake_sold),
+                self.copperwake_caught,
             ),
             _ => return 6,
         };
-        if self.fish_donations & bit != 0 {
+        if donated {
             return 4;
         }
         if held == 0 {
             return 3;
         }
-        if sold >= caught {
+        if disposed >= u64::from(found) {
             return 5;
         }
-        if kind == 4 {
-            self.pockets.remove_fish();
-        } else {
-            self.pockets.remove_moonstripe();
-        }
-        self.fish_donations |= bit;
         1
     }
     pub fn sell_fish(&mut self) -> Sale {
@@ -444,6 +460,37 @@ mod tests {
         w.x = 13500;
         w.z = 14250;
         w.facing = (0, -1);
+    }
+    #[test]
+    fn donation_preview_matches_commit_for_every_specimen_and_preserves_world() {
+        let fixtures = [
+            include_str!("../../../web/tests/fixtures/copperwake-counter.hex"),
+            include_str!("../../../web/tests/fixtures/copperwake-shore.hex"),
+            include_str!("../../../web/tests/fixtures/dw21-fossil-counter.hex"),
+            include_str!("../../../web/tests/fixtures/dw23-beetle-counter.hex"),
+            include_str!("../../../web/tests/fixtures/dw26-moth-counter.hex"),
+            include_str!("../../../web/tests/fixtures/dw40-wildlife.hex"),
+        ];
+        for file in fixtures {
+            let w = World::load_hex(file.trim()).unwrap();
+            let baseline = w.save_hex();
+            for kind in [4, 5, 10, 12, 13, 20, 99] {
+                let mut copy = w.clone();
+                let preview = w.donation_preview(kind);
+                let actual = match kind {
+                    10 => copy.donate_fossil(),
+                    12 => copy.donate_insect(),
+                    13 => copy.donate_moth(),
+                    _ => copy.donate_fish(kind),
+                };
+                assert_eq!(preview, actual);
+                assert_eq!(w.save_hex(), baseline);
+                if actual == 1 {
+                    assert_eq!(copy.donation_preview(kind), 4);
+                    assert_eq!(w.balance(), copy.balance());
+                }
+            }
+        }
     }
     #[test]
     fn selected_bulk_sale_is_quoted_and_atomic() {

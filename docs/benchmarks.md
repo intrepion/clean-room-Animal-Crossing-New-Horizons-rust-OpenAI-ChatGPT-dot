@@ -68,3 +68,13 @@ Uninstrumented optimized Rust on Omarchy ARM64, three paired runs. 32 warmups th
 | four_fences_1024_cells | 11.67 | 6.29 | 17.83 | 11.29 | 1.85× |
 | four_fences_review | 13.50 | 9.88 | 20.29 | 16.88 | 1.37× |
 | eight_fences_1024_cells | 10.79 | 6.25 | 17.75 | 10.67 | 1.73× |
+
+## v0.274: clone-free specimen donation review
+
+Uninstrumented optimized Rust on Omarchy ARM64. Three paired runs; 32 warmups, 1,024 groups of 128 full six-specimen reviews. Median run p50 and p99 in ns per six-specimen review. Exact checksums and canonical before/after saves matched. No GPU or full-frame claim. Run `bash scripts/bench-donation-preview.sh`.
+
+| Workload | Before p50 ns | After p50 ns | Before p99 ns | After p99 ns | p50 gain |
+|---|---:|---:|---:|---:|---:|
+| copperwake_counter | 1254 | 39 | 1466 | 41 | 32.15× |
+| fossil_counter | 1251 | 37 | 1446 | 41 | 33.81× |
+| outdoor_copperwake | 1276 | 37 | 1484 | 40 | 34.49× |

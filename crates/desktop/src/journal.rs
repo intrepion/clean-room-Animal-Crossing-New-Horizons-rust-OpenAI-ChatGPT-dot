@@ -61,7 +61,7 @@ impl JournalPanel {
                 w.pockets.copperwake(),
             ],
             donation: if museum {
-                std::array::from_fn(|i| Self::donate(&mut w.clone(), i))
+                [4, 5, 10, 12, 13, 20].map(|kind| w.donation_preview(kind))
             } else {
                 [0; 6]
             },

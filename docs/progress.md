@@ -1472,3 +1472,8 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - Dedicated native SwiftUI nature journal, accessible from the utility row or cabinet, with distinct discovered, held, stored, and exhibited specimens.
 - Swift host verifies real caught-fish and donated-specimen fixtures; actual hosted iOS SDK compilation required before counting.
+
+## v0.274.0 — clone-free specimen donation preview
+
+- Shared authoritative read-only review preserves precedence for all six original specimen kinds and the checked commit operations. Mobile and desktop no longer clone an entire world for each preview.
+- Current and migrated fixture states run equivalent review/commit checks and identical canonical save checksums. Paired optimized Rust CPU measurements are recorded in benchmarks.md.

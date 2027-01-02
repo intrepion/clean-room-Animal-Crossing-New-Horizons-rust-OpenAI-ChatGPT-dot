@@ -1304,3 +1304,8 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - Original collection swatches, starter-versus-discovered seed status, and persistent hybrid unlocks in the nature journal.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 81 Node tests, and 137 browser tests per route passed.
+
+## v0.241.0 — saltroot market lifetime activity record
+
+- Read-only bought, sold, spent, received, and net coins; year rollover, precise Sunday reset, equal-price stale quote, and offline reload conservation.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 81 Node tests, and 137 browser tests per route passed.

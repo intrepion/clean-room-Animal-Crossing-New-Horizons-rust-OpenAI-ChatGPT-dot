@@ -238,7 +238,16 @@ export async function start(root) {
     marketTotal.textContent=valid?(r.mode===1?'Total cost: ':'Total proceeds: ')+String(count*r.price)+' island coins':'Choose a valid quantity.';
     marketApply.textContent=r?.mode===1?'Confirm purchase':r?.mode===2?'Confirm sale':'Confirm trade';
   }
+  function drawMarketHistory(){
+    const spent=world.market_spent(),earned=world.market_earned();
+    root.querySelector('#market-bought').textContent=String(world.market_bought());
+    root.querySelector('#market-sold').textContent=String(world.market_sold());
+    root.querySelector('#market-spent').textContent=String(spent);
+    root.querySelector('#market-earned').textContent=String(earned);
+    root.querySelector('#market-net').textContent=String(earned-spent);
+  }
   function reviewMarket(){
+    drawMarketHistory();
     const packed=world.market_quote(),slot=world.market_review_slot(),limit=world.market_review_limit(),held=world.market_held();
     marketStock.textContent=held+' basket'+(held===1?'':'s')+' in your market crate · '+world.market_spoiled()+' spoiled over time.';
     marketReview=slot?{slot,mode:packed&3,price:packed>>>8,limit,held,balance:world.balance()}:null;
@@ -260,7 +269,7 @@ export async function start(root) {
     marketReview=null;marketCount.disabled=true;marketSelection();
     if(result===1){
       balance.textContent=String(world.balance());marketHeld.textContent=String(world.market_held());persist();
-      marketStock.textContent=world.market_held()+' baskets in your market crate · '+world.market_spoiled()+' spoiled over time.';
+      marketStock.textContent=world.market_held()+' baskets in your market crate · '+world.market_spoiled()+' spoiled over time.';drawMarketHistory();
       marketStatus.textContent=(r.mode===1?'Purchased ':'Sold ')+count+' basket'+(count===1?'':'s')+' for '+count*r.price+' island coins. Review again to trade more.';
     }else marketStatus.textContent=result===3?'Quote changed. Review the current quote; nothing was traded.':result===2?'Quantity unavailable. Review the current quote.':'Market no longer available. Review the current quote.';
   });

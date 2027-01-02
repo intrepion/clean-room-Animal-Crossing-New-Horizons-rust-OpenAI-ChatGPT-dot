@@ -190,7 +190,25 @@ pub struct Review {
     pub limit: u32,
     pub balance: u64,
 }
+/// Read-only lifetime market activity, including carried stock and spoiled baskets.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct MarketHistory {
+    pub bought: u32,
+    pub sold: u32,
+    pub spoiled: u32,
+    pub spent: u64,
+    pub earned: u64,
+}
 impl World {
+    pub fn market_history(&self) -> MarketHistory {
+        MarketHistory {
+            bought: self.market.bought,
+            sold: self.market.sold,
+            spoiled: self.market.spoiled,
+            spent: self.market.spent,
+            earned: self.market.earned,
+        }
+    }
     /// Current quote is unavailable until the platform adopts the new gameplay day;
     /// backwards civil dates cannot replay an old quote.
     pub fn market_window(&self, time: CivilTime) -> Option<Window> {
@@ -486,6 +504,87 @@ mod tests {
         assert_eq!(next.side, Side::Buy);
         assert_eq!(week_for_day(20280102), week_for_day(20280101) + 1);
         assert_eq!(week_for_day(20240229), week_for_day(20240301));
+    }
+    #[test]
+    fn annual_rollover_and_sunday_five_am_keep_lifetime_market_history_exact() {
+        let time = |year, month, day, hour, minute| {
+            CivilTime::new(year, month, day, hour, minute).unwrap()
+        };
+        let buy = time(2026, 12, 27, 5, 0);
+        let sell = time(2026, 12, 28, 8, 0);
+        let mut w = funded();
+        assert_eq!(w.market_history(), MarketHistory::default());
+        w.refresh_day(buy);
+        let buy_price = w.market_window(buy).unwrap().price;
+        assert_eq!(trade(&mut w, buy, 2), 1);
+        assert_eq!(w.market_history().spent, 2 * u64::from(buy_price));
+        w.refresh_day(sell);
+        let resale = w.market_window(sell).unwrap().price;
+        assert_eq!(trade(&mut w, sell, 1), 1);
+        let history = w.market_history();
+        assert_eq!(history.bought, 2);
+        assert_eq!(history.sold, 1);
+        assert_eq!(history.earned, u64::from(resale));
+        let coins = w.balance();
+        let pockets = w.pockets;
+        w.refresh_day(time(2026, 12, 31, 23, 59));
+        assert!(!w.refresh_day(time(2027, 1, 1, 0, 0)));
+        assert_eq!(w.market_held(), 1);
+        assert_eq!(w.market_history(), history);
+        w.refresh_day(time(2027, 1, 1, 5, 0));
+        w.refresh_day(time(2027, 1, 3, 4, 59));
+        assert_eq!(w.market_held(), 1);
+        let mut resumed = World::load(&w.save()).unwrap();
+        assert_eq!(resumed.market_history(), history);
+        assert!(resumed.refresh_day(time(2027, 1, 3, 5, 0)));
+        let expired = resumed.market_history();
+        assert_eq!(
+            expired,
+            MarketHistory {
+                spoiled: 1,
+                ..history
+            }
+        );
+        assert_eq!(resumed.market_held(), 0);
+        assert_eq!(resumed.balance(), coins);
+        assert_eq!(resumed.pockets, pockets);
+        let mut reload = World::load(&resumed.save()).unwrap();
+        assert!(!reload.refresh_day(time(2027, 1, 3, 5, 0)));
+        assert!(!reload.refresh_day(time(2027, 1, 3, 4, 59)));
+        assert_eq!(reload.market_history(), expired);
+    }
+    #[test]
+    fn equal_price_after_noon_still_requires_new_review() {
+        let before = at(4, 11, 59);
+        let after = at(4, 12, 0);
+        let seed = (0..1024)
+            .find(|&seed| window(seed, before).unwrap().price == window(seed, after).unwrap().price)
+            .unwrap();
+        let mut w = funded();
+        w.seed = seed;
+        let buy = at(3, 5, 0);
+        w.refresh_day(buy);
+        assert_eq!(trade(&mut w, buy, 1), 1);
+        w.refresh_day(before);
+        let reviewed = w.market_review(before).unwrap();
+        assert_eq!(
+            reviewed.quote.price,
+            w.market_review(after).unwrap().quote.price
+        );
+        let original = w.clone();
+        assert_eq!(
+            w.trade_market(
+                after,
+                reviewed.quote.slot,
+                reviewed.quote.price,
+                reviewed.held,
+                reviewed.balance,
+                1
+            ),
+            3
+        );
+        assert_eq!(w, original);
+        assert_eq!(trade(&mut w, after, 1), 1);
     }
     #[test]
     fn seeds_and_all_patterns_remain_bounded_and_world_quotes_are_read_only() {

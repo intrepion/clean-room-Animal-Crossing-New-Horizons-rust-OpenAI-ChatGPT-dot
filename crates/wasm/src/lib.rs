@@ -681,6 +681,22 @@ pub extern "C" fn market_spoiled() -> u32 {
     WORLD.with(|w| w.borrow().market_spoiled())
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn market_bought() -> u32 {
+    WORLD.with(|w| w.borrow().market_history().bought)
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn market_sold() -> u32 {
+    WORLD.with(|w| w.borrow().market_history().sold)
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn market_spent() -> u64 {
+    WORLD.with(|w| w.borrow().market_history().spent)
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn market_earned() -> u64 {
+    WORLD.with(|w| w.borrow().market_history().earned)
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn market_review_slot() -> u32 {
     CLOCK.with(|c| {
         WORLD.with(|w| {
@@ -1517,6 +1533,10 @@ mod tests {
         assert_eq!(cultivar_target(), 0);
         assert_eq!(plant_cultivar_reviewed(0, 0, 0), 5);
         assert_eq!(market_spoiled(), 0);
+        assert_eq!(market_bought(), 0);
+        assert_eq!(market_sold(), 0);
+        assert_eq!(market_spent(), 0);
+        assert_eq!(market_earned(), 0);
         assert_eq!(market_review_slot(), 0);
         assert_eq!(market_review_limit(), 0);
         assert_eq!(market_trade(0, 0, 0, 0, 1), 0);
@@ -1548,6 +1568,10 @@ mod tests {
             1
         );
         assert_eq!(market_held(), 1);
+        assert_eq!(market_bought(), 1);
+        assert_eq!(market_sold(), 0);
+        assert_eq!(market_spent(), u64::from(market_quote() >> 8));
+        assert_eq!(market_earned(), 0);
     }
     #[test]
     fn civil_clock_bridge_validation() {

@@ -1623,6 +1623,10 @@ test('weekly saltroot market purchase, stale review, sale, offline spoilage and 
  await expect(page.locator('#market-total')).toHaveText('Total cost: '+3*price+' island coins');
  await dialog.getByRole('button',{name:'Confirm purchase'}).click();await expect(status).toContainText('Purchased 3 baskets');
  await expect(page.locator('#market-held')).toHaveText('3');await expect(page.locator('#balance')).toHaveText(String(580-3*price));
+ await dialog.getByText('Lifetime market record').click();
+ await expect(dialog.locator('#market-bought')).toHaveText('3');
+ await expect(dialog.locator('#market-spent')).toHaveText(String(3*price));
+ await expect(dialog.locator('#market-net')).toHaveText(String(-3*price));
  await page.keyboard.press('Escape');await page.reload();await expect(page.locator('#market-held')).toHaveText('3');
  await page.clock.setFixedTime(new Date(2027,0,4,8,0));await page.waitForTimeout(1100);
  await page.keyboard.press('e');await page.getByRole('button',{name:'Saltroot market',exact:true}).click();await expect(quote).toContainText('Sell ·');
@@ -1634,6 +1638,10 @@ test('weekly saltroot market purchase, stale review, sale, offline spoilage and 
  await expect(page.locator('#balance')).toHaveText(String(Number(beforeSale)+resale));await expect(page.locator('#market-held')).toHaveText('2');
  await page.keyboard.press('Escape');await page.clock.setFixedTime(new Date(2027,0,10,5,0));await expect(page.locator('#market-held')).toHaveText('0');
  await page.reload();await expect(page.locator('#market-held')).toHaveText('0');await page.keyboard.press('e');await page.getByRole('button',{name:'Saltroot market',exact:true}).click();await expect(page.locator('#market-stock')).toContainText('2 spoiled');
+ await expect(dialog.locator('#market-bought')).toHaveText('3');
+ await expect(dialog.locator('#market-sold')).toHaveText('1');
+ await expect(dialog.locator('#market-earned')).toHaveText(String(resale));
+ await expect(dialog.locator('#market-net')).toHaveText(String(resale-3*price));
 });
 
 test('choose cream seeds, water, discover a hybrid on a forward day and unlock after flowering',async({page})=>{

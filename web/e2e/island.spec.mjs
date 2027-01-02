@@ -1871,3 +1871,16 @@ test('weather outlook crosses midnight and forecasts the actual next island cond
  await expect(rows.first()).toContainText('Dec 1, 2027 · 03:00');
  await expect(rows.last()).toContainText('Dec 1, 2027 · 06:00');
 });
+
+test('neighbor banter varies by adopted island day and remains stable on repeat conversation',async({page})=>{
+ const save=await atAlder();
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.setFixedTime(new Date(2027,6,1,12,0));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ const dialogue=page.locator('#resident-dialogue');
+ await page.keyboard.press('e');const first=await dialogue.innerText();expect(first.length).toBeGreaterThan(20);
+ await page.getByRole('button',{name:'See you around!'}).click();await page.keyboard.press('e');await expect(dialogue).toHaveText(first);
+ await page.getByRole('button',{name:'See you around!'}).click();
+ await page.clock.setFixedTime(new Date(2027,6,2,12,0));await expect(page.locator('#island-clock')).toContainText('Jul 2, 2027',{timeout:5000});
+ await page.keyboard.press('e');await expect(dialogue).not.toHaveText(first);
+ const second=await dialogue.innerText();await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('e');await expect(dialogue).toHaveText(second);
+});

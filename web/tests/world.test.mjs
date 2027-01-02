@@ -889,3 +889,10 @@ test('weather outlook is the exact next civil intervals from real Rust and trunc
  w.clock_set(2027,12,1,0,0);assert.equal(rows[0].kind,w.clock_weather());assert.ok(rows[0].label.endsWith(WEATHER[w.clock_weather()]));
  w.clock_set(9999,12,31,23,59);assert.deepEqual(outlookRows(w),[]);
 });
+
+test('original shared neighbor banter includes eighteen unique bounded lines per resident',async()=>{
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ const {conversationText}=await import('../src/resident.js');
+ const lines=new Set();for(const who of [1,2])for(let code=1;code<=18;code++){const text=conversationText(w,who,code);assert.ok(text.length>=20&&text.length<=128);lines.add(text);}
+ assert.equal(lines.size,36);assert.equal(conversationText(w,1,0),'');assert.equal(conversationText(w,2,19),'');
+});

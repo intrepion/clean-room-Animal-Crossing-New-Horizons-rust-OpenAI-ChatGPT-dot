@@ -1595,3 +1595,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.303.0 — bounded shared conversation exports
 
 - WASM exposes the exact conversation code and immutable original ASCII text with explicit invalid and end-of-text sentinels.
+
+## v0.304.0 — web daily neighbor banter
+
+- Web conversation uses the shared catalog; actual browser verifies repeated greeting, forward day variation, and reload stability.

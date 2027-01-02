@@ -21,7 +21,7 @@ import {updateClock} from './calendar.js';
 import {PATH_COLORS,PATH_NAMES,nextPathMaterial} from './path-art.js';
 import {lightPalette} from './light.js';
 import {WEATHER,drawWeather,outlookRows} from './weather.js';
-import {ALDER_LINES,MIRA_LINES} from './resident.js';
+import {conversationText} from './resident.js';
 import {drawRoom,decorNames,rugNames,decodeRugPose,encodeRugPose,centeredRugPose,rugFootprint,adjustedRugPose} from './room-art.js';
 import {createIslandRenderer} from './webgl-island.js';
 import {groundColor,tileHash,shoreEdges,groundCache,seasonalTree} from './terrain-art.js';
@@ -247,12 +247,12 @@ export async function start(root) {
   root.querySelector('#mira-deliver').addEventListener('click',()=>{if(!conversation.open||paused)return;const item=world.mira_errand_kind()===2?'twig':'shell',reward=world.mira_errand_reward(),r=world.complete_mira_errand();if(r===1){persist();refreshMiraErrand();shells.textContent=String(world.shells());twigs.textContent=String(world.twigs());balance.textContent=String(world.balance());root.querySelector('#resident-friendship').textContent='Friendship: '+world.mira_friendship()+' / 100';}
     root.querySelector('#mira-errand-feedback').textContent=['','Mira: Perfect! Here are '+reward+' island coins for your time.','No active errand today.','You have no '+item+' in pockets.'][r];});
   function talk(){
-    const line=world.resident_line();if(!line)return;
+    const line=world.resident_conversation_code();if(!line)return;
     clearInput();const mira=world.facing_resident()===2,name=mira?'Mira':'Alder';
     root.querySelector('#resident-name').textContent=mira?'Mira Sedge':'Alder Finch';
     conversation.querySelector('.resident-portrait').textContent=mira?'❋':'✿';
     for(const id of ['#gift-alder','#gift-fruit','#gift-flower'])root.querySelector(id).hidden=false;
-    root.querySelector('#resident-dialogue').textContent=(mira?MIRA_LINES:ALDER_LINES)[line];
+    root.querySelector('#resident-dialogue').textContent=conversationText(world,mira?2:1,line);
     const result=mira?world.greet_mira():world.greet_alder();root.querySelector('#gift-feedback').textContent='';
     root.querySelector('#resident-friendship').textContent='Friendship: '+(mira?world.mira_friendship():world.alder_friendship())+' / 100';
     root.querySelector('#resident-greeting').textContent=result===1?'First hello today: +1 friendship.':result===2?'You have already greeted '+name+' today.':result===3?'Your friendship is at its current maximum.':'Say hello as the island day begins.';

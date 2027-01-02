@@ -20,6 +20,14 @@ pub const SPECIMEN_WINDOWS: [&str; 6] = [
     "April-October, adopted island day",
     "June-August, 05:00-08:00",
 ];
+/// Bounded static field-guide labels shared by all clients.
+pub fn field_guide_text(index: u32, part: u32) -> Option<&'static str> {
+    match part {
+        0 => SPECIMEN_NAMES.get(index as usize).copied(),
+        1 => SPECIMEN_WINDOWS.get(index as usize).copied(),
+        _ => None,
+    }
+}
 impl World {
     pub fn wildlife_window_mask(&self, time: CivilTime) -> u32 {
         let fish = match fish_species(time) {
@@ -39,6 +47,19 @@ impl World {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn field_guide_text_is_bounded_and_complete() {
+        for index in 0..6 {
+            for part in 0..2 {
+                let text = field_guide_text(index, part).unwrap();
+                assert!(text.is_ascii());
+                assert!(text.len() <= 64);
+            }
+        }
+        assert_eq!(field_guide_text(6, 0), None);
+        assert_eq!(field_guide_text(6, 1), None);
+        assert_eq!(field_guide_text(0, 2), None);
+    }
     #[test]
     fn schedule_matches_every_month_and_hour_and_adopted_day_boundary() {
         let mut world = World::new(42);

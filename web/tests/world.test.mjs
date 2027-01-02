@@ -871,3 +871,13 @@ test('original cottage mail mount is visible in WebGL geometry without read-time
  assert.equal(w.mail_read(w.mail_day(0),w.mail_code(0)&127),1);
  assert.deepEqual(buildIslandMesh(w,1),before);
 });
+
+test('wildlife guide uses actual Rust hour and season rules and protects undiscovered names',async()=>{
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ const {guideRows}=await import('../src/wildlife-guide.js');
+ w.reset(42);w.clock_set(2027,7,1,7,59);w.refresh_day();
+ const before=guideRows(w);assert.deepEqual(before.map(row=>row.active),[false,false,true,true,true,true]);
+ assert.equal(before[5].name,'Summer dawn fish');assert.ok(before[5].window.includes('June-August'));
+ w.clock_set(2027,7,1,8,0);w.refresh_day();assert.deepEqual(guideRows(w).map(row=>row.active),[true,false,true,true,true,false]);
+ w.clock_set(2027,11,1,18,0);w.refresh_day();assert.deepEqual(guideRows(w).map(row=>row.active),[false,true,true,true,false,false]);
+});

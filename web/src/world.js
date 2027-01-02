@@ -1,4 +1,5 @@
 import {postcardRows,mailBadge} from './mail.js';
+import {guideRows} from './wildlife-guide.js';
 import {MAILBOX_BODY,MAILBOX_CAP,MAILBOX_SLOT,MAILBOX_BRASS} from './mailbox-art.js';
 import {portablePayload,PORTABLE_DOCUMENT_LIMIT,SAVE_KEY,encodeSnapshot,restoreSnapshot,validateSnapshot} from './save.js';
 import {createSaveLease,saveIssue} from './save-lease.js';
@@ -72,12 +73,13 @@ export async function start(root) {
   const islandClock=root.querySelector('#island-clock'),marketHeld=root.querySelector('#market-held');
   const weatherLabel=root.querySelector('#island-weather');
   let gardenRevision=0,sceneRevision=0,landscapeRevision=0;
-  let onCareDayChange=()=>{},onMailDayChange=()=>{};
+  let onCareDayChange=()=>{},onMailDayChange=()=>{},onWildlifeClock=()=>{};
   const refreshClock=()=>{
     if(!updateClock(world,islandClock))return;
     const text=WEATHER[world.clock_weather()];if(weatherLabel.textContent!==text)weatherLabel.textContent=text;
     const previousDay=world.gameplay_day(),spoiled=world.market_spoiled();
     if(world.refresh_day()===1){landscapeRevision++;gardenRevision++;persist();onCareDayChange();onMailDayChange();if(previousDay!==0)message.textContent='A new island day! Fresh shells have washed ashore.';const lost=world.market_spoiled()-spoiled;if(lost>0)message.textContent=lost+' saltroot basket'+(lost===1?' spoiled.':'s spoiled.')+' A new market week has begun.';}
+    onWildlifeClock();
     const marketCountText=String(world.market_held());if(marketHeld.textContent!==marketCountText)marketHeld.textContent=marketCountText;
     const watered=world.rain_water();if(watered){gardenRevision++;persist();message.textContent='Rain watered '+watered+(watered===1?' garden bed.':' garden beds.');}
   };refreshClock();setInterval(refreshClock,1000);
@@ -449,10 +451,22 @@ export async function start(root) {
     if(result===1){balance.textContent=String(world.balance());persist();careFeedback.textContent='Thank you for caring for your island! 40 coins earned.';}
     else careFeedback.textContent='The daily board changed. Review today’s goals.';
   });
+  let lastWildlifeMask=-1;
+  function drawWildlifeGuide(force=false){
+    const mask=world.wildlife_window_mask();if(!force&&mask===lastWildlifeMask)return;lastWildlifeMask=mask;
+    const list=root.querySelector('#wildlife-windows');list.replaceChildren();
+    for(const row of guideRows(world)){
+      const li=document.createElement('li');li.dataset.active=String(row.active);li.dataset.specimen=String(row.index);
+      const title=document.createElement('strong');title.textContent=row.name+' · '+(row.active?'Window open':'Outside window');
+      const detail=document.createElement('span');detail.textContent=row.window;
+      li.append(title,detail);list.append(li);
+    }
+  }
+  onWildlifeClock=()=>{if(journal.open)drawWildlifeGuide();};
   function showJournal(){
     if(paused||mailDialog.open||pockets.open||backup.open||conversation.open||collection.open||saleTray.open||atlas.open||storageDialog.open||photoDialog.open)return;
     if(journal.open){journal.close();return;}
-    clearInput();const caught=world.fish_caught(),moon=world.moonstripe_caught(),copper=world.copperwake_caught();
+    clearInput();drawWildlifeGuide(true);const caught=world.fish_caught(),moon=world.moonstripe_caught(),copper=world.copperwake_caught();
     root.querySelector('#journal-total').textContent=(Number(!!caught)+Number(!!moon)+Number(!!copper))+' / 3 species discovered';
     root.querySelector('#journal-name').textContent=caught?'Coastal silverfin':'Unidentified coastal fish';
     root.querySelector('#journal-description').textContent=caught?'A small, quick fish with silver-blue scales. Found in the waters around Driftwillow.':'Try a twig rod at the sandy shoreline after you build one.';

@@ -1846,3 +1846,15 @@ test('original island mail arrives only at forward dawn, read state and archive 
  await page.clock.setFixedTime(new Date(2027,0,4,5,0));await expect(mail.locator('#mail-summary')).toHaveText('1 unread · 2 / 7 postcards',{timeout:5000});
  await expect(mail.locator('time').first()).toHaveText('2027-01-04');await page.keyboard.press('Escape');await expect(mail).not.toBeVisible();
 });
+
+test('wildlife calendar switches summer dawn and evening windows live without exposing undiscovered artwork',async({page})=>{
+ await page.clock.setFixedTime(new Date(2027,6,1,7,59));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('j');const guide=page.getByRole('list',{name:'Current wildlife windows'});
+ await expect(guide.locator('[data-specimen="5"]')).toHaveAttribute('data-active','true');
+ await expect(guide.locator('[data-specimen="5"]')).toContainText('Summer dawn fish');
+ await expect(page.locator('#copperwake-art')).toBeHidden();
+ await page.clock.setFixedTime(new Date(2027,6,1,8,0));await expect(guide.locator('[data-specimen="5"]')).toHaveAttribute('data-active','false',{timeout:5000});
+ await expect(guide.locator('[data-specimen="0"]')).toHaveAttribute('data-active','true');
+ await page.clock.setFixedTime(new Date(2027,10,1,18,0));await expect(guide.locator('[data-specimen="1"]')).toHaveAttribute('data-active','true',{timeout:5000});
+ await expect(guide.locator('[data-specimen="4"]')).toHaveAttribute('data-active','false');
+});

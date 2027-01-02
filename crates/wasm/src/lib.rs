@@ -1117,6 +1117,16 @@ pub extern "C" fn mail_sender(kind: u32) -> u32 {
 pub extern "C" fn wildlife_window_mask() -> u32 {
     CLOCK.with(|t| WORLD.with(|w| w.borrow().wildlife_window_mask(*t.borrow())))
 }
+#[unsafe(no_mangle)]
+pub extern "C" fn wildlife_text_len(index: u32, part: u32) -> u32 {
+    driftwillow_world::wildlife::field_guide_text(index, part).map_or(0, |s| s.len() as u32)
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn wildlife_text_byte(index: u32, part: u32, byte: u32) -> i32 {
+    driftwillow_world::wildlife::field_guide_text(index, part)
+        .and_then(|s| s.as_bytes().get(byte as usize))
+        .map_or(-1, |&b| i32::from(b))
+}
 // Copy through indexed bytes, avoiding unchecked host pointers or variable lengths.
 use driftwillow_world::save::{
     OLD_LEN, SAVE_LEN, V3_LEN, V4_LEN, V5_LEN, V6_LEN, V7_LEN, V8_LEN, V9_LEN, V10_LEN, V11_LEN,
@@ -1246,6 +1256,26 @@ pub extern "C" fn restore_commit() -> u32 {
 }
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn wildlife_text_uses_shared_bounded_labels() {
+        for index in 0..6 {
+            for part in 0..2 {
+                let n = wildlife_text_len(index, part);
+                let bytes = (0..n)
+                    .map(|i| wildlife_text_byte(index, part, i) as u8)
+                    .collect::<Vec<_>>();
+                assert_eq!(
+                    bytes,
+                    driftwillow_world::wildlife::field_guide_text(index, part)
+                        .unwrap()
+                        .as_bytes()
+                );
+                assert_eq!(wildlife_text_byte(index, part, n), -1);
+            }
+        }
+        assert_eq!(wildlife_text_len(6, 0), 0);
+        assert_eq!(wildlife_text_byte(0, 2, 0), -1);
+    }
     #[test]
     fn wildlife_schedule_uses_live_clock_and_monotonic_island_day() {
         reset(42);

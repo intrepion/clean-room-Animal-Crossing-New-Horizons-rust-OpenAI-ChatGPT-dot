@@ -1539,3 +1539,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.289.0 — authoritative seasonal wildlife window mask
 
 - Shared cast-time fish selection, adopted-day moth season, and bounded six-specimen schedule. All months and hours, forward dawn, and backwards civil clock verified, with no save changes.
+
+## v0.290.0 — browser live wildlife calendar
+
+- Original field-guide labels come directly from Rust; journal shows open and closed windows, preserving hidden art and unidentified species names. Real browser dawn, day, and evening/month transitions checked.

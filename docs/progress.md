@@ -1916,3 +1916,7 @@ outdoor p50_ns=256 p99_ns=308 checksum=8519680
 ## v0.376.0 — Android reviewed maximum chest selection
 
 - Android quantity dialogs display exact engine maximum for both directions, provide Select maximum without committing, and reject unavailable directions. Kotlin host verifies actual large chest model.
+
+## v0.377.0 — iOS reviewed maximum chest selection
+
+- SwiftUI transfer stepper and maximum selection use the shared coherent review, hold a separate Transfer button, and exclude impossible directions. Verified actual large chest Swift model.

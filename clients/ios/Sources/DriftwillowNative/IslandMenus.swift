@@ -29,6 +29,8 @@ struct NativeChestRow:Identifiable{
     let held:UInt32
     let stored:UInt32
     let expected:UInt64
+    let depositMax:UInt32
+    let withdrawMax:UInt32
 }
 struct NativeChestMenu{
     let total:UInt32
@@ -83,11 +85,14 @@ enum IslandMenus {
         switch code{case 1:return "Transfer complete.";case 2:return "Face the home chest.";case 3:return "Invalid transfer.";case 4:return "Not enough items.";case 5:return "The chest is full.";case 6:return "Your pockets are full.";case 7:return "Storage contents changed. Review again.";default:return "Storage unavailable."}
     }
     static func chest(_ island:IslandSession)->NativeChestMenu?{
-        var fields=Array(repeating:UInt32(0),count:27)
-        guard island.fillStorageReviewV3(&fields),fields[0]==1,[100,200].contains(fields[26]),fields[1]<=fields[26] else{return nil}
+        var fields=Array(repeating:UInt32(0),count:51)
+        guard island.fillStorageReviewV4(&fields),fields[0]==1,[100,200].contains(fields[26]),fields[1]<=fields[26] else{return nil}
         let names=["Shell","Twig","Dawnbell","Sunpear","Silverfin","Moonstripe","Fossil","Cedarwing","Amber lantern moth","Stone","Wood","Copperwake"]
-        let rows=IslandSession.storageKindsV2.enumerated().map{index,kind in
-            NativeChestRow(id:kind,name:names[index],held:fields[2+index],stored:fields[14+index],expected:IslandSession.storageExpectationV2(fields,index:index)!)
+        var rows:[NativeChestRow]=[]
+        for (index,kind) in IslandSession.storageKindsV2.enumerated(){
+            let held=fields[2+index],stored=fields[14+index],deposit=fields[27+index],withdraw=fields[39+index]
+            guard deposit<=min(held,fields[26]-fields[1]),withdraw<=stored,let expected=IslandSession.storageExpectationV2(fields,index:index) else{return nil}
+            rows.append(NativeChestRow(id:kind,name:names[index],held:held,stored:stored,expected:expected,depositMax:deposit,withdrawMax:withdraw))
         }
         return NativeChestMenu(total:fields[1],capacity:fields[26],rows:rows)
     }

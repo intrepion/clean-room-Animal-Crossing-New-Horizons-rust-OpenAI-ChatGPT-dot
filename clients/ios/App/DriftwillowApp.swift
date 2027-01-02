@@ -57,20 +57,18 @@ struct HoldControl:View {
 @MainActor
 struct NativeChestTransferView:View{
     let row:NativeChestRow
-    let total:UInt32
-    let capacity:UInt32
     let transfer:@MainActor (NativeChestRow, Int, Bool) -> Void
     @State private var deposit:Bool
     @State private var amount=1
-    private var depositMax:Int{Int(min(row.held,total<capacity ? capacity-total : 0))}
-    private var withdrawMax:Int{Int(row.stored)}
+    private var depositMax:Int{Int(row.depositMax)}
+    private var withdrawMax:Int{Int(row.withdrawMax)}
     private var maximum:Int{max(1,deposit ? depositMax : withdrawMax)}
     private var heldLabel:String{"Held "+String(row.held)+" • Stored "+String(row.stored)}
     private var amountLabel:String{"Quantity "+String(amount)}
     private var transferLabel:String{"Transfer "+String(amount)+" × "+row.name}
-    init(row:NativeChestRow,total:UInt32,capacity:UInt32,transfer:@escaping @MainActor (NativeChestRow, Int, Bool) -> Void){
-        self.row=row;self.total=total;self.capacity=capacity;self.transfer=transfer
-        _deposit=State(initialValue:row.held>0 && total<capacity)
+    init(row:NativeChestRow,transfer:@escaping @MainActor (NativeChestRow, Int, Bool) -> Void){
+        self.row=row;self.transfer=transfer
+        _deposit=State(initialValue:row.depositMax>0)
     }
     var body:some View{
         Form{
@@ -81,6 +79,8 @@ struct NativeChestTransferView:View{
             }.pickerStyle(.segmented)
             Stepper(amountLabel,value:$amount,in:1...maximum)
                 .onChange(of:deposit){_,_ in amount=min(amount,maximum)}
+            Button("Select maximum ("+String(maximum)+")"){amount=maximum}
+                .disabled((deposit ? depositMax : withdrawMax)==0)
             Button(transferLabel){transfer(row,amount,deposit)}
                 .disabled((deposit ? depositMax : withdrawMax)==0 || amount>maximum)
         }.navigationTitle(row.name)
@@ -94,13 +94,13 @@ struct NativeChestView:View{
     var body:some View{
         List(menu.rows){row in
             NavigationLink{
-                NativeChestTransferView(row:row,total:menu.total,capacity:menu.capacity,transfer:transfer)
+                NativeChestTransferView(row:row,transfer:transfer)
             }label:{
                 VStack(alignment:.leading){
                     Text(row.name)
                     Text(countLabel(row)).font(.caption).foregroundStyle(.secondary)
                 }
-            }.disabled(row.stored==0 && (row.held==0 || menu.total>=menu.capacity))
+            }.disabled(row.depositMax==0 && row.withdrawMax==0)
         }
         .navigationTitle("Home chest "+String(menu.total)+"/"+String(menu.capacity))
     }

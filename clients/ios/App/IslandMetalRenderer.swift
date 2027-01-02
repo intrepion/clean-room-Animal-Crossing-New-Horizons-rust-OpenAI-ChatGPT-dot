@@ -13,6 +13,7 @@ final class IslandModel:ObservableObject {
     @Published var paused=false
     @Published var utility:IslandUtility?
     @Published var atlasSnapshot:NativeAtlasSnapshot?
+    @Published var natureGuide:NativeFieldGuide?
     @Published var choices:[NativeMenuChoice]=[]
     @Published var neighborMenu:NativeNeighborMenu?
     @Published var chestMenu:NativeChestMenu?
@@ -121,7 +122,7 @@ final class IslandModel:ObservableObject {
         touchMask=0;padMask=0;x=0;z=0;padX=0;padZ=0;running=false;lastTime=0;lastCivilCheck=0;padNeedsNeutral=true;_=island?.resetDriver()
     }
     func acceptNeutral(){resetInput();_=island?.controls(mask:0)}
-    func focusLost(){resetInput();showPockets=false;utility=nil;neighborMenu=nil;chestMenu=nil;atlasSnapshot=nil;backupMenu=false;if showingImportReview{backupRequest=nil;backupReview=nil;showingImportReview=false};paused=true;status="Paused. Press Pause to resume.";save()}
+    func focusLost(){resetInput();showPockets=false;utility=nil;neighborMenu=nil;chestMenu=nil;atlasSnapshot=nil;natureGuide=nil;backupMenu=false;if showingImportReview{backupRequest=nil;backupReview=nil;showingImportReview=false};paused=true;status="Paused. Press Pause to resume.";save()}
     func motion(_ dx:Int32,_ dz:Int32){x=dx;z=dz}
     func press(_ bit:UInt32,_ pressed:Bool){
         touchMask=pressed ? touchMask|bit : touchMask & ~bit
@@ -176,6 +177,7 @@ final class IslandModel:ObservableObject {
             status=selected == .trade ? "Face the cottage counter to sell or donate finds." : selected == .landscape ? "Purchase a landscape permit first." : "Menu unavailable."
             return
         }
+        natureGuide=selected == .milestones ? NativeFieldGuide.read(island):nil
         choices=rows;utility=selected;resetInput()
     }
     func commitUtility(_ id:UInt32){

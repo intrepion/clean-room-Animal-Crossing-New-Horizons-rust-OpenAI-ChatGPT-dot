@@ -180,6 +180,25 @@ private struct NativeAtlasView:View{
     }
 }
 @MainActor
+private struct NativeFieldGuideView:View{
+    let guide:NativeFieldGuide
+    var body:some View{
+        List{
+            Section{
+                Text(String(guide.discovered)+"/5 discovered • "+String(guide.exhibited)+"/5 exhibited")
+            }
+            ForEach(guide.entries){entry in
+                Section(entry.name){
+                    Text(entry.progress).font(.headline)
+                    Text(entry.habitat)
+                    Text("Lifetime: "+String(entry.lifetime)+" • Pockets: "+String(entry.held)+" • Chest: "+String(entry.stored))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }.navigationTitle("Field guide")
+    }
+}
+@MainActor
 struct IslandContent:View {
     @StateObject private var model=IslandModel()
     @Environment(\.scenePhase) private var phase
@@ -254,7 +273,7 @@ struct IslandContent:View {
                 }.navigationTitle("Pockets")
             }
         }
-        .sheet(item:$model.utility,onDismiss:{pendingChoice=nil;model.neighborMenu=nil;model.chestMenu=nil;model.atlasSnapshot=nil;model.acceptNeutral()}){menu in
+        .sheet(item:$model.utility,onDismiss:{pendingChoice=nil;model.neighborMenu=nil;model.chestMenu=nil;model.atlasSnapshot=nil;model.natureGuide=nil;model.acceptNeutral()}){menu in
             NavigationStack{
                 if menu == .atlas,let atlas=model.atlasSnapshot{
                     NativeAtlasView(atlas:atlas)
@@ -264,6 +283,9 @@ struct IslandContent:View {
                         .toolbar{ToolbarItem(placement:.cancellationAction){Button("Close"){model.utility=nil}}}
                 }else{
                 List{
+                    if menu == .milestones,let guide=model.natureGuide{
+                        NavigationLink("Island field guide"){NativeFieldGuideView(guide:guide)}
+                    }
                     if menu == .neighbor,let neighbor=model.neighborMenu{
                         VStack(alignment:.leading,spacing:8){
                             Text(neighbor.line).font(.body)

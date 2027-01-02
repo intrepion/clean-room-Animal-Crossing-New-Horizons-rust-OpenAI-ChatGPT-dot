@@ -206,6 +206,15 @@ struct SwiftHost {
         precondition(b.restore(Data(mothNature.utf8))&&b.fillNatureReview(&nature))
         precondition(nature[23]==13&&nature[24]>=1&&nature[27]==1&&nature[2]>=1)
         precondition(b.restore(natureBefore))
+        let guideBefore=b.snapshot()!
+        let oldMothGuide=try! String(contentsOfFile:"web/tests/fixtures/dw27-moth-donation.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
+        precondition(b.restore(Data(oldMothGuide.utf8)))
+        let guide=NativeFieldGuide.read(b)!
+        precondition(guide.exhibited>=1&&guide.entries.count==5)
+        precondition(guide.entries.last!.name=="Amber lantern moth"&&guide.entries.last!.progress=="Exhibited")
+        precondition(guide.entries.last!.habitat.contains("April through October"))
+        precondition(NativeFieldGuide.read(a)!.entries.allSatisfy{$0.progress=="Not discovered"})
+        precondition(b.restore(guideBefore))
         precondition(a.camera(view:0,width:720,height:1280)?.valid==1)
         precondition(a.camera(view:3,width:720,height:1280)==nil)
         guard let g=a.prepareGeometry() else { fatalError("geometry") }

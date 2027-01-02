@@ -1049,3 +1049,8 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 
 - Field guide from island journal with discovery/exhibit counts and exact pockets/chest/lifetime data for five original species/specimens. Native Android SDK build required.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 69 Node tests, and 129 browser tests per route passed.
+
+## v0.194.0 — native iOS field guide with habitats and exhibition progress
+
+- SwiftUI native island journal navigation to read-only field guide, original habitat hints, exact discovery/exhibit progress, and real stored inventory. Native iOS SDK build required.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 69 Node tests, and 129 browser tests per route passed.

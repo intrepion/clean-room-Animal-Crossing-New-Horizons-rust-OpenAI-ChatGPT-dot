@@ -298,3 +298,40 @@ struct NativeAtlasSnapshot{
         return result.sorted{$0.name<$1.name}
     }
 }
+
+struct NativeFieldGuideEntry:Identifiable{
+    let id:UInt32
+    let lifetime:UInt32
+    let held:UInt32
+    let stored:UInt32
+    let donated:Bool
+    var name:String{
+        switch id{case 4:return "Silverfin";case 5:return "Moonstripe";case 10:return "Coastal fossil";case 12:return "Cedarwing";case 13:return "Amber lantern moth";default:return "Unknown specimen"}
+    }
+    var habitat:String{
+        switch id{
+        case 4:return "Fish from sandy shores during dawn and day."
+        case 5:return "Fish from sandy shores at dusk and night."
+        case 10:return "Dig marked ground with a shovel."
+        case 12:return "Coastal trees, year-round. Approach without running."
+        case 13:return "Coastal trees from April through October. Approach without running."
+        default:return "Unavailable"
+        }
+    }
+    var progress:String{donated ? "Exhibited":lifetime>0 ? "Discovered":"Not discovered"}
+}
+struct NativeFieldGuide{
+    let day:UInt32
+    let discovered:UInt32
+    let exhibited:UInt32
+    let entries:[NativeFieldGuideEntry]
+    static func read(_ island:IslandSession)->Self?{
+        var words=[UInt32](repeating:0,count:28)
+        guard island.fillNatureReview(&words) else{return nil}
+        let entries=(0..<5).map{i in
+            let offset=3+i*5
+            return NativeFieldGuideEntry(id:words[offset],lifetime:words[offset+1],held:words[offset+2],stored:words[offset+3],donated:words[offset+4] != 0)
+        }
+        return Self(day:words[0],discovered:words[1],exhibited:words[2],entries:entries)
+    }
+}

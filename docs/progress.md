@@ -1064,3 +1064,8 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 
 - Original tidegrass, sunset, and storm motifs, a visible counter item, and reviewed indoor pattern control. Browser playthrough verifies payment once, canvas redraw, and persistent selection.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 71 Node tests, and 130 browser tests per route passed.
+
+## v0.197.0 — shared native cottage mesh for original woven rug
+
+- The same original three palettes and geometric woven motif rendered into native terrain mesh with shallow depth separation, no collision change, and exact save restoration.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 71 Node tests, and 130 browser tests per route passed.

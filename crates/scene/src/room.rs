@@ -1,6 +1,45 @@
 //! A cutaway cottage mesh derived from the same layout and collision cells as the simulation.
 use super::Mesh;
 use driftwillow_world::World;
+fn rug_palette(design: u8) -> Option<[[f32; 3]; 3]> {
+    let rgb = match design {
+        1 => [0x375a4du32, 0xa5bf91, 0xf2db9e],
+        2 => [0x954c3b, 0xf4c58d, 0xc66c52],
+        3 => [0x3c5068, 0xa0b8ca, 0xe0dfda],
+        _ => return None,
+    };
+    Some(rgb.map(|c| {
+        [
+            ((c >> 16) & 255) as f32 / 255.,
+            ((c >> 8) & 255) as f32 / 255.,
+            (c & 255) as f32 / 255.,
+        ]
+    }))
+}
+fn rug(mesh: &mut Mesh, center: f32, design: u8) {
+    let Some([edge, fill, stripe]) = rug_palette(design) else {
+        return;
+    };
+    let left = center - 1.6;
+    // Three thin coplanar-style layers, separated by 1 mm, avoid z-fighting.
+    let mut rectangle = |x: f32, z: f32, w: f32, d: f32, y: f32, color: [f32; 3]| {
+        mesh.quad(
+            [[x, y, z], [x + w, y, z], [x + w, y, z + d], [x, y, z + d]],
+            color,
+        );
+    };
+    rectangle(left, 1.6, 3.2, 2.15, 0.01, edge);
+    rectangle(left + 0.12, 1.72, 2.96, 1.91, 0.011, fill);
+    for n in 0..6 {
+        let x = left + 0.28 + n as f32 * 0.45;
+        rectangle(x, 1.86, 0.12, 1.67, 0.012, stripe);
+        rectangle(x + 0.02, 1.48, 0.06, 0.12, 0.01, edge);
+        rectangle(x + 0.02, 3.75, 0.06, 0.12, 0.01, edge);
+    }
+    for n in 0..3 {
+        rectangle(left + 0.22, 2.1 + n as f32 * 0.51, 2.72, 0.09, 0.013, edge);
+    }
+}
 pub fn cottage(world: &World) -> Mesh {
     let (width, depth) = world.room_size();
     let mut mesh = Mesh::default();
@@ -89,6 +128,7 @@ pub fn cottage(world: &World) -> Mesh {
             }
         }
     }
+    rug(&mut mesh, width as f32 / 2., world.woven_rug());
     // Far and side walls only, so the actual door and walkable floor remain visible.
     mesh.block(
         width as f32 / 2.,
@@ -137,6 +177,40 @@ pub fn camera(world: &World, width: u32, height: u32, actor: [f32; 3]) -> [u8; 4
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn real_woven_rug_changes_only_the_original_cottage_geometry() {
+        let mut w = World::load_hex(
+            include_str!("../../../web/tests/fixtures/dw54-developed-interchange.hex").trim(),
+        )
+        .unwrap();
+        assert_eq!(rug_palette(0), None);
+        assert_eq!(rug_palette(4), None);
+        let unowned = cottage(&w);
+        for _ in 0..5 {
+            w.step(-100, 0, true);
+        }
+        for _ in 0..80 {
+            w.step(0, 100, true);
+        }
+        assert!(w.leave_cottage());
+        assert_eq!(w.buy_woven_rug(), 1);
+        assert!(w.enter_cottage());
+        let tide = cottage(&w);
+        assert_eq!(tide.count(), unowned.count() + 23 * 6);
+        assert_eq!(tide.bytes, cottage(&w).bytes);
+        let room = w.room();
+        assert_eq!(w.change_woven_rug(1, 2), 1);
+        let sunset = cottage(&w);
+        assert_eq!(sunset.count(), tide.count());
+        assert_ne!(sunset.bytes, tide.bytes);
+        assert_eq!(w.change_woven_rug(2, 3), 1);
+        let storm = cottage(&w);
+        assert_eq!(storm.count(), tide.count());
+        assert_ne!(storm.bytes, tide.bytes);
+        assert_ne!(storm.bytes, sunset.bytes);
+        assert_eq!(w.room(), room);
+        assert_eq!(cottage(&World::load(&w.save()).unwrap()).bytes, storm.bytes);
+    }
     #[test]
     fn cottage_uses_actual_collision_layout_and_expanded_size() {
         let mut w =

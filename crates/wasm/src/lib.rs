@@ -127,6 +127,14 @@ pub extern "C" fn cycle_room_decor() -> u32 {
     WORLD.with(|w| w.borrow_mut().cycle_room_decor())
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn roof_finish() -> u32 {
+    WORLD.with(|w| w.borrow().roof_finish())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn change_roof_finish(expected: u32, design: u32) -> u32 {
+    WORLD.with(|w| w.borrow_mut().change_roof_finish(expected, design))
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn cottage_expanded() -> u32 {
     WORLD.with(|w| u32::from(w.borrow().cottage_expanded()))
 }
@@ -1008,7 +1016,7 @@ use driftwillow_world::save::{
     V22_LEN, V23_LEN, V24_LEN, V25_LEN, V26_LEN, V27_LEN, V28_LEN, V29_LEN, V30_LEN, V31_LEN,
     V32_LEN, V33_LEN, V34_LEN, V35_LEN, V36_LEN, V37_LEN, V38_LEN, V39_LEN, V40_LEN, V41_LEN,
     V42_LEN, V43_LEN, V44_LEN, V45_LEN, V46_LEN, V47_LEN, V48_LEN, V49_LEN, V50_LEN, V51_LEN,
-    V52_LEN, V53_LEN, V54_LEN, V55_LEN, V56_LEN, V57_LEN, V58_LEN, V59_LEN,
+    V52_LEN, V53_LEN, V54_LEN, V55_LEN, V56_LEN, V57_LEN, V58_LEN, V59_LEN, V60_LEN,
 };
 thread_local! { static SNAPSHOT: RefCell<[u8; SAVE_LEN]> = const { RefCell::new([0; SAVE_LEN]) }; static SNAPSHOT_LEN: std::cell::Cell<usize> = const { std::cell::Cell::new(SAVE_LEN) }; }
 #[unsafe(no_mangle)]
@@ -1033,6 +1041,7 @@ pub extern "C" fn save_byte(index: u32) -> i32 {
 pub extern "C" fn restore_prepare(len: u32) -> u32 {
     let n = len as usize;
     if n != SAVE_LEN
+        && n != V60_LEN
         && n != V59_LEN
         && n != V58_LEN
         && n != V57_LEN
@@ -1270,6 +1279,7 @@ mod tests {
         assert_eq!(restore_prepare(V57_LEN as u32), 1);
         assert_eq!(restore_prepare(V58_LEN as u32), 1);
         assert_eq!(restore_prepare(V59_LEN as u32), 1);
+        assert_eq!(restore_prepare(V60_LEN as u32), 1);
         assert_eq!(restore_prepare(V3_LEN as u32), 1);
         assert_eq!(restore_prepare(V4_LEN as u32), 1);
         assert_eq!(restore_prepare(V5_LEN as u32), 1);
@@ -1572,6 +1582,21 @@ mod tests {
         assert_eq!(market_sold(), 0);
         assert_eq!(market_spent(), u64::from(market_quote() >> 8));
         assert_eq!(market_earned(), 0);
+    }
+    #[test]
+    fn roof_finish_bridge_requires_paid_expansion_and_counter() {
+        reset(42);
+        assert_eq!(roof_finish(), 0);
+        assert_eq!(change_roof_finish(0, 1), 0);
+        let earned = World::load_hex(
+            include_str!("../../../web/tests/fixtures/side-table-counter.hex").trim(),
+        )
+        .unwrap();
+        WORLD.with(|w| *w.borrow_mut() = earned);
+        assert_eq!(buy_cottage_expansion(), 1);
+        assert_eq!(change_roof_finish(0, 2), 1);
+        assert_eq!(roof_finish(), 2);
+        assert_eq!(change_roof_finish(0, 1), 3);
     }
     #[test]
     fn civil_clock_bridge_validation() {

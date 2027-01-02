@@ -563,6 +563,25 @@ impl World {
         self.room_decor = self.room_decor % 3 + 1;
         u32::from(self.room_decor)
     }
+    /// 0 original clay, 1 seaglass, 2 juniper, 3 dusk plum.
+    /// Expanded cottages may choose a finish at the outdoor counter, without further cost.
+    pub fn roof_finish(&self) -> u32 {
+        u32::from(self.roof_finish)
+    }
+    /// 0 unavailable, 1 changed, 2 invalid finish, 3 stale review.
+    pub fn change_roof_finish(&mut self, expected: u32, desired: u32) -> u32 {
+        if !self.cottage_expanded || self.interact() != Action::House {
+            return 0;
+        }
+        if desired > 3 {
+            return 2;
+        }
+        if self.roof_finish() != expected {
+            return 3;
+        }
+        self.roof_finish = desired as u8;
+        1
+    }
     pub fn cottage_expanded(&self) -> bool {
         self.cottage_expanded
     }
@@ -848,6 +867,45 @@ mod tests {
             resting: false,
         });
         assert_eq!(w.use_furniture(), 3);
+    }
+    #[test]
+    fn expanded_cottage_roof_finish_is_reviewed_free_and_independent_of_interior() {
+        let mut w = World::new(42);
+        assert_eq!(w.roof_finish(), 0);
+        assert_eq!(w.change_roof_finish(0, 1), 0);
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        w.sold_shells = 20;
+        w.shells_gathered = 20;
+        assert_eq!(w.change_roof_finish(0, 1), 0);
+        assert_eq!(w.buy_cottage_expansion(), 1);
+        let before = w.clone();
+        assert_eq!(w.change_roof_finish(0, 4), 2);
+        assert_eq!(w.change_roof_finish(2, 1), 3);
+        assert_eq!(w, before);
+        for design in [1, 2, 3, 0] {
+            let old = w.roof_finish();
+            assert_eq!(w.change_roof_finish(old, design), 1);
+            assert_eq!(w.roof_finish(), design);
+            assert_eq!(w.balance(), before.balance());
+            assert_eq!(
+                (w.x, w.z, w.facing, w.room_layout(), w.pockets),
+                (
+                    before.x,
+                    before.z,
+                    before.facing,
+                    before.room_layout(),
+                    before.pockets
+                )
+            );
+            assert_eq!(World::load(&w.save()), Ok(w.clone()));
+        }
+        assert_eq!(w.change_roof_finish(0, 2), 1);
+        assert!(w.enter_cottage());
+        assert_eq!(w.change_roof_finish(2, 1), 0);
+        assert!(w.leave_cottage());
+        assert_eq!(w.roof_finish(), 2);
     }
     #[test]
     fn cottage_expansion_purchases_actual_floor_space_and_preserves_it() {

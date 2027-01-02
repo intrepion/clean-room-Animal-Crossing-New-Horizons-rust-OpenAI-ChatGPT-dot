@@ -874,7 +874,7 @@ mod tests {
         assert_eq!(inspect_backup(&"0".repeat(8193)), None);
         let review = inspect_backup(proposed).unwrap();
         assert_eq!(review.frame.coins, 40);
-        assert_eq!(review.canonical_bytes, 5732);
+        assert_eq!(review.canonical_bytes, 5734);
         assert_eq!(s.snapshot(id).as_deref(), Some(before.as_str()));
         assert_eq!(s.restore_reviewed(0, proposed, &before), 0);
         assert_eq!(s.restore_reviewed(id, "", &before), 2);

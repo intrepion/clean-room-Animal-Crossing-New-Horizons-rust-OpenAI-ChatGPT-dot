@@ -1309,3 +1309,8 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - Read-only bought, sold, spent, received, and net coins; year rollover, precise Sunday reset, equal-price stale quote, and offline reload conservation.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 81 Node tests, and 137 browser tests per route passed.
+
+## v0.242.0 — shared expanded cottage roof finish and DW61 migration
+
+- Free reviewed cottage roof finishes unlock after paid expansion; exact DW60 migration, inventory, position, and currency conservation.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 82 Node tests, and 137 browser tests per route passed.

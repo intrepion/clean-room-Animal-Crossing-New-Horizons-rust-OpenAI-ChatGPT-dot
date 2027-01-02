@@ -341,3 +341,43 @@ struct NativeFieldGuide{
         return Self(day:words[0],discovered:words[1],exhibited:words[2],entries:entries)
     }
 }
+
+/// Read-only original pose preview presentation. The native Rust session
+/// rechecks the reviewed pose and requested candidate at apply time.
+struct NativeRugPoseMenu{
+    let width:Int
+    let depth:Int
+    let expected:UInt32
+    static func read(_ island:IslandSession)->Self?{
+        var f=[UInt32](repeating:0,count:7)
+        guard island.fillRugPose(&f),f[0]==1,f[1]>0,f[2]==1,(6...8).contains(f[3]),(5...7).contains(f[4]) else{return nil}
+        return Self(width:Int(f[3]),depth:Int(f[4]),expected:f[5])
+    }
+    private func position(_ code:UInt32)->(Int,Int,Bool)?{
+        if code==1{return nil}
+        if code==0{return ((width-4)/2,1,false)}
+        guard (2...129).contains(code) else{return nil}
+        let n=Int(code-2)
+        return (n%8,n/8%8,n>=64)
+    }
+    func moved(_ code:UInt32,_ dx:Int,_ dz:Int,rotate:Bool=false)->UInt32{
+        let (x,z,old)=position(code) ?? ((width-4)/2,1,false)
+        let turned=old != rotate
+        let w=turned ? 3:4,d=turned ? 4:3
+        return UInt32(2+max(0,min(width-w,x+dx))+8*max(0,min(depth-1-d,z+dz))+(turned ? 64:0))
+    }
+    func detail(_ code:UInt32)->String{
+        guard let (x,z,turned)=position(code) else{return "Rug stowed"}
+        return "Column "+String(x+1)+", row "+String(z+1)+" • "+(turned ? "3 × 4 • Rotated":"4 × 3 • Straight")
+    }
+    func grid(_ code:UInt32)->String{
+        let pose=position(code)
+        return (0..<depth).map{z in
+            (0..<width).map{x -> String in
+                if z==depth-1{return "D"}
+                if let (px,pz,turn)=pose,(px..<px+(turn ? 3:4)).contains(x),(pz..<pz+(turn ? 4:3)).contains(z){return "R"}
+                return "·"
+            }.joined(separator:" ")
+        }.joined(separator:"\n")
+    }
+}

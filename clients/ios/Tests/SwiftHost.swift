@@ -236,6 +236,9 @@ struct SwiftHost {
         var shortPose=[UInt32](repeating:99,count:6)
         precondition(!b.fillRugPose(&shortPose))
         let poseBaseline=b.snapshot()!
+        let rugMenu=NativeRugPoseMenu.read(b)!
+        precondition(rugMenu.grid(0).filter{$0=="R"}.count==12 && rugMenu.grid(1).filter{$0=="R"}.isEmpty)
+        precondition(rugMenu.detail(1)=="Rug stowed"&&rugMenu.moved(0,1,1,rotate:true)==85)
         let candidate=b.adjustRugPose(candidate:0,dx:1,dz:1,rotate:true)!
         precondition(candidate==85&&b.previewRugPose(expected:0,desired:candidate)==1&&b.snapshot()==poseBaseline)
         precondition(b.changeRugPose(expected:0,desired:candidate)==1 && b.changeRugPose(expected:0,desired:1)==3 && b.fillRugPose(&pose)&&pose[6]==85)

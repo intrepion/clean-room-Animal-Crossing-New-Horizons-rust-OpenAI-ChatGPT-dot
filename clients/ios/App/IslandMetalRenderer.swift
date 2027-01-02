@@ -12,6 +12,7 @@ final class IslandModel:ObservableObject {
     @Published var showPockets=false
     @Published var paused=false
     @Published var utility:IslandUtility?
+    @Published var rugPoseMenu:NativeRugPoseMenu?
     @Published var atlasSnapshot:NativeAtlasSnapshot?
     @Published var natureGuide:NativeFieldGuide?
     @Published var choices:[NativeMenuChoice]=[]
@@ -122,7 +123,7 @@ final class IslandModel:ObservableObject {
         touchMask=0;padMask=0;x=0;z=0;padX=0;padZ=0;running=false;lastTime=0;lastCivilCheck=0;padNeedsNeutral=true;_=island?.resetDriver()
     }
     func acceptNeutral(){resetInput();_=island?.controls(mask:0)}
-    func focusLost(){resetInput();showPockets=false;utility=nil;neighborMenu=nil;chestMenu=nil;atlasSnapshot=nil;natureGuide=nil;backupMenu=false;if showingImportReview{backupRequest=nil;backupReview=nil;showingImportReview=false};paused=true;status="Paused. Press Pause to resume.";save()}
+    func focusLost(){resetInput();showPockets=false;utility=nil;neighborMenu=nil;chestMenu=nil;rugPoseMenu=nil;atlasSnapshot=nil;natureGuide=nil;backupMenu=false;if showingImportReview{backupRequest=nil;backupReview=nil;showingImportReview=false};paused=true;status="Paused. Press Pause to resume.";save()}
     func motion(_ dx:Int32,_ dz:Int32){x=dx;z=dz}
     func press(_ bit:UInt32,_ pressed:Bool){
         touchMask=pressed ? touchMask|bit : touchMask & ~bit
@@ -172,7 +173,7 @@ final class IslandModel:ObservableObject {
     }
     func openUtility(_ selected:IslandUtility){
         guard !paused,!modal,let island else{return}
-        if selected == .improvements,let rows=IslandMenus.style(island){choices=rows;utility = .style;resetInput();return}
+        if selected == .improvements,let rows=IslandMenus.style(island){rugPoseMenu=NativeRugPoseMenu.read(island);choices=rows;utility = .style;resetInput();return}
         guard let rows=IslandMenus.choices(selected,island) else{
             status=selected == .trade ? "Face the cottage counter to sell or donate finds." : selected == .landscape ? "Purchase a landscape permit first." : "Menu unavailable."
             return
@@ -225,6 +226,17 @@ final class IslandModel:ObservableObject {
             }
         }
         utility=nil;neighborMenu=nil;acceptNeutral();renderer?.requestVisual()
+    }
+    func commitRugArrangement(_ menu:NativeRugPoseMenu,_ candidate:UInt32){
+        guard !paused,utility == .style,let island else{return}
+        let code=island.changeRugPose(expected:menu.expected,desired:candidate) ?? 0
+        switch code {
+        case 1:status=candidate==1 ? "Rug stowed.":"Rug arrangement saved."
+        case 2:status="Rug does not fit."
+        case 3:status="Arrangement changed. Reopen to review."
+        default:status="Rug arrangement unavailable."
+        }
+        utility=nil;rugPoseMenu=nil;acceptNeutral();renderer?.requestVisual()
     }
     func commitChest(_ row:NativeChestRow,_ count:Int,_ deposit:Bool){
         guard !paused,utility == .chest,let island,(1...100).contains(count) else{return}

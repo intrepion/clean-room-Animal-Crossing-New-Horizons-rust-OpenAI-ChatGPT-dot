@@ -199,6 +199,35 @@ private struct NativeFieldGuideView:View{
     }
 }
 @MainActor
+private struct NativeRugArrangementView:View{
+    let menu:NativeRugPoseMenu
+    let apply:@MainActor (UInt32)->Void
+    @State private var candidate:UInt32
+    init(menu:NativeRugPoseMenu,apply:@escaping @MainActor (UInt32)->Void){
+        self.menu=menu;self.apply=apply;_candidate=State(initialValue:menu.expected)
+    }
+    var body:some View{
+        ScrollView{
+            VStack(alignment:.leading,spacing:12){
+                Text(menu.grid(candidate)).font(.system(.title3,design:.monospaced))
+                    .accessibilityLabel("Rug floor plan").accessibilityValue(menu.detail(candidate))
+                Text(menu.detail(candidate)).font(.headline)
+                Text("D is the clear cottage door row. Confirm to keep the change.").font(.caption)
+                HStack{
+                    Button("West"){candidate=menu.moved(candidate,-1,0)}
+                    Button("North"){candidate=menu.moved(candidate,0,-1)}
+                    Button("South"){candidate=menu.moved(candidate,0,1)}
+                    Button("East"){candidate=menu.moved(candidate,1,0)}
+                }.buttonStyle(.bordered)
+                Button("Rotate rug"){candidate=menu.moved(candidate,0,0,rotate:true)}.buttonStyle(.bordered)
+                Button("Center rug"){candidate=0}.buttonStyle(.bordered)
+                Button("Stow rug"){candidate=1}.buttonStyle(.bordered)
+                Button("Apply rug arrangement"){apply(candidate)}.buttonStyle(.borderedProminent)
+            }.padding()
+        }.navigationTitle("Arrange woven rug")
+    }
+}
+@MainActor
 struct IslandContent:View {
     @StateObject private var model=IslandModel()
     @Environment(\.scenePhase) private var phase
@@ -273,7 +302,7 @@ struct IslandContent:View {
                 }.navigationTitle("Pockets")
             }
         }
-        .sheet(item:$model.utility,onDismiss:{pendingChoice=nil;model.neighborMenu=nil;model.chestMenu=nil;model.atlasSnapshot=nil;model.natureGuide=nil;model.acceptNeutral()}){menu in
+        .sheet(item:$model.utility,onDismiss:{pendingChoice=nil;model.neighborMenu=nil;model.chestMenu=nil;model.atlasSnapshot=nil;model.natureGuide=nil;model.rugPoseMenu=nil;model.acceptNeutral()}){menu in
             NavigationStack{
                 if menu == .atlas,let atlas=model.atlasSnapshot{
                     NativeAtlasView(atlas:atlas)
@@ -291,6 +320,9 @@ struct IslandContent:View {
                             Text(neighbor.line).font(.body)
                             Text("Friendship "+String(neighbor.friendship)+"/100").font(.caption).foregroundStyle(.secondary)
                         }
+                    }
+                    if menu == .style,let rug=model.rugPoseMenu{
+                        NavigationLink("Arrange rug position"){NativeRugArrangementView(menu:rug){candidate in model.commitRugArrangement(rug,candidate)}}
                     }
                     ForEach(model.choices){choice in
                         Button{if menu == .improvements || menu == .trade || menu == .neighbor {pendingChoice=choice}else{model.commitUtility(choice.id)}} label:{

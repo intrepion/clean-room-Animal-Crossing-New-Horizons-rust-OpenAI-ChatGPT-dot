@@ -1119,3 +1119,8 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 
 - Original native Home modal with directional movement, rotation, centering, stowing, floor preview and explicit Apply; actual hosted SDK assembly required.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 73 Node tests, and 131 browser tests per route passed.
+
+## v0.208.0 — native iOS reviewed rug placement interface
+
+- SwiftUI navigation from original Home style list into read-only preview, directional controls, rotate, center, stow and explicit apply; actual hosted iOS SDK required.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 73 Node tests, and 131 browser tests per route passed.

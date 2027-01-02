@@ -1868,3 +1868,7 @@ fish_chest p50_ns=562 p99_ns=664 checksum=15040512
 outdoor p50_ns=256 p99_ns=308 checksum=8519680
 
 ```
+
+## v0.365.0 — seasonal fishing rewards enrich island flourishing
+
+- Each distinct original seasonal fishing pennant contributes two care points, capped at twenty for the measure. The original daily care, trail, and errand routes remain valid; repeat claims do not earn duplicate score. No save change. Updated guidance and actual WASM proof.

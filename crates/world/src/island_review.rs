@@ -14,7 +14,7 @@ pub const SUGGESTIONS: [&str; 5] = [
     "Place a bench, a lantern, paths, and cedar fences.",
     "Get to know Alder and invite and befriend Mira.",
     "Donate each of the six distinct specimens to the cottage collection.",
-    "Complete daily care, seasonal trails, and Mira's errands.",
+    "Complete daily care, trails, fishing events, and Mira's errands.",
 ];
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct IslandReview {
@@ -80,7 +80,8 @@ impl World {
         let nature = 3 * exhibits + 2 * u32::from(exhibits == 6);
         let care = self.care_rewards().saturating_mul(2).min(10)
             + 2 * self.trail_badges().count_ones()
-            + self.mira_errands().min(2);
+            + self.mira_errands().min(2)
+            + 2 * self.catch_day_pennants().count_ones();
         IslandReview::from_measures([growing, welcoming, neighbors, nature, care])
     }
 }
@@ -135,6 +136,38 @@ mod tests {
         w.sold_shells = 100;
         w.appearance = 804;
         assert_eq!(w.island_review().measures, [4, 9, 15, 20, 0]);
+    }
+    #[test]
+    fn seasonal_fishing_event_opens_an_additional_path_to_flourishing() {
+        let mut w =
+            World::load_hex(include_str!("../../../web/tests/fixtures/catch-day-ready.hex").trim())
+                .unwrap();
+        let before = w.island_review();
+        let time = crate::calendar::CivilTime::new(2027, 1, 17, 12, 0).unwrap();
+        assert_eq!(w.claim_catch_day(time, 20270117), 1);
+        let after = w.island_review();
+        assert_eq!(after.measures[..4], before.measures[..4]);
+        assert_eq!(after.measures[4], before.measures[4] + 2);
+        assert_eq!(after.total, before.total + 2);
+        let saved = w.save();
+        assert_eq!(World::load(&saved).unwrap().island_review(), after);
+        assert_eq!(w.claim_catch_day(time, 20270117), 3);
+        assert_eq!(w.island_review(), after);
+        // Additional paths are alternatives, not a way to exceed the twenty-point measure.
+        w.care.claims = 10;
+        for (month, day) in [(1, 23), (3, 6), (6, 5), (9, 4)] {
+            let date = crate::calendar::CivilTime::new(2027, month, day, 12, 0).unwrap();
+            w.refresh_day(date);
+            for (i, (x, z)) in crate::trail::STATIONS.into_iter().enumerate() {
+                w.x = x * crate::TILE + 500;
+                w.z = z * crate::TILE + 500;
+                assert_eq!(
+                    w.stamp_trail(date, date.date_key(), i as u32 + 1),
+                    if i == 3 { 2 } else { 1 }
+                );
+            }
+        }
+        assert_eq!(w.island_review().measures[4], 20);
     }
     #[test]
     fn real_portable_island_review_is_read_only_and_reload_exact() {

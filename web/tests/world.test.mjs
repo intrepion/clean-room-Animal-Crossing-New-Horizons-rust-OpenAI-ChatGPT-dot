@@ -1042,3 +1042,12 @@ test('DW71 additional lifetime stamps migrate genuine DW70 saves without changin
  const saved=encodeSnapshot(w);assert.equal(saved.length,5956);assert.ok(restoreSnapshot(w,saved));assert.equal(encodeSnapshot(w),saved);
  assert.equal(w.island_stamps(),2);assert.equal(w.balance(),460n);
 });
+
+test('earned fishing pennants contribute to flourishing care without duplicate rewards',async()=>{
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ const {restoreSnapshot,encodeSnapshot}=await import('../src/save.js');const data=(await readFile(new URL('./fixtures/catch-day-ready.hex',import.meta.url),'utf8')).trim();
+ assert.ok(restoreSnapshot(w,data));w.clock_set(2027,1,17,12,0);
+ const fields=()=>{w.island_review_prepare();return Array.from({length:8},(_,i)=>w.island_review_word(i));};const before=fields();
+ assert.equal(w.catch_day_claim(20270117),1);const after=fields();assert.deepEqual(after.slice(3,7),before.slice(3,7));assert.equal(after[7],before[7]+2);assert.equal(after[2],before[2]+2);
+ const saved=encodeSnapshot(w);assert.ok(restoreSnapshot(w,saved));assert.deepEqual(fields(),after);assert.equal(w.catch_day_claim(20270117),3);assert.deepEqual(fields(),after);
+});

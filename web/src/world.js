@@ -552,7 +552,7 @@ export async function start(root) {
   catchClaim.addEventListener('click',()=>{
     if(paused||!journal.open||catchClaim.disabled)return;
     const code=world.catch_day_claim(reviewedCatchDay);
-    if(code===1){persist();balance.textContent=String(world.balance());catchFeedback.textContent='120 island coins and a seasonal pennant earned!';drawMilestones();}
+    if(code===1){persist();balance.textContent=String(world.balance());catchFeedback.textContent='120 island coins and a seasonal pennant earned!';drawMilestones();drawIslandReview();}
     else catchFeedback.textContent='Review today’s Catch Day requirements again.';
     drawCatchDay(true);
   });

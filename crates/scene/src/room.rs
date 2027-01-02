@@ -160,6 +160,28 @@ pub fn cottage(world: &World) -> Mesh {
             }
         }
     }
+    // Original two-tile upholstered window seat, one shared solid footprint.
+    if let [Some((ax, az)), Some((bx, bz))] = world.window_seat_cells() {
+        let turned = ax == bx;
+        let (cx, cz, wide, deep) = (
+            (ax + bx) as f32 / 2. + 0.5,
+            (az + bz) as f32 / 2. + 0.5,
+            if turned { 0.88 } else { 1.88 },
+            if turned { 1.84 } else { 0.84 },
+        );
+        mesh.block(cx, 0., cz, [wide, 0.40, deep], [0.66, 0.44, 0.32]);
+        for (x, z) in [(ax, az), (bx, bz)] {
+            let (x, z) = (x as f32 + 0.5, z as f32 + 0.5);
+            mesh.block(x, 0.40, z, [0.74, 0.12, 0.72], [0.47, 0.64, 0.61]);
+            mesh.block(
+                x - 0.04,
+                0.52,
+                z - 0.12,
+                [0.36, 0.025, 0.25],
+                [0.89, 0.79, 0.60],
+            );
+        }
+    }
     if let Some(pose) = world.rug_placement() {
         rug(&mut mesh, pose, world.woven_rug());
     }
@@ -211,6 +233,48 @@ pub fn camera(world: &World, width: u32, height: u32, actor: [f32; 3]) -> [u8; 4
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn seat_mesh_rotates_and_saved_rest_anchor_stays_on_actual_furniture() {
+        let mut w = World::new(42);
+        for z in 0..32 {
+            for x in 0..32 {
+                if w.cell(x, z).feature == driftwillow_world::Feature::Shell {
+                    w.x = x * 1000 + 500;
+                    w.z = z * 1000 + 500;
+                    assert_eq!(w.pickup(), driftwillow_world::Pickup::Collected);
+                }
+            }
+        }
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        assert_eq!(w.sell_bundle(1), 1);
+        assert_eq!(w.buy_window_seat(), 1);
+        assert!(w.enter_cottage());
+        let bare = cottage(&w);
+        let pose = 2 + 2 + 8 * 2;
+        assert_eq!(w.change_window_seat(1, pose), 1);
+        let horizontal = cottage(&w);
+        assert_eq!(horizontal.count(), bare.count() + 180);
+        for _ in 0..65 {
+            w.step(0, -100, true);
+        }
+        assert_eq!(w.use_furniture(), 1);
+        let anchor = crate::avatar::anchor(&w);
+        assert_eq!(anchor.position, [3.5, 0.52, 2.5]);
+        assert_eq!(w.use_furniture(), 2);
+        let turned = 2 + 2 + 8 + 64;
+        assert_eq!(w.change_window_seat(pose, turned), 1);
+        let vertical = cottage(&w);
+        assert_eq!(vertical.count(), horizontal.count());
+        assert_ne!(vertical.bytes, horizontal.bytes);
+        assert_eq!(
+            cottage(&World::load(&w.save()).unwrap()).bytes,
+            vertical.bytes
+        );
+        assert_eq!(w.change_window_seat(turned, 1), 1);
+        assert_eq!(cottage(&w).bytes, bare.bytes);
+    }
     #[test]
     fn real_owned_solid_table_updates_mesh_on_placement_relocation_and_stow() {
         let mut w = World::new(42);

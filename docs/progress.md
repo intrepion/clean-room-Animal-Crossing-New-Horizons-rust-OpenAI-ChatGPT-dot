@@ -1178,3 +1178,8 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 
 - Buy once, review either orientation and two occupied cells, cancel or apply, stow, and restore. Original upholstered artwork and the actual shared seated anchor; no movement while editing.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 76 Node tests, and 134 browser tests per route passed.
+
+## v0.219.0 — shared native two-tile window seat geometry
+
+- Original five-block cedar and upholstery mesh, exact anchor rotation and stow, same native actor pose at the actual seat; exact reconstructed room mesh after reload.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 76 Node tests, and 134 browser tests per route passed.

@@ -62,7 +62,15 @@ pub fn anchor(w: &World) -> Anchor {
             let x = (r.x + r.facing.0 * 750).div_euclid(1000);
             let z = (r.z + r.facing.1 * 750).div_euclid(1000);
             return Anchor {
-                position: [x as f32 + 0.5, 0.61, z as f32 + 0.5],
+                position: [
+                    x as f32 + 0.5,
+                    if w.cottage_furniture(x, z) == 5 {
+                        0.52
+                    } else {
+                        0.61
+                    },
+                    z as f32 + 0.5,
+                ],
                 facing: (-r.facing.0, -r.facing.1),
             };
         }

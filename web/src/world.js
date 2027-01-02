@@ -1,3 +1,4 @@
+import {postcardRows,mailBadge} from './mail.js';
 import {portablePayload,PORTABLE_DOCUMENT_LIMIT,SAVE_KEY,encodeSnapshot,restoreSnapshot,validateSnapshot} from './save.js';
 import {createSaveLease,saveIssue} from './save-lease.js';
 import {VIEWS,nextView,viewUnit,project,follow} from './camera.js';
@@ -50,9 +51,9 @@ export async function start(root) {
   addEventListener('storage',event=>{if(event.key===SAVE_KEY||event.key===null)lease.observe();});
   shells.textContent=String(world.shells());twigs.textContent=String(world.twigs());fishCount.textContent=String(world.fish_count()+world.moonstripe_count()+world.copperwake_count());balance.textContent=String(world.balance());
   lastX=world.x();lastZ=world.z();lastCollected=world.collected_count();lastFx=world.facing_x();lastFz=world.facing_z();lastRoom=roomKey();
-  let onCareProgress=()=>{};
+  let onCareProgress=()=>{},onMailProgress=()=>{};
   function persist(explicit=false){
-    onCareProgress();
+    onCareProgress();onMailProgress();
     if(!explicit&&!saveAllowed)return;
     try{
       const value=encodeSnapshot(world);
@@ -70,12 +71,12 @@ export async function start(root) {
   const islandClock=root.querySelector('#island-clock'),marketHeld=root.querySelector('#market-held');
   const weatherLabel=root.querySelector('#island-weather');
   let gardenRevision=0,sceneRevision=0,landscapeRevision=0;
-  let onCareDayChange=()=>{};
+  let onCareDayChange=()=>{},onMailDayChange=()=>{};
   const refreshClock=()=>{
     if(!updateClock(world,islandClock))return;
     const text=WEATHER[world.clock_weather()];if(weatherLabel.textContent!==text)weatherLabel.textContent=text;
     const previousDay=world.gameplay_day(),spoiled=world.market_spoiled();
-    if(world.refresh_day()===1){landscapeRevision++;gardenRevision++;persist();onCareDayChange();if(previousDay!==0)message.textContent='A new island day! Fresh shells have washed ashore.';const lost=world.market_spoiled()-spoiled;if(lost>0)message.textContent=lost+' saltroot basket'+(lost===1?' spoiled.':'s spoiled.')+' A new market week has begun.';}
+    if(world.refresh_day()===1){landscapeRevision++;gardenRevision++;persist();onCareDayChange();onMailDayChange();if(previousDay!==0)message.textContent='A new island day! Fresh shells have washed ashore.';const lost=world.market_spoiled()-spoiled;if(lost>0)message.textContent=lost+' saltroot basket'+(lost===1?' spoiled.':'s spoiled.')+' A new market week has begun.';}
     const marketCountText=String(world.market_held());if(marketHeld.textContent!==marketCountText)marketHeld.textContent=marketCountText;
     const watered=world.rain_water();if(watered){gardenRevision++;persist();message.textContent='Rain watered '+watered+(watered===1?' garden bed.':' garden beds.');}
   };refreshClock();setInterval(refreshClock,1000);
@@ -178,7 +179,41 @@ export async function start(root) {
   const marketDialog=root.querySelector('#market-dialog'),marketButton=root.querySelector('#market-open');
   const storageDialog=root.querySelector("#home-storage"),rugDialog=root.querySelector("#rug-placement"),tableDialog=root.querySelector("#table-placement"),seatDialog=root.querySelector("#seat-placement");
   const photoDialog=root.querySelector('#photo-dialog'),photoButton=root.querySelector('#open-photo'),photoView=root.querySelector('#photo-view'),photoPreview=root.querySelector('#photo-preview'),photoSave=root.querySelector('#save-photo'),photoStatus=root.querySelector('#photo-status');
-  const anyModal=()=>photoDialog.open||pockets.open||journal.open||backup.open||conversation.open||collection.open||saleTray.open||atlas.open||storageDialog.open||rugDialog.open||tableDialog.open||seatDialog.open||marketDialog.open||cultivarDialog.open||roofDialog.open||fenceDialog.open;
+  const mailDialog=root.querySelector("#mail-dialog"),mailShortcut=root.querySelector("#mail-shortcut"),mailCounter=root.querySelector("#mail-counter"),mailList=root.querySelector("#mail-list"),mailSummary=root.querySelector("#mail-summary"),mailFeedback=root.querySelector("#mail-feedback");
+  const anyModal=()=>mailDialog.open||photoDialog.open||pockets.open||journal.open||backup.open||conversation.open||collection.open||saleTray.open||atlas.open||storageDialog.open||rugDialog.open||tableDialog.open||seatDialog.open||marketDialog.open||cultivarDialog.open||roofDialog.open||fenceDialog.open;
+  let lastUnread=-1,mailOpener=mailShortcut;
+  onMailProgress=()=>{const count=world.mail_unread();if(count!==lastUnread){lastUnread=count;mailShortcut.textContent=mailBadge(count);}};
+  onMailProgress();
+  function drawMail(){
+    const rows=postcardRows(world);mailSummary.textContent=world.mail_unread()+' unread · '+rows.length+' / 7 postcards';
+    mailList.replaceChildren();
+    if(!rows.length){const empty=document.createElement('p');empty.textContent='No postcards yet. Check again on a new island day.';mailList.append(empty);return;}
+    for(const row of rows){
+      const card=document.createElement('article');card.className='postcard';card.dataset.unread=String(!row.read);
+      const title=document.createElement('h3');title.textContent=row.sender+(row.read?' · Read':' · New');
+      const time=document.createElement('time');time.dateTime=row.label;time.textContent=row.label;
+      const body=document.createElement('p');body.textContent=row.text;
+      const read=document.createElement('button');read.className='save';read.textContent=row.read?'Read':'Mark as read';
+      read.setAttribute('aria-label','Read postcard from '+row.sender+', '+row.label);read.disabled=row.read;
+      read.addEventListener('click',()=>{
+        if(paused||!mailDialog.open)return;
+        const result=world.mail_read(row.day,row.kind);
+        if(result===1){persist();mailFeedback.textContent='Postcard marked as read.';}
+        else mailFeedback.textContent=result===4?'Already read.':result===2?'Face the cottage counter.':'This letter changed. Review your mail again.';
+        drawMail();mailDialog.querySelector('button').focus();
+      });
+      card.append(title,time,body,read);mailList.append(card);
+    }
+  }
+  onMailDayChange=()=>{if(mailDialog.open)drawMail();};
+  function openMail(event){
+    if(paused||anyModal())return;
+    if(!world.mail_at_counter()){message.textContent='Face the cottage counter to check island mail.';return;}
+    clearInput();flush();mailOpener=event.currentTarget;mailFeedback.textContent='';drawMail();mailDialog.showModal();
+  }
+  mailShortcut.addEventListener('click',openMail);mailCounter.addEventListener('click',openMail);
+  mailDialog.querySelector('button').addEventListener('click',()=>mailDialog.close());
+  mailDialog.addEventListener('close',()=>{clearInput();previous=performance.now();if(!paused)mailOpener.focus();});
   function closeConversation(){clearInput();previous=performance.now();conversation.close();if(!paused)root.querySelector('#action').focus();}
   conversation.querySelector('button').addEventListener('click',closeConversation);
   const giftReplies={1:['Alder: Thank you! I’ll put this on my windowsill.','Mira: What a lovely shell. I’ll sketch its little ridges.'],6:['Alder: You grew this? It will brighten my kitchen.','Mira: I can’t wait to see how it looks on my table.'],8:['Alder: A sunpear! I was saving an afternoon snack.','Mira: Oh, sunpears are my favorite! Thank you.']};
@@ -414,7 +449,7 @@ export async function start(root) {
     else careFeedback.textContent='The daily board changed. Review today’s goals.';
   });
   function showJournal(){
-    if(paused||pockets.open||backup.open||conversation.open||collection.open||saleTray.open||atlas.open||storageDialog.open||photoDialog.open)return;
+    if(paused||mailDialog.open||pockets.open||backup.open||conversation.open||collection.open||saleTray.open||atlas.open||storageDialog.open||photoDialog.open)return;
     if(journal.open){journal.close();return;}
     clearInput();const caught=world.fish_caught(),moon=world.moonstripe_caught(),copper=world.copperwake_caught();
     root.querySelector('#journal-total').textContent=(Number(!!caught)+Number(!!moon)+Number(!!copper))+' / 3 species discovered';
@@ -528,7 +563,7 @@ export async function start(root) {
   replantButton.addEventListener('click',()=>{if(!pockets.open||paused)return;const r=world.replant_sapling(),feedback=['','Sapling replanted at its original growth stage.','Face a dug hole outside first.','No potted sapling in pockets.','','This tile needs clearance from trees and reserved features.'][r];if(r===1){drawPockets();persist();sceneRevision++;landscapeRevision++;viewportRevision++;plantOptions.hidden=false;message.textContent=feedback;}plantStatus.textContent=feedback;});
   plantButton.addEventListener('click',()=>{if(!pockets.open||paused)return;const result=world.plant_fruit(),feedback=['','Sunpear planted! It will mature in three island days.','Face a dug hole outside first.','No sunpear in pockets.','The island orchard is full.','This tile needs clearance from trees and reserved features.'][result];if(result===1){drawPockets();persist();sceneRevision++;landscapeRevision++;viewportRevision++;plantOptions.hidden=false;message.textContent=feedback;}plantStatus.textContent=feedback;});
   function togglePockets(){
-    if(paused||journal.open||backup.open||conversation.open||collection.open||saleTray.open||atlas.open||storageDialog.open||photoDialog.open)return;
+    if(paused||mailDialog.open||journal.open||backup.open||conversation.open||collection.open||saleTray.open||atlas.open||storageDialog.open||photoDialog.open)return;
     if(pockets.open){pockets.close();return;}
     clearInput();releaseStatus.textContent='';releaseInsectStatus.textContent='';plantStatus.textContent='';benchStatus.textContent='';root.querySelector('#lantern-status').textContent='';drawPockets();pockets.showModal();flush();
   }
@@ -542,7 +577,7 @@ export async function start(root) {
   const clearInput=()=>{cancelNetAim();if(netStrikeUntil){netStrikeUntil=0;viewportRevision++;}keys.clear();pointers.clear();gate.reset();toolGate.reset();panelGate.reset();lastAction=false;lastCamera=false;lastPickup=false;acc=0;};
   function setPaused(value){
     if(paused===value)return;
-    paused=value;if(value&&pockets.open)pockets.close();if(value&&journal.open)journal.close();if(value&&backup.open)closeBackup();if(value&&conversation.open)closeConversation();if(value&&collection.open)closeCollection();if(value&&saleTray.open)closeSale();if(value&&storageDialog.open)closeStorage();if(value&&rugDialog.open)rugDialog.close();if(value&&tableDialog.open)tableDialog.close();if(value&&seatDialog.open)seatDialog.close();if(value&&marketDialog.open)marketDialog.close();if(value&&cultivarDialog.open)cultivarDialog.close();if(value&&roofDialog.open)roofDialog.close();if(value&&fenceDialog.open)fenceDialog.close();if(value&&atlas.open)atlas.close();if(value&&photoDialog.open)photoDialog.close();clearInput();previous=performance.now();
+    paused=value;if(value&&mailDialog.open)mailDialog.close();if(value&&pockets.open)pockets.close();if(value&&journal.open)journal.close();if(value&&backup.open)closeBackup();if(value&&conversation.open)closeConversation();if(value&&collection.open)closeCollection();if(value&&saleTray.open)closeSale();if(value&&storageDialog.open)closeStorage();if(value&&rugDialog.open)rugDialog.close();if(value&&tableDialog.open)tableDialog.close();if(value&&seatDialog.open)seatDialog.close();if(value&&marketDialog.open)marketDialog.close();if(value&&cultivarDialog.open)cultivarDialog.close();if(value&&roofDialog.open)roofDialog.close();if(value&&fenceDialog.open)fenceDialog.close();if(value&&atlas.open)atlas.close();if(value&&photoDialog.open)photoDialog.close();clearInput();previous=performance.now();
     pauseScreen.hidden=!paused;pauseButton.textContent=paused?'Resume':'Pause';
     pauseButton.setAttribute('aria-pressed',String(paused));
     if(paused){pauseScreen.querySelector('button').focus();flush();}
@@ -750,7 +785,7 @@ export async function start(root) {
   function pickup(){if(paused||anyModal()||world.inside())return;const result=world.pickup();message.textContent=result===1?'A pretty shell! You tucked it safely away.':result===2?'Your pockets are full.':result===3?'A fallen twig! You tucked it away.':result===4?'You picked a dawnbell!':result===5?'You picked a sunpear!':result===6?'Cedar bench returned to pockets.':result===7?'You picked up a stone!':result===8?'You picked up a piece of wood!':result===9?'Coastal lantern returned to pockets.':'There is nothing loose within reach.';shells.textContent=String(world.shells());twigs.textContent=String(world.twigs());fishCount.textContent=String(world.fish_count()+world.moonstripe_count()+world.copperwake_count());if(result===1||result===3||result===4||result===5||result===6||result===7||result===8||result===9){if(result===6||result===9)landscapeRevision++;persist();viewportRevision++;sceneRevision++;}}
   addEventListener('keydown',e=>{
     const key=e.key.toLowerCase();
-    if(key==='escape'&&!e.repeat){e.preventDefault();if(pockets.open)pockets.close();else if(journal.open)journal.close();else if(backup.open)closeBackup();else if(conversation.open)closeConversation();else if(collection.open)closeCollection();else if(saleTray.open)closeSale();else if(atlas.open)atlas.close();else if(storageDialog.open)closeStorage();else if(rugDialog.open)rugDialog.close();else if(tableDialog.open)tableDialog.close();else if(seatDialog.open)seatDialog.close();else if(marketDialog.open)marketDialog.close();else if(cultivarDialog.open)cultivarDialog.close();else if(roofDialog.open)roofDialog.close();else if(fenceDialog.open)fenceDialog.close();else if(photoDialog.open)photoDialog.close();else setPaused(!paused);return;}
+    if(key==='escape'&&!e.repeat){e.preventDefault();if(mailDialog.open)mailDialog.close();else if(pockets.open)pockets.close();else if(journal.open)journal.close();else if(backup.open)closeBackup();else if(conversation.open)closeConversation();else if(collection.open)closeCollection();else if(saleTray.open)closeSale();else if(atlas.open)atlas.close();else if(storageDialog.open)closeStorage();else if(rugDialog.open)rugDialog.close();else if(tableDialog.open)tableDialog.close();else if(seatDialog.open)seatDialog.close();else if(marketDialog.open)marketDialog.close();else if(cultivarDialog.open)cultivarDialog.close();else if(roofDialog.open)roofDialog.close();else if(fenceDialog.open)fenceDialog.close();else if(photoDialog.open)photoDialog.close();else setPaused(!paused);return;}
     if(key==='h'&&!e.repeat){e.preventDefault();if(!paused&&!anyModal())collapseNotes(notesPanel.dataset.collapsed!=='true');return;}
     if(key==='j'&&!e.repeat){e.preventDefault();showJournal();return;}
     if(key==='i'&&!e.repeat){e.preventDefault();togglePockets();return;}
@@ -1035,7 +1070,7 @@ export async function start(root) {
   // photo operations may be closed by the controller but remain explicit pointer/keyboard actions.
   function controllerPanel(command){
     if(!command)return;
-    const dialog=[pockets,journal,conversation,collection,saleTray,atlas,storageDialog,rugDialog,tableDialog,seatDialog,marketDialog,cultivarDialog,roofDialog,fenceDialog,backup,photoDialog].find(d=>d.open);
+    const dialog=[mailDialog,pockets,journal,conversation,collection,saleTray,atlas,storageDialog,rugDialog,tableDialog,seatDialog,marketDialog,cultivarDialog,roofDialog,fenceDialog,backup,photoDialog].find(d=>d.open);
     if(!dialog)return;
     if(command==='close'){dialog.querySelector('button').click();return;}
     if(dialog===backup||dialog===photoDialog)return;

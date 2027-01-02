@@ -842,3 +842,13 @@ test('original copperwake migrates separately and uses real seasonal catch, dona
  assert.equal(w.sell_bundle(1024),1);assert.equal(w.copperwake_count(),0);assert.equal(w.balance(),260n);
  const saved=encodeSnapshot(w);assert.ok(restoreSnapshot(w,saved));assert.equal(encodeSnapshot(w),saved);assert.equal(w.copperwake_caught(),2);
 });
+
+test('original postcards decode shared Rust text and exact unread state',async()=>{
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ const {postcardRows,mailBadge}=await import('../src/mail.js');
+ const {encodeSnapshot,restoreSnapshot}=await import('../src/save.js');
+ w.reset(42);assert.deepEqual(postcardRows(w),[]);assert.equal(mailBadge(0),'Island mail · 0 unread');
+ w.clock_set(2027,1,1,5,0);w.refresh_day();
+ const rows=postcardRows(w);assert.equal(rows.length,1);assert.equal(rows[0].label,'2027-01-01');assert.equal(rows[0].sender,'Alder Finch');assert.ok(rows[0].text.length>40);assert.equal(rows[0].read,false);
+ const snapshot=encodeSnapshot(w);assert.ok(restoreSnapshot(w,snapshot));assert.deepEqual(postcardRows(w),rows);
+});

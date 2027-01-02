@@ -1505,3 +1505,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.281.0 — shared original neighbor postcard catalog
 
 - Twelve original postcards are authored once in Rust and exposed as bounded text bytes and sender IDs for every client. Catalog uniqueness, text bounds, and exact byte tests.
+
+## v0.282.0 — browser native island mail and dawn refresh
+
+- Original postcard card layout, unread indicator, archive, explicit read, forward-day refresh, pause/focus/modal handling, and real browser save/reload proof.

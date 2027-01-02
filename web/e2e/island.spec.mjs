@@ -1826,3 +1826,23 @@ test('legacy enclosed seat snapshot loads intact and guides safe recovery',async
  await seat.getByRole('button',{name:'Stow window seat'}).click();await seat.getByRole('button',{name:'Apply window seat arrangement'}).click();
  await expect(page.locator('#balance')).toHaveText('300');
 });
+
+test('original island mail arrives only at forward dawn, read state and archive survive reload',async({page})=>{
+ const save=(await readFile(new URL('../tests/fixtures/side-table-counter.hex',import.meta.url),'utf8')).trim();
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.setFixedTime(new Date(2027,0,3,5,0));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ const shortcut=page.locator('#mail-shortcut');await expect(shortcut).toHaveText('Island mail · 1 unread');
+ await shortcut.click();const mail=page.getByRole('dialog',{name:'Island mail'});
+ await expect(mail.locator('#mail-summary')).toHaveText('1 unread · 1 / 7 postcards');
+ await expect(mail.locator('article h3')).toHaveText('Alder Finch · New');
+ await expect(mail.locator('time')).toHaveText('2027-01-03');
+ const text=await mail.locator('article p').innerText();expect(text.length).toBeGreaterThan(40);
+ await page.keyboard.press('j');await expect(page.getByRole('dialog',{name:'Nature journal'})).not.toBeVisible();
+ await mail.getByRole('button',{name:'Read postcard from Alder Finch, 2027-01-03'}).click();
+ await expect(mail.locator('#mail-summary')).toHaveText('0 unread · 1 / 7 postcards');
+ await page.reload();await shortcut.click();await expect(mail.locator('article p')).toHaveText(text);
+ await expect(mail.locator('article h3')).toHaveText('Alder Finch · Read');
+ await page.clock.setFixedTime(new Date(2027,0,4,4,59));await expect(mail.locator('#mail-summary')).toHaveText('0 unread · 1 / 7 postcards');
+ await page.clock.setFixedTime(new Date(2027,0,4,5,0));await expect(mail.locator('#mail-summary')).toHaveText('1 unread · 2 / 7 postcards',{timeout:5000});
+ await expect(mail.locator('time').first()).toHaveText('2027-01-04');await page.keyboard.press('Escape');await expect(mail).not.toBeVisible();
+});

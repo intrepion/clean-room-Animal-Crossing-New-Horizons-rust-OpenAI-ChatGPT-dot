@@ -35,6 +35,8 @@ uint32_t dw_mobile_toggle_landscape(uint64_t id);
 uint32_t dw_mobile_select_landscape_material(uint64_t id, uint32_t style);
 uint32_t dw_mobile_improvement_cost(uint32_t item);
 /* Single-kind sale IDs 0..9; expected is the reviewed total. Donation uses stable pocket item IDs. */
+size_t dw_mobile_roof_review(uint64_t id,uint32_t *out,size_t capacity);
+uint32_t dw_mobile_change_roof_finish(uint64_t id,uint32_t expected,uint32_t design);
 size_t dw_mobile_cultivar_review(uint64_t id,uint32_t *out,size_t capacity);
 uint32_t dw_mobile_plant_cultivar(uint64_t id,uint32_t x,uint32_t z,uint32_t design);
 size_t dw_mobile_market_review(uint64_t id,uint64_t *out,size_t capacity);

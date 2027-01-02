@@ -600,6 +600,23 @@ impl Sessions {
     /// A menu preview is read-only; purchase rechecks the counter and balance.
     /// Nine words: version, available, slot, side, price, held, limit, coins, spoiled.
     /// Five bounded words: version, available, discovered mask, target x/z.
+    /// Three words: version, available, current finish.
+    pub fn roof_review(&self, id: Handle) -> Option<[u32; 3]> {
+        self.world(id).map(|w| {
+            [
+                1,
+                u32::from(w.cottage_expanded() && w.context_hint() == 6),
+                w.roof_finish(),
+            ]
+        })
+    }
+    pub fn change_roof_finish(&mut self, id: Handle, expected: u32, desired: u32) -> Option<u32> {
+        let i = self.index(id)?;
+        let slot = self.slots.get_mut(i)?.as_mut()?;
+        let result = slot.world.change_roof_finish(expected, desired);
+        slot.static_dirty |= result == 1;
+        Some(result)
+    }
     pub fn cultivar_review(&self, id: Handle) -> Option<[u32; 5]> {
         self.world(id).map(|w| {
             let mask = w.cultivar_mask();
@@ -1210,6 +1227,34 @@ mod tests {
             s.errand_reviewed(id, review.day, 1, review.errand_kind),
             Some(2)
         );
+    }
+    #[test]
+    fn native_roof_review_requires_expansion_and_refreshes_terrain_only() {
+        let mut s = Sessions::default();
+        let id = s.create(42).unwrap();
+        assert_eq!(s.roof_review(0), None);
+        assert_eq!(s.change_roof_finish(0, 0, 1), None);
+        assert_eq!(s.roof_review(id), Some([1, 0, 0]));
+        assert_eq!(s.change_roof_finish(id, 0, 1), Some(0));
+        assert!(s.restore(
+            id,
+            include_str!("../../../web/tests/fixtures/side-table-counter.hex").trim()
+        ));
+        assert_eq!(s.roof_review(id), Some([1, 0, 0]));
+        assert_eq!(s.purchase_improvement(id, 1), Some(1));
+        assert_eq!(s.roof_review(id), Some([1, 1, 0]));
+        let g = s.prepare_geometry(id).unwrap();
+        let before = s.snapshot(id);
+        assert_eq!(s.change_roof_finish(id, 1, 2), Some(3));
+        assert_eq!(s.change_roof_finish(id, 0, 4), Some(2));
+        assert_eq!(s.snapshot(id), before);
+        assert_eq!(s.refresh_geometry(id), Some((g, 0)));
+        assert_eq!(s.change_roof_finish(id, 0, 2), Some(1));
+        assert_eq!(s.refresh_geometry(id).unwrap().1, 1);
+        assert_eq!(s.roof_review(id), Some([1, 1, 2]));
+        let saved = s.snapshot(id).unwrap();
+        assert!(s.restore(id, &saved));
+        assert_eq!(s.roof_review(id), Some([1, 1, 2]));
     }
     #[test]
     fn native_cultivar_target_review_and_plant_only_update_terrain() {

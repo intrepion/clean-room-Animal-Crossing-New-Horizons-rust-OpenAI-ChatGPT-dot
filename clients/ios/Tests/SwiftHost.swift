@@ -286,6 +286,15 @@ struct SwiftHost {
         let seedBaseline=b.snapshot()!;precondition(b.plantCultivar(x:16,z:17,design:1)==5&&b.snapshot()==seedBaseline)
         precondition(b.plantCultivar(x:17,z:17,design:1)==1&&b.fillCultivarReview(&cultivar)&&cultivar[1]==0)
         precondition(b.restore(cultivarBefore))
+        let roofBefore=b.snapshot()!
+        let roofFixture=try! String(contentsOfFile:"web/tests/fixtures/side-table-counter.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
+        precondition(b.restore(Data(roofFixture.utf8)))
+        var roof=[UInt32](repeating:99,count:4)
+        precondition(b.fillRoofReview(&roof)&&roof==[1,0,0,99])
+        precondition(b.purchaseImprovement(1)==1&&b.fillRoofReview(&roof)&&roof[1]==1)
+        precondition(b.changeRoofFinish(expected:1,design:2)==3)
+        precondition(b.changeRoofFinish(expected:0,design:2)==1&&b.fillRoofReview(&roof)&&roof[2]==2)
+        precondition(b.restore(roofBefore))
         precondition(a.camera(view:0,width:720,height:1280)?.valid==1)
         precondition(a.camera(view:3,width:720,height:1280)==nil)
         guard let g=a.prepareGeometry() else { fatalError("geometry") }

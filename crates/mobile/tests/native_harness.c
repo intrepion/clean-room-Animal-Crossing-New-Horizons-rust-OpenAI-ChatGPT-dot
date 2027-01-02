@@ -67,6 +67,10 @@ int main(void) {
     assert(dw_mobile_rug_pose_review(a,pose,6)==7&&pose[0]==99);
     assert(dw_mobile_rug_pose_review(a,pose,8)==7&&pose[0]==1&&pose[7]==99);
     assert(dw_mobile_change_rug_pose(a,0,1)==0);
+    uint32_t roof[4]={99,99,99,99};
+    assert(dw_mobile_roof_review(a,roof,2)==3&&roof[0]==99);
+    assert(dw_mobile_roof_review(a,roof,4)==3&&roof[0]==1&&roof[3]==99);
+    assert(dw_mobile_change_roof_finish(a,0,1)==0);
     uint32_t cultivar[6];for(size_t i=0;i<6;i++)cultivar[i]=99;
     assert(dw_mobile_cultivar_review(a,cultivar,4)==5&&cultivar[0]==99);
     assert(dw_mobile_cultivar_review(a,cultivar,6)==5&&cultivar[0]==1&&cultivar[5]==99);

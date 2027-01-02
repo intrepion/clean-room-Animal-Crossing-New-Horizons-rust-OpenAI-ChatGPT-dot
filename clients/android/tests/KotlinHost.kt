@@ -311,6 +311,12 @@ fun main() {
             val seedBaseline=b.snapshot()!!;check(b.plantCultivar(16,17,1)==5&&b.snapshot()!!.contentEquals(seedBaseline))
             check(b.plantCultivar(17,17,1)==1&&b.fillCultivarReview(cultivar)&&cultivar[1]==0)
             check(b.restore(cultivarBefore))
+            val roofBefore=b.snapshot()!!;val roofFixture=java.io.File("web/tests/fixtures/side-table-counter.hex").readText().trim().toByteArray()
+            check(b.restore(roofFixture));val roof=IntArray(4){99}
+            check(b.fillRoofReview(roof)&&roof.contentEquals(intArrayOf(1,0,0,99)))
+            check(b.purchaseImprovement(1)==1&&b.fillRoofReview(roof)&&roof[1]==1)
+            check(b.changeRoofFinish(1,2)==3&&b.changeRoofFinish(0,2)==1&&b.fillRoofReview(roof)&&roof[2]==2)
+            check(b.restore(roofBefore))
             val camera=FloatArray(35)
             check(a.fillCamera(0,720,1280,camera))
             check(camera[9]>0f)

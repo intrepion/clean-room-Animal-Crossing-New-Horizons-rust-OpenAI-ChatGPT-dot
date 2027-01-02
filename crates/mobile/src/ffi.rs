@@ -305,6 +305,32 @@ pub extern "C" fn dw_mobile_improvement_cost(item: u32) -> u32 {
         .get(item as usize)
         .map_or(u32::MAX, |&cost| cost as u32)
 }
+/// Three aligned u32 words: version, availability, roof finish.
+/// # Safety
+/// A sufficient non-null output must point to three aligned writable u32 words.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dw_mobile_roof_review(id: u64, out: *mut u32, capacity: usize) -> usize {
+    access(0, |s| {
+        let Some(fields) = s.roof_review(id) else {
+            return 0;
+        };
+        if out.is_null() || capacity < 3 {
+            return 3;
+        }
+        // SAFETY: the caller guarantees writable storage.
+        unsafe {
+            std::ptr::copy_nonoverlapping(fields.as_ptr(), out, 3);
+        }
+        3
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_change_roof_finish(id: u64, expected: u32, desired: u32) -> u32 {
+    access(u32::MAX, |s| {
+        s.change_roof_finish(id, expected, desired)
+            .unwrap_or(u32::MAX)
+    })
+}
 /// Five u32 words: version, available, unlocked strains, and target coordinates.
 /// # Safety
 /// A sufficient non-null output must point to five aligned writable u32 words.
@@ -1151,6 +1177,19 @@ mod tests {
         assert_eq!(dw_mobile_improvement_cost(10), u32::MAX);
         assert_eq!(dw_mobile_sale_quote(a, 0), 0);
         assert_eq!(dw_mobile_sell_reviewed(a, 0, 0), 2);
+        let mut roof = [99u32; 4];
+        // SAFETY: aligned array or count-only query.
+        unsafe {
+            assert_eq!(dw_mobile_roof_review(a, std::ptr::null_mut(), 0), 3);
+            assert_eq!(dw_mobile_roof_review(a, roof.as_mut_ptr(), 2), 3);
+            assert_eq!(roof, [99; 4]);
+            assert_eq!(dw_mobile_roof_review(a, roof.as_mut_ptr(), 4), 3);
+            assert_eq!(roof[0], 1);
+            assert_eq!(roof[3], 99);
+            assert_eq!(dw_mobile_roof_review(0, roof.as_mut_ptr(), 4), 0);
+        }
+        assert_eq!(dw_mobile_change_roof_finish(a, 0, 1), 0);
+        assert_eq!(dw_mobile_change_roof_finish(0, 0, 1), u32::MAX);
         let mut cultivar = [99u32; 6];
         // SAFETY: actual aligned output or count query.
         unsafe {

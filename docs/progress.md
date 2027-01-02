@@ -1329,3 +1329,8 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - H opens the expanded cottage roof menu; cursor preview, cancel, stale review, checked Apply, and static mesh rebuild.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 83 Node tests, and 138 browser tests per route passed.
+
+## v0.246.0 — cross-platform reviewed roof finish bridge
+
+- Bounded C/JNI/Swift three-word review, checked application, exact portable state, and terrain-only refresh.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 83 Node tests, and 138 browser tests per route passed.

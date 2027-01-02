@@ -134,6 +134,8 @@ struct SwiftHost {
         precondition(b.activatePocket(index:copperSlot,expected:copperSlots[copperSlot])==1)
         precondition(b.restore(copperOriginal))
         precondition(b.wildlifeText(index:5,part:0)=="Copperwake"&&b.wildlifeText(index:5,part:1)!.contains("June-August")&&b.wildlifeText(index:6,part:0)==nil)
+        precondition(b.dialogueText(resident:2,code:1)!.contains("notebook")&&b.dialogueText(resident:2,code:19)==nil)
+        precondition(Set((1...18).compactMap{b.dialogueText(resident:1,code:UInt32($0))}).count==18)
         let guideOriginal=b.snapshot()!
         var guideCalendar=Calendar(identifier:.gregorian);guideCalendar.timeZone=TimeZone(secondsFromGMT:0)!
         let summerEarly=guideCalendar.date(from:DateComponents(year:2027,month:7,day:1,hour:7,minute:59))!

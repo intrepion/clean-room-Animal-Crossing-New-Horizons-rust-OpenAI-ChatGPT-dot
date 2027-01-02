@@ -422,6 +422,32 @@ pub unsafe extern "C" fn dw_mobile_weather_outlook(
     })
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_conversation_code(id: u64) -> u32 {
+    access(u32::MAX, |s| s.conversation_code(id).unwrap_or(u32::MAX))
+}
+/// ASCII dialogue. Null and short buffers query the byte count.
+/// # Safety
+/// A non-null buffer with sufficient capacity must be valid for that many writable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dw_mobile_dialogue_text(
+    resident: u32,
+    code: u32,
+    out: *mut u8,
+    capacity: usize,
+) -> usize {
+    let Some(text) = driftwillow_world::resident::dialogue_text(resident, code) else {
+        return 0;
+    };
+    let n = text.len();
+    if !out.is_null() && capacity >= n {
+        // SAFETY: caller guarantees capacity.
+        unsafe {
+            std::ptr::copy_nonoverlapping(text.as_ptr(), out, n);
+        }
+    }
+    n
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn dw_mobile_wildlife_mask(id: u64) -> u32 {
     access(u32::MAX, |s| s.wildlife_mask(id).unwrap_or(u32::MAX))
 }
@@ -1455,6 +1481,25 @@ mod tests {
                 (20000101, 900, 20000101, 1080)
             );
             assert!(weather[2] < 4);
+        }
+        assert_eq!(dw_mobile_conversation_code(a), 0);
+        assert_eq!(dw_mobile_conversation_code(0), u32::MAX);
+        // SAFETY: writable arrays, or null for size query.
+        unsafe {
+            let mut line = [99u8; 129];
+            let n = dw_mobile_dialogue_text(2, 18, std::ptr::null_mut(), 0);
+            assert!((20..=128).contains(&n));
+            assert_eq!(dw_mobile_dialogue_text(2, 18, line.as_mut_ptr(), n - 1), n);
+            assert_eq!(line, [99; 129]);
+            assert_eq!(dw_mobile_dialogue_text(2, 18, line.as_mut_ptr(), 129), n);
+            assert_eq!(line[n], 99);
+            assert_eq!(
+                &line[..n],
+                driftwillow_world::resident::dialogue_text(2, 18)
+                    .unwrap()
+                    .as_bytes()
+            );
+            assert_eq!(dw_mobile_dialogue_text(2, 19, line.as_mut_ptr(), 129), 0);
         }
         assert_eq!(dw_mobile_wildlife_mask(a), 1);
         assert_eq!(dw_mobile_wildlife_mask(0), u32::MAX);

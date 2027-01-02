@@ -40,6 +40,8 @@ internal object NativeIsland {
     @JvmStatic external fun readMail(handle:Long,day:Int,kind:Int):Int
     @JvmStatic external fun mailText(kind:Int):String?
     @JvmStatic external fun weatherOutlook(handle:Long,out:IntArray):Int
+    @JvmStatic external fun conversationCode(handle:Long):Int
+    @JvmStatic external fun dialogueText(resident:Int,code:Int):String?
     @JvmStatic external fun wildlifeMask(handle:Long):Int
     @JvmStatic external fun wildlifeText(index:Int,part:Int):String?
     @JvmStatic external fun claimCareReward(handle:Long,day:Int):Int
@@ -256,6 +258,8 @@ class IslandSession private constructor(private var handle: Long) : AutoCloseabl
     fun readMail(day:Int,kind:Int):Int?=NativeIsland.readMail(handle,day,kind).takeIf{it>=0}
     fun mailText(kind:Int):String?=NativeIsland.mailText(kind)
     fun fillWeatherOutlook(out:IntArray):Boolean=NativeIsland.weatherOutlook(handle,out)==1
+    fun conversationCode():Int?=NativeIsland.conversationCode(handle).takeIf{it>=0}
+    fun dialogueText(resident:Int,code:Int):String?=NativeIsland.dialogueText(resident,code)
     fun wildlifeMask():Int?=NativeIsland.wildlifeMask(handle).takeIf{it>=0}
     fun wildlifeText(index:Int,part:Int):String?=NativeIsland.wildlifeText(index,part)
     fun claimCareReward(day:Int):Int?=NativeIsland.claimCareReward(handle,day).takeIf{it>=0}

@@ -1603,3 +1603,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.305.0 — raw-wgpu native conversation text
 
 - Native desktop removed duplicate text and wraps shared original dialogue at a bounded width, preserving the gift and errand menu behavior.
+
+## v0.306.0 — mobile shared original conversation bridge
+
+- Add bounded C/JNI/Swift dialogue text and session conversation code without breaking existing review fields, tested with portable fixtures.

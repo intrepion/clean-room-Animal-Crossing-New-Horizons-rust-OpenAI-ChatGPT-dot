@@ -210,6 +210,10 @@ impl Sessions {
         let slot = self.slots.get(self.index(id)?)?.as_ref()?;
         Some(ClockFrame::of(&slot.world, slot.time, false, 0))
     }
+    pub fn conversation_code(&self, id: Handle) -> Option<u32> {
+        let slot = self.slots.get(self.index(id)?)?.as_ref()?;
+        Some(slot.world.conversation_code(slot.time))
+    }
     pub fn weather_outlook(
         &self,
         id: Handle,
@@ -1382,6 +1386,22 @@ mod tests {
             s.errand_reviewed(id, review.day, 1, review.errand_kind),
             Some(2)
         );
+    }
+    #[test]
+    fn native_conversation_code_uses_current_world_and_adopted_day() {
+        let mut s = Sessions::default();
+        assert_eq!(s.conversation_code(0), None);
+        let id = s.create(42).unwrap();
+        assert_eq!(s.conversation_code(id), Some(0));
+        assert!(s.restore(
+            id,
+            include_str!("../../../web/tests/fixtures/dw44-accepted-shell.hex").trim()
+        ));
+        s.sync_clock(id, CivilTime::new(2027, 7, 1, 12, 0).unwrap());
+        let before = s.snapshot(id);
+        let code = s.conversation_code(id).unwrap();
+        assert!((1..=18).contains(&code));
+        assert_eq!(s.snapshot(id), before);
     }
     #[test]
     fn native_weather_outlook_matches_session_time_without_mutation() {

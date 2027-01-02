@@ -169,6 +169,15 @@ public final class IslandSession {
         guard out.count>=6 else{return false}
         return out.withUnsafeMutableBufferPointer{dw_mobile_weather_outlook(handle,$0.baseAddress,$0.count)==6}
     }
+    public func conversationCode()->UInt32?{
+        let v=dw_mobile_conversation_code(handle);return v==UInt32.max ? nil:v
+    }
+    public func dialogueText(resident:UInt32,code:UInt32)->String?{
+        var bytes=[UInt8](repeating:0,count:128)
+        let n=bytes.withUnsafeMutableBufferPointer{dw_mobile_dialogue_text(resident,code,$0.baseAddress,$0.count)}
+        guard n>0,n<=bytes.count else{return nil}
+        return String(bytes:bytes.prefix(n),encoding:.utf8)
+    }
     public func wildlifeMask()->UInt32?{
         let value=dw_mobile_wildlife_mask(handle);return value==UInt32.max ? nil:value
     }

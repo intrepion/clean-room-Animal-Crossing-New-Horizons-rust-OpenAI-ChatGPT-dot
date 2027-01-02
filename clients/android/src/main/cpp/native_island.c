@@ -169,6 +169,14 @@ JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_weatherOutloo
     jint values[6];for(size_t i=0;i<6;i++)values[i]=words[i]==UINT32_MAX?-1:(jint)words[i];
     (*env)->SetIntArrayRegion(env,out,0,6,values);return 1;
 }
+JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_conversationCode(JNIEnv *env,jclass cls,jlong handle){
+    (void)env;(void)cls;uint32_t r=dw_mobile_conversation_code((uint64_t)handle);return r==UINT32_MAX?-1:(jint)r;
+}
+JNIEXPORT jstring JNICALL Java_org_intrepion_driftwillow_NativeIsland_dialogueText(JNIEnv *env,jclass cls,jint resident,jint code){
+    (void)cls;uint8_t bytes[129];size_t n=dw_mobile_dialogue_text((uint32_t)resident,(uint32_t)code,bytes,128);
+    if(!n||n>128)return NULL;
+    bytes[n]=0;return (*env)->NewStringUTF(env,(const char*)bytes);
+}
 JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_wildlifeMask(JNIEnv *env,jclass cls,jlong handle){
     (void)env;(void)cls;uint32_t r=dw_mobile_wildlife_mask((uint64_t)handle);return r==UINT32_MAX?-1:(jint)r;
 }

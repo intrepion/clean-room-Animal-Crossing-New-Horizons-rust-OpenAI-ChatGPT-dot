@@ -265,6 +265,7 @@ impl Menu {
                     PageUp => *self = Self::Storage(c, p.quantity(10), d),
                     PageDown => *self = Self::Storage(c, p.quantity(-10), d),
                     Tab => *self = Self::Storage(c, q, !d),
+                    Mark if p.max_quantity() > 0 => *self = Self::Storage(c, p.max_quantity(), d),
                     Activate => result.changed = p.activate(w) == 1,
                     _ => {}
                 }
@@ -477,6 +478,33 @@ impl Menu {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn chest_space_reviews_maximum_before_enter_and_preserves_zero_maximum() {
+        let mut w = World::load_hex(
+            include_str!("../../../web/tests/fixtures/dw72-expanded-chest.hex").trim(),
+        )
+        .unwrap();
+        let t = CivilTime::default_epoch();
+        let before = w.save();
+        let mut m = Menu::Storage(0, 1, false);
+        assert!(!m.apply(&mut w, t, MenuCommand::Mark).changed);
+        assert_eq!(m, Menu::Storage(0, 120, false));
+        assert_eq!(w.save(), before);
+        assert!(
+            StoragePanel::new(&w, 0, 120, false)
+                .lines()
+                .iter()
+                .any(|s| s.contains("MAX 120"))
+        );
+        assert!(m.apply(&mut w, t, MenuCommand::Activate).changed);
+        assert_eq!(w.stored_material(1), 0);
+        assert!(!m.apply(&mut w, t, MenuCommand::Mark).changed);
+        assert_eq!(m, Menu::Storage(0, 120, false));
+        m.apply(&mut w, t, MenuCommand::Tab);
+        assert!(!m.apply(&mut w, t, MenuCommand::Mark).changed);
+        assert!(m.apply(&mut w, t, MenuCommand::Activate).changed);
+        assert_eq!(w.save(), before);
+    }
     #[test]
     fn native_catch_day_claim_is_checked_and_no_terrain_rebuild() {
         let mut w =

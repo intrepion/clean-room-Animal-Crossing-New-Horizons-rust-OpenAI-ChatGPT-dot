@@ -1904,3 +1904,7 @@ outdoor p50_ns=256 p99_ns=308 checksum=8519680
 ## v0.373.0 — browser reviewed chest maximum actions
 
 - Each material receives explicit Store maximum and Take maximum buttons, based on the shared bounded planner. Invalid/stale counts refresh without transferring; actual 120-shell single-click movement and offline reload verified.
+
+## v0.374.0 — raw-wgpu home chest maximum selection
+
+- Native chest shows engine-calculated maximum for selected direction. Space selects the amount without changing the world, Enter performs checked transfer. Real 120-item fixture and preserved zero maximum.

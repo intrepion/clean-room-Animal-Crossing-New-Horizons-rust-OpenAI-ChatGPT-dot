@@ -25,6 +25,7 @@ pub struct StoragePanel {
     stored: [u16; N],
     status: u32,
     capacity: u16,
+    maximum: u32,
 }
 impl StoragePanel {
     pub fn new(w: &World, cursor: usize, amount: u32, deposit: bool) -> Self {
@@ -52,6 +53,7 @@ impl StoragePanel {
             stored: KINDS.map(|kind| w.stored_material(kind)),
             status: w.storage_preview(KINDS[cursor], amount, deposit),
             capacity: w.storage_capacity(),
+            maximum: w.storage_max_transfer(KINDS[cursor], deposit),
         }
     }
     pub fn moved(self, delta: i32) -> usize {
@@ -59,6 +61,9 @@ impl StoragePanel {
     }
     pub fn quantity(self, delta: i32) -> u32 {
         (self.amount as i32 + delta).clamp(1, i32::from(self.capacity)) as u32
+    }
+    pub fn max_quantity(self) -> u32 {
+        self.maximum
     }
     pub fn lines(self) -> Vec<String> {
         let total: u32 = self.stored.into_iter().map(u32::from).sum();
@@ -75,12 +80,13 @@ impl StoragePanel {
         }
         let direction = if self.deposit { "DEPOSIT" } else { "WITHDRAW" };
         lines.push(format!(
-            "{direction} {}  {}",
+            "{direction} {} / MAX {}  {}",
             self.amount,
+            self.maximum,
             status(self.status)
         ));
         lines.push("UP/DOWN SELECT  LEFT/RIGHT AMOUNT  PAGE 10".into());
-        lines.push("TAB DIRECTION  ENTER TRANSFER".into());
+        lines.push("TAB DIRECTION  SPACE MAX  ENTER TRANSFER".into());
         lines
     }
     pub fn activate(self, w: &mut World) -> u32 {
@@ -151,7 +157,8 @@ mod tests {
             let withdraw = StoragePanel::new(&w, cursor, 1, false);
             assert_eq!(w, before);
             assert_eq!(withdraw.status, 1);
-            assert!(withdraw.lines()[14].contains("WITHDRAW 1  READY"));
+            assert!(withdraw.lines()[14].contains("WITHDRAW 1 / MAX"));
+            assert!(withdraw.lines()[14].ends_with("READY"));
             let stored = w.stored_material(KINDS[cursor]);
             assert_eq!(withdraw.activate(&mut w), 1);
             assert_eq!(w.stored_material(KINDS[cursor]), stored - 1);

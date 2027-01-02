@@ -152,6 +152,19 @@ public final class IslandSession {
         guard output.count>=20 else{return false}
         return output.withUnsafeMutableBufferPointer{dw_mobile_collection_review(handle,$0.baseAddress,$0.count)==20}
     }
+    public func fillMailReview(_ output:inout [UInt32])->Bool{
+        guard output.count>=18 else{return false}
+        return output.withUnsafeMutableBufferPointer{dw_mobile_mail_review(handle,$0.baseAddress,$0.count)==18}
+    }
+    public func readMail(day:UInt32,kind:UInt32)->UInt32?{
+        let r=dw_mobile_read_mail(handle,day,kind);return r==UInt32.max ? nil:r
+    }
+    public func mailText(_ kind:UInt32)->String?{
+        var bytes=[UInt8](repeating:0,count:128)
+        let n=bytes.withUnsafeMutableBufferPointer{dw_mobile_mail_text(kind,$0.baseAddress,$0.count)}
+        guard n>0,n<=bytes.count else{return nil}
+        return String(bytes:bytes.prefix(n),encoding:.utf8)
+    }
     public func claimCareReward(day:UInt32)->UInt32?{
         let code=dw_mobile_claim_care_reward(handle,day);return code==UInt32.max ? nil:code
     }

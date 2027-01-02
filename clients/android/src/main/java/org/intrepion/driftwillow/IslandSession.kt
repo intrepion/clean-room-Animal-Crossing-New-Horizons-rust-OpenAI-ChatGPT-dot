@@ -36,6 +36,9 @@ internal object NativeIsland {
     @JvmStatic external fun improvementCost(item:Int):Int
     @JvmStatic external fun fillCareReview(handle:Long,output:IntArray):Boolean
     @JvmStatic external fun fillCollectionReview(handle:Long,output:IntArray):Boolean
+    @JvmStatic external fun fillMailReview(handle:Long,output:IntArray):Boolean
+    @JvmStatic external fun readMail(handle:Long,day:Int,kind:Int):Int
+    @JvmStatic external fun mailText(kind:Int):String?
     @JvmStatic external fun claimCareReward(handle:Long,day:Int):Int
     @JvmStatic external fun fillFenceReview(handle:Long,output:IntArray):Boolean
     @JvmStatic external fun changeFence(handle:Long,target:Int,expected:Int,desired:Int):Int
@@ -246,6 +249,9 @@ class IslandSession private constructor(private var handle: Long) : AutoCloseabl
     fun improvementCost(item:Int):Int?=NativeIsland.improvementCost(item).takeIf{it>=0}
     fun fillCareReview(output:IntArray):Boolean=output.size>=8&&NativeIsland.fillCareReview(handle,output)
     fun fillCollectionReview(output:IntArray):Boolean=output.size>=20&&NativeIsland.fillCollectionReview(handle,output)
+    fun fillMailReview(output:IntArray):Boolean=output.size>=18&&NativeIsland.fillMailReview(handle,output)
+    fun readMail(day:Int,kind:Int):Int?=NativeIsland.readMail(handle,day,kind).takeIf{it>=0}
+    fun mailText(kind:Int):String?=NativeIsland.mailText(kind)
     fun claimCareReward(day:Int):Int?=NativeIsland.claimCareReward(handle,day).takeIf{it>=0}
     fun fillFenceReview(output:IntArray):Boolean=output.size>=7&&NativeIsland.fillFenceReview(handle,output)
     fun changeFence(target:Int,expected:Int,desired:Int):Int?=NativeIsland.changeFence(handle,target,expected,desired).takeIf{it>=0}

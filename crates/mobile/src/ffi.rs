@@ -347,6 +347,46 @@ pub unsafe extern "C" fn dw_mobile_collection_review(
         20
     })
 }
+/// Eighteen aligned u32 words for the local postcard archive.
+/// # Safety
+/// Sufficient non-null output points to eighteen aligned writable u32 words.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dw_mobile_mail_review(id: u64, out: *mut u32, capacity: usize) -> usize {
+    access(0, |s| {
+        let Some(words) = s.mail_review(id) else {
+            return 0;
+        };
+        if out.is_null() || capacity < 18 {
+            return 18;
+        }
+        // SAFETY: caller provides writable capacity.
+        unsafe {
+            std::ptr::copy_nonoverlapping(words.as_ptr(), out, 18);
+        }
+        18
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_read_mail(id: u64, day: u32, kind: u32) -> u32 {
+    access(u32::MAX, |s| s.read_mail(id, day, kind).unwrap_or(u32::MAX))
+}
+/// ASCII bytes, without a trailing NUL. Null or short output is a length query.
+/// # Safety
+/// A sufficient non-null buffer must permit writing the returned byte count.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dw_mobile_mail_text(kind: u32, out: *mut u8, capacity: usize) -> usize {
+    let Some(text) = driftwillow_world::mail::postcard_text(kind) else {
+        return 0;
+    };
+    let length = text.len();
+    if !out.is_null() && capacity >= length {
+        // SAFETY: caller provides writable capacity; catalog storage is static.
+        unsafe {
+            std::ptr::copy_nonoverlapping(text.as_ptr(), out, length);
+        }
+    }
+    length
+}
 #[unsafe(no_mangle)]
 pub extern "C" fn dw_mobile_claim_care_reward(id: u64, day: u32) -> u32 {
     access(u32::MAX, |s| {
@@ -1313,6 +1353,36 @@ mod tests {
                 0
             );
         }
+        let mut mail = [99u32; 19];
+        let mut text = [99u8; 129];
+        // SAFETY: valid caller supplies aligned buffers, or uses a null size query.
+        unsafe {
+            assert_eq!(dw_mobile_mail_review(a, std::ptr::null_mut(), 0), 18);
+            assert_eq!(dw_mobile_mail_review(a, mail.as_mut_ptr(), 17), 18);
+            assert_eq!(mail, [99; 19]);
+            assert_eq!(dw_mobile_mail_review(a, mail.as_mut_ptr(), 19), 18);
+            assert_eq!(mail[18], 99);
+            assert_eq!(dw_mobile_mail_review(0, mail.as_mut_ptr(), 19), 0);
+            let length = dw_mobile_mail_text(1, std::ptr::null_mut(), 0);
+            assert!(length > 0);
+            assert!(length <= 128);
+            assert_eq!(
+                dw_mobile_mail_text(1, text.as_mut_ptr(), length - 1),
+                length
+            );
+            assert_eq!(text, [99; 129]);
+            assert_eq!(dw_mobile_mail_text(1, text.as_mut_ptr(), 129), length);
+            assert_eq!(
+                &text[..length],
+                driftwillow_world::mail::postcard_text(1)
+                    .unwrap()
+                    .as_bytes()
+            );
+            assert_eq!(text[length], 99);
+            assert_eq!(dw_mobile_mail_text(0, text.as_mut_ptr(), 129), 0);
+        }
+        assert_eq!(dw_mobile_read_mail(a, 0, 0), 2);
+        assert_eq!(dw_mobile_read_mail(0, 0, 0), u32::MAX);
         assert_eq!(dw_mobile_claim_care_reward(a, 0), 0);
         assert_eq!(dw_mobile_claim_care_reward(0, 0), u32::MAX);
         let mut fence = [99u32; 8];

@@ -149,6 +149,20 @@ JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_fillColle
     jint fields[20];for(size_t i=0;i<20;i++)fields[i]=(jint)words[i];
     (*env)->SetIntArrayRegion(env,output,0,20,fields);return (*env)->ExceptionCheck(env)?JNI_FALSE:JNI_TRUE;
 }
+JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_fillMailReview(JNIEnv *env,jclass cls,jlong handle,jintArray output){
+    (void)cls;if(!output||(*env)->GetArrayLength(env,output)<18)return JNI_FALSE;
+    uint32_t words[18];if(dw_mobile_mail_review((uint64_t)handle,words,18)!=18)return JNI_FALSE;
+    jint fields[18];for(size_t i=0;i<18;i++)fields[i]=(jint)words[i];
+    (*env)->SetIntArrayRegion(env,output,0,18,fields);return (*env)->ExceptionCheck(env)?JNI_FALSE:JNI_TRUE;
+}
+JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_readMail(JNIEnv *env,jclass cls,jlong handle,jint day,jint kind){
+    (void)env;(void)cls;uint32_t r=dw_mobile_read_mail((uint64_t)handle,(uint32_t)day,(uint32_t)kind);return r==UINT32_MAX?-1:(jint)r;
+}
+JNIEXPORT jstring JNICALL Java_org_intrepion_driftwillow_NativeIsland_mailText(JNIEnv *env,jclass cls,jint kind){
+    (void)cls;uint8_t bytes[129];size_t n=dw_mobile_mail_text((uint32_t)kind,bytes,128);
+    if(!n||n>128)return NULL;
+    bytes[n]=0;return (*env)->NewStringUTF(env,(const char*)bytes);
+}
 JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_claimCareReward(JNIEnv *env,jclass cls,jlong handle,jint day){
     (void)env;(void)cls;uint32_t code=dw_mobile_claim_care_reward((uint64_t)handle,(uint32_t)day);
     return code==UINT32_MAX?-1:(jint)code;

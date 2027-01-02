@@ -1513,3 +1513,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.283.0 — desktop original island mail controls
 
 - F4 opens the native raw-wgpu mailbox; arrows select reviewed identities, Tab refreshes, Enter marks read without rebuilding geometry. Shared catalog text wraps to bounded lines, with mailbox HUD count.
+
+## v0.284.0 — bounded mobile postcard review and shared text bridge
+
+- Eighteen-word C/JNI/Swift review, checked read action, bounded exact original ASCII text, and genuine WASM-authored mailbox fixture. C static/dynamic, Swift, and Kotlin verify no mutation on review, unchanged geometry, and exact persistent read state.

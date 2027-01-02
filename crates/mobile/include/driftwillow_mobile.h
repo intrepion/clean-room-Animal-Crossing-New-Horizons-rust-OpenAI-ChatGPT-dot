@@ -34,9 +34,12 @@ uint32_t dw_mobile_landscape_state(uint64_t id);
 uint32_t dw_mobile_toggle_landscape(uint64_t id);
 uint32_t dw_mobile_select_landscape_material(uint64_t id, uint32_t style);
 uint32_t dw_mobile_improvement_cost(uint32_t item);
-/* Single-kind sale IDs 0..9; expected is the reviewed total. Donation uses stable pocket item IDs. */
+/* Single-kind sale IDs 0..10; expected is the reviewed total. Donation uses stable pocket item IDs. */
 size_t dw_mobile_care_review(uint64_t id,uint32_t *out,size_t capacity);
 size_t dw_mobile_collection_review(uint64_t id,uint32_t *out,size_t capacity);
+size_t dw_mobile_mail_review(uint64_t id,uint32_t *out,size_t capacity);
+uint32_t dw_mobile_read_mail(uint64_t id,uint32_t day,uint32_t kind);
+size_t dw_mobile_mail_text(uint32_t kind,uint8_t *out,size_t capacity);
 uint32_t dw_mobile_claim_care_reward(uint64_t id,uint32_t day);
 size_t dw_mobile_fence_review(uint64_t id,uint32_t *out,size_t capacity);
 uint32_t dw_mobile_change_fence(uint64_t id,uint32_t target,uint32_t expected,uint32_t desired);

@@ -163,6 +163,16 @@ fun main() {
             check(IslandFeedback.pocket(20,1)=="Released the copperwake.")
             check(IslandFeedback.context(true,1,7)=="Caught a copperwake!")
             check(b.restore(copperOriginal))
+            val postOriginal=b.snapshot()!!
+            val postDoc=java.io.File("web/tests/fixtures/mail-counter.hex").readText().trim().toByteArray()
+            val postFields=IntArray(19){99};val shortPost=IntArray(17){99}
+            check(!b.fillMailReview(shortPost)&&shortPost.all{it==99})
+            check(b.restore(postDoc)&&b.fillMailReview(postFields)&&postFields[18]==99&&postFields[2]==1&&postFields[4]==20270103)
+            val postKind=postFields[5];val postText=b.mailText(postKind)!!
+            check(postText.length>40&&b.mailText(0)==null&&b.snapshot()!!.contentEquals(postDoc))
+            check(b.readMail(20270103,postKind)==1&&b.readMail(20270103,postKind)==4)
+            check(b.fillMailReview(postFields)&&postFields[2]==0&&postFields[5]==postKind or 128)
+            check(b.restore(postOriginal))
             val furnitureOriginal=b.snapshot()!!
             val corner=java.io.File("web/tests/fixtures/corner-seat.hex").readText().trim().toByteArray()
             val legacyCorner=java.io.File("web/tests/fixtures/legacy-corner-seat.hex").readText().trim().toByteArray()

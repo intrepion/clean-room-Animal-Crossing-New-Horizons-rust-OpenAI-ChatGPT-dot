@@ -133,6 +133,16 @@ struct SwiftHost {
         let copperSlot=copperSlots.firstIndex{$0&65535==20}!
         precondition(b.activatePocket(index:copperSlot,expected:copperSlots[copperSlot])==1)
         precondition(b.restore(copperOriginal))
+        let postOriginal=b.snapshot()!
+        let postDoc=try! String(contentsOfFile:"web/tests/fixtures/mail-counter.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
+        var postFields=[UInt32](repeating:99,count:19),shortPost=[UInt32](repeating:99,count:17)
+        precondition(!b.fillMailReview(&shortPost)&&shortPost.allSatisfy{$0==99})
+        precondition(b.restore(Data(postDoc.utf8))&&b.fillMailReview(&postFields)&&postFields[18]==99&&postFields[2]==1&&postFields[4]==20270103)
+        let postKind=postFields[5],postText=b.mailText(postFields[5])!
+        precondition(postText.count>40&&b.mailText(0)==nil&&b.snapshot()==Data(postDoc.utf8))
+        precondition(b.readMail(day:20270103,kind:postKind)==1&&b.readMail(day:20270103,kind:postKind)==4)
+        precondition(b.fillMailReview(&postFields)&&postFields[2]==0&&postFields[5]==postKind|128)
+        precondition(b.restore(postOriginal))
         let furnitureOriginal=b.snapshot()!
         let corner=try! String(contentsOfFile:"web/tests/fixtures/corner-seat.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
         let legacyCorner=try! String(contentsOfFile:"web/tests/fixtures/legacy-corner-seat.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)

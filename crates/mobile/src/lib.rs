@@ -654,6 +654,28 @@ impl Sessions {
             words
         })
     }
+    /// Version, available at mailbox, unread, count, then seven day/packed kind pairs.
+    pub fn mail_review(&self, id: Handle) -> Option<[u32; 18]> {
+        self.world(id).map(|w| {
+            let mut words = [0; 18];
+            words[0] = 1;
+            words[1] = u32::from(w.at_mailbox());
+            words[2] = w.unread_mail();
+            for i in 0..driftwillow_world::mail::CAPACITY {
+                if let Some(card) = w.postcard(i) {
+                    words[3] += 1;
+                    words[4 + i * 2] = card.day;
+                    words[5 + i * 2] = u32::from(card.kind) | (u32::from(card.read) << 7);
+                }
+            }
+            words
+        })
+    }
+    pub fn read_mail(&mut self, id: Handle, day: u32, kind: u32) -> Option<u32> {
+        let index = self.index(id)?;
+        let slot = self.slots.get_mut(index)?.as_mut()?;
+        Some(slot.world.read_postcard(day, kind))
+    }
     pub fn claim_care_reward(&mut self, id: Handle, day: u32) -> Option<u32> {
         let i = self.index(id)?;
         let slot = self.slots.get_mut(i)?.as_mut()?;
@@ -1349,6 +1371,30 @@ mod tests {
             s.errand_reviewed(id, review.day, 1, review.errand_kind),
             Some(2)
         );
+    }
+    #[test]
+    fn native_mail_review_reads_real_postcard_without_geometry_rebuild() {
+        let mut s = Sessions::default();
+        assert_eq!(s.mail_review(0), None);
+        assert_eq!(s.read_mail(0, 0, 0), None);
+        let id = s.create(42).unwrap();
+        assert_eq!(s.mail_review(id).unwrap()[..4], [1, 0, 0, 0]);
+        assert!(s.restore(
+            id,
+            include_str!("../../../web/tests/fixtures/mail-counter.hex").trim()
+        ));
+        let review = s.mail_review(id).unwrap();
+        assert_eq!(review[..5], [1, 1, 1, 1, 20270103]);
+        let kind = review[5];
+        let g = s.prepare_geometry(id).unwrap();
+        let before = s.snapshot(id);
+        assert_eq!(s.read_mail(id, 20270104, kind), Some(3));
+        assert_eq!(s.snapshot(id), before);
+        assert_eq!(s.read_mail(id, 20270103, kind), Some(1));
+        assert_eq!(s.refresh_geometry(id), Some((g, 0)));
+        let r = s.mail_review(id).unwrap();
+        assert_eq!(r[..6], [1, 1, 0, 1, 20270103, kind | 128]);
+        assert_eq!(s.read_mail(id, 20270103, kind), Some(4));
     }
     #[test]
     fn native_collection_review_tracks_real_fish_and_never_mutates() {

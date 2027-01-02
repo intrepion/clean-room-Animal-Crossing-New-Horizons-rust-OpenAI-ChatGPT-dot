@@ -530,9 +530,36 @@ struct NativeWeatherSlot:Identifiable{
         return rows
     }
 }
+struct NativeIslandEventSlot:Identifiable{
+    let id:Int
+    let day:UInt32,opens:UInt32,closes:UInt32
+    let active:Bool,unlocked:Bool
+    var label:String{
+        let name=["Tideglass Trail","Northlight Catch Day"][id]
+        let value=String(format:"%08u",day)
+        let date=String(value.prefix(4))+"-"+String(value.dropFirst(4).prefix(2))+"-"+String(value.suffix(2))
+        let times=String(format:"%02u:%02u–%02u:%02u",opens/60,opens%60,closes/60,closes%60)
+        let state=active ? " · Open now" : unlocked ? "" : " · Build Northlight pier first"
+        return name+" · "+date+" "+times+state
+    }
+    static func read(_ island:IslandSession)->[NativeIslandEventSlot]?{
+        var values=[UInt32](repeating:0,count:10)
+        guard island.fillIslandEvents(&values) else{return nil}
+        var rows:[NativeIslandEventSlot]=[]
+        for index in 0..<2{
+            let i=index*5,day=values[index*5],opens=values[index*5+1],closes=values[index*5+2]
+            let active=values[i+3],unlocked=values[i+4]
+            if values[i..<i+5].allSatisfy({$0==UInt32.max}){continue}
+            guard (10101...99991231).contains(day),opens<closes,closes<=1440,active<=1,unlocked<=1 else{return nil}
+            rows.append(NativeIslandEventSlot(id:index,day:day,opens:opens,closes:closes,active:active==1,unlocked:unlocked==1))
+        }
+        return rows
+    }
+}
 struct NativeNatureMenu{
     let rows:[NativeNatureRow]
     let outlook:[NativeWeatherSlot]
+    let events:[NativeIslandEventSlot]
     var summary:String{"\(rows.filter{$0.exhibited}.count) / \(rows.count) exhibits · \(rows.filter{$0.found>0}.count) discovered"}
     static func read(_ island:IslandSession)->NativeNatureMenu?{
         var f=[UInt32](repeating:0,count:20)
@@ -546,8 +573,8 @@ struct NativeNatureMenu{
             let active=(mask&(UInt32(1)<<i)) != 0
             rows.append(NativeNatureRow(id:ids[i],name:names[i],found:f[2+i],held:f[8+i],stored:f[14+i],exhibited:exhibited,window:window,active:active))
         }
-        guard let outlook=NativeWeatherSlot.read(island) else{return nil}
-        return NativeNatureMenu(rows:rows,outlook:outlook)
+        guard let outlook=NativeWeatherSlot.read(island),let events=NativeIslandEventSlot.read(island) else{return nil}
+        return NativeNatureMenu(rows:rows,outlook:outlook,events:events)
     }
 }
 

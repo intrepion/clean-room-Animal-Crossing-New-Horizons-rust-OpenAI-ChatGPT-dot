@@ -1824,3 +1824,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.360.0 — Android nature journal upcoming island events
 
 - Kotlin nature journal displays upcoming island dates, time windows, and pier prerequisite using the authoritative session snapshot.
+
+## v0.361.0 — iOS nature journal upcoming island events
+
+- SwiftUI nature journal displays the same original event dates, windows, and pier prerequisite, with checked native model and host tests.

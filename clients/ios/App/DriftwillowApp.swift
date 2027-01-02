@@ -624,6 +624,9 @@ struct IslandContent:View {
                         Section("Island weather outlook"){
                             ForEach(nature.outlook){slot in Text(slot.label)}
                         }
+                        Section("Upcoming island events"){
+                            ForEach(nature.events){event in Text(event.label)}
+                        }
 
                         ForEach(nature.rows){row in
                             VStack(alignment:.leading,spacing:4){

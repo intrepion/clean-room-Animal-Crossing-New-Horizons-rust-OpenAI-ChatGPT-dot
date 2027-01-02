@@ -177,6 +177,7 @@ struct SwiftHost {
         precondition(!b.fillWeatherOutlook(&shortForecast)&&b.fillWeatherOutlook(&forecast))
         precondition(forecast[0]==20271201&&forecast[1]==0&&forecast[3]==20271201&&forecast[4]==180&&forecast[6]==123)
         let weather=NativeNatureMenu.read(b)!
+        precondition(weather.events.count==2&&weather.events[0].label.contains("2027-12-04 05:00–22:00")&&weather.events[1].label.contains("Build Northlight pier first"))
         precondition(weather.outlook.count==2)
         precondition(weather.outlook[0].label.hasPrefix("2027-12-01 00:00"))
         precondition(weather.outlook[1].label.hasPrefix("2027-12-01 03:00"))

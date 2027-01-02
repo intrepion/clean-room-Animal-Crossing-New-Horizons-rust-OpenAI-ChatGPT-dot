@@ -1,6 +1,9 @@
 //! Year-round cedarwing beetles shelter on coastal trees. Perches and
 //! captures are deterministic by island day, not wall-clock frame timing.
 use super::{Feature, SIZE, TILE, World, pockets::Item};
+pub(super) fn moth_season(day: u32) -> bool {
+    (4..=10).contains(&((day / 100) % 100))
+}
 impl World {
     pub fn net_equipped(&self) -> bool {
         self.net_equipped
@@ -101,7 +104,7 @@ impl World {
         ) % 3;
         if roll == 0 {
             1
-        } else if roll == 1 && (4..=10).contains(&((self.daily_key / 100) % 100)) {
+        } else if roll == 1 && moth_season(self.daily_key) {
             2
         } else {
             0

@@ -1535,3 +1535,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.288.0 — shared native cottage-mounted postbox geometry
 
 - Four original facade boxes in native raw-wgpu/Metal/GLES shared geometry, no extra collision, unchanged terrain geometry after reading and restore. Native scene, mobile, and real GLES host checked.
+
+## v0.289.0 — authoritative seasonal wildlife window mask
+
+- Shared cast-time fish selection, adopted-day moth season, and bounded six-specimen schedule. All months and hours, forward dawn, and backwards civil clock verified, with no save changes.

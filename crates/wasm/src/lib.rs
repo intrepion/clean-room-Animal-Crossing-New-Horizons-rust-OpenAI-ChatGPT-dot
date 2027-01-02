@@ -1113,6 +1113,10 @@ pub extern "C" fn mail_sender(kind: u32) -> u32 {
         2
     }
 }
+#[unsafe(no_mangle)]
+pub extern "C" fn wildlife_window_mask() -> u32 {
+    CLOCK.with(|t| WORLD.with(|w| w.borrow().wildlife_window_mask(*t.borrow())))
+}
 // Copy through indexed bytes, avoiding unchecked host pointers or variable lengths.
 use driftwillow_world::save::{
     OLD_LEN, SAVE_LEN, V3_LEN, V4_LEN, V5_LEN, V6_LEN, V7_LEN, V8_LEN, V9_LEN, V10_LEN, V11_LEN,
@@ -1242,6 +1246,25 @@ pub extern "C" fn restore_commit() -> u32 {
 }
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn wildlife_schedule_uses_live_clock_and_monotonic_island_day() {
+        reset(42);
+        clock_set(2027, 4, 1, 4, 59);
+        refresh_day();
+        assert_eq!(wildlife_window_mask(), 14);
+        clock_set(2027, 4, 1, 5, 0);
+        refresh_day();
+        assert_eq!(wildlife_window_mask(), 29);
+        clock_set(2027, 7, 1, 7, 59);
+        refresh_day();
+        assert_eq!(wildlife_window_mask(), 60);
+        clock_set(2027, 7, 1, 8, 0);
+        refresh_day();
+        assert_eq!(wildlife_window_mask(), 29);
+        clock_set(2027, 11, 1, 18, 0);
+        refresh_day();
+        assert_eq!(wildlife_window_mask(), 14);
+    }
     #[test]
     fn original_mail_catalog_bytes_match_shared_text_and_bounds() {
         assert_eq!(mail_text_len(0), 0);

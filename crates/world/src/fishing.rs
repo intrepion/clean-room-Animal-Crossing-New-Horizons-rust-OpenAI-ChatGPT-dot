@@ -51,6 +51,14 @@ impl Fishing {
         }
     }
 }
+/// The species selected at cast time. The field guide shares this exact rule.
+pub fn fish_species(time: CivilTime) -> Item {
+    match time.phase() {
+        Phase::Dusk | Phase::Night => Item::Moonstripe,
+        Phase::Dawn if time.season() == Season::Summer => Item::Copperwake,
+        _ => Item::Fish,
+    }
+}
 impl World {
     pub fn equipped(&self) -> bool {
         self.rod_equipped
@@ -107,11 +115,7 @@ impl World {
                         x,
                         z,
                         bite: self.tick.saturating_add(delay),
-                        species: match time.phase() {
-                            Phase::Dusk | Phase::Night => Item::Moonstripe,
-                            Phase::Dawn if time.season() == Season::Summer => Item::Copperwake,
-                            _ => Item::Fish,
-                        },
+                        species: fish_species(time),
                     };
                     return FishAction::Cast;
                 }

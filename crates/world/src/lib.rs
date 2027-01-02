@@ -31,6 +31,7 @@ pub mod save;
 pub mod storage;
 pub mod tree;
 pub mod weather;
+pub mod wildlife;
 pub mod wood;
 use pockets::Item;
 

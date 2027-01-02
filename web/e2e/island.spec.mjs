@@ -1,3 +1,4 @@
+import {atFinalTrailStation} from "./fixtures.mjs";
 import {readFile} from 'node:fs/promises';
 import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod,atCounterWithGoods,atAlder,atAlderWithShell,besideBed,atGarden,atBloom,atTree,atFullWorkbench,atCanGarden,atShoreCaught,atFruitRecipient,atFlowerRecipient,atDigSite,atFossilSite,atCedarwing,atAmbermoth,besideCollection,atOrchardHole,atCustomFlowerHole,atLandscapeCounter,atLandscapeSite,atBenchSite,atPlacedBench,atExpansionCounter,atStorageChest,atGardenStorageChest,atWildlifeChest,atMiraCounter,atMira,atMiraWithShell,atMiraWithTwig,atRockSite,atStoneCounter,atAxeWorkbench,atWoodSite,atWoodCounter,atLanternWorkbench,atFurnishedExpansionCounter,atCultivarParent,atCareLastShell,atFenceSite,atCopperwakeCounter,atCopperwakeChest} from './fixtures.mjs';
 import {test,expect} from '@playwright/test';
@@ -1883,4 +1884,18 @@ test('neighbor banter varies by adopted island day and remains stable on repeat 
  await page.clock.setFixedTime(new Date(2027,6,2,12,0));await expect(page.locator('#island-clock')).toContainText('Jul 2, 2027',{timeout:5000});
  await page.keyboard.press('e');await expect(dialogue).not.toHaveText(first);
  const second=await dialogue.innerText();await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('e');await expect(dialogue).toHaveText(second);
+});
+
+test('Tideglass Trail stamps the final visited shore, unlocks a keepsake, and preserves it offline and next week',async({page,context})=>{
+ const save=await atFinalTrailStation();await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.setFixedTime(new Date(2027,0,2,12,0));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ const shortcut=page.locator('#trail-shortcut');await expect(shortcut).toHaveText('Tideglass Trail · 3/4');await shortcut.click();
+ const journal=page.getByRole('dialog',{name:'Nature journal'});await expect(journal.locator('#trail-status')).toContainText('West shell cove');
+ await journal.getByRole('button',{name:'Stamp this shore'}).click();
+ await expect(journal.locator('#trail-feedback')).toHaveText('Trail complete! Seasonal keepsake recorded.');await expect(journal.locator('[data-keepsake="0"]')).toContainText('Collected');
+ await expect(journal.locator('#trail-completed')).toHaveText('1 completed trails');await expect(journal.locator('#trail-stamp')).toBeDisabled();
+ await expect(page.locator('#balance')).toHaveText('0');await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);
+ await context.setOffline(true);await page.reload();await shortcut.click();await expect(journal.locator('[data-keepsake="0"]')).toContainText('Collected');await expect(journal.locator('#trail-stamp')).toBeDisabled();
+ await page.clock.setFixedTime(new Date(2027,0,9,12,0));await expect(journal.locator('#trail-stamp')).toBeEnabled({timeout:5000});await expect(journal.locator('[data-keepsake="0"]')).toContainText('Collected');
+ await expect(shortcut).toHaveText('Tideglass Trail · 0/4');
 });

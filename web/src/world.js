@@ -1,5 +1,6 @@
 import {postcardRows,mailBadge} from './mail.js';
 import {guideRows} from './wildlife-guide.js';
+import {trailStations,trailReview,trailStatus,KEEPSAKES} from './trail.js';
 import {MAILBOX_BODY,MAILBOX_CAP,MAILBOX_SLOT,MAILBOX_BRASS} from './mailbox-art.js';
 import {portablePayload,PORTABLE_DOCUMENT_LIMIT,SAVE_KEY,encodeSnapshot,restoreSnapshot,validateSnapshot} from './save.js';
 import {createSaveLease,saveIssue} from './save-lease.js';
@@ -74,7 +75,7 @@ export async function start(root) {
   const weatherLabel=root.querySelector('#island-weather'),weatherOutlook=root.querySelector('#weather-outlook-list');
   let lastWeatherPeriod=-1;
   let gardenRevision=0,sceneRevision=0,landscapeRevision=0;
-  let onCareDayChange=()=>{},onMailDayChange=()=>{},onWildlifeClock=()=>{};
+  let onCareDayChange=()=>{},onMailDayChange=()=>{},onWildlifeClock=()=>{},onTrailClock=()=>{};
   const refreshClock=()=>{
     if(!updateClock(world,islandClock))return;
     const text=WEATHER[world.clock_weather()];if(weatherLabel.textContent!==text)weatherLabel.textContent=text;
@@ -87,7 +88,7 @@ export async function start(root) {
     }
     const previousDay=world.gameplay_day(),spoiled=world.market_spoiled();
     if(world.refresh_day()===1){landscapeRevision++;gardenRevision++;persist();onCareDayChange();onMailDayChange();if(previousDay!==0)message.textContent='A new island day! Fresh shells have washed ashore.';const lost=world.market_spoiled()-spoiled;if(lost>0)message.textContent=lost+' saltroot basket'+(lost===1?' spoiled.':'s spoiled.')+' A new market week has begun.';}
-    onWildlifeClock();
+    onWildlifeClock();onTrailClock();
     const marketCountText=String(world.market_held());if(marketHeld.textContent!==marketCountText)marketHeld.textContent=marketCountText;
     const watered=world.rain_water();if(watered){gardenRevision++;persist();message.textContent='Rain watered '+watered+(watered===1?' garden bed.':' garden beds.');}
   };refreshClock();setInterval(refreshClock,1000);
@@ -471,10 +472,41 @@ export async function start(root) {
     }
   }
   onWildlifeClock=()=>{if(journal.open)drawWildlifeGuide();};
+  const trailShortcut=root.querySelector('#trail-shortcut'),trailStamp=root.querySelector('#trail-stamp'),trailFeedback=root.querySelector('#trail-feedback');
+  const stations=trailStations(world);let trailKey='',trailBadge='',reviewedTrail={day:0,station:0};
+  function drawTrail(force=false){
+    const review=trailReview(world),badge=trailStatus(review);
+    if(badge!==trailBadge){trailBadge=badge;trailShortcut.textContent=badge;}
+    if(!force&&!journal.open)return;
+    const key=JSON.stringify(review);if(!force&&key===trailKey)return;trailKey=key;reviewedTrail=review;
+    root.querySelector('#trail-status').textContent=!review.day?'Closed. Come back on Saturday.':review.visits===15?'All four shores stamped!':review.station?'You are at '+stations[review.station-1].name+'.':'Walk to a shore station, then open your journal.';
+    const list=root.querySelector('#trail-stations');list.replaceChildren();
+    for(const row of stations){
+      const li=document.createElement('li');const label=document.createElement('span');label.textContent=row.name+' · Column '+(row.x+1)+', row '+(row.z+1);
+      const state=document.createElement('strong');state.textContent=review.visits&(1<<(row.code-1))?'Stamped':'Not stamped';li.dataset.station=String(row.code);li.append(label,state);list.append(li);
+    }
+    const badges=root.querySelector('#trail-keepsakes');badges.replaceChildren();
+    for(const [i,name] of KEEPSAKES.entries()){
+      const li=document.createElement('li');li.dataset.keepsake=String(i);
+      const title=document.createElement('span');title.textContent=name;
+      const state=document.createElement('strong');state.textContent=review.badges&(1<<i)?'Collected':'Not yet earned';li.append(title,state);badges.append(li);
+    }
+    root.querySelector('#trail-completed').textContent=review.completed+' completed trails';
+    trailStamp.disabled=!review.day||!review.station||!!(review.visits&(1<<(review.station-1)));
+  }
+  onTrailClock=()=>drawTrail();
+  drawTrail();
+  trailShortcut.addEventListener('click',()=>{if(!anyModal()&&!paused){showJournal();root.querySelector('#trail-title').scrollIntoView({block:'nearest'});}});
+  trailStamp.addEventListener('click',()=>{
+    if(paused||!journal.open||trailStamp.disabled)return;
+    const result=world.trail_stamp(reviewedTrail.day,reviewedTrail.station);
+    if(result===1||result===2){persist();drawTrail(true);trailFeedback.textContent=result===2?'Trail complete! Seasonal keepsake recorded.':'Shore stamped.';}
+    else{drawTrail(true);trailFeedback.textContent='Trail or station changed. Review again.';}
+  });
   function showJournal(){
     if(paused||mailDialog.open||pockets.open||backup.open||conversation.open||collection.open||saleTray.open||atlas.open||storageDialog.open||photoDialog.open)return;
     if(journal.open){journal.close();return;}
-    clearInput();drawWildlifeGuide(true);const caught=world.fish_caught(),moon=world.moonstripe_caught(),copper=world.copperwake_caught();
+    clearInput();drawTrail(true);trailFeedback.textContent="";drawWildlifeGuide(true);const caught=world.fish_caught(),moon=world.moonstripe_caught(),copper=world.copperwake_caught();
     root.querySelector('#journal-total').textContent=(Number(!!caught)+Number(!!moon)+Number(!!copper))+' / 3 species discovered';
     root.querySelector('#journal-name').textContent=caught?'Coastal silverfin':'Unidentified coastal fish';
     root.querySelector('#journal-description').textContent=caught?'A small, quick fish with silver-blue scales. Found in the waters around Driftwillow.':'Try a twig rod at the sandy shoreline after you build one.';

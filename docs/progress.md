@@ -1631,3 +1631,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.312.0 — bounded shared trail WASM review
 
 - Five authoritative review words, four exact station tiles and names, and checked stamp action. No UI-owned progression.
+
+## v0.313.0 — browser Tideglass Trail journal
+
+- Original weekly trail journal and keepsake album use actual movement and reviewed stamps. Browser verifies final station, offline reload, and fresh following Saturday.

@@ -896,3 +896,16 @@ test('original shared neighbor banter includes eighteen unique bounded lines per
  const lines=new Set();for(const who of [1,2])for(let code=1;code<=18;code++){const text=conversationText(w,who,code);assert.ok(text.length>=20&&text.length<=128);lines.add(text);}
  assert.equal(lines.size,36);assert.equal(conversationText(w,1,0),'');assert.equal(conversationText(w,2,19),'');
 });
+
+test('Tideglass Trail catalog and reviewed stamps follow actual shared Rust state',async()=>{
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ const {trailStations,trailReview,trailStatus}=await import('../src/trail.js');
+ const {restoreSnapshot,encodeSnapshot}=await import('../src/save.js');
+ const {atFinalTrailStation}=await import('../e2e/fixtures.mjs');
+ assert.deepEqual(trailStations(w).map(r=>[r.x,r.z]),[[15,2],[29,15],[16,29],[2,16]]);
+ assert.ok(restoreSnapshot(w,await atFinalTrailStation()));w.clock_set(2027,1,2,12,0);
+ const r=trailReview(w);assert.equal(trailStatus(r),'Tideglass Trail · 3/4');assert.deepEqual(r,{day:20270102,station:4,visits:7,badges:0,completed:0});
+ assert.equal(w.trail_stamp(r.day,r.station),2);assert.equal(trailStatus(trailReview(w)),'Tideglass Trail · Complete');
+ const snapshot=encodeSnapshot(w);assert.ok(restoreSnapshot(w,snapshot));assert.equal(trailReview(w).badges,1);
+ w.clock_set(2027,1,3,12,0);w.refresh_day();assert.equal(trailStatus(trailReview(w)),'Tideglass Trail · Saturday');
+});

@@ -443,3 +443,15 @@ export async function atCopperwakeChest(){
  w.toggle_rod();walkTo(w,13,14,false);w.step(0,-100,0);if(!w.enter_cottage())throw Error('chest entrance');
  for(let i=0;i<80;i++)w.step(0,-100,0);if(w.context_hint()!==44)throw Error('chest reach');return encodeSnapshot(w);
 }
+
+// A real route through the shared movement API, with three prior reviewed stamps.
+export async function atFinalTrailStation(){
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ w.reset(42);w.clock_set(2027,1,2,12,0);w.refresh_day();
+ for(let station=1;station<=4;station++){
+  const tile=w.trail_station_tile(station)-1;walkTo(w,tile%32,Math.floor(tile/32));
+  if(w.trail_review_word(1)!==station)throw Error('Trail station not reached');
+  if(station<4&&w.trail_stamp(20270102,station)!==1)throw Error('Trail stamp failed');
+ }
+ return encodeSnapshot(w);
+}

@@ -1369,3 +1369,8 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - Original Android dialog with disabled claim until complete, reward receipt, and close; hosted SDK assembly required.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 84 Node tests, and 139 browser tests per route passed.
+
+## v0.254.0 — native iOS daily care menu
+
+- SwiftUI progress and reviewed reward, disabled incomplete claims, hosted SDK compilation required.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 84 Node tests, and 139 browser tests per route passed.

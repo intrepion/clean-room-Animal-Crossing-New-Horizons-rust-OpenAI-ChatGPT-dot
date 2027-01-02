@@ -228,6 +228,25 @@ private struct NativeRugArrangementView:View{
     }
 }
 @MainActor
+private struct NativeCareView:View{
+    let menu:NativeCareMenu
+    let claim:@MainActor ()->Void
+    var body:some View{
+        List{
+            Section{
+                Text(menu.detail)
+                if menu.kind != 0 {
+                    LabeledContent("Collect two shells",value:String(menu.shells)+" / 2")
+                    LabeledContent("Greet Alder Finch",value:String(menu.greeted)+" / 1")
+                    LabeledContent(NativeCareMenu.names[Int(menu.kind)],value:String(menu.activity)+" / 1")
+                }
+                LabeledContent("Daily rewards earned",value:String(menu.rewards))
+                Button(menu.claimed ? "Reward claimed":"Claim 40 coins"){claim()}.disabled(!menu.ready)
+            }
+        }.navigationTitle("Daily island care")
+    }
+}
+@MainActor
 private struct NativeRoofView:View{
     let menu:NativeRoofMenu
     let apply:@MainActor (UInt32)->Void
@@ -411,8 +430,8 @@ struct IslandContent:View {
                 HoldControl(title:model.paused ? "Resume":"Pause"){model.press(128,$0)}
             }
             ScrollView(.horizontal,showsIndicators:false){HStack{
-                ForEach([IslandUtility.workbench,.improvements,.landscape,.trade,.market,.seeds,.roof,.milestones]){menu in
-                    let label=menu == .workbench ? "Craft" : menu == .improvements ? "Home" : menu == .landscape ? "Paths" : menu == .trade ? "Trade" : menu == .market ? "Market" : menu == .seeds ? "Seeds" : menu == .roof ? "Roof" : "Journal"
+                ForEach([IslandUtility.workbench,.improvements,.landscape,.trade,.market,.seeds,.roof,.care,.milestones]){menu in
+                    let label=menu == .workbench ? "Craft" : menu == .improvements ? "Home" : menu == .landscape ? "Paths" : menu == .trade ? "Trade" : menu == .market ? "Market" : menu == .seeds ? "Seeds" : menu == .roof ? "Roof" : menu == .care ? "Care" : "Journal"
                     Button(label){directions=0;model.openUtility(menu)}
                         .buttonStyle(.bordered).accessibilityLabel(menu.rawValue)
                 }
@@ -429,9 +448,12 @@ struct IslandContent:View {
                 }.navigationTitle("Pockets")
             }
         }
-        .sheet(item:$model.utility,onDismiss:{pendingChoice=nil;model.neighborMenu=nil;model.chestMenu=nil;model.atlasSnapshot=nil;model.natureGuide=nil;model.rugPoseMenu=nil;model.tablePoseMenu=nil;model.seatPoseMenu=nil;model.marketMenu=nil;model.cultivarMenu=nil;model.roofMenu=nil;model.acceptNeutral()}){menu in
+        .sheet(item:$model.utility,onDismiss:{pendingChoice=nil;model.neighborMenu=nil;model.chestMenu=nil;model.atlasSnapshot=nil;model.natureGuide=nil;model.rugPoseMenu=nil;model.tablePoseMenu=nil;model.seatPoseMenu=nil;model.marketMenu=nil;model.cultivarMenu=nil;model.roofMenu=nil;model.careMenu=nil;model.acceptNeutral()}){menu in
             NavigationStack{
-                if menu == .roof,let roof=model.roofMenu{
+                if menu == .care,let care=model.careMenu{
+                    NativeCareView(menu:care){model.commitCare(care)}
+                        .toolbar{ToolbarItem(placement:.cancellationAction){Button("Close"){model.utility=nil}}}
+                }else if menu == .roof,let roof=model.roofMenu{
                     NativeRoofView(menu:roof){design in model.commitRoof(roof,design)}
                         .toolbar{ToolbarItem(placement:.cancellationAction){Button("Close"){model.utility=nil}}}
                 }else if menu == .seeds,let seeds=model.cultivarMenu{

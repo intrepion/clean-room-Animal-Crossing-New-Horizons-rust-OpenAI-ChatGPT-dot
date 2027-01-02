@@ -1,7 +1,7 @@
 import Foundation
 
 enum IslandUtility:String,Identifiable {
-    case workbench="Workbench", improvements="Improvements", landscape="Landscape", trade="Cottage counter", milestones="Island journal", neighbor="Neighbor", chest="Home chest", style="Cottage style", market="Saltroot market", seeds="Dawnbell seeds", roof="Cottage roof", atlas="Island atlas"
+    case workbench="Workbench", improvements="Improvements", landscape="Landscape", trade="Cottage counter", milestones="Island journal", neighbor="Neighbor", chest="Home chest", style="Cottage style", market="Saltroot market", seeds="Dawnbell seeds", roof="Cottage roof", care="Daily island care", atlas="Island atlas"
     var id:String{rawValue}
 }
 struct NativeMenuChoice:Identifiable {
@@ -124,7 +124,7 @@ enum IslandMenus {
         var rows:[NativeMenuChoice]=[]
         switch selected{
         case .neighbor:return neighbor(island)?.choices
-        case .chest,.market,.seeds,.roof:return nil
+        case .chest,.market,.seeds,.roof,.care:return nil
         case .style:return style(island)
         case .atlas:return nil
         case .workbench:
@@ -464,4 +464,19 @@ struct NativeRoofMenu{
         return Self(expected:f[2])
     }
     func canApply(_ design:UInt32)->Bool{design<4&&design != expected}
+}
+
+struct NativeCareMenu{
+    static let names=["","Gather a tree branch","Catch a fish","Gather a stone","Gather a piece of wood","Catch an insect"]
+    let day:UInt32,kind:UInt32,shells:UInt32,greeted:UInt32,activity:UInt32,claimed:Bool,rewards:UInt32
+    static func read(_ island:IslandSession)->Self?{
+        var f=[UInt32](repeating:0,count:8)
+        guard island.fillCareReview(&f),f[0]==1,f[2]<6,f[3]<3,f[4]<2,f[5]<2,f[6]<2 else{return nil}
+        return Self(day:f[1],kind:f[2],shells:f[3],greeted:f[4],activity:f[5],claimed:f[6]==1,rewards:f[7])
+    }
+    var ready:Bool{kind != 0&&shells==2&&greeted==1&&activity==1 && !claimed}
+    var detail:String{
+        if kind==0{return "Next goals arrive at 5 AM."}
+        return "Island day "+String(day)+" • resets at 5 AM"
+    }
 }

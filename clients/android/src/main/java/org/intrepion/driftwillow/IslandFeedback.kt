@@ -557,3 +557,19 @@ data class FlourishingMenu(val rating:Int,val total:Int,val measures:List<Flouri
         }
     }
 }
+
+data class CatchDayMenu(val day:Int,val onPier:Boolean,val caught:Int,val claimed:Boolean,val pennants:Int,val completed:Int){
+    fun canClaim()=day!=0&&onPier&&caught==3&&!claimed
+    fun detail():String{
+        val state=if(day==0)"Closed. Third Sunday monthly, 8 AM–5 PM." else if(claimed)"Reward claimed." else if(!onPier)"Walk onto Northlight pier." else "Catch Day is open at the pier!"
+        val labels=listOf("Winter","Spring","Summer","Autumn").mapIndexed{i,name->name+" pennant: "+if(pennants and (1 shl i)!=0)"Collected" else "Not yet earned"}
+        return state+"\nLand three fish on the pier. Keep your fish and earn 120 island coins.\n"+caught+" / 3 fish landed\n\n"+labels.joinToString("\n")+"\n"+completed+" completed catch days"
+    }
+    companion object{
+        fun from(session:IslandSession):CatchDayMenu?{
+            val f=IntArray(6)
+            if(!session.fillCatchDayReview(f)||f[0]<0||f[1] !in 0..1||f[2] !in 0..3||f[3] !in 0..1||f[4] !in 0..15||f[5]<0)return null
+            return CatchDayMenu(f[0],f[1]==1,f[2],f[3]==1,f[4],f[5])
+        }
+    }
+}

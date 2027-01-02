@@ -1788,3 +1788,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.351.0 — bounded mobile Catch Day review and claim
 
 - Six stable C/JNI/Swift review words and checked claim. Real WASM-generated pier fixture verifies exact 460 coins, stale review, no geometry rebuild, and portable reload.
+
+## v0.352.0 — Android Northlight Catch Day guide
+
+- Native Catch Day utility displays real progress, four pennants and one reviewed reward, with immediate save and refreshed menu.

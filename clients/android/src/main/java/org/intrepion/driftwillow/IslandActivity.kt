@@ -110,6 +110,7 @@ class IslandActivity:Activity() {
             {menu->runOnUiThread{if(alive)showNature(menu)}},
             {menu->runOnUiThread{if(alive)showMail(menu)}},
             {menu->runOnUiThread{if(alive)showTrail(menu)}},
+            {menu->runOnUiThread{if(alive)showCatchDay(menu)}},
             {menu->runOnUiThread{if(alive)showAppearance(menu)}},
             {menu->runOnUiThread{if(alive)showFlourishing(menu)}},
             {menu->runOnUiThread{if(alive)showFence(menu)}},
@@ -151,7 +152,7 @@ class IslandActivity:Activity() {
         }
         root.addView(utilities)
         val menus=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
-        for((title,request) in listOf<Pair<String,()->Unit>>("Craft" to {renderer.requestRecipes()},"Home" to {renderer.requestImprovements()},"Paths" to {renderer.requestLandscape()},"Trade" to {renderer.requestTrade()},"Market" to {renderer.requestMarket()},"Seeds" to {renderer.requestCultivar()},"Roof" to {renderer.requestRoof()},"Care" to {renderer.requestCare()},"Fence" to {renderer.requestFence()},"Mail" to {renderer.requestMail()},"Trail" to {renderer.requestTrail()},"Looks" to {renderer.requestAppearance()},"Island" to {renderer.requestFlourishing()},"Nature" to {renderer.requestNature()},"Journal" to {renderer.requestMilestones()},"Map" to {renderer.requestAtlas()})){
+        for((title,request) in listOf<Pair<String,()->Unit>>("Craft" to {renderer.requestRecipes()},"Home" to {renderer.requestImprovements()},"Paths" to {renderer.requestLandscape()},"Trade" to {renderer.requestTrade()},"Market" to {renderer.requestMarket()},"Seeds" to {renderer.requestCultivar()},"Roof" to {renderer.requestRoof()},"Care" to {renderer.requestCare()},"Fence" to {renderer.requestFence()},"Mail" to {renderer.requestMail()},"Trail" to {renderer.requestTrail()},"Catch Day" to {renderer.requestCatchDay()},"Looks" to {renderer.requestAppearance()},"Island" to {renderer.requestFlourishing()},"Nature" to {renderer.requestNature()},"Journal" to {renderer.requestMilestones()},"Map" to {renderer.requestAtlas()})){
             menus.addView(Button(this).apply{text=title;isAllCaps=false;minWidth=0;minimumWidth=0;setPadding(4,0,4,0);textSize=12f;setOnClickListener{surface.queueEvent{request()}}},LinearLayout.LayoutParams(-2,-2,1f))
         }
         root.addView(android.widget.HorizontalScrollView(this).apply{isFillViewport=true;isHorizontalScrollBarEnabled=false;addView(menus)})
@@ -527,6 +528,13 @@ class IslandActivity:Activity() {
             }.setNegativeButton("Cancel"){_,_->surface.queueEvent{renderer.closeModal()}}
             .setOnCancelListener{surface.queueEvent{renderer.closeModal()}}.create()
         dialog.show();dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled=menu.available
+    }
+    private fun showCatchDay(menu:CatchDayMenu){
+        val dialog=AlertDialog.Builder(this).setTitle("Northlight Catch Day").setMessage(menu.detail())
+            .setPositiveButton("Claim 120 coins"){_,_->surface.queueEvent{renderer.commitCatchDay(menu)}}
+            .setNegativeButton("Close"){_,_->surface.queueEvent{renderer.closeModal()}}
+            .setOnCancelListener{surface.queueEvent{renderer.closeModal()}}.create()
+        dialog.show();dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled=menu.canClaim()
     }
     private fun showTrail(menu:TrailMenu){
         val dialog=AlertDialog.Builder(this).setTitle("Tideglass Trail").setMessage(menu.detail())

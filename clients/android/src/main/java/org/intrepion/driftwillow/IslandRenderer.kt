@@ -33,6 +33,7 @@ class IslandRenderer(
     private val natureMenuRequested:(NatureMenu)->Unit,
     private val mailRequested:(MailMenu)->Unit,
     private val trailRequested:(TrailMenu)->Unit,
+    private val catchDayRequested:(CatchDayMenu)->Unit,
     private val appearanceRequested:(AppearanceMenu)->Unit,
     private val flourishingRequested:(FlourishingMenu)->Unit,
     private val fenceRequested:(FenceMenu)->Unit,
@@ -370,6 +371,24 @@ class IslandRenderer(
         notify(when(result){1->"Explorer appearance updated.";2->"Visit home to change appearance.";3->"Invalid appearance.";4->"Appearance changed. Review again.";5->"Already selected.";else->"Appearance unavailable."})
         if(result==1)saveIsland()
         finishMenu(s)
+    }
+    fun requestCatchDay(){
+        val s=island?:return
+        if(paused||modal||graphicsFailed)return
+        syncClock()
+        val menu=CatchDayMenu.from(s)?:return
+        modal=true;resetInput();catchDayRequested(menu)
+    }
+    fun commitCatchDay(menu:CatchDayMenu){
+        if(!modal)return
+        if(paused||graphicsFailed){closeModal();notify("Catch Day review canceled.");return}
+        val s=island?:return;syncClock()
+        val code=if(menu.canClaim())s.claimCatchDay(menu.day)?:0 else 4
+        notify(when(code){1->"120 island coins and a pennant earned!";2->"Land three fish first.";3->"Already claimed.";4->"Review changed. Return to the pier.";else->"Catch Day is closed."})
+        if(code==1)saveIsland()
+        val updated=CatchDayMenu.from(s)
+        if(updated==null){finishMenu(s);return}
+        reportHud(s);catchDayRequested(updated)
     }
     fun requestTrail(){
         val s=island?:return

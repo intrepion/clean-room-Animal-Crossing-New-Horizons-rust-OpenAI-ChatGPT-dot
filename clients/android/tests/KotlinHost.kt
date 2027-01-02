@@ -231,8 +231,10 @@ fun main() {
             check(b.restore(catchFixture)&&b.observeLocalClock(guideClock,LocalDateTime.of(2027,1,17,12,0)))
             val catchDay=IntArray(7){99};check(!b.fillCatchDayReview(IntArray(5))&&b.fillCatchDayReview(catchDay))
             check(catchDay.contentEquals(intArrayOf(20270117,1,3,0,0,0,99)))
+            val catchMenu=CatchDayMenu.from(b)!!;check(catchMenu.canClaim()&&catchMenu.detail().contains("3 / 3 fish landed"))
             check(b.claimCatchDay(20270116)==4&&b.claimCatchDay(20270117)==1&&b.fillFrame(other)&&other[IslandFrame.COINS]==460L)
             check(b.claimCatchDay(20270117)==3&&b.fillCatchDayReview(catchDay)&&catchDay[3]==1&&catchDay[4]==1&&catchDay[5]==1)
+            check(CatchDayMenu.from(b)!!.detail().contains("Winter pennant: Collected")&&!CatchDayMenu.from(b)!!.canClaim())
             check(b.restore(catchOriginal))
             val trailOriginal=b.snapshot()!!
             val trailFixture=java.io.File("web/tests/fixtures/trail-final-station.hex").readText().trim().toByteArray()

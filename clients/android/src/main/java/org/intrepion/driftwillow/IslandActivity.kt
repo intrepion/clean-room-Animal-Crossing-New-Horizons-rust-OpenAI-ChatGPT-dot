@@ -105,6 +105,7 @@ class IslandActivity:Activity() {
             {menu->runOnUiThread{if(alive)showNeighbor(menu)}},
             {menu->runOnUiThread{if(alive)showChest(menu)}},
             {options->runOnUiThread{if(alive)showStyle(options)}},
+            {menu->runOnUiThread{if(alive)showRugArrangement(menu)}},
             {runOnUiThread{if(alive)showBackupMenu()}},
             {atlas->runOnUiThread{if(alive)showAtlas(atlas)}},
             {guide->runOnUiThread{if(alive)showFieldGuide(guide)}},
@@ -307,6 +308,35 @@ class IslandActivity:Activity() {
         AlertDialog.Builder(this).setTitle("Replace current island?")
             .setMessage(PortableBackup.description(review.details)+"\n\nYour current island will be saved to the previous-island recovery slot, replacing that slot if it exists.")
             .setPositiveButton("Replace island"){_,_->surface.queueEvent{renderer.commitBackup(review)}}
+            .setNegativeButton("Cancel"){_,_->surface.queueEvent{renderer.closeModal()}}
+            .setOnCancelListener{surface.queueEvent{renderer.closeModal()}}.show()
+    }
+    private fun showRugArrangement(menu:RugPoseMenu){
+        var candidate=menu.expected
+        val content=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(16,8,16,8)}
+        val grid=TextView(this).apply{textSize=18f;typeface=android.graphics.Typeface.MONOSPACE}
+        val detail=TextView(this).apply{textSize=16f}
+        fun update(){grid.text=menu.grid(candidate);grid.contentDescription=menu.detail(candidate)+"; D marks the clear door row";detail.text=menu.detail(candidate)}
+        content.addView(grid);content.addView(detail)
+        for(row in listOf(
+            listOf("West" to {-1 to 0},"East" to {1 to 0}),
+            listOf("North" to {0 to -1},"South" to {0 to 1})
+        )){
+            val controls=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
+            for((label,delta) in row)controls.addView(Button(this).apply{
+                text=label;isAllCaps=false;setOnClickListener{val (dx,dz)=delta();candidate=menu.moved(candidate,dx,dz);update()}
+            },LinearLayout.LayoutParams(0,-2,1f))
+            content.addView(controls)
+        }
+        for(label in listOf("Rotate rug","Center rug","Stow rug"))content.addView(Button(this).apply{
+            text=label;isAllCaps=false;setOnClickListener{
+                candidate=when(label){"Rotate rug"->menu.moved(candidate,0,0,true);"Center rug"->0;else->1}
+                update()
+            }
+        })
+        update()
+        AlertDialog.Builder(this).setTitle("Arrange woven rug").setView(android.widget.ScrollView(this).apply{addView(content)})
+            .setPositiveButton("Apply"){_,_->surface.queueEvent{renderer.commitRugArrangement(menu,candidate)}}
             .setNegativeButton("Cancel"){_,_->surface.queueEvent{renderer.closeModal()}}
             .setOnCancelListener{surface.queueEvent{renderer.closeModal()}}.show()
     }

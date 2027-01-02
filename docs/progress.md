@@ -1114,3 +1114,8 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 
 - Seven-word read-only review with scalar candidate adjustment, preview and confirmation; short buffers rejected, both actual native host interfaces and terrain-only refresh.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 73 Node tests, and 131 browser tests per route passed.
+
+## v0.207.0 — native Android reviewed rug placement interface
+
+- Original native Home modal with directional movement, rotation, centering, stowing, floor preview and explicit Apply; actual hosted SDK assembly required.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 73 Node tests, and 131 browser tests per route passed.

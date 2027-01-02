@@ -130,7 +130,8 @@ object IslandMenus {
             HomeStyleOption(0,layout,move,"Furniture: "+IslandFeedback.styleName(0,layout)+(if(move)"" else " — Step clear first")),
             HomeStyleOption(1,decor,decor!=0,"Wallpaper: "+IslandFeedback.styleName(1,decor)),
             HomeStyleOption(2,outfit,outfit!=0,"Outfit: "+IslandFeedback.styleName(2,outfit)),
-            HomeStyleOption(3,rug,rug!=0,"Woven rug: "+IslandFeedback.styleName(3,rug))
+            HomeStyleOption(3,rug,rug!=0,"Woven rug: "+IslandFeedback.styleName(3,rug)),
+            HomeStyleOption(4,rug,rug!=0,"Arrange rug position")
         )
     }
     fun chest(session:IslandSession):ChestMenu?{
@@ -298,5 +299,39 @@ object FieldGuidePresentation{
             FieldGuideEntry(words[offset],words[offset+1].toUInt().toLong(),words[offset+2].toUInt().toLong(),words[offset+3].toUInt().toLong(),words[offset+4]!=0)
         }
         return FieldGuideSnapshot(words[0].toUInt().toLong(),words[1],words[2],entries)
+    }
+}
+
+data class RugPoseMenu(val width:Int,val depth:Int,val expected:Int,val visible:Int){
+    companion object{
+        fun from(session:IslandSession):RugPoseMenu?{
+            val f=IntArray(7)
+            return if(session.fillRugPose(f)&&f[0]==1&&f[1]>0&&f[2]==1&&f[3] in 6..8&&f[4] in 5..7)RugPoseMenu(f[3],f[4],f[5],f[6]) else null
+        }
+    }
+    private fun position(code:Int):Triple<Int,Int,Boolean>?{
+        if(code==1)return null
+        if(code==0)return Triple((width-4)/2,1,false)
+        if(code !in 2..129)return null
+        val n=code-2
+        return Triple(n%8,n/8%8,n>=64)
+    }
+    fun moved(code:Int,dx:Int,dz:Int,rotate:Boolean=false):Int{
+        val (x,z,oldTurn)=position(code)?:Triple((width-4)/2,1,false)
+        val turn=oldTurn xor rotate
+        val w=if(turn)3 else 4;val d=if(turn)4 else 3
+        return 2+(x+dx).coerceIn(0,width-w)+8*(z+dz).coerceIn(0,depth-1-d)+if(turn)64 else 0
+    }
+    fun detail(code:Int):String{
+        val (x,z,turn)=position(code)?:return "Rug stowed"
+        return "Column "+(x+1)+", row "+(z+1)+" • "+if(turn)"3 × 4 • Rotated" else "4 × 3 • Straight"
+    }
+    fun grid(code:Int):String{
+        val pos=position(code)
+        return (0 until depth).joinToString("\n"){z->
+            (0 until width).joinToString(" "){x->
+                if(z==depth-1)"D" else if(pos!=null&&x in pos.first until pos.first+(if(pos.third)3 else 4)&&z in pos.second until pos.second+(if(pos.third)4 else 3))"R" else "·"
+            }
+        }
     }
 }

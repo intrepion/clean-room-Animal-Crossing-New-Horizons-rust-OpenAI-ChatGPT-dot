@@ -264,6 +264,10 @@ fun main() {
             check(b.fillRugPose(pose)&&pose[7]==99&&pose[5]==0&&pose[6]==12)
             check(!b.fillRugPose(IntArray(6)))
             val poseBaseline=b.snapshot()!!
+            val rugMenu=checkNotNull(RugPoseMenu.from(b))
+            check(rugMenu.grid(0).count{it=='R'}==12&&rugMenu.grid(1).count{it=='R'}==0)
+            check(rugMenu.detail(1)=="Rug stowed"&&rugMenu.moved(0,1,1,true)==85)
+            check(checkNotNull(IslandMenus.style(b)).single{it.kind==4}.ready)
             val candidate=b.adjustRugPose(0,1,1,true)!!
             check(candidate==85&&b.previewRugPose(0,candidate)==1&&b.snapshot()!!.contentEquals(poseBaseline))
             check(b.changeRugPose(0,candidate)==1&&b.changeRugPose(0,1)==3&&b.fillRugPose(pose)&&pose[6]==85)

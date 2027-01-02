@@ -30,6 +30,7 @@ class IslandRenderer(
     private val neighborRequested:(NeighborMenu)->Unit,
     private val chestRequested:(ChestMenu)->Unit,
     private val styleRequested:(List<HomeStyleOption>)->Unit,
+    private val rugRequested:(RugPoseMenu)->Unit,
     private val backupMenuRequested:()->Unit,
     private val atlasRequested:(AtlasSnapshot)->Unit,
     private val natureRequested:(FieldGuideSnapshot)->Unit,
@@ -368,11 +369,24 @@ class IslandRenderer(
         if(paused||graphicsFailed){closeModal();notify("Style selection canceled.");return}
         val s=island?:return
         if(!option.ready){closeModal();return}
+        if(option.kind==4){
+            val menu=RugPoseMenu.from(s)
+            if(menu==null){closeModal();notify("Rug arrangement unavailable.");return}
+            rugRequested(menu);return
+        }
         val result=if(option.kind==3)s.changeRug(option.expected,option.expected%3+1)?:0 else s.changeStyle(option.kind,option.expected)?:0
         if(result==1){
             val updated=IslandMenus.style(s)?.firstOrNull{it.kind==option.kind}
             notify(updated?.label ?: "Cottage style changed.")
         }else notify(if(option.kind==3)IslandFeedback.rugResult(result) else IslandFeedback.styleResult(result))
+        finishMenu(s)
+    }
+    fun commitRugArrangement(menu:RugPoseMenu,candidate:Int){
+        if(!modal)return
+        if(paused||graphicsFailed){closeModal();notify("Rug arrangement canceled.");return}
+        val s=island?:return
+        val result=s.changeRugPose(menu.expected,candidate)?:0
+        notify(when(result){1->if(candidate==1)"Rug stowed." else "Rug arrangement saved.";2->"Rug does not fit.";3->"Arrangement changed. Reopen to review.";else->"Rug arrangement unavailable."})
         finishMenu(s)
     }
     fun purchaseImprovement(item:Int){

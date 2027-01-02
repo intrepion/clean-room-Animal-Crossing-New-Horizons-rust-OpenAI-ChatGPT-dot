@@ -432,17 +432,18 @@ data class FenceMenu(val target:Int,val expected:Int,val stock:Int,val review:Li
 }
 
 /** A read-only nature journal; lifetime discovery is distinct from retained or donated specimens. */
-data class NatureRow(val item:Int,val found:Long,val held:Int,val stored:Int,val exhibited:Boolean){
-    fun label()=IslandFeedback.itemName(item)+" — "+(if(exhibited)"Displayed" else if(found>0)"Discovered" else "Not yet discovered")+"\nFound: $found · Pockets: $held · Chest: $stored"
+data class NatureRow(val item:Int,val found:Long,val held:Int,val stored:Int,val exhibited:Boolean,val window:String,val active:Boolean){
+    fun label()=IslandFeedback.itemName(item)+" — "+(if(exhibited)"Displayed" else if(found>0)"Discovered" else "Not yet discovered")+"\nFound: $found · Pockets: $held · Chest: $stored\n"+(if(active)"Window open" else "Outside window")+" · "+window
 }
 data class NatureMenu(val rows:List<NatureRow>){
-    fun detail()=""+rows.count{it.exhibited}+" / "+rows.size+" exhibits · "+rows.count{it.found>0}+" discovered\n\n"+rows.joinToString("\n\n"){it.label()}+"\n\nVisit the cottage counter to donate a retained specimen."
+    fun detail()=""+rows.count{it.exhibited}+" / "+rows.size+" exhibits · "+rows.count{it.found>0}+" discovered\n\n"+rows.joinToString("\n\n"){it.label()}+"\n\nWindows describe time and season, not a guaranteed catch. Visit the cottage counter to donate a retained specimen."
     companion object{
         fun from(session:IslandSession):NatureMenu?{
+            val mask=session.wildlifeMask()?:return null
             val f=IntArray(20)
             if(!session.fillCollectionReview(f)||f[0]!=1||f[1] and 63!=f[1])return null
             val ids=intArrayOf(4,5,10,12,13,20)
-            return NatureMenu(ids.indices.map{i->NatureRow(ids[i],Integer.toUnsignedLong(f[2+i]),f[8+i],f[14+i],f[1] and (1 shl i)!=0)})
+            return NatureMenu(ids.indices.map{i->NatureRow(ids[i],Integer.toUnsignedLong(f[2+i]),f[8+i],f[14+i],f[1] and (1 shl i)!=0,session.wildlifeText(i,1)?:return null,mask and (1 shl i)!=0)})
         }
     }
 }

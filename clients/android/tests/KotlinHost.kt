@@ -164,6 +164,14 @@ fun main() {
             check(IslandFeedback.context(true,1,7)=="Caught a copperwake!")
             check(b.restore(copperOriginal))
             check(b.wildlifeText(5,0)=="Copperwake"&&b.wildlifeText(5,1)!!.contains("June-August")&&b.wildlifeText(6,0)==null)
+            val guideOriginal=b.snapshot()!!
+            val guideClock=IntArray(IslandClock.SIZE)
+            check(b.observeLocalClock(guideClock,LocalDateTime.of(2027,7,1,7,59)))
+            val summer=NatureMenu.from(b)!!
+            check(summer.rows[5].active&&summer.rows[5].window.contains("June-August")&& !summer.rows[0].active)
+            check(b.observeLocalClock(guideClock,LocalDateTime.of(2027,7,1,8,0)))
+            check(!NatureMenu.from(b)!!.rows[5].active&&NatureMenu.from(b)!!.rows[0].active)
+            check(b.restore(guideOriginal))
             val postOriginal=b.snapshot()!!
             val postDoc=java.io.File("web/tests/fixtures/mail-counter.hex").readText().trim().toByteArray()
             val postFields=IntArray(19){99};val shortPost=IntArray(17){99}

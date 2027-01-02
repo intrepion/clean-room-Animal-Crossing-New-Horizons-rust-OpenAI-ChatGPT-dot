@@ -1551,3 +1551,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.292.0 — mobile shared field-guide schedule and text bridge
 
 - Native bounded C/JNI/Swift shared schedule mask follows each session clock and static ASCII field labels. Read-only state and output buffer safety verified.
+
+## v0.293.0 — Android nature journal seasonal windows
+
+- Native nature journal displays shared time/season window and current open state, with live clock refresh before review. Kotlin actual summer boundary checked.

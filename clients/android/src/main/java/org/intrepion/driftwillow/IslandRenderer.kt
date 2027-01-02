@@ -369,6 +369,7 @@ class IslandRenderer(
     fun requestNature(){
         val s=island?:return
         if(paused||modal||graphicsFailed)return
+        syncClock()
         val menu=NatureMenu.from(s)?:return
         modal=true;resetInput();natureMenuRequested(menu)
     }

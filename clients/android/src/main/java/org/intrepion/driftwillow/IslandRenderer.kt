@@ -31,6 +31,7 @@ class IslandRenderer(
     private val roofRequested:(RoofMenu)->Unit,
     private val careRequested:(CareMenu)->Unit,
     private val natureMenuRequested:(NatureMenu)->Unit,
+    private val mailRequested:(MailMenu)->Unit,
     private val fenceRequested:(FenceMenu)->Unit,
     private val milestonesRequested:(List<MilestoneOption>,Int)->Unit,
     private val neighborRequested:(NeighborMenu)->Unit,

@@ -2128,3 +2128,32 @@ test('eat a sunpear to lift a rested adult orchard tree, then replant and retain
  const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
  const {restoreSnapshot}=await import('../src/save.js');expect(restoreSnapshot(w,after)).toBe(true);expect(w.orchard_stage(16,15)).toBe(4);expect(w.fruit_status(16,15)).toBe(2);expect(w.transplant_charges()).toBe(0);expect(w.fruit_count()).toBe(0);
 });
+
+test('tool ring offers only owned tools and supports fresh controller selection without movement',async({page})=>{
+ const save=await atCedarwing();
+ await page.addInitScript(value=>{
+  if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);
+  window.__ringPad=Array(16).fill(false);
+  Object.defineProperty(navigator,'getGamepads',{value:()=>[{id:'tool ring pad',mapping:'standard',index:0,axes:[0,0,0,0],buttons:window.__ringPad.map(pressed=>({pressed}))}]});
+ },save);
+ await page.clock.setFixedTime(new Date(2027,0,1,12,0));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('u');const ring=page.getByRole('dialog',{name:'Tool ring'});
+ await expect(ring).toBeVisible();await expect(ring.getByRole('button',{name:'Twig net'})).toBeEnabled();await expect(ring.getByRole('button',{name:'Stone axe'})).toBeDisabled();
+ await ring.getByRole('button',{name:'Twig net'}).click();await expect(ring).not.toBeVisible();await expect(page.locator('#net')).toHaveAttribute('aria-pressed','true');
+ await expect(page.locator('#tool-ring-open')).toBeFocused();await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+ await page.keyboard.down('e');await expect(page.locator('#action')).toHaveAttribute('data-net-aiming','true');
+ await page.keyboard.press('u');await expect(ring).toBeVisible();await expect(page.locator('#action')).toHaveAttribute('data-net-aiming','false');await page.keyboard.up('e');
+ await ring.getByRole('button',{name:'Hands'}).click();await expect(page.locator('#net')).toHaveAttribute('aria-pressed','false');
+ await page.waitForTimeout(100);await page.evaluate(()=>window.__ringPad[13]=true);await expect(ring).toBeVisible();
+ await page.evaluate(()=>window.__ringPad[13]=false);await page.waitForTimeout(100);
+ // Focus goes to Hands; use fresh right presses until the owned net is reached, then confirm.
+ await page.evaluate(()=>window.__ringPad[15]=true);await page.waitForTimeout(80);await page.evaluate(()=>window.__ringPad[15]=false);await page.waitForTimeout(80);
+ await expect(ring.getByRole('button',{name:'Twig net'})).toBeFocused();
+ await page.evaluate(()=>window.__ringPad[1]=true);await expect(ring).not.toBeVisible();await expect(page.locator('#net')).toHaveAttribute('aria-pressed','true');
+ await page.evaluate(()=>window.__ringPad.fill(false));
+ await page.keyboard.press('u');await expect(ring).toBeVisible();
+ await page.evaluate(()=>window.dispatchEvent(new Event('blur')));
+ await expect(ring).not.toBeVisible();await expect(page.locator('#pause-screen')).toBeVisible();
+ await page.getByRole('button',{name:'Resume island'}).click();await expect(page.locator('#pause-screen')).not.toBeVisible();
+
+});

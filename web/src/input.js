@@ -75,6 +75,7 @@ export class PanelGate {
      if(has(buttons.pockets))return 'pockets';
      if(has(8))return 'journal';
      if(has(12))return 'atlas';
+     if(has(13))return 'tool-ring';
    }
    return null;
  }

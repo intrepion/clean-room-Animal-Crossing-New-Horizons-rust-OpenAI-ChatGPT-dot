@@ -1948,3 +1948,7 @@ outdoor p50_ns=256 p99_ns=308 checksum=8519680
 ## v0.384.0 — reviewed direct tool choice
 
 - Shared bounded tool-choice mask and review distinguish hands from landscaping, refuse unavailable or stale choices, preserve active cast or aim on unchanged selection, and cancel held actions only on real switches. Rust/WASM tests exercise every tool and indoor refusal.
+
+## v0.385.0 — browser tool ring
+
+- Original six-choice keyboard, touch, and controller tool palette uses reviewed shared state, accessible focus, locked tools, fresh inputs, and no movement while open. New browser test exercises actual crafted net and D-pad selection.

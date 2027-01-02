@@ -1964,3 +1964,7 @@ outdoor p50_ns=256 p99_ns=308 checksum=8519680
 ## v0.388.0 — Android original tool-ring menu
 
 - Native Android shows owned, locked, and equipped tools in an explicit palette. Separate touch and fresh D-pad down shortcuts open the paused modal; the reviewed choice is sent to the Rust session.
+
+## v0.389.0 — iOS original tool-ring menu
+
+- Native iOS uses the same reviewed tool palette, with SwiftUI sheet, explicit locked choices, fresh D-pad down, and focus-loss cancellation. Host verification checks actual availability and selected tool semantics.

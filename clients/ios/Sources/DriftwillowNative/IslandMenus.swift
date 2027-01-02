@@ -768,3 +768,25 @@ struct NativeSnackPocketMenu{
         return decode(words)
     }
 }
+
+struct NativeToolRingOption:Identifiable{
+    let id:UInt32,name:String,owned:Bool,active:Bool
+}
+struct NativeToolRingMenu{
+    let expected:UInt32,options:[NativeToolRingOption]
+    static func decode(_ words:[UInt32])->NativeToolRingMenu?{
+        guard words.count>=4,words[0]==1,words[3]==0,(words[1]<=5||words[1]==256),words[2]<=63,words[2]&1 != 0 else{return nil}
+        let state=words[1],mask=words[2]
+        if state<6&&mask&(1<<state)==0{return nil}
+        let titles=["Hands","Twig rod","Watering can","Twig shovel","Twig net","Stone axe"]
+        return NativeToolRingMenu(expected:state,options:titles.enumerated().map{i,title in
+            let id=UInt32(i)
+            return NativeToolRingOption(id:id,name:title,owned:mask&(1<<id) != 0,active:id==state)
+        })
+    }
+    static func read(_ island:IslandSession)->NativeToolRingMenu?{
+        var words=[UInt32](repeating:0,count:4)
+        guard island.fillToolRing(&words) else{return nil}
+        return decode(words)
+    }
+}

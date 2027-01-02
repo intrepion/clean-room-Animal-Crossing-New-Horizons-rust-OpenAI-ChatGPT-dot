@@ -550,6 +550,7 @@ struct IslandContent:View {
                 HoldControl(title:"Tool ▶"){model.press(32,$0)}
                 HoldControl(title:"Camera"){model.press(64,$0)}
                 HoldControl(title:model.paused ? "Resume":"Pause"){model.press(128,$0)}
+                Button("Tool ring"){model.openToolRing()}.buttonStyle(.bordered)
             }
             ScrollView(.horizontal,showsIndicators:false){HStack{
                 ForEach([IslandUtility.workbench,.improvements,.landscape,.trade,.market,.seeds,.roof,.care,.fence,.mail,.trail,.catchDay,.appearance,.flourishing,.nature,.milestones]){menu in
@@ -590,6 +591,19 @@ struct IslandContent:View {
                         }
                     }.navigationTitle(menu.title)
                 }else{Text("Pockets unavailable.").navigationTitle("Pockets")}
+            }
+        }
+        .sheet(isPresented:$model.showToolRing,onDismiss:{model.toolRingMenu=nil;model.acceptNeutral()}){
+            NavigationStack{
+                if let menu=model.toolRingMenu{
+                    List(menu.options){option in
+                        Button{
+                            model.chooseRingTool(menu,desired:option.id)
+                        }label:{
+                            HStack{Text(option.name);Spacer();if option.active{Text("Equipped")}else if !option.owned{Text("Locked")}}
+                        }.disabled(!option.owned)
+                    }.navigationTitle("Tool ring")
+                }else{Text("Tool ring unavailable.").navigationTitle("Tool ring")}
             }
         }
         .sheet(item:$model.utility,onDismiss:{pendingChoice=nil;model.neighborMenu=nil;model.chestMenu=nil;model.atlasSnapshot=nil;model.natureGuide=nil;model.rugPoseMenu=nil;model.tablePoseMenu=nil;model.seatPoseMenu=nil;model.marketMenu=nil;model.cultivarMenu=nil;model.roofMenu=nil;model.careMenu=nil;model.fenceMenu=nil;model.natureMenu=nil;model.mailMenu=nil;model.trailMenu=nil;model.catchDayMenu=nil;model.appearanceMenu=nil;model.flourishingMenu=nil;model.acceptNeutral()}){menu in

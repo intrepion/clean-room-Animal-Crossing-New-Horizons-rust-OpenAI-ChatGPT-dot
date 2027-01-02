@@ -11,6 +11,8 @@ final class IslandModel:ObservableObject {
     @Published var pocketItems:[UInt32] = []
     @Published var pocketMenu:NativeSnackPocketMenu?
     @Published var showPockets=false
+    @Published var showToolRing=false
+    @Published var toolRingMenu:NativeToolRingMenu?
     @Published var paused=false
     @Published var utility:IslandUtility?
     @Published var rugPoseMenu:NativeRugPoseMenu?
@@ -38,7 +40,7 @@ final class IslandModel:ObservableObject {
     private var backupCounter:UInt64=0
     private var backupRequest:UInt64?
     @Published var hud="Coins 0 • Pockets 0/20"
-    private var modal:Bool{showPockets || utility != nil || backupMenu || showingImportReview}
+    private var modal:Bool{showPockets || showToolRing || utility != nil || backupMenu || showingImportReview}
 
     private(set) var island=IslandSession(seed:42)
     private var damagedSave=false
@@ -139,7 +141,7 @@ final class IslandModel:ObservableObject {
         touchMask=0;padMask=0;x=0;z=0;padX=0;padZ=0;running=false;lastTime=0;lastCivilCheck=0;padNeedsNeutral=true;_=island?.resetDriver()
     }
     func acceptNeutral(){resetInput();_=island?.controls(mask:0)}
-    func focusLost(){resetInput();showPockets=false;utility=nil;neighborMenu=nil;chestMenu=nil;rugPoseMenu=nil;tablePoseMenu=nil;atlasSnapshot=nil;natureGuide=nil;seatPoseMenu=nil;marketMenu=nil;cultivarMenu=nil;roofMenu=nil;careMenu=nil;fenceMenu=nil;natureMenu=nil;mailMenu=nil;trailMenu=nil;catchDayMenu=nil;appearanceMenu=nil;flourishingMenu=nil;backupMenu=false;if showingImportReview{backupRequest=nil;backupReview=nil;showingImportReview=false};paused=true;status="Paused. Press Pause to resume.";save()}
+    func focusLost(){resetInput();showPockets=false;showToolRing=false;toolRingMenu=nil;utility=nil;neighborMenu=nil;chestMenu=nil;rugPoseMenu=nil;tablePoseMenu=nil;atlasSnapshot=nil;natureGuide=nil;seatPoseMenu=nil;marketMenu=nil;cultivarMenu=nil;roofMenu=nil;careMenu=nil;fenceMenu=nil;natureMenu=nil;mailMenu=nil;trailMenu=nil;catchDayMenu=nil;appearanceMenu=nil;flourishingMenu=nil;backupMenu=false;if showingImportReview{backupRequest=nil;backupReview=nil;showingImportReview=false};paused=true;status="Paused. Press Pause to resume.";save()}
     func motion(_ dx:Int32,_ dz:Int32){x=dx;z=dz}
     func press(_ bit:UInt32,_ pressed:Bool){
         touchMask=pressed ? touchMask|bit : touchMask & ~bit
@@ -215,6 +217,23 @@ final class IslandModel:ObservableObject {
     func openAtlas(){
         guard !paused,!modal,let island,let snapshot=NativeAtlasSnapshot.read(island) else{return}
         atlasSnapshot=snapshot;utility = .atlas;resetInput()
+    }
+    func openToolRing(){
+        guard !paused,!modal,let island,let menu=NativeToolRingMenu.read(island) else{return}
+        toolRingMenu=menu;showToolRing=true;resetInput()
+    }
+    func chooseRingTool(_ menu:NativeToolRingMenu,desired:UInt32){
+        guard !paused,showToolRing,let island,menu.options.contains(where:{$0.id==desired&&$0.owned}) else{return}
+        let code=island.chooseTool(expected:menu.expected,desired:desired) ?? 0
+        switch code{
+        case 1,2:
+            let names=["Tools stowed.","Twig rod equipped.","Watering can equipped.","Twig shovel equipped.","Twig net equipped.","Stone axe equipped."]
+            status=desired<UInt32(names.count) ? names[Int(desired)]:"Tool unavailable."
+        case 3:status="Craft this tool first."
+        case 4:status="Tool selection changed. Review again."
+        default:status="Choose tools outdoors."
+        }
+        showToolRing=false;toolRingMenu=nil;acceptNeutral();renderer?.requestVisual()
     }
     func openUtility(_ selected:IslandUtility){
         guard !paused,!modal,let island else{return}
@@ -456,6 +475,7 @@ final class IslandModel:ObservableObject {
         if pad.buttonY.isPressed {physical|=8}
         if pad.dpad.left.isPressed {physical|=16}
         if pad.dpad.right.isPressed {physical|=32}
+        if pad.dpad.down.isPressed {physical|=256}
         if abs(pad.rightThumbstick.yAxis.value)>0.65 {physical|=64}
         if pad.buttonMenu.isPressed {physical|=128}
         if padNeedsNeutral {
@@ -463,6 +483,7 @@ final class IslandModel:ObservableObject {
             return
         }
         padX=mx;padZ=mz
+        if physical&256 != 0 && padMask&256 == 0 && !modal && !paused {openToolRing();return}
         if padMask != physical {padMask=physical;submitButtons()}
     }
     func advance(now:UInt64){

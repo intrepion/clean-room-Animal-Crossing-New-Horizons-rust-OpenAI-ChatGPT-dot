@@ -1,7 +1,7 @@
 import Foundation
 
 enum IslandUtility:String,Identifiable {
-    case workbench="Workbench", improvements="Improvements", landscape="Landscape", trade="Cottage counter", milestones="Island journal", neighbor="Neighbor", chest="Home chest", style="Cottage style"
+    case workbench="Workbench", improvements="Improvements", landscape="Landscape", trade="Cottage counter", milestones="Island journal", neighbor="Neighbor", chest="Home chest", style="Cottage style", atlas="Island atlas"
     var id:String{rawValue}
 }
 struct NativeMenuChoice:Identifiable {
@@ -120,6 +120,7 @@ enum IslandMenus {
         case .neighbor:return neighbor(island)?.choices
         case .chest:return nil
         case .style:return style(island)
+        case .atlas:return nil
         case .workbench:
             let recipes:[(UInt32,String)]=[(3,"Fishing rod"),(7,"Watering can"),(9,"Shovel"),(11,"Net"),(17,"Axe"),(19,"Coastal lantern")]
             rows=recipes.map{id,name in
@@ -212,4 +213,88 @@ struct NativeImportReview{
     let proposal:Data
     let baseline:Data
     let description:String
+}
+
+/// Read-only original atlas projection, with no dependency on a UI framework.
+struct NativeAtlasPlace:Identifiable{
+    let id:Int
+    let name:String
+    let detail:String
+    let tile:Int?
+}
+struct NativeAtlasSnapshot{
+    let x:UInt32
+    let z:UInt32
+    let indoors:Bool
+    let day:UInt32
+    let bench:UInt32
+    let lantern:UInt32
+    let tiles:[UInt32]
+    var paths:Int{tiles.filter{($0>>7)&3 != 0}.count}
+    var trees:Int{tiles.filter{($0>>9)&7 != 0}.count}
+    var playerTile:Int{min(31,Int(z/1000))*32+min(31,Int(x/1000))}
+    static func read(_ island:IslandSession)->Self?{
+        var words=[UInt32](repeating:0,count:1030)
+        guard island.fillAtlasReview(&words),words[0]<32000,words[1]<32000 else{return nil}
+        return Self(x:words[0],z:words[1],indoors:words[2] != 0,day:words[3],bench:words[4],lantern:words[5],tiles:Array(words[6..<1030]))
+    }
+    static func sector(_ index:Int)->String{
+        let i=min(1023,max(0,index))
+        return ["A","B","C","D"][(i%32)/8]+String(i/256+1)
+    }
+    static func shifted(_ index:Int,_ dx:Int,_ dz:Int)->Int{
+        let i=min(1023,max(0,index))
+        return min(31,max(0,i/32+dz))*32+min(31,max(0,i%32+dx))
+    }
+    static func describe(_ index:Int,_ word:UInt32)->String{
+        let path=(word>>7)&3, orchard=(word>>9)&7, resident=(word>>12)&3, feature=(word>>3)&15
+        let label:String
+        if path != 0 {label=["","Packed-earth path","Flagstone path","Boardwalk"][Int(path)]}
+        else if orchard != 0 {label=orchard==4 ? "Planted sunpear tree":"Young sunpear tree"}
+        else if feature==6 {label=resident==2 ? "Mira Sedge":"Alder Finch"}
+        else if feature==9 {label="Cedar bench facing "+["north","east","south","west"][Int((word>>14)&3)]}
+        else if feature==10 {label="Coastal lantern • "+(((word>>16)&1)==1 ? "lit":"unlit")}
+        else if feature != 0 {
+            let labels=["","Coastal tree","Weathered stone","Shell","Your cottage","Fallen twig","Neighbor","Dawnbell garden","Young sunpear tree"]
+            label=labels.indices.contains(Int(feature)) ? labels[Int(feature)]:"Island feature"
+        } else {
+            let terrain=word&7
+            label=terrain<3 ? ["Open sea","Sandy shore","Grass"][Int(terrain)]:"Unknown terrain"
+        }
+        return sector(index)+" • "+label
+    }
+    static func rgb(_ word:UInt32)->UInt32{
+        let path=(word>>7)&3, orchard=(word>>9)&7, feature=(word>>3)&15
+        if path != 0{return [0,0xbf996d,0x9aada7,0xb98b61][Int(path)]}
+        switch feature {
+        case 4:return 0x845442
+        case 7:return 0x96704e
+        case 10:return 0xe4b05e
+        case 9:return 0xb98b61
+        case 6:return (word>>12)&3==2 ? 0x9879a3:0x597f83
+        case 2:return 0xa7aaa2
+        case 3:return 0xfff1c7
+        default:break
+        }
+        if orchard==4 || feature==1{return 0x355d4a}
+        if orchard>0{return 0xa8cb83}
+        switch word&7{case 1:return 0xefd39a;case 2:return 0x7fad6c;default:return 0x9bcace}
+    }
+    var landmarks:[NativeAtlasPlace]{
+        var result=[NativeAtlasPlace]()
+        for (index,word) in tiles.enumerated(){
+            let name:String
+            switch (word>>3)&15{
+            case 4:name="Your cottage"
+            case 6:name=(word>>12)&3==2 ? "Mira Sedge":"Alder Finch"
+            case 9:name="Cedar bench"
+            case 10:name="Coastal lantern"
+            default:continue
+            }
+            result.append(NativeAtlasPlace(id:index,name:name,detail:Self.describe(index,word),tile:index))
+        }
+        if bench==1{result.append(NativeAtlasPlace(id:1024,name:"Cedar bench",detail:"In pockets",tile:nil))}
+        if lantern==1{result.append(NativeAtlasPlace(id:1025,name:"Coastal lantern",detail:"In pockets",tile:nil))}
+        return result.sorted{$0.name<$1.name}
+    }
 }

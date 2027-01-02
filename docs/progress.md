@@ -1029,3 +1029,8 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 
 - Read-only north-up cached map with landmarks, path/orchard counts, touch and directional inspection. Actual hosted Android SDK build required.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 69 Node tests, and 129 browser tests per route passed.
+
+## v0.190.0 — native iOS interactive island atlas
+
+- Read-only native SwiftUI canvas with real map, sector descriptions, landmark selection, and accessible directional controls. Actual hosted iOS SDK build required.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 69 Node tests, and 129 browser tests per route passed.

@@ -187,6 +187,16 @@ struct SwiftHost {
         precondition(b.restore(Data(pathData.utf8))&&b.fillAtlasReview(&atlas))
         precondition(atlas[6..<1030].contains{($0>>7)&3==3})
         precondition(b.restore(atlasOriginal))
+        let pureAtlasOriginal=b.snapshot()!
+        let atlasPath=try! String(contentsOfFile:"web/tests/fixtures/dw34-boardwalk.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
+        precondition(b.restore(Data(atlasPath.utf8)))
+        let nativeAtlas=NativeAtlasSnapshot.read(b)!
+        let boardwalk=nativeAtlas.tiles.firstIndex{($0>>7)&3==3}!
+        precondition(NativeAtlasSnapshot.describe(boardwalk,nativeAtlas.tiles[boardwalk]).contains("Boardwalk"))
+        precondition(nativeAtlas.landmarks.contains{$0.name=="Your cottage"})
+        precondition(NativeAtlasSnapshot.sector(0)=="A1" && NativeAtlasSnapshot.sector(1023)=="D4")
+        precondition(NativeAtlasSnapshot.shifted(0,-1,-1)==0 && NativeAtlasSnapshot.shifted(1023,1,1)==1023)
+        precondition(b.restore(pureAtlasOriginal))
         precondition(a.camera(view:0,width:720,height:1280)?.valid==1)
         precondition(a.camera(view:3,width:720,height:1280)==nil)
         guard let g=a.prepareGeometry() else { fatalError("geometry") }

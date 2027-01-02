@@ -105,6 +105,81 @@ struct NativeChestView:View{
     }
 }
 @MainActor
+private struct NativeAtlasView:View{
+    let atlas:NativeAtlasSnapshot
+    @State private var selected:Int
+    @State private var pocketDetail:String?
+    init(atlas:NativeAtlasSnapshot){
+        self.atlas=atlas
+        _selected=State(initialValue:atlas.playerTile)
+    }
+    private var caption:String{pocketDetail ?? NativeAtlasSnapshot.describe(selected,atlas.tiles[selected])}
+    private func color(_ rgb:UInt32)->Color{
+        Color(red:Double((rgb>>16)&255)/255,green:Double((rgb>>8)&255)/255,blue:Double(rgb&255)/255)
+    }
+    private func choose(_ index:Int){selected=min(1023,max(0,index));pocketDetail=nil}
+    private var map:some View{
+        Canvas{context,size in
+            let step=min(size.width,size.height)/32
+            for (index,word) in atlas.tiles.enumerated(){
+                let rect=CGRect(x:CGFloat(index%32)*step,y:CGFloat(index/32)*step,width:step,height:step)
+                context.fill(Path(rect),with:.color(color(NativeAtlasSnapshot.rgb(word))))
+            }
+            var grid=Path()
+            for n in [8,16,24] {
+                let p=CGFloat(n)*step
+                grid.move(to:CGPoint(x:p,y:0));grid.addLine(to:CGPoint(x:p,y:step*32))
+                grid.move(to:CGPoint(x:0,y:p));grid.addLine(to:CGPoint(x:step*32,y:p))
+            }
+            context.stroke(grid,with:.color(.black.opacity(0.25)),lineWidth:1)
+            let x=CGFloat(atlas.x)*step/1000,z=CGFloat(atlas.z)*step/1000,r=max(4,step/2)
+            context.fill(Path(ellipseIn:CGRect(x:x-r,y:z-r,width:2*r,height:2*r)),with:.color(color(0xb86542)))
+            let selection=CGRect(x:CGFloat(selected%32)*step,y:CGFloat(selected/32)*step,width:step,height:step)
+            context.stroke(Path(selection),with:.color(.white),lineWidth:2)
+        }
+        .aspectRatio(1,contentMode:.fit)
+    }
+    private var interactiveMap:some View{
+        // SpatialTapGesture normalizes using the actual square bounds, not screen dimensions.
+        GeometryReader{geometry in
+            map.gesture(SpatialTapGesture().onEnded{value in
+                let side=min(geometry.size.width,geometry.size.height)
+                if side>0{
+                    let col=min(31,max(0,Int(value.location.x*32/side)))
+                    let row=min(31,max(0,Int(value.location.y*32/side)))
+                    choose(row*32+col)
+                }
+            })
+        }.aspectRatio(1,contentMode:.fit)
+        .accessibilityLabel("North-up island map")
+        .accessibilityValue(caption)
+    }
+    var body:some View{
+        ScrollView{
+            VStack(alignment:.leading,spacing:12){
+                Text(atlas.indoors ? "North ↑ • At home":"North ↑ • You are in "+NativeAtlasSnapshot.sector(atlas.playerTile))
+                interactiveMap
+                Text(caption).font(.headline)
+                HStack{
+                    Button("←"){choose(NativeAtlasSnapshot.shifted(selected,-1,0))}.accessibilityLabel("Select west")
+                    Button("↑"){choose(NativeAtlasSnapshot.shifted(selected,0,-1))}.accessibilityLabel("Select north")
+                    Button("↓"){choose(NativeAtlasSnapshot.shifted(selected,0,1))}.accessibilityLabel("Select south")
+                    Button("→"){choose(NativeAtlasSnapshot.shifted(selected,1,0))}.accessibilityLabel("Select east")
+                    Button("You"){choose(atlas.playerTile)}
+                }.buttonStyle(.bordered)
+                Text(String(atlas.paths)+" path tiles • "+String(atlas.trees)+" planted trees").font(.caption)
+                ForEach(atlas.landmarks){place in
+                    Button{
+                        if let tile=place.tile{choose(tile)}else{pocketDetail=place.detail}
+                    }label:{
+                        VStack(alignment:.leading){Text(place.name);Text(place.detail).font(.caption).foregroundStyle(.secondary)}
+                    }.buttonStyle(.bordered)
+                }
+            }.padding()
+        }.navigationTitle("Island atlas")
+    }
+}
+@MainActor
 struct IslandContent:View {
     @StateObject private var model=IslandModel()
     @Environment(\.scenePhase) private var phase
@@ -138,6 +213,7 @@ struct IslandContent:View {
             HStack{
                 Text(model.hud).font(.caption).foregroundStyle(.white)
                 Spacer()
+                Button("Map"){directions=0;model.openAtlas()}.buttonStyle(.bordered).tint(.white)
                 Button("Backup"){directions=0;model.openBackup()}.buttonStyle(.bordered).tint(.white)
             }
             NativeIslandView(model:model).frame(maxWidth:.infinity,maxHeight:.infinity)
@@ -178,9 +254,12 @@ struct IslandContent:View {
                 }.navigationTitle("Pockets")
             }
         }
-        .sheet(item:$model.utility,onDismiss:{pendingChoice=nil;model.neighborMenu=nil;model.chestMenu=nil;model.acceptNeutral()}){menu in
+        .sheet(item:$model.utility,onDismiss:{pendingChoice=nil;model.neighborMenu=nil;model.chestMenu=nil;model.atlasSnapshot=nil;model.acceptNeutral()}){menu in
             NavigationStack{
-                if menu == .chest,let chest=model.chestMenu{
+                if menu == .atlas,let atlas=model.atlasSnapshot{
+                    NativeAtlasView(atlas:atlas)
+                        .toolbar{ToolbarItem(placement:.cancellationAction){Button("Close"){model.utility=nil}}}
+                }else if menu == .chest,let chest=model.chestMenu{
                     NativeChestView(menu:chest){row,count,deposit in model.commitChest(row,count,deposit)}
                         .toolbar{ToolbarItem(placement:.cancellationAction){Button("Close"){model.utility=nil}}}
                 }else{

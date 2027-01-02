@@ -62,6 +62,7 @@ The native preview uses the same authoritative world, local civil time, seasonal
 | N | Saltroot market at the cottage counter: Tab reviews, arrows select count, Enter confirms |
 | L | Facing an empty garden bed: choose an available dawnbell seed strain |
 | H | Facing the expanded cottage: review and apply a free roof finish |
+| F2 | Open daily island care; Tab reviews the current day and Enter claims earned reward |
 | Escape | Close a menu, pause, or resume |
 | F5 / F12 | Save / export a separate draft |
 

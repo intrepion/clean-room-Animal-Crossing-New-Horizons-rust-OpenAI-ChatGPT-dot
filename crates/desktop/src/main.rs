@@ -1074,7 +1074,8 @@ impl App {
                     | (Menu::Seat(..), KeyCode::KeyZ)
                     | (Menu::Market(..), KeyCode::KeyN)
                     | (Menu::Cultivar(..), KeyCode::KeyL)
-                    | (Menu::Roof(..), KeyCode::KeyH) => Close,
+                    | (Menu::Roof(..), KeyCode::KeyH)
+                    | (Menu::Care(..), KeyCode::F2) => Close,
                     (_, KeyCode::ArrowUp) => Up,
                     (_, KeyCode::ArrowDown) => Down,
                     (_, KeyCode::ArrowLeft) => Left,
@@ -1153,6 +1154,11 @@ impl App {
                     .set_title(&format!("Draft exported: {}", path.display())),
                 Err(e) => g.window.set_title(&format!("Draft export failed: {e}")),
             },
+            KeyCode::F2 if pressed && !repeat => {
+                self.menu = Menu::Care(self.world.daily_key());
+                self.motion = Motion::default();
+                g.window.request_redraw();
+            }
             KeyCode::KeyH
                 if pressed
                     && !repeat

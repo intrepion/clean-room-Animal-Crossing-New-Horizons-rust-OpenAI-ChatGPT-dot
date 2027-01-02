@@ -1354,3 +1354,8 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - Daily goals in nature journal, real tree shake, greeting, shell collection, reward and persisted 5 AM reset.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 84 Node tests, and 139 browser tests per route passed.
+
+## v0.251.0 — raw-wgpu desktop daily care board
+
+- F2 original care panel, frozen review day, explicit reward claim, and stale-day refresh.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 84 Node tests, and 139 browser tests per route passed.

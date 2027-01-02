@@ -4,6 +4,7 @@ pub const WIDTH: i32 = 6;
 pub const DEPTH: i32 = 5;
 pub const EXPANSION_COST: u64 = 500;
 pub const DECOR_COST: u64 = 180;
+pub const RUG_COST: u64 = 80;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Room {
     pub x: i32,
@@ -88,6 +89,39 @@ impl Room {
     }
 }
 impl World {
+    /// 0 not owned, 1 tidegrass, 2 sunset, 3 storm.
+    pub fn woven_rug(&self) -> u8 {
+        self.woven_rug
+    }
+    /// 1 purchased, 2 not at counter, 3 already owned, 4 insufficient coins.
+    pub fn buy_woven_rug(&mut self) -> u32 {
+        if self.interact() != Action::House {
+            return 2;
+        }
+        if self.woven_rug != 0 {
+            return 3;
+        }
+        if self.balance() < RUG_COST {
+            return 4;
+        }
+        self.woven_rug = 1;
+        1
+    }
+    /// A reviewed design change never spends coins or changes collision.
+    /// 1 changed, 0 unavailable, 2 invalid design, 3 stale review.
+    pub fn change_woven_rug(&mut self, expected: u32, design: u32) -> u32 {
+        if self.room.is_none() || self.woven_rug == 0 {
+            return 0;
+        }
+        if !(1..=3).contains(&design) {
+            return 2;
+        }
+        if expected != u32::from(self.woven_rug) {
+            return 3;
+        }
+        self.woven_rug = design as u8;
+        1
+    }
     /// 0 unowned, 1 original palette, 2 sea-glass, 3 evening ochre.
     pub fn room_decor(&self) -> u8 {
         self.room_decor
@@ -398,6 +432,47 @@ mod tests {
         assert_eq!(w.cottage_furniture(7, 0), 2);
         assert_eq!(w.arrange_cottage(1), 1);
         assert_eq!(w.cottage_furniture(6, 0), 2);
+    }
+    #[test]
+    fn woven_rug_costs_real_coins_once_and_reviewed_patterns_do_not_move_the_player() {
+        let mut w = World::new(42);
+        assert_eq!(w.buy_woven_rug(), 2);
+        assert_eq!(w.change_woven_rug(0, 1), 0);
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        assert_eq!(w.buy_woven_rug(), 4);
+        assert!(w.enter_cottage());
+        assert_eq!(w.change_woven_rug(0, 1), 0);
+        let mut w = World::load_hex(
+            include_str!("../../../web/tests/fixtures/dw54-developed-interchange.hex").trim(),
+        )
+        .unwrap();
+        for _ in 0..5 {
+            w.step(-100, 0, true);
+        }
+        for _ in 0..80 {
+            w.step(0, 100, true);
+        }
+        assert!(w.leave_cottage());
+        assert_eq!(w.balance(), 80);
+        assert_eq!(w.buy_woven_rug(), 1);
+        assert_eq!(w.balance(), 0);
+        assert_eq!(w.buy_woven_rug(), 3);
+        assert_eq!(w.change_woven_rug(1, 2), 0);
+        assert!(w.enter_cottage());
+        let position = w.room();
+        assert_eq!(w.change_woven_rug(1, 0), 2);
+        assert_eq!(w.change_woven_rug(1, 4), 2);
+        assert_eq!(w.change_woven_rug(2, 3), 3);
+        for design in [2, 3, 1] {
+            assert_eq!(w.change_woven_rug(u32::from(w.woven_rug()), design), 1);
+            assert_eq!(w.woven_rug(), design as u8);
+            assert_eq!(w.balance(), 0);
+            assert_eq!(w.room(), position);
+            assert_eq!(World::load(&w.save()), Ok(w.clone()));
+        }
+        assert_eq!(w.stored_material(1), 1);
     }
     #[test]
     fn decor_kit_uses_earned_coins_and_applies_without_altering_layout() {

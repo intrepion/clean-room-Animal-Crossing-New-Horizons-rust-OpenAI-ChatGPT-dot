@@ -1,7 +1,8 @@
 //! Fixed-size, versioned local snapshots, independent of platform storage.
 use super::{Feature, SIZE, TILE, World};
 
-const HEADER: [u8; 4] = *b"DW54";
+const HEADER: [u8; 4] = *b"DW55";
+const V54: [u8; 4] = *b"DW54";
 const V53: [u8; 4] = *b"DW53";
 const V52: [u8; 4] = *b"DW52";
 const V51: [u8; 4] = *b"DW51";
@@ -108,7 +109,8 @@ pub const V50_LEN: usize = V49_LEN + 2;
 pub const V51_LEN: usize = V50_LEN + 1;
 pub const V52_LEN: usize = V51_LEN + 2;
 pub const V53_LEN: usize = V52_LEN + 1;
-pub const SAVE_LEN: usize = V53_LEN + 1;
+pub const V54_LEN: usize = V53_LEN + 1;
+pub const SAVE_LEN: usize = V54_LEN + 1;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveError {
     Length,
@@ -333,6 +335,7 @@ impl World {
         out[V51_LEN - 4..V51_LEN - 2].copy_from_slice(&self.milestone_claims.to_le_bytes());
         out[V52_LEN - 4] = self.wardrobe;
         out[V53_LEN - 4] = u8::from(self.pocket_upgrade_owned());
+        out[V54_LEN - 4] = self.woven_rug;
         let hash = checksum(&out[..SAVE_LEN - 4]);
         out[SAVE_LEN - 4..].copy_from_slice(&hash.to_le_bytes());
         out
@@ -340,6 +343,7 @@ impl World {
     pub fn load(bytes: &[u8]) -> Result<Self, SaveError> {
         let len = bytes.len();
         if len != SAVE_LEN
+            && len != V54_LEN
             && len != V53_LEN
             && len != V52_LEN
             && len != V51_LEN
@@ -448,6 +452,7 @@ impl World {
             || (len == V51_LEN && bytes[..4] != V51)
             || (len == V52_LEN && bytes[..4] != V52)
             || (len == V53_LEN && bytes[..4] != V53)
+            || (len == V54_LEN && bytes[..4] != V54)
             || (len == SAVE_LEN && bytes[..4] != HEADER)
         {
             return Err(SaveError::Version);
@@ -1074,7 +1079,7 @@ impl World {
                 .ok_or(SaveError::Rock)?,
         )
         .map_err(|_| SaveError::Rock)?;
-        let expanded = if len == SAVE_LEN {
+        let expanded = if len >= V54_LEN {
             match bytes[V53_LEN - 4] {
                 0 => false,
                 1 => true,
@@ -1198,6 +1203,12 @@ impl World {
                 return Err(SaveError::Room);
             }
         }
+        if len == SAVE_LEN {
+            w.woven_rug = bytes[V54_LEN - 4];
+            if w.woven_rug > 3 {
+                return Err(SaveError::Room);
+            }
+        }
         if w.gross_earnings() < w.purchase_total() {
             return Err(SaveError::Room);
         }
@@ -1311,7 +1322,7 @@ mod tests {
     #[test]
     fn invalid_snapshots_are_rejected() {
         let valid = World::new(42).save();
-        assert_eq!(World::load(&valid[..SAVE_LEN - 3]), Err(SaveError::Length));
+        assert_eq!(World::load(&valid[..3]), Err(SaveError::Length));
         let mut b = valid;
         b[0] = 0;
         assert_eq!(World::load(&b), Err(SaveError::Version));
@@ -3011,6 +3022,47 @@ mod tests {
             bad[V52_LEN - 4] = value;
             resign(&mut bad);
             assert_eq!(World::load(&bad), Err(SaveError::Journal));
+        }
+    }
+    #[test]
+    fn dw54_developed_island_migrates_and_rug_rejects_invalid_or_unpaid_state() {
+        let historical =
+            include_str!("../../../web/tests/fixtures/dw54-developed-interchange.hex").trim();
+        let canonical =
+            include_str!("../../../web/tests/fixtures/dw55-developed-interchange.hex").trim();
+        let prior = World::load_hex(historical).unwrap();
+        assert_eq!(prior.save_hex(), canonical);
+        assert_eq!(prior.woven_rug(), 0);
+        assert_eq!(prior.balance(), 80);
+        assert_eq!(prior.stored_material(1), 1);
+        let mut old = World::new(42).save()[..V54_LEN].to_vec();
+        old[..4].copy_from_slice(&V54);
+        resign(&mut old);
+        assert_eq!(World::load(&old), Ok(World::new(42)));
+        old[0] = 0;
+        resign(&mut old);
+        assert_eq!(World::load(&old), Err(SaveError::Version));
+        let mut widened = World::load_hex(
+            include_str!("../../../web/tests/fixtures/dw51-earned-milestones.hex").trim(),
+        )
+        .unwrap();
+        widened.x = 13500;
+        widened.z = 14250;
+        widened.facing = (0, -1);
+        for id in 0..10 {
+            widened.claim_milestone(id);
+        }
+        assert_eq!(widened.redeem_pocket_upgrade(), 1);
+        assert_eq!(widened.pockets.capacity(), 30);
+        let mut legacy = widened.save()[..V54_LEN].to_vec();
+        legacy[..4].copy_from_slice(&V54);
+        resign(&mut legacy);
+        assert_eq!(World::load(&legacy), Ok(widened));
+        for value in [1, 4] {
+            let mut bad = World::new(42).save();
+            bad[V54_LEN - 4] = value;
+            resign(&mut bad);
+            assert_eq!(World::load(&bad), Err(SaveError::Room));
         }
     }
     #[test]

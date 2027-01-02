@@ -147,8 +147,11 @@ mod tests {
     #[test]
     fn portable_interchange_canonical_developed_island() {
         let expected =
-            include_str!("../../../web/tests/fixtures/dw54-developed-interchange.hex").trim();
+            include_str!("../../../web/tests/fixtures/dw55-developed-interchange.hex").trim();
         let developed = World::load_hex(expected).unwrap();
+        let historical =
+            include_str!("../../../web/tests/fixtures/dw54-developed-interchange.hex").trim();
+        assert_eq!(World::load_hex(historical).unwrap(), developed);
         assert_eq!(developed.save_hex(), expected);
         assert_eq!(developed.daily_key(), 20270110);
         assert_eq!(developed.stored_material(1), 1);

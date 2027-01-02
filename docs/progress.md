@@ -1489,3 +1489,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.277.0 — legacy room recovery across browser and native geometry
 
 - Actual old engine-created corner placement loads intact. Browser guides moving/stowing the table first; desktop plan and mobile masks confirm blocked moves are read-only and keep geometry unchanged.
+
+## v0.278.0 — Android authoritative stow readiness and live Apply state
+
+- Android uses the authoritative stow preview, with live Apply enablement and guidance to move another furnishing first. Kotlin host verifies an actual legacy save and recovery.

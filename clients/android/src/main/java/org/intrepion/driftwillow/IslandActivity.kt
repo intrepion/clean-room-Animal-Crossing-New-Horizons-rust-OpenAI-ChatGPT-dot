@@ -329,7 +329,7 @@ class IslandActivity:Activity() {
         val cells=mutableListOf<Pair<Int,Button>>()
         fun update(){
             val n=(candidate-2).coerceAtLeast(0);val px=n%8;val pz=(n/8)%8
-            detail.text=menu.label(candidate)+(if(candidate==1){if(turned)" · vertical" else " · horizontal"}else if(!menu.ready(candidate))" · blocked" else "")
+            detail.text=menu.label(candidate)+(if(candidate==1&&menu.ready(candidate)){if(turned)" · vertical" else " · horizontal"}else if(!menu.ready(candidate))" · blocked" else "")
             for((i,button) in cells){
                 val x=i%8;val z=i/8;val code=2+i+(if(turned)64 else 0)
                 val selected=candidate>1&&((x==px&&z==pz)||(x==px+(if(turned)0 else 1)&&z==pz+(if(turned)1 else 0)))
@@ -363,13 +363,15 @@ class IslandActivity:Activity() {
     }
     private fun showTableArrangement(menu:TablePoseMenu){
         var candidate=menu.expected
+        var dialog:AlertDialog?=null
         val content=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(16,8,16,8)}
         val detail=TextView(this).apply{textSize=16f}
         content.addView(detail)
         val cells=mutableListOf<Pair<Int,Button>>()
         fun update(){
-            detail.text=menu.label(candidate)
+            detail.text=menu.label(candidate)+(if(!menu.ready(candidate)&&candidate!=1)" · blocked" else "")
             for((code,button) in cells){button.text=if(code==candidate)"T" else if((code-2)/8==menu.depth-1)"D" else if(menu.ready(code))"·" else "×";button.isSelected=code==candidate}
+            dialog?.getButton(AlertDialog.BUTTON_POSITIVE)?.isEnabled=menu.ready(candidate)
         }
         for(z in 0 until menu.depth){
             val row=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
@@ -386,11 +388,11 @@ class IslandActivity:Activity() {
         }
         content.addView(Button(this).apply{text="Stow side table";isAllCaps=false;setOnClickListener{candidate=1;update()}})
         update()
-        val dialog=AlertDialog.Builder(this).setTitle("Arrange cedar side table").setView(android.widget.ScrollView(this).apply{addView(content)})
+        dialog=AlertDialog.Builder(this).setTitle("Arrange cedar side table").setView(android.widget.ScrollView(this).apply{addView(content)})
             .setPositiveButton("Apply"){_,_->surface.queueEvent{renderer.commitTableArrangement(menu,candidate)}}
             .setNegativeButton("Cancel"){_,_->surface.queueEvent{renderer.closeModal()}}
             .setOnCancelListener{surface.queueEvent{renderer.closeModal()}}.show()
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled=menu.ready(candidate)
+        update()
     }
     private fun showRugArrangement(menu:RugPoseMenu){
         var candidate=menu.expected

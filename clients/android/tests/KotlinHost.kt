@@ -163,6 +163,18 @@ fun main() {
             check(IslandFeedback.pocket(20,1)=="Released the copperwake.")
             check(IslandFeedback.context(true,1,7)=="Caught a copperwake!")
             check(b.restore(copperOriginal))
+            val furnitureOriginal=b.snapshot()!!
+            val corner=java.io.File("web/tests/fixtures/corner-seat.hex").readText().trim().toByteArray()
+            val legacyCorner=java.io.File("web/tests/fixtures/legacy-corner-seat.hex").readText().trim().toByteArray()
+            check(b.restore(corner))
+            check(!TablePoseMenu.from(b)!!.ready(18))
+            check(b.restore(legacyCorner))
+            val blockedSeat=SeatPoseMenu.from(b)!!
+            check(!blockedSeat.ready(1)&&blockedSeat.label(1).contains("side table first"))
+            val recoveryTable=TablePoseMenu.from(b)!!
+            check(recoveryTable.ready(1)&&b.changeTable(18,1)==1)
+            check(SeatPoseMenu.from(b)!!.ready(1)&&b.changeSeat(66,1)==1)
+            check(b.restore(furnitureOriginal))
             check(IslandMenus.chest(a)==null)
             val storageOriginal=b.snapshot()!!
             val storageFixture=java.io.File("web/tests/fixtures/dw38-stored-shell.hex").readText().trim().toByteArray()

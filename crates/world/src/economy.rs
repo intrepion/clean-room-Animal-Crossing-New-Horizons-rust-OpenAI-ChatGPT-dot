@@ -145,7 +145,9 @@ impl World {
         if self.pockets.wood() == 0 {
             return Sale::Empty;
         }
-        if u64::from(self.wood_sold) + u64::from(self.home_storage[10])
+        if u64::from(self.wood_sold)
+            + u64::from(self.home_storage[10])
+            + u64::from(self.mira_wood_errands)
             >= u64::from(self.wood_gathered)
         {
             return Sale::LedgerFull;
@@ -161,7 +163,9 @@ impl World {
         if self.pockets.stones() == 0 {
             return Sale::Empty;
         }
-        if u64::from(self.stones_sold) + u64::from(self.home_storage[9])
+        if u64::from(self.stones_sold)
+            + u64::from(self.home_storage[9])
+            + u64::from(self.mira_stone_errands)
             >= u64::from(self.stones_gathered)
         {
             return Sale::LedgerFull;

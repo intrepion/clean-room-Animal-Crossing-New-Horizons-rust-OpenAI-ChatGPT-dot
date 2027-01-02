@@ -71,7 +71,7 @@ enum IslandMenus {
         let gifts:[(UInt32,String,UInt32)]=[(1,"Shell",r.shell),(6,"Dawnbell",r.flower),(8,"Sunpear",r.fruit)]
         var choices=gifts.map{id,name,code in NativeMenuChoice(id:id,title:"Offer "+name,detail:giftStatus(code),ready:code==1)}
         if r.resident==2{
-            let item=r.errand_kind==1 ? "shell" : r.errand_kind==2 ? "twig" : "item"
+            let item=[1:"shell",2:"twig",3:"stone",4:"wood"][r.errand_kind] ?? "item"
             let title=r.errand==1 ? "Accept a "+item+" errand" : r.errand==2 ? "Deliver one "+item : r.errand==3 ? "Today's errand is complete" : "No errand offered"
             let detail=r.errand==1 || r.errand==2 ? String(r.reward)+" coins on delivery" : ""
             choices.append(NativeMenuChoice(id:100,title:title,detail:detail,ready:r.errand==1 || r.errand==2))

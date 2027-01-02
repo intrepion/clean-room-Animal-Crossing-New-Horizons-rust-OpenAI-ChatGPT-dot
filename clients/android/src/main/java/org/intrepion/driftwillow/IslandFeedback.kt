@@ -70,7 +70,7 @@ object IslandFeedback {
         1->"Ready to offer";2->"Already gifted today";3->"No retained item";4->"Greet your neighbor first";5->"Friendship is full";else->"Unavailable"
     }
     fun errandLabel(status:Int,kind:Int,reward:Int):String{
-        val name=if(kind==1)"shell" else if(kind==2)"twig" else "item"
+        val name=when(kind){1->"shell";2->"twig";3->"stone";4->"wood";else->"item"}
         return when(status){1->"Accept a $name errand • $reward coins";2->"Deliver one $name • $reward coins";3->"Today's errand is complete";else->"No errand offered"}
     }
     fun styleName(kind:Int,value:Int):String=when(kind){

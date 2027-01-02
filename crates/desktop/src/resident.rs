@@ -77,11 +77,9 @@ impl ResidentPanel {
         }
         if self.resident == 2 {
             let marker = if self.cursor == 3 { "-" } else { " " };
-            let kind = match self.kind {
-                1 => "SHELL",
-                2 => "TWIG",
-                _ => "ITEM",
-            };
+            let kind = driftwillow_world::errands::errand_name(self.kind)
+                .unwrap_or("item")
+                .to_ascii_uppercase();
             let task = match self.errand {
                 1 => "ACCEPT",
                 2 => "DELIVER",

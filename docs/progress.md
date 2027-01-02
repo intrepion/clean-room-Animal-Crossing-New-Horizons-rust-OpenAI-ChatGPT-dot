@@ -1743,3 +1743,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.340.0 — clone-free shared cottage shop review
 
 - One immutable reviewed mutation plan replaces all eleven full-island clones. Paired uninstrumented measurements and all 33 commit digests match.
+
+## v0.341.0 — original stone and wood neighbor errands
+
+- Once the relevant tools are owned, Mira has new stone and wood requests on four recurring monthly days. DW68 preserves existing saves and conserves distinct material delivery ledgers. All clients label the actual requested item.

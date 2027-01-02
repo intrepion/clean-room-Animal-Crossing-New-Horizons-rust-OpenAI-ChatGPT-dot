@@ -305,6 +305,31 @@ pub extern "C" fn dw_mobile_improvement_cost(item: u32) -> u32 {
         .get(item as usize)
         .map_or(u32::MAX, |&cost| cost as u32)
 }
+/// Eight aligned u32 values, versioned daily goal review.
+/// # Safety
+/// A sufficient non-null output must point to eight aligned writable u32 words.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dw_mobile_care_review(id: u64, out: *mut u32, capacity: usize) -> usize {
+    access(0, |s| {
+        let Some(fields) = s.care_review(id) else {
+            return 0;
+        };
+        if out.is_null() || capacity < 8 {
+            return 8;
+        }
+        // SAFETY: the caller guarantees writable storage.
+        unsafe {
+            std::ptr::copy_nonoverlapping(fields.as_ptr(), out, 8);
+        }
+        8
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_claim_care_reward(id: u64, day: u32) -> u32 {
+    access(u32::MAX, |s| {
+        s.claim_care_reward(id, day).unwrap_or(u32::MAX)
+    })
+}
 /// Three aligned u32 words: version, availability, roof finish.
 /// # Safety
 /// A sufficient non-null output must point to three aligned writable u32 words.
@@ -1177,6 +1202,19 @@ mod tests {
         assert_eq!(dw_mobile_improvement_cost(10), u32::MAX);
         assert_eq!(dw_mobile_sale_quote(a, 0), 0);
         assert_eq!(dw_mobile_sell_reviewed(a, 0, 0), 2);
+        let mut care = [99u32; 9];
+        // SAFETY: aligned output or count-only query.
+        unsafe {
+            assert_eq!(dw_mobile_care_review(a, std::ptr::null_mut(), 0), 8);
+            assert_eq!(dw_mobile_care_review(a, care.as_mut_ptr(), 7), 8);
+            assert_eq!(care, [99; 9]);
+            assert_eq!(dw_mobile_care_review(a, care.as_mut_ptr(), 9), 8);
+            assert_eq!(care[0], 1);
+            assert_eq!(care[8], 99);
+            assert_eq!(dw_mobile_care_review(0, care.as_mut_ptr(), 9), 0);
+        }
+        assert_eq!(dw_mobile_claim_care_reward(a, 0), 0);
+        assert_eq!(dw_mobile_claim_care_reward(0, 0), u32::MAX);
         let mut roof = [99u32; 4];
         // SAFETY: aligned array or count-only query.
         unsafe {

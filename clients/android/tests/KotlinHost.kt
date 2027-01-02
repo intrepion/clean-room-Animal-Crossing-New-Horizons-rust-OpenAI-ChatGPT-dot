@@ -319,6 +319,12 @@ fun main() {
             val roofMenu=checkNotNull(RoofMenu.from(b));check(!roofMenu.canApply(0)&&roofMenu.canApply(2)&&!roofMenu.canApply(4))
             check(b.changeRoofFinish(1,2)==3&&b.changeRoofFinish(0,2)==1&&b.fillRoofReview(roof)&&roof[2]==2)
             check(b.restore(roofBefore))
+            val careBefore=b.snapshot()!!;val careFixture=java.io.File("web/tests/fixtures/care-last-shell.hex").readText().trim().toByteArray()
+            check(b.restore(careFixture));val care=IntArray(9){99}
+            check(b.fillCareReview(care)&&care.contentEquals(intArrayOf(1,20270101,1,1,1,1,0,0,99)))
+            check(b.claimCareReward(20270101)==2&&b.pickup()==1&&b.claimCareReward(20270101)==1)
+            check(b.fillCareReview(care)&&care.contentEquals(intArrayOf(1,20270101,1,2,1,1,1,1,99)))
+            check(b.claimCareReward(20270101)==3&&b.restore(careBefore))
             val camera=FloatArray(35)
             check(a.fillCamera(0,720,1280,camera))
             check(camera[9]>0f)

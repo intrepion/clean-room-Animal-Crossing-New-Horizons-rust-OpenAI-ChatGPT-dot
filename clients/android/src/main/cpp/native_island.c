@@ -137,6 +137,16 @@ JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_improvementCo
     (void)env;(void)cls;uint32_t code=dw_mobile_improvement_cost((uint32_t)item);
     return code==UINT32_MAX?-1:(jint)code;
 }
+JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_fillCareReview(JNIEnv *env,jclass cls,jlong handle,jintArray output){
+    (void)cls;if(!output||(*env)->GetArrayLength(env,output)<8)return JNI_FALSE;
+    uint32_t words[8];if(dw_mobile_care_review((uint64_t)handle,words,8)!=8)return JNI_FALSE;
+    jint fields[8];for(size_t i=0;i<8;i++)fields[i]=(jint)words[i];
+    (*env)->SetIntArrayRegion(env,output,0,8,fields);return (*env)->ExceptionCheck(env)?JNI_FALSE:JNI_TRUE;
+}
+JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_claimCareReward(JNIEnv *env,jclass cls,jlong handle,jint day){
+    (void)env;(void)cls;uint32_t code=dw_mobile_claim_care_reward((uint64_t)handle,(uint32_t)day);
+    return code==UINT32_MAX?-1:(jint)code;
+}
 JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_fillRoofReview(JNIEnv *env,jclass cls,jlong handle,jintArray output){
     (void)cls;if(!output||(*env)->GetArrayLength(env,output)<3)return JNI_FALSE;
     uint32_t words[3];if(dw_mobile_roof_review((uint64_t)handle,words,3)!=3)return JNI_FALSE;

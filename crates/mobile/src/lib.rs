@@ -601,6 +601,30 @@ impl Sessions {
     /// Nine words: version, available, slot, side, price, held, limit, coins, spoiled.
     /// Five bounded words: version, available, discovered mask, target x/z.
     /// Three words: version, available, current finish.
+    /// Eight bounded words: version, active island day, task kind, shells,
+    /// greeted, bonus progress, claimed, lifetime rewards.
+    pub fn care_review(&self, id: Handle) -> Option<[u32; 8]> {
+        self.world(id).map(|w| {
+            w.care_board()
+                .map_or([1, w.daily_key(), 0, 0, 0, 0, 0, w.care_rewards()], |b| {
+                    [
+                        1,
+                        b.day,
+                        b.kind,
+                        b.shells,
+                        u32::from(b.greeted),
+                        b.activity,
+                        u32::from(b.claimed),
+                        b.claims,
+                    ]
+                })
+        })
+    }
+    pub fn claim_care_reward(&mut self, id: Handle, day: u32) -> Option<u32> {
+        let i = self.index(id)?;
+        let slot = self.slots.get_mut(i)?.as_mut()?;
+        Some(slot.world.claim_care_reward(day))
+    }
     pub fn roof_review(&self, id: Handle) -> Option<[u32; 3]> {
         self.world(id).map(|w| {
             [
@@ -1227,6 +1251,31 @@ mod tests {
             s.errand_reviewed(id, review.day, 1, review.errand_kind),
             Some(2)
         );
+    }
+    #[test]
+    fn native_care_review_real_actions_rewards_once_without_geometry_rebuild() {
+        let mut s = Sessions::default();
+        let id = s.create(42).unwrap();
+        assert_eq!(s.care_review(0), None);
+        assert_eq!(s.claim_care_reward(0, 0), None);
+        assert_eq!(s.care_review(id), Some([1, 0, 0, 0, 0, 0, 0, 0]));
+        assert_eq!(s.claim_care_reward(id, 0), Some(0));
+        assert!(s.restore(
+            id,
+            include_str!("../../../web/tests/fixtures/care-last-shell.hex").trim()
+        ));
+        assert_eq!(s.care_review(id), Some([1, 20270101, 1, 1, 1, 1, 0, 0]));
+        assert_eq!(s.claim_care_reward(id, 20270101), Some(2));
+        assert_eq!(s.pickup(id), Some(1));
+        let g = s.prepare_geometry(id).unwrap();
+        assert_eq!(s.claim_care_reward(id, 20270101), Some(1));
+        assert_eq!(s.refresh_geometry(id), Some((g, 0)));
+        assert_eq!(s.care_review(id), Some([1, 20270101, 1, 2, 1, 1, 1, 1]));
+        assert_eq!(s.claim_care_reward(id, 20270101), Some(3));
+        let next = CivilTime::new(2027, 1, 2, 5, 0).unwrap();
+        s.sync_clock(id, next);
+        assert_eq!(s.claim_care_reward(id, 20270101), Some(4));
+        assert_eq!(s.care_review(id), Some([1, 20270102, 1, 0, 0, 0, 0, 1]));
     }
     #[test]
     fn native_roof_review_requires_expansion_and_refreshes_terrain_only() {

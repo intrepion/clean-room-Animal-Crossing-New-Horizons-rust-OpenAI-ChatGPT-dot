@@ -144,6 +144,13 @@ public final class IslandSession {
         let code=dw_mobile_improvement_cost(item)
         return code==UInt32.max ? nil : code
     }
+    public func fillCareReview(_ output:inout [UInt32])->Bool{
+        guard output.count>=8 else{return false}
+        return output.withUnsafeMutableBufferPointer{dw_mobile_care_review(handle,$0.baseAddress,$0.count)==8}
+    }
+    public func claimCareReward(day:UInt32)->UInt32?{
+        let code=dw_mobile_claim_care_reward(handle,day);return code==UInt32.max ? nil:code
+    }
     public func fillRoofReview(_ output:inout [UInt32])->Bool{
         guard output.count>=3 else{return false}
         return output.withUnsafeMutableBufferPointer{dw_mobile_roof_review(handle,$0.baseAddress,$0.count)==3}

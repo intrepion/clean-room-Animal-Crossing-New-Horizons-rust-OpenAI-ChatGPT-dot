@@ -1359,3 +1359,8 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - F2 original care panel, frozen review day, explicit reward claim, and stale-day refresh.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 84 Node tests, and 139 browser tests per route passed.
+
+## v0.252.0 — bounded daily care C JNI Swift review
+
+- Eight-word review, real pickup fixture, one reward, stale day rejection, no terrain rebuild after claim.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 84 Node tests, and 139 browser tests per route passed.

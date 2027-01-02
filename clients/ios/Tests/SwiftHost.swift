@@ -297,6 +297,13 @@ struct SwiftHost {
         precondition(b.changeRoofFinish(expected:1,design:2)==3)
         precondition(b.changeRoofFinish(expected:0,design:2)==1&&b.fillRoofReview(&roof)&&roof[2]==2)
         precondition(b.restore(roofBefore))
+        let careBefore=b.snapshot()!
+        let careFixture=try! String(contentsOfFile:"web/tests/fixtures/care-last-shell.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
+        precondition(b.restore(Data(careFixture.utf8)));var care=[UInt32](repeating:99,count:9)
+        precondition(b.fillCareReview(&care)&&care==[1,20270101,1,1,1,1,0,0,99])
+        precondition(b.claimCareReward(day:20270101)==2&&b.pickup()==1)
+        precondition(b.claimCareReward(day:20270101)==1&&b.fillCareReview(&care)&&care==[1,20270101,1,2,1,1,1,1,99])
+        precondition(b.claimCareReward(day:20270101)==3&&b.restore(careBefore))
         precondition(a.camera(view:0,width:720,height:1280)?.valid==1)
         precondition(a.camera(view:3,width:720,height:1280)==nil)
         guard let g=a.prepareGeometry() else { fatalError("geometry") }

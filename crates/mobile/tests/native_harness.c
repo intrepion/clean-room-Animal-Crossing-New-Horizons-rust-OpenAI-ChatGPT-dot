@@ -67,6 +67,10 @@ int main(void) {
     assert(dw_mobile_rug_pose_review(a,pose,6)==7&&pose[0]==99);
     assert(dw_mobile_rug_pose_review(a,pose,8)==7&&pose[0]==1&&pose[7]==99);
     assert(dw_mobile_change_rug_pose(a,0,1)==0);
+    uint32_t care[9];for(size_t i=0;i<9;i++)care[i]=99;
+    assert(dw_mobile_care_review(a,care,7)==8&&care[0]==99);
+    assert(dw_mobile_care_review(a,care,9)==8&&care[0]==1&&care[8]==99);
+    assert(dw_mobile_claim_care_reward(a,0)==0);
     uint32_t roof[4]={99,99,99,99};
     assert(dw_mobile_roof_review(a,roof,2)==3&&roof[0]==99);
     assert(dw_mobile_roof_review(a,roof,4)==3&&roof[0]==1&&roof[3]==99);

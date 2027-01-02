@@ -105,6 +105,49 @@ fn keepsake_gallery(mesh: &mut Mesh, width: i32, badges: u32) {
         }
     }
 }
+/// Small original portraits of the island's own residents, mounted on the left back wall.
+/// Coordinates keep the frames clear of the window, pennants, and keepsake shadowbox.
+fn friendship_portraits(mesh: &mut Mesh, mask: u32) {
+    for (id, palette) in driftwillow_world::resident::MEMENTO_PALETTES
+        .iter()
+        .enumerate()
+    {
+        if mask & (1 << id) == 0 {
+            continue;
+        }
+        let x = 0.20 + id as f32 * 0.84;
+        let colors = palette.map(|rgb| {
+            [
+                ((rgb >> 16) & 255) as f32 / 255.,
+                ((rgb >> 8) & 255) as f32 / 255.,
+                (rgb & 255) as f32 / 255.,
+            ]
+        });
+        let mut face = |dx: f32, y: f32, w: f32, h: f32, layer: f32, color: [f32; 3]| {
+            mesh.quad(
+                [
+                    [x + dx, y, layer],
+                    [x + dx + w, y, layer],
+                    [x + dx + w, y + h, layer],
+                    [x + dx, y + h, layer],
+                ],
+                color,
+            );
+        };
+        face(0., 0.57, 0.74, 0.86, 0.020, colors[0]);
+        face(0.045, 0.615, 0.65, 0.77, 0.021, colors[1]);
+        face(0.18, 0.67, 0.38, 0.23, 0.022, colors[3]);
+        if id == 1 {
+            face(0.22, 1.08, 0.09, 0.22, 0.022, colors[2]);
+            face(0.43, 1.08, 0.09, 0.22, 0.022, colors[2]);
+        }
+        face(0.17, 0.87, 0.40, 0.26, 0.023, colors[2]);
+        face(0.26, 1.02, 0.035, 0.045, 0.024, [0.20, 0.18, 0.18]);
+        face(0.445, 1.02, 0.035, 0.045, 0.024, [0.20, 0.18, 0.18]);
+        face(0.32, 0.94, 0.10, 0.05, 0.024, colors[4]);
+        face(0.23, 0.79, 0.28, 0.045, 0.024, colors[4]);
+    }
+}
 /// An original string of earned fabric pennants, above the back-wall window.
 fn fishing_pennants(mesh: &mut Mesh, width: i32, earned: u32) {
     if earned == 0 {
@@ -294,6 +337,7 @@ pub fn cottage(world: &World) -> Mesh {
         [width as f32 + 0.3, 1.65, 0.24],
         colors[1],
     );
+    friendship_portraits(&mut mesh, world.friendship_mementos());
     keepsake_gallery(&mut mesh, width, world.trail_badges());
     fishing_pennants(&mut mesh, width, world.catch_day_pennants());
     for x in [-0.12, width as f32 + 0.12] {
@@ -360,6 +404,37 @@ mod tests {
                 .collect::<Vec<_>>()
         );
         assert_eq!(cottage(&World::load(&w.save()).unwrap()).bytes, after.bytes);
+    }
+    #[test]
+    fn earned_friendship_portrait_changes_only_wall_art_and_reappears_after_load() {
+        let mut w = World::load_hex(
+            include_str!("../../../web/tests/fixtures/mira-portrait-ready.hex").trim(),
+        )
+        .unwrap();
+        assert_eq!(w.friendship_mementos(), 0);
+        let before = cottage(&w);
+        let (width, depth) = w.room_size();
+        let floor = (0..depth)
+            .flat_map(|z| (0..width).map(move |x| (x, z)))
+            .map(|(x, z)| w.cottage_furniture(x, z))
+            .collect::<Vec<_>>();
+        w.refresh_day(driftwillow_world::calendar::CivilTime::new(2027, 2, 12, 12, 0).unwrap());
+        assert_eq!(w.greet_mira(), 1);
+        assert_eq!(w.friendship_mementos(), 2);
+        let after = cottage(&w);
+        assert_eq!(after.count(), before.count() + 60);
+        assert_ne!(after.bytes, before.bytes);
+        assert_eq!(
+            floor,
+            (0..depth)
+                .flat_map(|z| (0..width).map(move |x| (x, z)))
+                .map(|(x, z)| w.cottage_furniture(x, z))
+                .collect::<Vec<_>>()
+        );
+        assert_eq!(cottage(&World::load(&w.save()).unwrap()).bytes, after.bytes);
+        let mut both = Mesh::default();
+        friendship_portraits(&mut both, 3);
+        assert_eq!(both.count(), 108);
     }
     #[test]
     fn earned_fishing_pennant_changes_only_room_art_and_persists() {

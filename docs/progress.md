@@ -1808,3 +1808,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.356.0 — read-only original island event planner
 
 - Shared Rust planner computes the next or current Tideglass Trail and Northlight Catch Day using the authoritative Gregorian calendar, event windows, adopted island date, and pier prerequisite. Handles clock rollback, leap and century boundaries, and year 9999; no save mutation.
+
+## v0.357.0 — browser upcoming island events calendar
+
+- Local event calendar in island notes shows scheduled dates, precise opening and closing times, active windows, and the pier requirement. Actual WASM and browser coverage include day adoption, event boundaries, and offline reload.

@@ -2039,3 +2039,13 @@ test('earned Northlight seasonal pennant is visible in the cottage and survives 
  await page.setViewportSize({width:360,height:800});await expect.poll(count).toBeGreaterThan(5);
  await page.keyboard.press('j');await expect(page.locator('[data-pennant="0"]')).toContainText('Collected');
 });
+
+test('upcoming island event calendar follows opening and closing boundaries offline',async({page,context})=>{
+ await page.clock.setFixedTime(new Date(2027,0,2,4,59));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.locator('#event-calendar summary').click();const trail=page.locator('[data-event="0"]'),catchDay=page.locator('[data-event="1"]');
+ await expect(trail).toHaveText('Tideglass Trail · Jan 2, 2027 · 05:00–22:00');await expect(catchDay).toContainText('Build Northlight pier first');
+ await page.clock.setFixedTime(new Date(2027,0,2,5,0));await expect(trail).toContainText('Open now',{timeout:5000});
+ await page.clock.setFixedTime(new Date(2027,0,2,22,0));await expect(trail).toContainText('Jan 9, 2027',{timeout:5000});
+ await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);await context.setOffline(true);await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await page.locator('#event-calendar summary').click();
+ await expect(trail).toHaveText('Tideglass Trail · Jan 9, 2027 · 05:00–22:00');await expect(catchDay).toContainText('Jan 17, 2027');
+});

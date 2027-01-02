@@ -1018,3 +1018,13 @@ test('earned Northlight pennant uses shared original art and survives portable r
  assert.ok(restoreSnapshot(w,encodeSnapshot(w)));assert.deepEqual(fishingPennants(w,6),flags);
  assert.equal(fishingPennants(w,8)[0].x-flags[0].x,1);
 });
+
+test('event calendar uses authoritative local dates, open windows and pier prerequisite',async()=>{
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ const {eventCalendarRows}=await import('../src/events.js');const {encodeSnapshot}=await import('../src/save.js');
+ w.reset(42);w.clock_set(2027,1,2,4,59);w.refresh_day();const before=encodeSnapshot(w);
+ assert.deepEqual(eventCalendarRows(w).map(r=>r.label),['Tideglass Trail · Jan 2, 2027 · 05:00–22:00','Northlight Catch Day · Jan 17, 2027 · 08:00–17:00 · Build Northlight pier first']);assert.equal(encodeSnapshot(w),before);
+ w.clock_set(2027,1,2,5,0);w.refresh_day();assert.match(eventCalendarRows(w)[0].label,/Open now$/);
+ w.clock_set(2027,1,2,22,0);assert.equal(eventCalendarRows(w)[0].date,20270109);
+ w.clock_set(9999,12,31,23,59);assert.deepEqual(eventCalendarRows(w),[]);
+});

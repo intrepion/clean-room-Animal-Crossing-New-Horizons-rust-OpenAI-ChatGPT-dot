@@ -24,6 +24,7 @@ import {FrameGate} from './frame-gate.js';
 import {updateClock} from './calendar.js';
 import {PATH_COLORS,PATH_NAMES,nextPathMaterial} from './path-art.js';
 import {lightPalette} from './light.js';
+import {eventCalendarRows} from './events.js';
 import {WEATHER,drawWeather,outlookRows} from './weather.js';
 import {conversationText} from './resident.js';
 import {drawRoom,decorNames,rugNames,decodeRugPose,encodeRugPose,centeredRugPose,rugFootprint,adjustedRugPose} from './room-art.js';
@@ -78,6 +79,7 @@ export async function start(root) {
   const weatherLabel=root.querySelector('#island-weather'),weatherOutlook=root.querySelector('#weather-outlook-list');
   let lastWeatherPeriod=-1;
   let gardenRevision=0,sceneRevision=0,landscapeRevision=0;
+  let eventCalendarKey="";const eventCalendar=root.querySelector("#event-calendar-list");
   let onCareDayChange=()=>{},onMailDayChange=()=>{},onWildlifeClock=()=>{},onTrailClock=()=>{},onNeighborDayChange=()=>{},onCatchClock=()=>{};
   const refreshClock=()=>{
     if(!updateClock(world,islandClock))return;
@@ -91,6 +93,8 @@ export async function start(root) {
     }
     const previousDay=world.gameplay_day(),spoiled=world.market_spoiled();
     if(world.refresh_day()===1){landscapeRevision++;gardenRevision++;persist();onCareDayChange();onMailDayChange();onNeighborDayChange();if(previousDay!==0)message.textContent='A new island day! Fresh shells have washed ashore.';const lost=world.market_spoiled()-spoiled;if(lost>0)message.textContent=lost+' saltroot basket'+(lost===1?' spoiled.':'s spoiled.')+' A new market week has begun.';}
+    const eventKey=[world.clock_date(),world.clock_minute(),world.gameplay_day(),world.north_pier()].join(':');
+    if(eventCalendarKey!==eventKey){eventCalendarKey=eventKey;eventCalendar.replaceChildren(...eventCalendarRows(world).map(row=>{const li=document.createElement('li');li.dataset.event=String(row.index);li.textContent=row.label;return li;}));}
     onWildlifeClock();onTrailClock();onCatchClock();
     const marketCountText=String(world.market_held());if(marketHeld.textContent!==marketCountText)marketHeld.textContent=marketCountText;
     const watered=world.rain_water();if(watered){gardenRevision++;persist();message.textContent='Rain watered '+watered+(watered===1?' garden bed.':' garden beds.');}

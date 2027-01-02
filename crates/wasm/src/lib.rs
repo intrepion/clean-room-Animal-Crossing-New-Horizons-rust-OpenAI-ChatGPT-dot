@@ -817,6 +817,26 @@ pub extern "C" fn clock_season() -> u32 {
 pub extern "C" fn clock_weather() -> u32 {
     CLOCK.with(|c| WORLD.with(|w| w.borrow().weather(*c.borrow()) as u32))
 }
+/// Event calendar: date, opens, closes, active, unlocked; -1 for an unavailable word.
+#[unsafe(no_mangle)]
+pub extern "C" fn island_event_word(index: u32, field: u32) -> i32 {
+    CLOCK.with(|c| {
+        WORLD.with(|w| {
+            let calendar = w.borrow().island_event_calendar(*c.borrow());
+            let Some(row) = calendar.get(index as usize).copied().flatten() else {
+                return -1;
+            };
+            match field {
+                0 => row.date as i32,
+                1 => row.opens as i32,
+                2 => row.closes as i32,
+                3 => i32::from(row.open_now),
+                4 => i32::from(row.unlocked),
+                _ => -1,
+            }
+        })
+    })
+}
 /// Upcoming weather date/minute/type, or -1 for an invalid or unavailable slot.
 #[unsafe(no_mangle)]
 pub extern "C" fn weather_outlook_word(index: u32, field: u32) -> i32 {
@@ -1628,6 +1648,29 @@ mod tests {
         }
         assert_eq!(resident_dialogue_len(0, 1), 0);
         assert_eq!(resident_dialogue_byte(1, 0, 0), -1);
+    }
+    #[test]
+    fn event_calendar_words_are_bounded_and_match_clock() {
+        reset(42);
+        clock_set(2027, 1, 2, 4, 59);
+        refresh_day();
+        assert_eq!(
+            (0..5).map(|f| island_event_word(0, f)).collect::<Vec<_>>(),
+            [20270102, 300, 1320, 0, 1]
+        );
+        assert_eq!(
+            (0..5).map(|f| island_event_word(1, f)).collect::<Vec<_>>(),
+            [20270117, 480, 1020, 0, 0]
+        );
+        assert_eq!(island_event_word(2, 0), -1);
+        assert_eq!(island_event_word(0, 5), -1);
+        clock_set(2027, 1, 2, 5, 0);
+        refresh_day();
+        assert_eq!(island_event_word(0, 3), 1);
+        clock_set(2027, 1, 2, 22, 0);
+        assert_eq!(island_event_word(0, 0), 20270109);
+        clock_set(9999, 12, 31, 23, 59);
+        assert_eq!(island_event_word(0, 0), -1);
     }
     #[test]
     fn forecast_words_match_future_clock_and_bounds() {

@@ -1639,3 +1639,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.314.0 — original shore inlay art in both browser renderers
 
 - Eight flat teal and brass inlays per station drawn in Canvas and WebGL, no collision or stamp-time mesh change.
+
+## v0.315.0 — native static Tideglass trail inlays
+
+- Shared native scene mesh renders the identical original non-solid four shore markers; exact save/stamp terrain invariant and GLES shader test.

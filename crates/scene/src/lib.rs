@@ -78,6 +78,33 @@ impl Mesh {
             }
         }
     }
+    /// Original tideglass stone inlays, flat and non-solid.
+    pub fn trail_marker(&mut self, x: f32, z: f32) {
+        let teal = [75. / 255., 155. / 255., 145. / 255.];
+        let brass = [217. / 255., 173. / 255., 98. / 255.];
+        for (dx, dz, w, d, color) in [
+            (-0.32, -0.32, 0.18, 0.18, teal),
+            (0.32, -0.32, 0.18, 0.18, teal),
+            (-0.32, 0.32, 0.18, 0.18, teal),
+            (0.32, 0.32, 0.18, 0.18, teal),
+            (0., -0.39, 0.22, 0.07, brass),
+            (0., 0.39, 0.22, 0.07, brass),
+            (-0.39, 0., 0.07, 0.22, brass),
+            (0.39, 0., 0.07, 0.22, brass),
+        ] {
+            let x = x + dx;
+            let z = z + dz;
+            self.quad(
+                [
+                    [x - w / 2., 0.03, z - d / 2.],
+                    [x + w / 2., 0.03, z - d / 2.],
+                    [x + w / 2., 0.03, z + d / 2.],
+                    [x - w / 2., 0.03, z + d / 2.],
+                ],
+                color,
+            );
+        }
+    }
     /// Original facade-mounted postbox; never adds a solid gameplay tile.
     pub fn mailbox(&mut self, x: f32, z: f32) {
         for ([dx, y, dz], [w, h, d], color) in [
@@ -303,6 +330,9 @@ pub fn terrain_season(world: &World, season: driftwillow_world::calendar::Season
             }
             detail.draw(&mut mesh, x + 0.5, z + 0.5);
         }
+    }
+    for (x, z) in driftwillow_world::trail::STATIONS {
+        mesh.trail_marker(x as f32 + 0.5, z as f32 + 0.5);
     }
     mesh
 }
@@ -571,6 +601,35 @@ mod tests {
         );
         assert_eq!(w.change_fence(t, 2, 0), 2);
         assert_eq!(terrain(&w).bytes, empty.bytes);
+    }
+    #[test]
+    fn original_native_trail_inlays_have_exact_static_geometry() {
+        let mut w = World::new(42);
+        let t = driftwillow_world::calendar::CivilTime::new(2027, 1, 2, 12, 0).unwrap();
+        w.refresh_day(t);
+        let original = terrain(&w);
+        for (i, (x, z)) in driftwillow_world::trail::STATIONS.into_iter().enumerate() {
+            let mut marker = Mesh::default();
+            marker.trail_marker(x as f32 + 0.5, z as f32 + 0.5);
+            assert_eq!(marker.count(), 48);
+            assert!(
+                original
+                    .bytes
+                    .windows(marker.bytes.len())
+                    .any(|b| b == marker.bytes)
+            );
+            w.x = x * 1000 + 500;
+            w.z = z * 1000 + 500;
+            assert_eq!(
+                w.stamp_trail(t, 20270102, i as u32 + 1),
+                if i == 3 { 2 } else { 1 }
+            );
+        }
+        assert_eq!(terrain(&w).bytes, original.bytes);
+        assert_eq!(
+            terrain(&World::load(&w.save()).unwrap()).bytes,
+            original.bytes
+        );
     }
     #[test]
     fn original_native_mailbox_is_static_through_exact_read_and_restore() {

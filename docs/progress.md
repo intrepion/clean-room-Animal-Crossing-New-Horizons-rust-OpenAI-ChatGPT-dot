@@ -1563,3 +1563,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.295.0 — civil weather interval rollover
 
 - Gregorian leap and year rollover, midnight cutover, and representable calendar end tested.
+
+## v0.296.0 — deterministic two-interval weather outlook
+
+- Read-only shared forecast uses the same authoritative seeded weather function; exact future climate tests and bounded WASM words.

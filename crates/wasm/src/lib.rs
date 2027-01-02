@@ -817,6 +817,24 @@ pub extern "C" fn clock_season() -> u32 {
 pub extern "C" fn clock_weather() -> u32 {
     CLOCK.with(|c| WORLD.with(|w| w.borrow().weather(*c.borrow()) as u32))
 }
+/// Upcoming weather date/minute/type, or -1 for an invalid or unavailable slot.
+#[unsafe(no_mangle)]
+pub extern "C" fn weather_outlook_word(index: u32, field: u32) -> i32 {
+    CLOCK.with(|c| {
+        WORLD.with(|w| {
+            let slots = w.borrow().weather_outlook(*c.borrow());
+            let Some(slot) = slots.get(index as usize).copied().flatten() else {
+                return -1;
+            };
+            match field {
+                0 => slot.day as i32,
+                1 => slot.minute as i32,
+                2 => slot.weather as i32,
+                _ => -1,
+            }
+        })
+    })
+}
 #[unsafe(no_mangle)]
 pub extern "C" fn fish_caught() -> u32 {
     WORLD.with(|w| w.borrow().fish_caught())
@@ -1275,6 +1293,22 @@ mod tests {
         }
         assert_eq!(wildlife_text_len(6, 0), 0);
         assert_eq!(wildlife_text_byte(0, 2, 0), -1);
+    }
+    #[test]
+    fn forecast_words_match_future_clock_and_bounds() {
+        reset(42);
+        clock_set(2027, 11, 30, 22, 59);
+        assert_eq!(weather_outlook_word(0, 0), 20271201);
+        assert_eq!(weather_outlook_word(0, 1), 0);
+        assert_eq!(weather_outlook_word(1, 0), 20271201);
+        assert_eq!(weather_outlook_word(1, 1), 180);
+        let expected = weather_outlook_word(0, 2);
+        clock_set(2027, 12, 1, 0, 0);
+        assert_eq!(clock_weather() as i32, expected);
+        assert_eq!(weather_outlook_word(2, 0), -1);
+        assert_eq!(weather_outlook_word(0, 3), -1);
+        clock_set(9999, 12, 31, 23, 59);
+        assert_eq!(weather_outlook_word(0, 0), -1);
     }
     #[test]
     fn wildlife_schedule_uses_live_clock_and_monotonic_island_day() {

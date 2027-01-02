@@ -1679,3 +1679,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.324.0 — portable reviewed explorer appearance
 
 - Free appearance changes at home, with stale/invalid review protection. DW67 stores two bytes and migrates earlier saves with unchanged trail, mail, and inventory.
+
+## v0.325.0 — bounded appearance WASM review and color catalog
+
+- Shared Rust names, palette, and checked appearance changes exposed through bounded words and byte APIs.

@@ -1199,6 +1199,36 @@ pub extern "C" fn trail_station_text_byte(station: u32, index: u32) -> i32 {
 pub extern "C" fn trail_stamp(day: u32, station: u32) -> u32 {
     CLOCK.with(|c| WORLD.with(|w| w.borrow_mut().stamp_trail(*c.borrow(), day, station)))
 }
+#[unsafe(no_mangle)]
+pub extern "C" fn appearance_code() -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().appearance_code()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn appearance_available() -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().appearance_available()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn appearance_change(expected: u32, desired: u32) -> u32 {
+    WORLD.with(|w| w.borrow_mut().change_appearance(expected, desired))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn appearance_palette_word(code: u32, index: u32) -> u32 {
+    u16::try_from(code)
+        .ok()
+        .and_then(driftwillow_world::appearance::Appearance::decode)
+        .and_then(|a| a.palette().get(index as usize).copied())
+        .unwrap_or(u32::MAX)
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn appearance_name_len(group: u32, index: u32) -> u32 {
+    driftwillow_world::appearance::option_name(group, index).map_or(0, |s| s.len() as u32)
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn appearance_name_byte(group: u32, index: u32, byte: u32) -> i32 {
+    driftwillow_world::appearance::option_name(group, index)
+        .and_then(|s| s.as_bytes().get(byte as usize))
+        .map_or(-1, |&b| i32::from(b))
+}
 // Copy through indexed bytes, avoiding unchecked host pointers or variable lengths.
 use driftwillow_world::save::{
     OLD_LEN, SAVE_LEN, V3_LEN, V4_LEN, V5_LEN, V6_LEN, V7_LEN, V8_LEN, V9_LEN, V10_LEN, V11_LEN,
@@ -1349,6 +1379,49 @@ mod tests {
         }
         assert_eq!(wildlife_text_len(6, 0), 0);
         assert_eq!(wildlife_text_byte(0, 2, 0), -1);
+    }
+    #[test]
+    fn appearance_exports_use_reviewed_shared_palette_and_catalog() {
+        reset(42);
+        assert_eq!(appearance_code(), 0);
+        assert_eq!(appearance_available(), 0);
+        assert_eq!(appearance_change(0, 1), 2);
+        WORLD.with(|w| {
+            let mut w = w.borrow_mut();
+            w.x = 13500;
+            w.z = 14250;
+            w.facing = (0, -1);
+        });
+        assert_eq!(appearance_available(), 1);
+        let code = 4 | 2 << 3 | 1 << 6 | 3 << 8;
+        assert_eq!(appearance_change(1, code), 4);
+        assert_eq!(appearance_change(0, code), 1);
+        assert_eq!(appearance_code(), code);
+        let palette = [0x634135, 0xc2874d, 0x456f70];
+        for (i, value) in palette.into_iter().enumerate() {
+            assert_eq!(appearance_palette_word(code, i as u32), value);
+        }
+        assert_eq!(appearance_palette_word(code, 3), u32::MAX);
+        assert_eq!(appearance_palette_word(1024, 0), u32::MAX);
+        assert_eq!(appearance_palette_word(u32::MAX, 0), u32::MAX);
+        for (group, n) in [5, 5, 3, 4].into_iter().enumerate() {
+            for index in 0..n {
+                let group = group as u32;
+                let len = appearance_name_len(group, index);
+                let data = (0..len)
+                    .map(|i| appearance_name_byte(group, index, i) as u8)
+                    .collect::<Vec<_>>();
+                assert_eq!(
+                    data,
+                    driftwillow_world::appearance::option_name(group, index)
+                        .unwrap()
+                        .as_bytes()
+                );
+                assert_eq!(appearance_name_byte(group, index, len), -1);
+            }
+        }
+        assert_eq!(appearance_name_len(4, 0), 0);
+        assert_eq!(appearance_name_byte(0, 5, 0), -1);
     }
     #[test]
     fn trail_exports_use_real_world_location_and_calendar_with_bounded_fields() {

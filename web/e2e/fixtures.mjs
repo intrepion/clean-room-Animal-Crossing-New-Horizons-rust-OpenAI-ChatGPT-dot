@@ -455,3 +455,12 @@ export async function atFinalTrailStation(){
  }
  return encodeSnapshot(w);
 }
+
+export async function atTrailGallery(){
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ if(!restoreSnapshot(w,await atFinalTrailStation()))throw Error('trail fixture');
+ w.clock_set(2027,1,2,12,0);if(w.trail_stamp(20270102,4)!==2)throw Error('gallery badge not earned');
+ walkTo(w,13,14);w.step(0,-100,0);
+ if(!w.enter_cottage())throw Error('gallery cottage not reached');
+ return encodeSnapshot(w);
+}

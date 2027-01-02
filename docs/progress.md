@@ -1667,3 +1667,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.321.0 — native cottage keepsake gallery geometry
 
 - Original native wall-mounted shadowbox uses shared Rust palette, exact earned badge bits, and no floor collision. Save reload and GLES rendering checked.
+
+## v0.322.0 — offline visible keepsake gallery gameplay proof
+
+- Genuine WASM route earns a keepsake, enters the cottage, and verifies exact rendered color pixels in memory before and after offline reload.

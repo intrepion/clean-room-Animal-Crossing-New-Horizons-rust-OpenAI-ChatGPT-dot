@@ -1,4 +1,4 @@
-import {atFinalTrailStation} from "./fixtures.mjs";
+import {atFinalTrailStation,atTrailGallery} from "./fixtures.mjs";
 import {readFile} from 'node:fs/promises';
 import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod,atCounterWithGoods,atAlder,atAlderWithShell,besideBed,atGarden,atBloom,atTree,atFullWorkbench,atCanGarden,atShoreCaught,atFruitRecipient,atFlowerRecipient,atDigSite,atFossilSite,atCedarwing,atAmbermoth,besideCollection,atOrchardHole,atCustomFlowerHole,atLandscapeCounter,atLandscapeSite,atBenchSite,atPlacedBench,atExpansionCounter,atStorageChest,atGardenStorageChest,atWildlifeChest,atMiraCounter,atMira,atMiraWithShell,atMiraWithTwig,atRockSite,atStoneCounter,atAxeWorkbench,atWoodSite,atWoodCounter,atLanternWorkbench,atFurnishedExpansionCounter,atCultivarParent,atCareLastShell,atFenceSite,atCopperwakeCounter,atCopperwakeChest} from './fixtures.mjs';
 import {test,expect} from '@playwright/test';
@@ -1898,4 +1898,17 @@ test('Tideglass Trail stamps the final visited shore, unlocks a keepsake, and pr
  await context.setOffline(true);await page.reload();await shortcut.click();await expect(journal.locator('[data-keepsake="0"]')).toContainText('Collected');await expect(journal.locator('#trail-stamp')).toBeDisabled();
  await page.clock.setFixedTime(new Date(2027,0,9,12,0));await expect(journal.locator('#trail-stamp')).toBeEnabled({timeout:5000});await expect(journal.locator('[data-keepsake="0"]')).toContainText('Collected');
  await expect(shortcut).toHaveText('Tideglass Trail · 0/4');
+});
+
+test('earned Tideglass keepsake is physically displayed in the cottage and survives offline reload',async({page,context})=>{
+ const save=await atTrailGallery();await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.setFixedTime(new Date(2027,0,2,12,0));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await expect(page.locator('#scene-label')).toBeVisible();
+ const canvas=page.locator('#world');
+ // Compare exact palette pixels in memory. No screenshot is written.
+ const count=()=>canvas.evaluate(c=>{const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i]===164&&d[i+1]===214&&d[i+2]===229&&d[i+3]===255)n++;return n;});
+ await expect.poll(count).toBeGreaterThan(5);
+ const original=await count();await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);await context.setOffline(true);
+ await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await expect.poll(count).toBe(original);
+ await page.keyboard.press('j');await expect(page.locator('[data-keepsake="0"]')).toContainText('Collected');
 });

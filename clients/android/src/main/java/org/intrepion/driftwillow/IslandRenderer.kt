@@ -30,6 +30,7 @@ class IslandRenderer(
     private val cultivarRequested:(CultivarMenu)->Unit,
     private val roofRequested:(RoofMenu)->Unit,
     private val careRequested:(CareMenu)->Unit,
+    private val fenceRequested:(FenceMenu)->Unit,
     private val milestonesRequested:(List<MilestoneOption>,Int)->Unit,
     private val neighborRequested:(NeighborMenu)->Unit,
     private val chestRequested:(ChestMenu)->Unit,
@@ -316,6 +317,21 @@ class IslandRenderer(
             val result=s.giftReviewed(menu.who,menu.day,option.item)?:0
             notify(if(result==1)IslandFeedback.neighborName(menu.who)+" accepted your gift." else IslandFeedback.giftStatus(result))
         }
+        finishMenu(s)
+    }
+    fun requestFence(){
+        val s=island?:return
+        if(paused||modal||graphicsFailed)return
+        val menu=FenceMenu.from(s)
+        if(menu==null){notify("Buy a fence kit and face outdoor grass with hands free.");return}
+        modal=true;resetInput();fenceRequested(menu)
+    }
+    fun commitFence(menu:FenceMenu,design:Int){
+        if(!modal)return
+        if(paused||graphicsFailed){closeModal();notify("Fence arrangement canceled.");return}
+        val s=island?:return
+        val result=if(menu.canApply(design))s.changeFence(menu.target,menu.expected,design)?:0 else 0
+        notify(when(result){1->"Cedar fence placed.";2->"Cedar fence lifted to stock.";3->"Tile blocked.";4->"No free segments.";5->"Target changed. Review again.";6->"Would disconnect reachable land.";else->"Fence unavailable."})
         finishMenu(s)
     }
     fun requestCare(){

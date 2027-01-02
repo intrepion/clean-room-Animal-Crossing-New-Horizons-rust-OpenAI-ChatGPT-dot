@@ -105,6 +105,7 @@ class IslandActivity:Activity() {
             {menu->runOnUiThread{if(alive)showCultivar(menu)}},
             {menu->runOnUiThread{if(alive)showRoof(menu)}},
             {menu->runOnUiThread{if(alive)showCare(menu)}},
+            {menu->runOnUiThread{if(alive)showFence(menu)}},
             {options,stamps->runOnUiThread{if(alive)showMilestones(options,stamps)}},
             {menu->runOnUiThread{if(alive)showNeighbor(menu)}},
             {menu->runOnUiThread{if(alive)showChest(menu)}},
@@ -143,7 +144,7 @@ class IslandActivity:Activity() {
         }
         root.addView(utilities)
         val menus=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
-        for((title,request) in listOf<Pair<String,()->Unit>>("Craft" to {renderer.requestRecipes()},"Home" to {renderer.requestImprovements()},"Paths" to {renderer.requestLandscape()},"Trade" to {renderer.requestTrade()},"Market" to {renderer.requestMarket()},"Seeds" to {renderer.requestCultivar()},"Roof" to {renderer.requestRoof()},"Care" to {renderer.requestCare()},"Journal" to {renderer.requestMilestones()},"Map" to {renderer.requestAtlas()})){
+        for((title,request) in listOf<Pair<String,()->Unit>>("Craft" to {renderer.requestRecipes()},"Home" to {renderer.requestImprovements()},"Paths" to {renderer.requestLandscape()},"Trade" to {renderer.requestTrade()},"Market" to {renderer.requestMarket()},"Seeds" to {renderer.requestCultivar()},"Roof" to {renderer.requestRoof()},"Care" to {renderer.requestCare()},"Fence" to {renderer.requestFence()},"Journal" to {renderer.requestMilestones()},"Map" to {renderer.requestAtlas()})){
             menus.addView(Button(this).apply{text=title;isAllCaps=false;minWidth=0;minimumWidth=0;setPadding(4,0,4,0);textSize=12f;setOnClickListener{surface.queueEvent{request()}}},LinearLayout.LayoutParams(-2,-2,1f))
         }
         root.addView(android.widget.HorizontalScrollView(this).apply{isFillViewport=true;isHorizontalScrollBarEnabled=false;addView(menus)})
@@ -479,6 +480,18 @@ class IslandActivity:Activity() {
                 }
             }.setNegativeButton("Goodbye"){_,_->surface.queueEvent{renderer.closeModal()}}
             .setOnCancelListener{surface.queueEvent{renderer.closeModal()}}.show()
+    }
+    private fun showFence(menu:FenceMenu){
+        var desired=menu.expected
+        val labels=FenceMenu.names.mapIndexed{i,name->name+" · "+menu.detail(i)}.toTypedArray()
+        val dialog=AlertDialog.Builder(this)
+            .setTitle("Cedar fence • ${menu.stock}/8 in stock")
+            .setSingleChoiceItems(labels,desired){d,design->
+                desired=design;(d as AlertDialog).getButton(AlertDialog.BUTTON_POSITIVE).isEnabled=menu.canApply(desired)
+            }.setPositiveButton("Apply"){_,_->surface.queueEvent{renderer.commitFence(menu,desired)}}
+            .setNegativeButton("Cancel"){_,_->surface.queueEvent{renderer.closeModal()}}
+            .setOnCancelListener{surface.queueEvent{renderer.closeModal()}}.create()
+        dialog.show();dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled=menu.canApply(desired)
     }
     private fun showCare(menu:CareMenu){
         val dialog=AlertDialog.Builder(this).setTitle("Daily island care").setMessage(menu.detail())

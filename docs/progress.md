@@ -1411,3 +1411,8 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 - Seven-word C/JNI/Swift review with one connectivity check per new target, actual portable fixture, checked direction and terrain refresh.
 - Fixed fence-before-invitation save roundtrip: Mira skips a fenced south approach; both invitation/fence orderings verified.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 87 Node tests, and 142 browser tests per route passed.
+
+## v0.262.0 — Android cedar fence review controls
+
+- Native radio choice and reviewed Apply, invalid option disabled, original stock and feedback. Hosted Android assembly required.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 87 Node tests, and 142 browser tests per route passed.

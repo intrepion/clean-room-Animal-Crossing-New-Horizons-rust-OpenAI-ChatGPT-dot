@@ -416,3 +416,16 @@ data class CareMenu(val day:Int,val kind:Int,val shells:Int,val greeted:Int,val 
     fun ready()=kind!=0&&shells==2&&greeted==1&&activity==1&&!claimed
     fun detail()=if(kind==0)"Next goals arrive at 5 AM." else "Island day $day • resets at 5 AM\nCollect two shells: $shells / 2\nGreet Alder Finch: $greeted / 1\n${names[kind]}: $activity / 1\nDaily rewards earned: $rewards"+if(claimed)"\nToday's reward claimed." else ""
 }
+
+data class FenceMenu(val target:Int,val expected:Int,val stock:Int,val review:List<Int>){
+    companion object{
+        val names=listOf("Lift fence","East–west fence","North–south fence")
+        private val feedback=listOf("No change","Ready to place or rotate","Ready to lift","Tile blocked","No free segments","Target changed","Would disconnect reachable land","Invalid direction")
+        fun from(session:IslandSession):FenceMenu?{
+            val f=IntArray(7)
+            return if(session.fillFenceReview(f)&&f[0]==1&&f[1] in 1..1024&&f[2] in 0..2&&f[3] in 0..8&&f.slice(4..6).all{it in 0..7})FenceMenu(f[1],f[2],f[3],f.slice(4..6)) else null
+        }
+    }
+    fun canApply(design:Int)=design in 0..2&&review.getOrNull(design) in 1..2
+    fun detail(design:Int)=feedback.getOrElse(review.getOrElse(design){7}){"Invalid direction"}
+}

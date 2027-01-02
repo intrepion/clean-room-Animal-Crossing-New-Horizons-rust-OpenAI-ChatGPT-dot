@@ -323,6 +323,8 @@ fun main() {
             check(b.restore(fenceFixture));val fence=IntArray(8){99}
             check(b.fillFenceReview(fence));val target=fence[1]
             check(fence.contentEquals(intArrayOf(1,target,0,8,0,1,1,99)))
+            val fenceMenu=checkNotNull(FenceMenu.from(b));check(fenceMenu.canApply(1)&&fenceMenu.canApply(2)&&!fenceMenu.canApply(0)&&!fenceMenu.canApply(3))
+            check(IslandFeedback.improvementName(10)=="Cedar fence kit"&&IslandFeedback.improvementPrice(10,100)=="100 coins")
             check(b.changeFence(target+1,0,1)==5&&b.changeFence(target,0,1)==1)
             check(b.fillFenceReview(fence)&&fence.contentEquals(intArrayOf(1,target,1,7,2,0,1,99)))
             check(b.changeFence(target,1,0)==2&&b.restore(fenceBefore))

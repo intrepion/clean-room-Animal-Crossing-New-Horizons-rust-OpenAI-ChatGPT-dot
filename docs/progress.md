@@ -1812,3 +1812,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.357.0 — browser upcoming island events calendar
 
 - Local event calendar in island notes shows scheduled dates, precise opening and closing times, active windows, and the pier requirement. Actual WASM and browser coverage include day adoption, event boundaries, and offline reload.
+
+## v0.358.0 — desktop island outlook with upcoming events
+
+- F6 now shows weather and the two shared original event dates, opening hours, current active state, and pier requirement. Raw-wgpu text panel, no mutation.

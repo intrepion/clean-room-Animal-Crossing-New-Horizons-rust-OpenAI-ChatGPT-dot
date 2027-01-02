@@ -182,7 +182,7 @@ impl Hud {
                 if self.seat_owned { "  Z SEAT" } else { "" }
             ),
             format!(
-                "{action}  {save}  I POCKETS  J JOURNAL  F4 MAIL {} F6 WEATHER F7 TRAIL F9 LOOK F10 ISLAND F11 CATCH{}",
+                "{action}  {save}  I POCKETS  J JOURNAL  F4 MAIL {} F6 OUTLOOK F7 TRAIL F9 LOOK F10 ISLAND F11 CATCH{}",
                 self.unread_mail,
                 self.controller.map_or_else(String::new, |profile| format!(
                     "  PAD {} F8",
@@ -383,7 +383,7 @@ mod tests {
         ] {
             h.hint = hint;
             assert!(h.lines()[2].ends_with(
-                "SAVED  I POCKETS  J JOURNAL  F4 MAIL 0 F6 WEATHER F7 TRAIL F9 LOOK F10 ISLAND F11 CATCH"
+                "SAVED  I POCKETS  J JOURNAL  F4 MAIL 0 F6 OUTLOOK F7 TRAIL F9 LOOK F10 ISLAND F11 CATCH"
             ));
         }
         for style in 1..=3 {
@@ -421,7 +421,7 @@ mod tests {
         let lines = h.lines();
         assert_eq!(
             lines[2],
-            "PAUSED - ESC RESUME  UNSAVED  I POCKETS  J JOURNAL  F4 MAIL 0 F6 WEATHER F7 TRAIL F9 LOOK F10 ISLAND F11 CATCH"
+            "PAUSED - ESC RESUME  UNSAVED  I POCKETS  J JOURNAL  F4 MAIL 0 F6 OUTLOOK F7 TRAIL F9 LOOK F10 ISLAND F11 CATCH"
         );
         assert!(lines[1].ends_with("OVERHEAD"));
         for (w, t) in [(0, 0), (256, 192), (320, 720), (1280, 720)] {

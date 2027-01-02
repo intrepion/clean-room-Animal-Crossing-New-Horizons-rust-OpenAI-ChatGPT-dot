@@ -1,4 +1,4 @@
-import {atFinalTrailStation,atTrailGallery,atNorthlightPier} from "./fixtures.mjs";
+import {atFinalTrailStation,atTrailGallery,atNorthlightPier,atFishingPennantGallery} from "./fixtures.mjs";
 import {readFile} from 'node:fs/promises';
 import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod,atCounterWithGoods,atAlder,atAlderWithShell,besideBed,atGarden,atBloom,atTree,atFullWorkbench,atCanGarden,atShoreCaught,atFruitRecipient,atFlowerRecipient,atDigSite,atFossilSite,atCedarwing,atAmbermoth,besideCollection,atOrchardHole,atCustomFlowerHole,atLandscapeCounter,atLandscapeSite,atBenchSite,atPlacedBench,atExpansionCounter,atStorageChest,atGardenStorageChest,atWildlifeChest,atMiraCounter,atMira,atMiraWithShell,atMiraWithTwig,atRockSite,atStoneCounter,atAxeWorkbench,atWoodSite,atWoodCounter,atLanternWorkbench,atFurnishedExpansionCounter,atCultivarParent,atCareLastShell,atFenceSite,atCopperwakeCounter,atCopperwakeChest} from './fixtures.mjs';
 import {test,expect} from '@playwright/test';
@@ -2025,4 +2025,17 @@ test('Northlight Catch Day records three actual pier fish and one seasonal penna
  await page.keyboard.press('Escape');await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);await context.setOffline(true);await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');
  await expect(page.locator('#balance')).toHaveText('460');await expect(page.locator('#fish-count')).toHaveText('3');await page.keyboard.press('j');
  await expect(page.locator('#catch-day-status')).toHaveText('Your reward is claimed.');await expect(page.locator('[data-pennant="0"]')).toContainText('Collected');
+});
+
+test('earned Northlight seasonal pennant is visible in the cottage and survives offline reload',async({page,context})=>{
+ const save=await atFishingPennantGallery();await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.setFixedTime(new Date(2027,0,17,12,0));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ const canvas=page.locator('#world');
+ // The shared seasonal palette must actually appear in the rendered room; retain no screenshot.
+ const count=()=>canvas.evaluate(c=>{const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i]===54&&d[i+1]===94&&d[i+2]===128&&d[i+3]===255)n++;return n;});
+ await expect.poll(count).toBeGreaterThan(5);
+ const original=await count();await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);await context.setOffline(true);
+ await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await expect.poll(count).toBe(original);
+ await page.setViewportSize({width:360,height:800});await expect.poll(count).toBeGreaterThan(5);
+ await page.keyboard.press('j');await expect(page.locator('[data-pennant="0"]')).toContainText('Collected');
 });

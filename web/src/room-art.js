@@ -37,7 +37,8 @@ export function drawRoom(ctx,width,height,world,drawPlayer){
  const [wallColor,panel,trim,crown,boardA,boardB,seam,drape,baseEdge,baseFill,baseStripe]=roomPalette(world.room_decor());
  const design=world.woven_rug(),[rugEdge,rugFill,rugStripe]=wovenRugPalette(design)??[baseEdge,baseFill,baseStripe];
  const rw=world.room_width(),rd=world.room_depth(),cx=rw/2,wx=cx-3,dz=rd-5;
- const depth=.64,u=Math.min(width/(rw+2.2),height/(rd*depth+2.5));
+ // Fit the entire back wall above the floor even on short and narrow screens.
+ const depth=.64,u=Math.min(width/(rw+2.2),height*.75/(rd*depth+1.58));
  const left=width/2-cx*u,top=height*.79-rd*u*depth;
  const pt=(x,z,y=0)=>[left+x*u,top+z*u*depth-y*u];
  const rect=(x,z,w,d,color)=>{const [a,b]=pt(x,z);ctx.fillStyle=color;ctx.fillRect(a,b,w*u,d*u*depth);};

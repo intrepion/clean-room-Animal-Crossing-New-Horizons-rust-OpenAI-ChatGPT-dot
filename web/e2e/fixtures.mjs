@@ -472,3 +472,17 @@ export async function atNorthlightPier(){
  if(Math.floor(w.x()/1000)!==15||Math.floor(w.z()/1000)!==1)throw Error('pier approach');
  return encodeSnapshot(w);
 }
+
+export async function atFishingPennantGallery(){
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ const ready=(await readFile(new URL('../tests/fixtures/catch-day-ready.hex',import.meta.url),'utf8')).trim();
+ if(!restoreSnapshot(w,ready))throw Error('catch day fixture');
+ w.clock_set(2027,1,17,12,0);if(w.catch_day_claim(20270117)!==1)throw Error('pennant not earned');
+ if(w.equipped())w.toggle_rod();
+ // Walk off the actual pier and onto the beach before taking the usual island path.
+ for(let i=0;i<22;i++)w.step(0,100,0);
+ if(Math.floor(w.z()/1000)!==1)throw Error('failed to walk off pier onto shore');
+ walkTo(w,13,14);w.step(0,-100,0);
+ if(!w.enter_cottage())throw Error('pennant cottage not reached');
+ return encodeSnapshot(w);
+}

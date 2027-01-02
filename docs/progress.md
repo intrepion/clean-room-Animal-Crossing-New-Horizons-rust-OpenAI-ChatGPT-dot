@@ -1800,3 +1800,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.354.0 — original earned fishing pennant cottage gallery
 
 - Earned original seasonal fabric pennants hang above the cottage window in the shared native mesh and browser Canvas. Shared palette and earned bits, no floor collision or save mutation.
+
+## v0.355.0 — responsive cottage wall framing and pennant visual proof
+
+- Fit the entire cottage back wall in the Canvas at wide and narrow sizes. A real earned pennant is visible after walking home, after an offline reload, and on a narrow touch viewport; in-memory pixel verification retains no images.

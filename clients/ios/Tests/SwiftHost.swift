@@ -138,7 +138,7 @@ struct SwiftHost {
         if let directory=ProcessInfo.processInfo.environment["DRIFTWILLOW_INTERCHANGE"]{
             let folder=URL(fileURLWithPath:directory,isDirectory:true)
             let document=NativeBackup.read(folder.appendingPathComponent("desktop.driftwillow"))!
-            let expected=Data((try! String(contentsOfFile:"web/tests/fixtures/dw62-developed-interchange.hex",encoding:.utf8)).trimmingCharacters(in:.whitespacesAndNewlines).utf8)
+            let expected=Data((try! String(contentsOfFile:"web/tests/fixtures/dw63-developed-interchange.hex",encoding:.utf8)).trimmingCharacters(in:.whitespacesAndNewlines).utf8)
             precondition(document==expected)
             let original=b.snapshot()!
             let durable=folder.appendingPathComponent("ios-review-durable.hex")

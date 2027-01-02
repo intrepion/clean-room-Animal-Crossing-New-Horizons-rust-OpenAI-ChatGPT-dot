@@ -50,6 +50,7 @@ impl World {
             + u64::from(self.woven_rug != 0) * super::room::RUG_COST
             + u64::from(self.side_table != 0) * super::room::TABLE_COST
             + u64::from(self.window_seat != 0) * super::room::SEAT_COST
+            + u64::from(self.fence_owned) * super::fence::COST
             + self.market.spent
     }
     pub fn balance(&self) -> u64 {

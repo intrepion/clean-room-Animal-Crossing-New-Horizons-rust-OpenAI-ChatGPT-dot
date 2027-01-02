@@ -127,6 +127,34 @@ pub extern "C" fn cycle_room_decor() -> u32 {
     WORLD.with(|w| w.borrow_mut().cycle_room_decor())
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn fence_owned() -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().fence_owned()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn fence_stock() -> u32 {
+    WORLD.with(|w| w.borrow().fence_stock())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn fence_style_at(x: i32, z: i32) -> u32 {
+    WORLD.with(|w| w.borrow().fence_style_at(x, z))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn buy_fence_kit() -> u32 {
+    WORLD.with(|w| w.borrow_mut().buy_fence_kit())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn fence_target() -> u32 {
+    WORLD.with(|w| w.borrow().fence_target())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn fence_preview(target: u32, expected: u32, desired: u32) -> u32 {
+    WORLD.with(|w| w.borrow().fence_preview(target, expected, desired))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn change_fence(target: u32, expected: u32, desired: u32) -> u32 {
+    WORLD.with(|w| w.borrow_mut().change_fence(target, expected, desired))
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn roof_finish() -> u32 {
     WORLD.with(|w| w.borrow().roof_finish())
 }
@@ -1037,6 +1065,7 @@ use driftwillow_world::save::{
     V32_LEN, V33_LEN, V34_LEN, V35_LEN, V36_LEN, V37_LEN, V38_LEN, V39_LEN, V40_LEN, V41_LEN,
     V42_LEN, V43_LEN, V44_LEN, V45_LEN, V46_LEN, V47_LEN, V48_LEN, V49_LEN, V50_LEN, V51_LEN,
     V52_LEN, V53_LEN, V54_LEN, V55_LEN, V56_LEN, V57_LEN, V58_LEN, V59_LEN, V60_LEN, V61_LEN,
+    V62_LEN,
 };
 thread_local! { static SNAPSHOT: RefCell<[u8; SAVE_LEN]> = const { RefCell::new([0; SAVE_LEN]) }; static SNAPSHOT_LEN: std::cell::Cell<usize> = const { std::cell::Cell::new(SAVE_LEN) }; }
 #[unsafe(no_mangle)]
@@ -1061,6 +1090,7 @@ pub extern "C" fn save_byte(index: u32) -> i32 {
 pub extern "C" fn restore_prepare(len: u32) -> u32 {
     let n = len as usize;
     if n != SAVE_LEN
+        && n != V62_LEN
         && n != V61_LEN
         && n != V60_LEN
         && n != V59_LEN
@@ -1302,6 +1332,7 @@ mod tests {
         assert_eq!(restore_prepare(V59_LEN as u32), 1);
         assert_eq!(restore_prepare(V60_LEN as u32), 1);
         assert_eq!(restore_prepare(V61_LEN as u32), 1);
+        assert_eq!(restore_prepare(V62_LEN as u32), 1);
         assert_eq!(restore_prepare(V3_LEN as u32), 1);
         assert_eq!(restore_prepare(V4_LEN as u32), 1);
         assert_eq!(restore_prepare(V5_LEN as u32), 1);
@@ -1604,6 +1635,24 @@ mod tests {
         assert_eq!(market_sold(), 0);
         assert_eq!(market_spent(), u64::from(market_quote() >> 8));
         assert_eq!(market_earned(), 0);
+    }
+    #[test]
+    fn fence_bridge_review_and_purchase_are_shared() {
+        reset(42);
+        assert_eq!(fence_owned(), 0);
+        assert_eq!(fence_stock(), 0);
+        assert_eq!(fence_style_at(0, 0), 0);
+        assert_eq!(buy_fence_kit(), 2);
+        assert_eq!(fence_target(), 0);
+        assert_eq!(fence_preview(0, 0, 1), 0);
+        assert_eq!(change_fence(0, 0, 1), 0);
+        let earned = World::load_hex(
+            include_str!("../../../web/tests/fixtures/side-table-counter.hex").trim(),
+        )
+        .unwrap();
+        WORLD.with(|w| *w.borrow_mut() = earned);
+        assert_eq!(buy_fence_kit(), 1);
+        assert_eq!(fence_stock(), 8);
     }
     #[test]
     fn daily_care_bridge_is_bounded_and_rejects_stale_day() {

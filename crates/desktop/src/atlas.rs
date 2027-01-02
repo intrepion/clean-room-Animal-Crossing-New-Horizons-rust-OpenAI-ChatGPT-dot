@@ -25,6 +25,7 @@ enum Tile {
     Sapling,
     Bench,
     Lantern,
+    Fence,
 }
 impl Tile {
     fn of(w: &World, x: i32, z: i32) -> Self {
@@ -45,6 +46,7 @@ impl Tile {
             Feature::Sapling => Self::Sapling,
             Feature::Bench => Self::Bench,
             Feature::Lantern => Self::Lantern,
+            Feature::Fence => Self::Fence,
             Feature::Empty => match w.path_style(x, z) {
                 1 => Self::Earth,
                 2 => Self::StonePath,
@@ -76,6 +78,7 @@ impl Tile {
             Self::Sapling => "SAPLING",
             Self::Bench => "BENCH",
             Self::Lantern => "LANTERN",
+            Self::Fence => "CEDAR FENCE",
         }
     }
     fn color(self) -> Color {
@@ -97,6 +100,7 @@ impl Tile {
             Self::Sapling => [0.31, 0.52, 0.18],
             Self::Bench => [0.65, 0.40, 0.23],
             Self::Lantern => [0.94, 0.82, 0.22],
+            Self::Fence => [0.64, 0.42, 0.26],
         }
     }
 }
@@ -231,6 +235,24 @@ impl Atlas {
 }
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn fence_atlas_has_original_label_and_color() {
+        let mut w = World::load_hex(
+            include_str!("../../../web/tests/fixtures/side-table-counter.hex").trim(),
+        )
+        .unwrap();
+        assert_eq!(w.buy_fence_kit(), 1);
+        w.x = 16500;
+        w.z = 16500;
+        w.facing = (0, -1);
+        let target = w.fence_target();
+        assert_eq!(w.change_fence(target, 0, 1), 1);
+        let tile = Tile::of(&w, 16, 15);
+        assert_eq!(tile, Tile::Fence);
+        assert_eq!(tile.name(), "CEDAR FENCE");
+        assert_eq!(tile.color(), [0.64, 0.42, 0.26]);
+    }
+
     use super::*;
     use std::collections::BTreeSet;
     #[test]

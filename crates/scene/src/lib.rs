@@ -88,6 +88,13 @@ impl Mesh {
             Feature::Stone => self.block(x, 0., z, [0.73, 0.45, 0.65], [0.57, 0.66, 0.63]),
             Feature::Shell => self.block(x, 0., z, [0.28, 0.14, 0.24], [0.92, 0.74, 0.59]),
             Feature::House => self.cottage(x, z, 0),
+            Feature::Fence => {
+                for dx in [-0.38, 0.38] {
+                    self.block(x + dx, 0., z, [0.12, 0.85, 0.12], [0.59, 0.38, 0.22]);
+                }
+                self.block(x, 0.28, z, [0.82, 0.13, 0.09], [0.77, 0.55, 0.33]);
+                self.block(x, 0.58, z, [0.82, 0.13, 0.09], [0.77, 0.55, 0.33]);
+            }
             Feature::Twig => self.block(x, 0., z, [0.6, 0.09, 0.12], [0.57, 0.38, 0.24]),
             Feature::Resident => {
                 self.block(x, 0., z, [0.46, 0.55, 0.4], [0.35, 0.56, 0.53]);
@@ -511,6 +518,7 @@ mod tests {
             Feature::Sapling,
             Feature::Bench,
             Feature::Lantern,
+            Feature::Fence,
         ] {
             mesh.feature(0., 0., f);
         }

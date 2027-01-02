@@ -12,6 +12,7 @@ pub mod daily_care;
 pub mod digging;
 pub mod economy;
 pub mod errands;
+pub mod fence;
 pub mod fishing;
 pub mod fruit;
 pub mod furniture;
@@ -53,6 +54,7 @@ pub enum Feature {
     Sapling = 8,
     Bench = 9,
     Lantern = 10,
+    Fence = 11,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Cell {
@@ -177,6 +179,8 @@ pub struct World {
     hybrid_unlocks: u8,
     flowers_planted: u32,
     beds_removed: u32,
+    fence_owned: bool,
+    fences: [u16; fence::CAPACITY],
     bench_location: u16,
     lantern_location: u16,
     lantern_lit: bool,
@@ -278,6 +282,8 @@ impl World {
             hybrid_unlocks: 0,
             flowers_planted: 0,
             beds_removed: 0,
+            fence_owned: false,
+            fences: [0; fence::CAPACITY],
             bench_location: 0,
             lantern_location: 0,
             lantern_lit: false,
@@ -367,6 +373,9 @@ impl World {
         if self.lantern_at(x, z) {
             c.feature = Feature::Lantern;
         }
+        if self.fence_style_at(x, z) != 0 {
+            c.feature = Feature::Fence;
+        }
         if self.mira_at(x, z) {
             c.feature = Feature::Resident;
         }
@@ -427,6 +436,7 @@ impl World {
                             | Feature::Sapling
                             | Feature::Bench
                             | Feature::Lantern
+                            | Feature::Fence
                     )
                     && !self.hole_at((x + dx).div_euclid(TILE), (z + dz).div_euclid(TILE))
             })
@@ -495,7 +505,7 @@ impl World {
             Feature::Tree => Action::Tree,
             Feature::Stone => Action::Stone,
             Feature::House => Action::House,
-            Feature::Empty | Feature::Bench | Feature::Lantern => Action::Nothing,
+            Feature::Empty | Feature::Bench | Feature::Lantern | Feature::Fence => Action::Nothing,
             Feature::Sapling => Action::Sapling,
         }
     }

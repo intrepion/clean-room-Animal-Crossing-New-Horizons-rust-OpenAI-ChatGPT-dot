@@ -1952,3 +1952,7 @@ outdoor p50_ns=256 p99_ns=308 checksum=8519680
 ## v0.385.0 — browser tool ring
 
 - Original six-choice keyboard, touch, and controller tool palette uses reviewed shared state, accessible focus, locked tools, fresh inputs, and no movement while open. New browser test exercises actual crafted net and D-pad selection.
+
+## v0.386.0 — raw-wgpu native tool palette
+
+- Desktop Tab or D-pad down opens a raw-wgpu tool selection panel, showing owned tools, active selection, and locked tools. Menu applies only reviewed choice, rejects stale state, and shares existing focus-neutral controls.

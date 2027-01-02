@@ -1026,6 +1026,7 @@ impl App {
                 pad::Action::Pause | pad::Action::Close => KeyCode::Escape,
                 pad::Action::Journal => KeyCode::KeyJ,
                 pad::Action::Atlas => KeyCode::KeyM,
+                pad::Action::Tools => KeyCode::Tab,
                 pad::Action::Camera => KeyCode::KeyC,
                 pad::Action::Craft => KeyCode::KeyB,
                 pad::Action::Trade => KeyCode::KeyT,
@@ -1063,6 +1064,7 @@ impl App {
                 use MenuCommand::*;
                 let command = match (self.menu, code) {
                     (_, KeyCode::Escape)
+                    | (Menu::Tools(..), KeyCode::Tab)
                     | (Menu::Pockets(_), KeyCode::KeyI)
                     | (Menu::Bench(_), KeyCode::KeyB)
                     | (Menu::Trade(..), KeyCode::KeyT)
@@ -1254,6 +1256,11 @@ impl App {
             }
             KeyCode::KeyB if pressed && !repeat && BenchPanel::can_open(&self.world) => {
                 self.menu = Menu::Bench(0);
+                self.motion = Motion::default();
+            }
+            KeyCode::Tab if pressed && !repeat && self.world.room().is_none() => {
+                let expected = self.world.tool_choice_state();
+                self.menu = Menu::Tools(expected, self.world.active_tool(), 0);
                 self.motion = Motion::default();
             }
             KeyCode::KeyI if pressed && !repeat => {

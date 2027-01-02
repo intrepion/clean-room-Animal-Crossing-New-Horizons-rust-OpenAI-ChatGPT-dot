@@ -9,6 +9,7 @@ pub enum Menu {
     #[default]
     None,
     Pockets(usize),
+    Tools(u32, u32, u32),
     Bench(usize),
     Trade(usize, u32),
     Shop(usize),
@@ -54,6 +55,7 @@ impl Menu {
         self != Self::None
     }
     pub fn overlay(self, mut hud: Hud, w: &World, time: CivilTime) -> Hud {
+        hud.tool_panel = None;
         hud.pocket = None;
         hud.bench = None;
         hud.trade = None;
@@ -92,6 +94,11 @@ impl Menu {
                 ))
             }
             Self::Weather => hud.weather_panel = Some(crate::weather::WeatherPanel::new(w, time)),
+            Self::Tools(expected, cursor, feedback) => {
+                hud.tool_panel = Some(crate::tool_ring::ToolPanel::new(
+                    w, expected, cursor, feedback,
+                ))
+            }
             Self::Pockets(c) => hud.pocket = Some(PocketPanel::new(w, c)),
             Self::Bench(c) => hud.bench = Some(BenchPanel::new(w, c)),
             Self::Trade(c, m) => hud.trade = Some(TradePanel::new(w, c, m)),
@@ -195,6 +202,23 @@ impl Menu {
                 _ => {}
             },
 
+            Self::Tools(expected, cursor, feedback) => {
+                let panel = crate::tool_ring::ToolPanel::new(w, expected, cursor, feedback);
+                match command {
+                    Left | Up => *self = Self::Tools(expected, panel.moved(-1), 0),
+                    Right | Down => *self = Self::Tools(expected, panel.moved(1), 0),
+                    Activate => {
+                        let code = w.choose_tool(expected, cursor);
+                        result.changed = code == 1;
+                        if matches!(code, 1 | 2) {
+                            *self = Self::None;
+                        } else {
+                            *self = Self::Tools(w.tool_choice_state(), cursor, code);
+                        }
+                    }
+                    _ => {}
+                }
+            }
             Self::Pockets(c) => {
                 let p = PocketPanel::new(w, c);
                 match command {

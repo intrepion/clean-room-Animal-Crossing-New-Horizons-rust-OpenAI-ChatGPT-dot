@@ -24,6 +24,7 @@ pub mod seat;
 pub mod shop;
 pub mod storage;
 pub mod table;
+pub mod tool_ring;
 pub mod trade;
 pub mod trail;
 pub mod weather;

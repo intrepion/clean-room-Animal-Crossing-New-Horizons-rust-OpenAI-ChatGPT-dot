@@ -46,9 +46,9 @@ object IslandFeedback {
     fun recipe(code:Int):String=when(code){
         1->"Ready to craft";2->"Already owned";3->"Missing ingredients";4->"Face the cottage workbench";5->"Pockets full";else->"Recipe unavailable"
     }
-    fun improvementName(id:Int):String=pick(listOf("Cedar bench","Cottage expansion","Decor palettes","Landscape permit","Wardrobe","Pocket expansion","Invite Mira","Woven rug","Cedar side table"),id)
+    fun improvementName(id:Int):String=pick(listOf("Cedar bench","Cottage expansion","Decor palettes","Landscape permit","Wardrobe","Pocket expansion","Invite Mira","Woven rug","Cedar side table","Window seat"),id)
     fun improvementPrice(id:Int,cost:Int):String=when(id){
-        in 0..3,7,8->"$cost coins";4,5->"$cost island stamps";6->"Free";else->"Unavailable"
+        in 0..3,7,8,9->"$cost coins";4,5->"$cost island stamps";6->"Free";else->"Unavailable"
     }
     fun improvement(id:Int,code:Int):String=when(code){
         1->"Ready";2->"Face the cottage counter";3->"Already owned"
@@ -132,7 +132,8 @@ object IslandMenus {
             HomeStyleOption(2,outfit,outfit!=0,"Outfit: "+IslandFeedback.styleName(2,outfit)),
             HomeStyleOption(3,rug,rug!=0,"Woven rug: "+IslandFeedback.styleName(3,rug)),
             HomeStyleOption(4,rug,rug!=0,"Arrange rug position"),
-            HomeStyleOption(5,0,TablePoseMenu.from(session)!=null,"Arrange cedar side table")
+            HomeStyleOption(5,0,TablePoseMenu.from(session)!=null,"Arrange cedar side table"),
+            HomeStyleOption(6,0,SeatPoseMenu.from(session)!=null,"Arrange window seat")
         )
     }
     fun chest(session:IslandSession):ChestMenu?{

@@ -107,6 +107,7 @@ class IslandActivity:Activity() {
             {options->runOnUiThread{if(alive)showStyle(options)}},
             {menu->runOnUiThread{if(alive)showRugArrangement(menu)}},
             {menu->runOnUiThread{if(alive)showTableArrangement(menu)}},
+            {menu->runOnUiThread{if(alive)showSeatArrangement(menu)}},
             {runOnUiThread{if(alive)showBackupMenu()}},
             {atlas->runOnUiThread{if(alive)showAtlas(atlas)}},
             {guide->runOnUiThread{if(alive)showFieldGuide(guide)}},
@@ -311,6 +312,48 @@ class IslandActivity:Activity() {
             .setPositiveButton("Replace island"){_,_->surface.queueEvent{renderer.commitBackup(review)}}
             .setNegativeButton("Cancel"){_,_->surface.queueEvent{renderer.closeModal()}}
             .setOnCancelListener{surface.queueEvent{renderer.closeModal()}}.show()
+    }
+    private fun showSeatArrangement(menu:SeatPoseMenu){
+        var candidate=menu.expected
+        var turned=candidate>=66
+        var dialog:AlertDialog?=null
+        val content=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(16,8,16,8)}
+        val detail=TextView(this).apply{textSize=16f}
+        content.addView(detail)
+        val cells=mutableListOf<Pair<Int,Button>>()
+        fun update(){
+            val n=(candidate-2).coerceAtLeast(0);val px=n%8;val pz=(n/8)%8
+            detail.text=menu.label(candidate)+(if(candidate==1){if(turned)" · vertical" else " · horizontal"}else if(!menu.ready(candidate))" · blocked" else "")
+            for((i,button) in cells){
+                val x=i%8;val z=i/8;val code=2+i+(if(turned)64 else 0)
+                val selected=candidate>1&&((x==px&&z==pz)||(x==px+(if(turned)0 else 1)&&z==pz+(if(turned)1 else 0)))
+                button.isEnabled=menu.ready(code);button.isSelected=selected
+                button.text=if(selected)"S" else if(z==menu.depth-1)"D" else if(button.isEnabled)"·" else "×"
+                button.contentDescription=menu.label(code)+(if(button.isEnabled)"" else " blocked")+(if(selected)" selected" else "")
+            }
+            dialog?.getButton(AlertDialog.BUTTON_POSITIVE)?.isEnabled=menu.ready(candidate)
+        }
+        for(z in 0 until menu.depth){
+            val row=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
+            for(x in 0 until menu.width){
+                val i=x+8*z
+                val button=Button(this).apply{
+                    minWidth=0;minimumWidth=0;setPadding(0,0,0,0)
+                    setOnClickListener{candidate=2+i+(if(turned)64 else 0);update()}
+                }
+                cells.add(i to button);row.addView(button,LinearLayout.LayoutParams(0,-2,1f))
+            }
+            content.addView(row)
+        }
+        content.addView(Button(this).apply{text="Rotate seat";isAllCaps=false;setOnClickListener{
+            turned=!turned;if(candidate>=2)candidate=2+(candidate-2)%64+(if(turned)64 else 0);update()
+        }})
+        content.addView(Button(this).apply{text="Stow window seat";isAllCaps=false;setOnClickListener{candidate=1;update()}})
+        dialog=AlertDialog.Builder(this).setTitle("Arrange window seat").setView(android.widget.ScrollView(this).apply{addView(content)})
+            .setPositiveButton("Apply"){_,_->surface.queueEvent{renderer.commitSeatArrangement(menu,candidate)}}
+            .setNegativeButton("Cancel"){_,_->surface.queueEvent{renderer.closeModal()}}
+            .setOnCancelListener{surface.queueEvent{renderer.closeModal()}}.show()
+        update()
     }
     private fun showTableArrangement(menu:TablePoseMenu){
         var candidate=menu.expected

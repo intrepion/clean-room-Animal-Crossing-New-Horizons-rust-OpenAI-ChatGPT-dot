@@ -1193,3 +1193,8 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 
 - Nine-word C/JNI/Swift bridge returns separate horizontal and vertical legal tile masks. Reviewed commit changes only terrain; seated pose changes only actor mesh. Native tests and exact earned fixture.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 76 Node tests, and 134 browser tests per route passed.
+
+## v0.222.0 — native Android window seat purchase and layout
+
+- Original native purchase row and touch layout grid, two-cell selection, rotation/stow, explicit apply, and stale review checks. Actual hosted Android compilation required.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 76 Node tests, and 134 browser tests per route passed.

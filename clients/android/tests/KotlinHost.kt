@@ -290,6 +290,8 @@ fun main() {
             val seat=IntArray(10){99};check(b.fillSeatReview(seat)&&seat[9]==99&&seat[4]==1)
             val seatMenu=checkNotNull(SeatPoseMenu.from(b))
             check(seatMenu.ready(20)&&seatMenu.ready(84)&&!seatMenu.ready(2)&&!seatMenu.ready(130)&&seatMenu.label(84)=="Column 3, row 3 · vertical")
+            check(checkNotNull(IslandMenus.style(b)).single{it.kind==6}.ready)
+            check(IslandFeedback.improvementName(9)=="Window seat"&&IslandFeedback.improvementPrice(9,160)=="160 coins")
             val seatBefore=b.snapshot()!!;check(b.previewSeat(1,20)==1&&b.snapshot()!!.contentEquals(seatBefore))
             check(b.changeSeat(1,20)==1&&b.changeSeat(1,1)==3&&b.changeSeat(20,84)==1&&b.fillSeatReview(seat)&&seat[4]==84)
             check(b.changeSeat(84,1)==1&&b.restore(tableBefore))

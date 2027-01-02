@@ -32,6 +32,7 @@ class IslandRenderer(
     private val styleRequested:(List<HomeStyleOption>)->Unit,
     private val rugRequested:(RugPoseMenu)->Unit,
     private val tableRequested:(TablePoseMenu)->Unit,
+    private val seatRequested:(SeatPoseMenu)->Unit,
     private val backupMenuRequested:()->Unit,
     private val atlasRequested:(AtlasSnapshot)->Unit,
     private val natureRequested:(FieldGuideSnapshot)->Unit,
@@ -362,7 +363,7 @@ class IslandRenderer(
         modal=true;resetInput()
         val style=IslandMenus.style(s)
         if(style!=null){styleRequested(style);return}
-        val options=(0..8).map{ImprovementOption(it,s.improvementCost(it)?:0,s.improvementPreview(it)?:0)}
+        val options=(0..9).map{ImprovementOption(it,s.improvementCost(it)?:0,s.improvementPreview(it)?:0)}
         improvementsRequested(options,frame[IslandFrame.COINS],s.islandStamps()?:0)
     }
     fun commitStyle(option:HomeStyleOption){
@@ -370,6 +371,11 @@ class IslandRenderer(
         if(paused||graphicsFailed){closeModal();notify("Style selection canceled.");return}
         val s=island?:return
         if(!option.ready){closeModal();return}
+        if(option.kind==6){
+            val plan=SeatPoseMenu.from(s)
+            if(plan==null){closeModal();notify("Window seat arrangement unavailable. Stand up first.");return}
+            seatRequested(plan);return
+        }
         if(option.kind==5){
             val plan=TablePoseMenu.from(s)
             if(plan==null){closeModal();notify("Side table arrangement unavailable.");return}
@@ -401,6 +407,14 @@ class IslandRenderer(
         val s=island?:return
         val result=s.changeTable(menu.expected,candidate)?:0
         notify(when(result){1->if(candidate==1)"Side table stowed." else "Side table arrangement saved.";2->"Position blocks access.";3->"Arrangement changed. Reopen to review.";else->"Side table arrangement unavailable."})
+        finishMenu(s)
+    }
+    fun commitSeatArrangement(menu:SeatPoseMenu,candidate:Int){
+        if(!modal)return
+        if(paused||graphicsFailed){closeModal();notify("Window seat arrangement canceled.");return}
+        val s=island?:return
+        val result=s.changeSeat(menu.expected,candidate)?:0
+        notify(when(result){1->if(candidate==1)"Window seat stowed." else "Window seat arrangement saved.";2->"Footprint blocks access.";3->"Arrangement changed. Reopen to review.";else->"Window seat arrangement unavailable."})
         finishMenu(s)
     }
     fun purchaseImprovement(item:Int){

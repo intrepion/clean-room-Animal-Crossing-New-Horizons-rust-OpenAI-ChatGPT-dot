@@ -1229,3 +1229,8 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - Sunday AM buy quote, twice-daily Mon–Sat resale, four deterministic original weekly patterns, closed hours, rollback handling, and read-only WASM bridge.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 77 Node tests, and 134 browser tests per route passed.
+
+## v0.226.0 — reviewed saltroot transactions and DW59 ledger migration
+
+- 20 basket weekly cap, earned coin purchase and resale, expiration, stale exact review, quantity and lifetime conservation checks, 38-byte portable ledger and old DW58 migration. Exact cross-client interchange.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 78 Node tests, and 134 browser tests per route passed.

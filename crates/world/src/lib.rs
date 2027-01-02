@@ -152,6 +152,7 @@ pub struct World {
     sold_shells: u32,
     shells_gathered: u32,
     daily_key: u32,
+    market: market::Ledger,
     alder_friendship: u16,
     mira_site: u16,
     mira_friendship: u16,
@@ -248,6 +249,7 @@ impl World {
             sold_shells: 0,
             shells_gathered: 0,
             daily_key: 0,
+            market: market::Ledger::default(),
             alder_friendship: 0,
             mira_site: 0,
             mira_friendship: 0,
@@ -326,6 +328,7 @@ impl World {
         self.insect_captured.fill(false);
         self.insect_fled.fill(false);
         self.insect_fled_count = 0;
+        self.market.advance(day);
         self.daily_key = day;
         true
     }

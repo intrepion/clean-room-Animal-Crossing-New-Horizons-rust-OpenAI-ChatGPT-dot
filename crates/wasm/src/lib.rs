@@ -648,6 +648,37 @@ pub extern "C" fn clock_set(year: u32, month: u32, day: u32, hour: u32, minute: 
 }
 /// Low two bits: 0 closed, 1 buy, 2 sell; bits 8..31 price in island coins.
 #[unsafe(no_mangle)]
+pub extern "C" fn market_held() -> u32 {
+    WORLD.with(|w| w.borrow().market_held())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn market_spoiled() -> u32 {
+    WORLD.with(|w| w.borrow().market_spoiled())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn market_review_slot() -> u32 {
+    CLOCK.with(|c| {
+        WORLD.with(|w| {
+            w.borrow()
+                .market_review(*c.borrow())
+                .map_or(0, |r| r.quote.slot)
+        })
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn market_review_limit() -> u32 {
+    CLOCK.with(|c| WORLD.with(|w| w.borrow().market_review(*c.borrow()).map_or(0, |r| r.limit)))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn market_trade(slot: u32, price: u32, held: u32, balance: u64, count: u32) -> u32 {
+    CLOCK.with(|c| {
+        WORLD.with(|w| {
+            w.borrow_mut()
+                .trade_market(*c.borrow(), slot, price, held, balance, count)
+        })
+    })
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn market_quote() -> u32 {
     CLOCK.with(|c| {
         WORLD.with(|w| {
@@ -936,7 +967,7 @@ use driftwillow_world::save::{
     V22_LEN, V23_LEN, V24_LEN, V25_LEN, V26_LEN, V27_LEN, V28_LEN, V29_LEN, V30_LEN, V31_LEN,
     V32_LEN, V33_LEN, V34_LEN, V35_LEN, V36_LEN, V37_LEN, V38_LEN, V39_LEN, V40_LEN, V41_LEN,
     V42_LEN, V43_LEN, V44_LEN, V45_LEN, V46_LEN, V47_LEN, V48_LEN, V49_LEN, V50_LEN, V51_LEN,
-    V52_LEN, V53_LEN, V54_LEN, V55_LEN, V56_LEN, V57_LEN,
+    V52_LEN, V53_LEN, V54_LEN, V55_LEN, V56_LEN, V57_LEN, V58_LEN,
 };
 thread_local! { static SNAPSHOT: RefCell<[u8; SAVE_LEN]> = const { RefCell::new([0; SAVE_LEN]) }; static SNAPSHOT_LEN: std::cell::Cell<usize> = const { std::cell::Cell::new(SAVE_LEN) }; }
 #[unsafe(no_mangle)]
@@ -961,6 +992,7 @@ pub extern "C" fn save_byte(index: u32) -> i32 {
 pub extern "C" fn restore_prepare(len: u32) -> u32 {
     let n = len as usize;
     if n != SAVE_LEN
+        && n != V58_LEN
         && n != V57_LEN
         && n != V56_LEN
         && n != V55_LEN
@@ -1194,6 +1226,7 @@ mod tests {
         assert_eq!(restore_prepare(V55_LEN as u32), 1);
         assert_eq!(restore_prepare(V56_LEN as u32), 1);
         assert_eq!(restore_prepare(V57_LEN as u32), 1);
+        assert_eq!(restore_prepare(V58_LEN as u32), 1);
         assert_eq!(restore_prepare(V3_LEN as u32), 1);
         assert_eq!(restore_prepare(V4_LEN as u32), 1);
         assert_eq!(restore_prepare(V5_LEN as u32), 1);
@@ -1450,6 +1483,11 @@ mod tests {
     #[test]
     fn original_market_quote_uses_adopted_platform_day() {
         reset(42);
+        assert_eq!(market_held(), 0);
+        assert_eq!(market_spoiled(), 0);
+        assert_eq!(market_review_slot(), 0);
+        assert_eq!(market_review_limit(), 0);
+        assert_eq!(market_trade(0, 0, 0, 0, 1), 0);
         clock_set(2027, 1, 3, 5, 0);
         assert_eq!(market_quote(), 0);
         refresh_day();
@@ -1463,6 +1501,21 @@ mod tests {
         assert_eq!(market_quote() & 3, 2);
         clock_set(2027, 1, 3, 5, 0);
         assert_eq!(market_quote(), 0);
+        let earned = World::load_hex(
+            include_str!("../../../web/tests/fixtures/side-table-counter.hex").trim(),
+        )
+        .unwrap();
+        let coins = earned.balance();
+        WORLD.with(|w| *w.borrow_mut() = earned);
+        clock_set(2027, 1, 3, 5, 0);
+        refresh_day();
+        assert!(market_review_slot() > 0);
+        assert!(market_review_limit() >= 1);
+        assert_eq!(
+            market_trade(market_review_slot(), market_quote() >> 8, 0, coins, 1),
+            1
+        );
+        assert_eq!(market_held(), 1);
     }
     #[test]
     fn civil_clock_bridge_validation() {

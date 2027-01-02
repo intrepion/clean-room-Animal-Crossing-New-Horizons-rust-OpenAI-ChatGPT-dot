@@ -39,6 +39,7 @@ impl World {
             + self.mira_reward_total()
             + u64::from(self.stones_sold) * STONE_VALUE
             + u64::from(self.wood_sold) * WOOD_VALUE
+            + self.market.earned
     }
     pub(super) fn purchase_total(&self) -> u64 {
         u64::from(self.path_permit) * super::paths::PATH_PERMIT_COST
@@ -48,6 +49,7 @@ impl World {
             + u64::from(self.woven_rug != 0) * super::room::RUG_COST
             + u64::from(self.side_table != 0) * super::room::TABLE_COST
             + u64::from(self.window_seat != 0) * super::room::SEAT_COST
+            + self.market.spent
     }
     pub fn balance(&self) -> u64 {
         self.gross_earnings().saturating_sub(self.purchase_total())

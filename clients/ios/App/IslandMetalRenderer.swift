@@ -16,6 +16,7 @@ final class IslandModel:ObservableObject {
     @Published var tablePoseMenu:NativeTablePoseMenu?
     @Published var seatPoseMenu:NativeSeatPoseMenu?
     @Published var marketMenu:NativeMarketMenu?
+    @Published var cultivarMenu:NativeCultivarMenu?
     @Published var atlasSnapshot:NativeAtlasSnapshot?
     @Published var natureGuide:NativeFieldGuide?
     @Published var choices:[NativeMenuChoice]=[]
@@ -126,7 +127,7 @@ final class IslandModel:ObservableObject {
         touchMask=0;padMask=0;x=0;z=0;padX=0;padZ=0;running=false;lastTime=0;lastCivilCheck=0;padNeedsNeutral=true;_=island?.resetDriver()
     }
     func acceptNeutral(){resetInput();_=island?.controls(mask:0)}
-    func focusLost(){resetInput();showPockets=false;utility=nil;neighborMenu=nil;chestMenu=nil;rugPoseMenu=nil;tablePoseMenu=nil;atlasSnapshot=nil;natureGuide=nil;seatPoseMenu=nil;marketMenu=nil;backupMenu=false;if showingImportReview{backupRequest=nil;backupReview=nil;showingImportReview=false};paused=true;status="Paused. Press Pause to resume.";save()}
+    func focusLost(){resetInput();showPockets=false;utility=nil;neighborMenu=nil;chestMenu=nil;rugPoseMenu=nil;tablePoseMenu=nil;atlasSnapshot=nil;natureGuide=nil;seatPoseMenu=nil;marketMenu=nil;cultivarMenu=nil;backupMenu=false;if showingImportReview{backupRequest=nil;backupReview=nil;showingImportReview=false};paused=true;status="Paused. Press Pause to resume.";save()}
     func motion(_ dx:Int32,_ dz:Int32){x=dx;z=dz}
     func press(_ bit:UInt32,_ pressed:Bool){
         touchMask=pressed ? touchMask|bit : touchMask & ~bit
@@ -176,6 +177,10 @@ final class IslandModel:ObservableObject {
     }
     func openUtility(_ selected:IslandUtility){
         guard !paused,!modal,let island else{return}
+        if selected == .seeds {
+            guard let seeds=NativeCultivarMenu.read(island) else{status="Face an empty garden bed with hands free.";return}
+            cultivarMenu=seeds;utility = .seeds;resetInput();return
+        }
         if selected == .market {
             guard let market=NativeMarketMenu.read(island) else{return}
             marketMenu=market;choices=[];utility = .market;resetInput();return
@@ -197,7 +202,7 @@ final class IslandModel:ObservableObject {
                 let updated=IslandMenus.style(island)?.first{$0.id==id}
                 status=updated.map{$0.title+": "+$0.detail} ?? "Cottage style changed."
             }else{status=id==3 ? IslandMenus.rugStatus(result):IslandMenus.styleStatus(result)}
-        case .chest,.market:return
+        case .chest,.market,.seeds:return
         case .atlas:return
         case .neighbor:
             guard let menu=neighborMenu else{return}
@@ -234,6 +239,13 @@ final class IslandModel:ObservableObject {
             }
         }
         utility=nil;neighborMenu=nil;acceptNeutral();renderer?.requestVisual()
+    }
+    func commitCultivar(_ menu:NativeCultivarMenu,_ design:UInt32){
+        guard !paused,utility == .seeds,let island else{return}
+        let result=island.plantCultivar(x:menu.x,z:menu.z,design:design) ?? 0
+        switch result{case 1:status=NativeCultivarMenu.names[Int(design)]+" dawnbell planted. Water the sprout.";case 4:status="Discover this hybrid first.";case 5:status="Garden target changed. Reopen seed selection.";default:status="Seed planting unavailable."}
+        if result==1{save()}
+        utility=nil;cultivarMenu=nil;acceptNeutral();renderer?.requestVisual()
     }
     func commitMarket(_ menu:NativeMarketMenu,_ count:UInt32){
         guard !paused,utility == .market,let island else{return}

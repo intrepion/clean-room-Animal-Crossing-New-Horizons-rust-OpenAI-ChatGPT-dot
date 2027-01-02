@@ -1,7 +1,7 @@
 import Foundation
 
 enum IslandUtility:String,Identifiable {
-    case workbench="Workbench", improvements="Improvements", landscape="Landscape", trade="Cottage counter", milestones="Island journal", neighbor="Neighbor", chest="Home chest", style="Cottage style", market="Saltroot market", atlas="Island atlas"
+    case workbench="Workbench", improvements="Improvements", landscape="Landscape", trade="Cottage counter", milestones="Island journal", neighbor="Neighbor", chest="Home chest", style="Cottage style", market="Saltroot market", seeds="Dawnbell seeds", atlas="Island atlas"
     var id:String{rawValue}
 }
 struct NativeMenuChoice:Identifiable {
@@ -124,7 +124,7 @@ enum IslandMenus {
         var rows:[NativeMenuChoice]=[]
         switch selected{
         case .neighbor:return neighbor(island)?.choices
-        case .chest,.market:return nil
+        case .chest,.market,.seeds:return nil
         case .style:return style(island)
         case .atlas:return nil
         case .workbench:
@@ -442,4 +442,15 @@ struct NativeMarketMenu{
     var summary:String{"\(held) held · \(spoiled) spoiled · \(balance) coins"}
     var detail:String{open ? (side==1 ? "Buy":"Sell")+" · "+String(price)+" island coins per basket · up to "+String(limit):"Market closed or face the cottage counter."}
     func total(_ amount:UInt32)->String{(side==1 ? "Total cost: ":"Total proceeds: ")+String(UInt64(amount)*UInt64(price))+" island coins"}
+}
+
+struct NativeCultivarMenu{
+    static let names=["Coral","Cream","Violet","Seaglass"]
+    let mask:UInt32,x:UInt32,z:UInt32
+    static func read(_ island:IslandSession)->Self?{
+        var f=[UInt32](repeating:0,count:5)
+        guard island.fillCultivarReview(&f),f[0]==1,f[1]==1,(3...15).contains(f[2]),f[3]<32,f[4]<32 else{return nil}
+        return Self(mask:f[2],x:f[3],z:f[4])
+    }
+    func ready(_ design:UInt32)->Bool{design<4&&(mask&(1<<design)) != 0}
 }

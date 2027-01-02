@@ -1289,3 +1289,8 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - Native seed selection and locked hybrid discovery; bounded exact target review, horizontal utility bar on narrow screens. Actual hosted Android SDK assembly required.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 79 Node tests, and 136 browser tests per route passed.
+
+## v0.238.0 — native iOS original garden seed menu
+
+- SwiftUI seed selection and discovery with locked entries, exact tile review, horizontally scrolling utility bar. Actual hosted iOS SDK compilation required.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 79 Node tests, and 136 browser tests per route passed.

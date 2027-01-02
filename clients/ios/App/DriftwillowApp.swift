@@ -228,6 +228,24 @@ private struct NativeRugArrangementView:View{
     }
 }
 @MainActor
+private struct NativeCultivarView:View{
+    let menu:NativeCultivarMenu
+    let apply:@MainActor (UInt32)->Void
+    var body:some View{
+        List{
+            Section("Garden discovery"){
+                Text("Water coral and cream dawnbells within two grid steps of an empty bed. Water the new hybrid sprout to discover and unlock its strain.")
+            }
+            Section("Choose seeds"){
+                ForEach(0..<4,id:\.self){i in
+                    let design=UInt32(i),ready=menu.ready(design)
+                    Button((ready ? "Plant ":"Discover ")+NativeCultivarMenu.names[i]+" dawnbell"){apply(design)}.disabled(!ready)
+                }
+            }
+        }.navigationTitle("Dawnbell seeds")
+    }
+}
+@MainActor
 private struct NativeMarketView:View{
     let menu:NativeMarketMenu
     let apply:@MainActor (UInt32)->Void
@@ -373,13 +391,13 @@ struct IslandContent:View {
                 HoldControl(title:"Camera"){model.press(64,$0)}
                 HoldControl(title:model.paused ? "Resume":"Pause"){model.press(128,$0)}
             }
-            HStack{
-                ForEach([IslandUtility.workbench,.improvements,.landscape,.trade,.market,.milestones]){menu in
-                    let label=menu == .workbench ? "Craft" : menu == .improvements ? "Home" : menu == .landscape ? "Paths" : menu == .trade ? "Trade" : menu == .market ? "Market" : "Journal"
+            ScrollView(.horizontal,showsIndicators:false){HStack{
+                ForEach([IslandUtility.workbench,.improvements,.landscape,.trade,.market,.seeds,.milestones]){menu in
+                    let label=menu == .workbench ? "Craft" : menu == .improvements ? "Home" : menu == .landscape ? "Paths" : menu == .trade ? "Trade" : menu == .market ? "Market" : menu == .seeds ? "Seeds" : "Journal"
                     Button(label){directions=0;model.openUtility(menu)}
                         .buttonStyle(.bordered).accessibilityLabel(menu.rawValue)
                 }
-            }.font(.caption)
+            }}.font(.caption)
         }.padding(.horizontal,8).padding(.bottom,8)
         .background(Color(red:0.11,green:0.19,blue:0.18))
     }
@@ -392,9 +410,12 @@ struct IslandContent:View {
                 }.navigationTitle("Pockets")
             }
         }
-        .sheet(item:$model.utility,onDismiss:{pendingChoice=nil;model.neighborMenu=nil;model.chestMenu=nil;model.atlasSnapshot=nil;model.natureGuide=nil;model.rugPoseMenu=nil;model.tablePoseMenu=nil;model.seatPoseMenu=nil;model.marketMenu=nil;model.acceptNeutral()}){menu in
+        .sheet(item:$model.utility,onDismiss:{pendingChoice=nil;model.neighborMenu=nil;model.chestMenu=nil;model.atlasSnapshot=nil;model.natureGuide=nil;model.rugPoseMenu=nil;model.tablePoseMenu=nil;model.seatPoseMenu=nil;model.marketMenu=nil;model.cultivarMenu=nil;model.acceptNeutral()}){menu in
             NavigationStack{
-                if menu == .market,let market=model.marketMenu{
+                if menu == .seeds,let seeds=model.cultivarMenu{
+                    NativeCultivarView(menu:seeds){design in model.commitCultivar(seeds,design)}
+                        .toolbar{ToolbarItem(placement:.cancellationAction){Button("Close"){model.utility=nil}}}
+                }else if menu == .market,let market=model.marketMenu{
                     NativeMarketView(menu:market){count in model.commitMarket(market,count)}
                         .toolbar{ToolbarItem(placement:.cancellationAction){Button("Close"){model.utility=nil}}}
                 }else if menu == .atlas,let atlas=model.atlasSnapshot{

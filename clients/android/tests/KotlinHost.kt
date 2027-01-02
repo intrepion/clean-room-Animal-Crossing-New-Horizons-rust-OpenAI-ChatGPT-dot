@@ -278,6 +278,9 @@ fun main() {
             check(b.restore(tableFixture)&&b.purchaseImprovement(8)==1&&b.purchaseImprovement(8)==3)
             check(b.interact(IntArray(3)))
             val table=IntArray(8){99};check(b.fillTableReview(table)&&table[7]==99&&table[4]==1&&table[5] and (1 shl 19)!=0)
+            val tableMenu=checkNotNull(TablePoseMenu.from(b))
+            check(tableMenu.ready(21)&&!tableMenu.ready(2)&&tableMenu.label(21)=="Column 4, row 3")
+            check(checkNotNull(IslandMenus.style(b)).single{it.kind==5}.ready)
             val tableBaseline=b.snapshot()!!
             check(b.previewTable(1,21)==1&&b.snapshot()!!.contentEquals(tableBaseline))
             check(b.changeTable(1,21)==1&&b.changeTable(1,1)==3&&b.fillTableReview(table)&&table[4]==21)

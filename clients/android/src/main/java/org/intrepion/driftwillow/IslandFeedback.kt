@@ -46,9 +46,9 @@ object IslandFeedback {
     fun recipe(code:Int):String=when(code){
         1->"Ready to craft";2->"Already owned";3->"Missing ingredients";4->"Face the cottage workbench";5->"Pockets full";else->"Recipe unavailable"
     }
-    fun improvementName(id:Int):String=pick(listOf("Cedar bench","Cottage expansion","Decor palettes","Landscape permit","Wardrobe","Pocket expansion","Invite Mira","Woven rug"),id)
+    fun improvementName(id:Int):String=pick(listOf("Cedar bench","Cottage expansion","Decor palettes","Landscape permit","Wardrobe","Pocket expansion","Invite Mira","Woven rug","Cedar side table"),id)
     fun improvementPrice(id:Int,cost:Int):String=when(id){
-        in 0..3,7->"$cost coins";4,5->"$cost island stamps";6->"Free";else->"Unavailable"
+        in 0..3,7,8->"$cost coins";4,5->"$cost island stamps";6->"Free";else->"Unavailable"
     }
     fun improvement(id:Int,code:Int):String=when(code){
         1->"Ready";2->"Face the cottage counter";3->"Already owned"
@@ -131,7 +131,8 @@ object IslandMenus {
             HomeStyleOption(1,decor,decor!=0,"Wallpaper: "+IslandFeedback.styleName(1,decor)),
             HomeStyleOption(2,outfit,outfit!=0,"Outfit: "+IslandFeedback.styleName(2,outfit)),
             HomeStyleOption(3,rug,rug!=0,"Woven rug: "+IslandFeedback.styleName(3,rug)),
-            HomeStyleOption(4,rug,rug!=0,"Arrange rug position")
+            HomeStyleOption(4,rug,rug!=0,"Arrange rug position"),
+            HomeStyleOption(5,0,TablePoseMenu.from(session)!=null,"Arrange cedar side table")
         )
     }
     fun chest(session:IslandSession):ChestMenu?{
@@ -334,4 +335,20 @@ data class RugPoseMenu(val width:Int,val depth:Int,val expected:Int,val visible:
             }
         }
     }
+}
+
+data class TablePoseMenu(val width:Int,val depth:Int,val expected:Int,val low:Int,val high:Int){
+    companion object{
+        fun from(session:IslandSession):TablePoseMenu?{
+            val f=IntArray(7)
+            return if(session.fillTableReview(f)&&f[0]==1&&f[1]==1&&f[4]>0&&f[2] in 6..8&&f[3] in 5..7)TablePoseMenu(f[2],f[3],f[4],f[5],f[6]) else null
+        }
+    }
+    fun ready(code:Int):Boolean{
+        if(code==1)return true
+        if(code !in 2..65)return false
+        val i=code-2
+        return if(i<32)(low ushr i)and 1==1 else (high ushr (i-32))and 1==1
+    }
+    fun label(code:Int):String=if(code==1)"Side table stowed" else "Column "+((code-2)%8+1)+", row "+((code-2)/8+1)
 }

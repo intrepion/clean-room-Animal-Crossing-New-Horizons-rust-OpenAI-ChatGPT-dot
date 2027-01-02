@@ -1151,3 +1151,8 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 
 - Seven-word review with exact legal 64-bit tile mask, C/JNI/Swift reviewed confirmation, actual earned fixture, no outdoor mesh update, solid movement and terrain-only refresh.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 74 Node tests, and 132 browser tests per route passed.
+
+## v0.214.0 — native Android reviewed side table placement interface
+
+- Home counter and arrangement dialog using authoritative valid-cell bitmask, stow and apply; actual hosted Android SDK required.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 74 Node tests, and 132 browser tests per route passed.

@@ -31,6 +31,7 @@ class IslandRenderer(
     private val chestRequested:(ChestMenu)->Unit,
     private val styleRequested:(List<HomeStyleOption>)->Unit,
     private val rugRequested:(RugPoseMenu)->Unit,
+    private val tableRequested:(TablePoseMenu)->Unit,
     private val backupMenuRequested:()->Unit,
     private val atlasRequested:(AtlasSnapshot)->Unit,
     private val natureRequested:(FieldGuideSnapshot)->Unit,
@@ -361,7 +362,7 @@ class IslandRenderer(
         modal=true;resetInput()
         val style=IslandMenus.style(s)
         if(style!=null){styleRequested(style);return}
-        val options=(0..7).map{ImprovementOption(it,s.improvementCost(it)?:0,s.improvementPreview(it)?:0)}
+        val options=(0..8).map{ImprovementOption(it,s.improvementCost(it)?:0,s.improvementPreview(it)?:0)}
         improvementsRequested(options,frame[IslandFrame.COINS],s.islandStamps()?:0)
     }
     fun commitStyle(option:HomeStyleOption){
@@ -369,6 +370,11 @@ class IslandRenderer(
         if(paused||graphicsFailed){closeModal();notify("Style selection canceled.");return}
         val s=island?:return
         if(!option.ready){closeModal();return}
+        if(option.kind==5){
+            val plan=TablePoseMenu.from(s)
+            if(plan==null){closeModal();notify("Side table arrangement unavailable.");return}
+            tableRequested(plan);return
+        }
         if(option.kind==4){
             val menu=RugPoseMenu.from(s)
             if(menu==null){closeModal();notify("Rug arrangement unavailable.");return}
@@ -387,6 +393,14 @@ class IslandRenderer(
         val s=island?:return
         val result=s.changeRugPose(menu.expected,candidate)?:0
         notify(when(result){1->if(candidate==1)"Rug stowed." else "Rug arrangement saved.";2->"Rug does not fit.";3->"Arrangement changed. Reopen to review.";else->"Rug arrangement unavailable."})
+        finishMenu(s)
+    }
+    fun commitTableArrangement(menu:TablePoseMenu,candidate:Int){
+        if(!modal)return
+        if(paused||graphicsFailed){closeModal();notify("Side table arrangement canceled.");return}
+        val s=island?:return
+        val result=s.changeTable(menu.expected,candidate)?:0
+        notify(when(result){1->if(candidate==1)"Side table stowed." else "Side table arrangement saved.";2->"Position blocks access.";3->"Arrangement changed. Reopen to review.";else->"Side table arrangement unavailable."})
         finishMenu(s)
     }
     fun purchaseImprovement(item:Int){

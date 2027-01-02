@@ -1888,3 +1888,7 @@ outdoor p50_ns=256 p99_ns=308 checksum=8519680
 ## v0.369.0 — Android expanded chest and redemption controls
 
 - Native Kotlin improvements list and chest quantity dialogs use actual capacity and stamp pricing. Genuine browser-authored expanded-chest fixture and native extraction checked.
+
+## v0.370.0 — iOS expanded chest and redemption controls
+
+- SwiftUI improvements list and chest quantities use exact capacity from bounded native review, with original stamp pricing and genuine stored items verified through Swift host.

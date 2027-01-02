@@ -225,6 +225,8 @@ struct SwiftHost {
         precondition(b.purchaseImprovement(12)==1&&b.purchaseImprovement(12)==3&&b.islandStamps()==0)
         let expandedDoc=try! String(contentsOfFile:"web/tests/fixtures/dw72-expanded-chest.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
         precondition(b.restore(Data(expandedDoc.utf8)))
+        let expandedMenu=IslandMenus.chest(b)!;precondition(expandedMenu.total==120&&expandedMenu.capacity==200&&expandedMenu.rows[0].stored==120)
+        precondition(IslandMenus.improvementLabel(12)=="Home chest expansion"&&IslandMenus.improvementStatus(12,4)=="Need more island stamps"&&IslandMenus.improvementStatus(12,5)=="Expand your cottage first")
         var capacity=[UInt32](repeating:99,count:28),shortCapacity=[UInt32](repeating:99,count:26)
         precondition(!b.fillStorageReviewV3(&shortCapacity)&&b.fillStorageReviewV3(&capacity))
         precondition(capacity[0]==1&&capacity[1]==120&&capacity[14]==120&&capacity[26]==200&&capacity[27]==99)

@@ -58,18 +58,19 @@ struct HoldControl:View {
 struct NativeChestTransferView:View{
     let row:NativeChestRow
     let total:UInt32
+    let capacity:UInt32
     let transfer:@MainActor (NativeChestRow, Int, Bool) -> Void
     @State private var deposit:Bool
     @State private var amount=1
-    private var depositMax:Int{Int(min(row.held,total<100 ? 100-total : 0))}
+    private var depositMax:Int{Int(min(row.held,total<capacity ? capacity-total : 0))}
     private var withdrawMax:Int{Int(row.stored)}
     private var maximum:Int{max(1,deposit ? depositMax : withdrawMax)}
     private var heldLabel:String{"Held "+String(row.held)+" • Stored "+String(row.stored)}
     private var amountLabel:String{"Quantity "+String(amount)}
     private var transferLabel:String{"Transfer "+String(amount)+" × "+row.name}
-    init(row:NativeChestRow,total:UInt32,transfer:@escaping @MainActor (NativeChestRow, Int, Bool) -> Void){
-        self.row=row;self.total=total;self.transfer=transfer
-        _deposit=State(initialValue:row.held>0 && total<100)
+    init(row:NativeChestRow,total:UInt32,capacity:UInt32,transfer:@escaping @MainActor (NativeChestRow, Int, Bool) -> Void){
+        self.row=row;self.total=total;self.capacity=capacity;self.transfer=transfer
+        _deposit=State(initialValue:row.held>0 && total<capacity)
     }
     var body:some View{
         Form{
@@ -93,15 +94,15 @@ struct NativeChestView:View{
     var body:some View{
         List(menu.rows){row in
             NavigationLink{
-                NativeChestTransferView(row:row,total:menu.total,transfer:transfer)
+                NativeChestTransferView(row:row,total:menu.total,capacity:menu.capacity,transfer:transfer)
             }label:{
                 VStack(alignment:.leading){
                     Text(row.name)
                     Text(countLabel(row)).font(.caption).foregroundStyle(.secondary)
                 }
-            }.disabled(row.stored==0 && (row.held==0 || menu.total>=100))
+            }.disabled(row.stored==0 && (row.held==0 || menu.total>=menu.capacity))
         }
-        .navigationTitle("Home chest "+String(menu.total)+"/100")
+        .navigationTitle("Home chest "+String(menu.total)+"/"+String(menu.capacity))
     }
 }
 @MainActor

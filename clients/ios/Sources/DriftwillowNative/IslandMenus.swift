@@ -32,20 +32,21 @@ struct NativeChestRow:Identifiable{
 }
 struct NativeChestMenu{
     let total:UInt32
+    let capacity:UInt32
     let rows:[NativeChestRow]
 }
 /// Presentation-only quotes and journal rows built from the same live native session.
 enum IslandMenus {
     static func improvementLabel(_ id:UInt32)->String{
-        ["Cedar bench","Cottage expansion","Decor palettes","Landscape permit","Wardrobe","Pocket expansion","Invite Mira","Woven rug","Cedar side table","Window seat","Cedar fence kit","Northlight pier"][Int(id)]
+        ["Cedar bench","Cottage expansion","Decor palettes","Landscape permit","Wardrobe","Pocket expansion","Invite Mira","Woven rug","Cedar side table","Window seat","Cedar fence kit","Northlight pier","Home chest expansion"][Int(id)]
     }
     static func improvementStatus(_ id:UInt32,_ code:UInt32)->String{
         switch code{
         case 1:return "Ready"
         case 2:return "Face the cottage counter"
         case 3:return "Already owned"
-        case 4:return id==6 ? "No suitable site" : (4...5).contains(id) ? "Need more island stamps" : "Need more coins"
-        case 5:return id==6 ? "Expand your cottage first" : "Pockets full"
+        case 4:return id==6 ? "No suitable site" : ((4...5).contains(id)||id==12) ? "Need more island stamps" : "Need more coins"
+        case 5:return (id==6||id==12) ? "Expand your cottage first" : "Pockets full"
         default:return "Unavailable"
         }
     }
@@ -82,13 +83,13 @@ enum IslandMenus {
         switch code{case 1:return "Transfer complete.";case 2:return "Face the home chest.";case 3:return "Invalid transfer.";case 4:return "Not enough items.";case 5:return "The chest is full.";case 6:return "Your pockets are full.";case 7:return "Storage contents changed. Review again.";default:return "Storage unavailable."}
     }
     static func chest(_ island:IslandSession)->NativeChestMenu?{
-        var fields=Array(repeating:UInt32(0),count:26)
-        guard island.fillStorageReviewV2(&fields),fields[0]==1 else{return nil}
+        var fields=Array(repeating:UInt32(0),count:27)
+        guard island.fillStorageReviewV3(&fields),fields[0]==1,[100,200].contains(fields[26]),fields[1]<=fields[26] else{return nil}
         let names=["Shell","Twig","Dawnbell","Sunpear","Silverfin","Moonstripe","Fossil","Cedarwing","Amber lantern moth","Stone","Wood","Copperwake"]
         let rows=IslandSession.storageKindsV2.enumerated().map{index,kind in
             NativeChestRow(id:kind,name:names[index],held:fields[2+index],stored:fields[14+index],expected:IslandSession.storageExpectationV2(fields,index:index)!)
         }
-        return NativeChestMenu(total:fields[1],rows:rows)
+        return NativeChestMenu(total:fields[1],capacity:fields[26],rows:rows)
     }
     static func styleName(_ kind:UInt32,_ value:UInt32)->String{
         let names:[String]
@@ -132,10 +133,10 @@ enum IslandMenus {
                 return NativeMenuChoice(id:id,title:name,detail:Int(code)<detail.count ? detail[Int(code)] : "Unavailable",ready:code==1)
             }
         case .improvements:
-            rows=(0...11).map{index in
+            rows=(0...12).map{index in
                 let id=UInt32(index),cost=island.improvementCost(UInt32(index)) ?? 0
                 let code=island.improvementPreview(id) ?? 0
-                let price=id==6 ? "Free" : String(cost)+(id<4 || id>=7 ? " coins" : " island stamps")
+                let price=id==6 ? "Free" : String(cost)+((id<4 || (id>=7&&id<12)) ? " coins" : " island stamps")
                 return NativeMenuChoice(id:id,title:improvementLabel(id),detail:price+" • "+improvementStatus(id,code),ready:code==1)
             }
         case .trade:

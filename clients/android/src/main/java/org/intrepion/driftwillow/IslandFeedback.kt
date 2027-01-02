@@ -485,3 +485,27 @@ data class MailMenu(val available:Boolean,val unread:Int,val cards:List<MailCard
         }
     }
 }
+
+data class TrailShore(val code:Int,val name:String,val x:Int,val z:Int,val stamped:Boolean,val standing:Boolean)
+data class TrailMenu(val day:Int,val station:Int,val visits:Int,val badges:Int,val completed:Int,val shores:List<TrailShore>){
+    fun canStamp()=day!=0&&station in 1..4&&visits and (1 shl (station-1))==0
+    fun detail():String{
+        val state=if(day==0)"Closed until Saturday." else if(visits==15)"Trail complete!" else if(station>0)"Standing at "+shores[station-1].name+"." else "Walk to a shore inlay."
+        val keepsakes=listOf("Winter","Spring","Summer","Autumn").mapIndexed{i,name->name+": "+if(badges and (1 shl i)!=0)"Collected" else "Not yet earned"}
+        return "Saturdays 05:00-22:00 · Four shores · No coins or pocket space needed.\n"+state+"\n\n"+shores.joinToString("\n"){it.name+" · Column "+(it.x+1)+", row "+(it.z+1)+" · "+if(it.stamped)"Stamped" else "Not stamped"}+"\n\nSeasonal keepsakes\n"+keepsakes.joinToString("\n")+"\n"+completed+" completed trails"
+    }
+    companion object{
+        fun from(session:IslandSession):TrailMenu?{
+            val f=IntArray(5)
+            if(!session.fillTrailReview(f)||f[0]<0||f[1] !in 0..4||f[2] !in 0..15||f[3] !in 0..15||f[4]<0)return null
+            val shores=ArrayList<TrailShore>(4)
+            for(code in 1..4){
+                val tile=session.trailTile(code)-1
+                if(tile !in 0..1023)return null
+                val name=session.trailText(code)?:return null
+                shores.add(TrailShore(code,name,tile%32,tile/32,f[2] and (1 shl (code-1))!=0,f[1]==code))
+            }
+            return TrailMenu(f[0],f[1],f[2],f[3],f[4],shores)
+        }
+    }
+}

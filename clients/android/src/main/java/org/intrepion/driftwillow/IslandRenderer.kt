@@ -32,6 +32,7 @@ class IslandRenderer(
     private val careRequested:(CareMenu)->Unit,
     private val natureMenuRequested:(NatureMenu)->Unit,
     private val mailRequested:(MailMenu)->Unit,
+    private val trailRequested:(TrailMenu)->Unit,
     private val fenceRequested:(FenceMenu)->Unit,
     private val milestonesRequested:(List<MilestoneOption>,Int)->Unit,
     private val neighborRequested:(NeighborMenu)->Unit,
@@ -344,6 +345,25 @@ class IslandRenderer(
         val result=if(menu.canApply(design))s.changeFence(menu.target,menu.expected,design)?:0 else 0
         notify(when(result){1->"Cedar fence placed.";2->"Cedar fence lifted to stock.";3->"Tile blocked.";4->"No free segments.";5->"Target changed. Review again.";6->"Would disconnect reachable land.";else->"Fence unavailable."})
         finishMenu(s)
+    }
+    fun requestTrail(){
+        val s=island?:return
+        if(paused||modal||graphicsFailed)return
+        syncClock()
+        val menu=TrailMenu.from(s)?:return
+        modal=true;resetInput();trailRequested(menu)
+    }
+    fun commitTrail(menu:TrailMenu){
+        if(!modal)return
+        if(paused||graphicsFailed){closeModal();notify("Trail review canceled.");return}
+        val s=island?:return
+        syncClock()
+        val code=if(menu.canStamp())s.stampTrail(menu.day,menu.station)?:0 else 4
+        notify(when(code){1->"Shore stamped.";2->"Trail complete! Seasonal keepsake recorded.";3->"Already stamped.";4->"Trail or station changed. Review again.";else->"Trail closed."})
+        if(code==1||code==2)saveIsland()
+        val updated=TrailMenu.from(s)
+        if(updated==null){finishMenu(s);return}
+        reportHud(s);trailRequested(updated)
     }
     fun requestMail(){
         val s=island?:return

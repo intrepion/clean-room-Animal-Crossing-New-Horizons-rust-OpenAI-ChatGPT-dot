@@ -1651,3 +1651,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.317.0 — bounded mobile Tideglass trail bridge
 
 - Five-word C/JNI/Swift authoritative review; bounded station name/coordinate and reviewed stamp. Genuine WASM route fixture verifies native completion and no geometry rebuild.
+
+## v0.318.0 — Android native Tideglass Trail journal
+
+- Native Android modal shows four shores and seasonal keepsakes, reviewed stamp with immediate save. Kotlin host completes genuine shared WASM route fixture.

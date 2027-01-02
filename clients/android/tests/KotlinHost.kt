@@ -185,7 +185,11 @@ fun main() {
             check(b.restore(trailFixture)&&b.observeLocalClock(guideClock,LocalDateTime.of(2027,1,2,12,0)))
             val trail=IntArray(6){99};check(!b.fillTrailReview(IntArray(4))&&b.fillTrailReview(trail))
             check(trail.contentEquals(intArrayOf(20270102,4,7,0,0,99))&&b.trailText(4)=="West shell cove")
-            check(b.stampTrail(trail[0],3)==4&&b.stampTrail(trail[0],4)==2)
+            val trailMenu=TrailMenu.from(b)!!
+            check(trailMenu.canStamp()&&trailMenu.shores.size==4&&trailMenu.shores.last().standing&&trailMenu.detail().contains("West shell cove"))
+            check(b.stampTrail(trail[0],3)==4&&b.stampTrail(trailMenu.day,trailMenu.station)==2)
+            val finished=TrailMenu.from(b)!!
+            check(!finished.canStamp()&&finished.detail().contains("Winter: Collected")&&finished.completed==1)
             check(b.fillTrailReview(trail)&&trail[2]==15&&trail[3]==1&&trail[4]==1)
             check(b.restore(trailOriginal))
             val postOriginal=b.snapshot()!!

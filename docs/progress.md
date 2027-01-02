@@ -1936,3 +1936,7 @@ outdoor p50_ns=256 p99_ns=308 checksum=8519680
 ## v0.381.0 — portable checked snack review
 
 - One bounded 34-word coherent review gives native clients actual pocket slots, fruit count, landscaping charges, and potted growth. A separate reviewed eat operation rejects stale quantity, slot, and charge state without changing planting. Rust, C, Kotlin, and Swift host checks verify actual retained fruit and conservation.
+
+## v0.382.0 — Android snack and mature-tree inventory menu
+
+- Android review uses one coherent native snapshot; distinct plant and eat choices, explicit charge count, stale selection feedback, and adult-tree label. Pure native host tests exercise selection labels, cap hiding, and malformed-review refusal.

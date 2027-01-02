@@ -699,12 +699,16 @@ class IslandActivity:Activity() {
             .setNegativeButton("Close"){_,_->surface.queueEvent{renderer.closeModal()}}
             .setOnCancelListener{surface.queueEvent{renderer.closeModal()}}.show()
     }
-    private fun showPockets(slots:IntArray){
-        val occupied=slots.indices.filter{slots[it]!=0}
-        val labels=occupied.map{index->val code=slots[index];val name=IslandFeedback.itemName(code and 65535);if(code and 65535==20)"Release $name at shore" else "$name ×${code ushr 16}"}.toTypedArray()
-        AlertDialog.Builder(this).setTitle("Pockets").setItems(labels){_,item->
-            val index=occupied[item];val expected=slots[index]
-            surface.queueEvent{renderer.selectPocket(index,expected)}
+    private fun showPockets(review:IntArray){
+        val menu=SnackPocketMenu.from(review)
+        if(menu==null){surface.queueEvent{renderer.closeModal()};return}
+        val labels=menu.choices.map{it.label}.toTypedArray()
+        AlertDialog.Builder(this).setTitle(menu.title).setItems(labels){_,item->
+            val choice=menu.choices[item]
+            surface.queueEvent{
+                if(choice.eat)renderer.eatPocket(choice.index,choice.expected,menu.charges)
+                else renderer.selectPocket(choice.index,choice.expected)
+            }
         }.setNegativeButton("Close"){_,_->surface.queueEvent{renderer.closeModal()}}
             .setOnCancelListener{surface.queueEvent{renderer.closeModal()}}.show()
     }

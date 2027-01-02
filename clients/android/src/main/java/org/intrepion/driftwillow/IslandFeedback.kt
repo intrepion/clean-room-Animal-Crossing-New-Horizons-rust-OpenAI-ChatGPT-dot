@@ -600,3 +600,29 @@ data class CatchDayMenu(val day:Int,val onPier:Boolean,val caught:Int,val claime
         }
     }
 }
+
+data class SnackPocketChoice(val index:Int,val expected:Int,val eat:Boolean,val label:String)
+data class SnackPocketMenu(val charges:Int,val choices:List<SnackPocketChoice>){
+    val title get()="Pockets · Landscaping $charges/3"
+    companion object{
+        fun from(words:IntArray):SnackPocketMenu?{
+            if(words.size<34||words[0]!=1||words[1] !in 0..3||words[2]<0||words[3] !in 0..4)return null
+            val choices=ArrayList<SnackPocketChoice>(31)
+            var fruit=0
+            for(index in 0 until 30){
+                val word=words[index+4];if(word==0)continue
+                val kind=word and 65535;val count=word ushr 16
+                if(kind !in 1..20||count==0)return null
+                val name=if(kind==14&&words[3]==4)"Potted adult tree" else IslandFeedback.itemName(kind)
+                val title=when(kind){8->"Plant sunpear ×$count";20->"Release copperwake at shore";14->"Replant $name";else->"$name ×$count"}
+                choices.add(SnackPocketChoice(index,word,false,title))
+                if(kind==8){
+                    fruit+=count
+                    if(words[1]<3)choices.add(SnackPocketChoice(index,word,true,"Eat a sunpear · +1 landscaping charge"))
+                }
+            }
+            if(fruit!=words[2])return null
+            return SnackPocketMenu(words[1],choices)
+        }
+    }
+}

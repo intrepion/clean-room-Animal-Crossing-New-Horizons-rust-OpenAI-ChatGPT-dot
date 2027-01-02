@@ -223,8 +223,8 @@ class IslandRenderer(
         if(!paused&&!modal){
             running=buttonResult[1]!=0
             if(buttonResult[2]!=0){
-                modal=true;resetInput();val items=IntArray(30)
-                check(s.fillPockets(items));pocketsRequested(items)
+                modal=true;resetInput();val items=IntArray(34)
+                check(s.fillSnackReview(items));pocketsRequested(items)
             }
             if(buttonResult[3]!=0)view=(view+1)%3
             if(buttonResult[7]!=0){
@@ -644,6 +644,13 @@ class IslandRenderer(
         notify(if(code==1)"Crafted ${IslandFeedback.itemName(recipe).lowercase()}." else IslandFeedback.recipe(code))
         closeModal()
         if(!graphicsFailed)try{if(refreshVisual(s))requestDraw()}catch(failure:Exception){graphicsFailed=true;paused=true;resetInput();notify("Native rendering stopped. Reopen the island to retry.")}
+    }
+    fun eatPocket(index:Int,expected:Int,charges:Int){
+        val s=island?:return
+        val code=s.eatReviewed(index,expected,charges)?:0
+        notify(when(code){1->"Enjoyed a sunpear! One landscaping charge earned.";3->"You already have three landscaping charges.";else->"Pocket selection changed. Reopen to review."})
+        closeModal()
+        try{if(refreshVisual(s))requestDraw()}catch(failure:Exception){graphicsFailed=true;paused=true;resetInput();notify("Native rendering stopped. Reopen the island to retry.")}
     }
     fun selectPocket(index:Int,expected:Int){
         val s=island?:return

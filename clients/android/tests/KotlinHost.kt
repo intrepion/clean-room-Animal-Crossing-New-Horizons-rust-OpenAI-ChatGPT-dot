@@ -54,6 +54,14 @@ fun main() {
             val review=IntArray(35){99}
             check(b.restore(snack)&&b.fillSnackReview(review)&&review[34]==99)
             check(review.take(4)==listOf(1,0,1,0))
+            val snackPocketMenu=checkNotNull(SnackPocketMenu.from(review))
+            check(snackPocketMenu.title=="Pockets · Landscaping 0/3")
+            val eat=snackPocketMenu.choices.single{it.eat}
+            val plant=snackPocketMenu.choices.single{!it.eat&&it.label.startsWith("Plant sunpear")}
+            check(eat.index==plant.index&&eat.expected==plant.expected)
+            check(SnackPocketMenu.from(review.copyOf().also{it[1]=3})!!.choices.none{it.eat})
+            check(SnackPocketMenu.from(review.copyOf().also{it[2]=99})==null)
+            check(SnackPocketMenu.from(IntArray(33))==null)
             val snackIndex=(4 until 34).first{(review[it] and 65535)==8}-4
             val snackWord=review[4+snackIndex]
             check(b.eatReviewed(-1,snackWord,0)==null)

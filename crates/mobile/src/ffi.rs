@@ -549,9 +549,42 @@ pub unsafe extern "C" fn dw_mobile_storage_review(
         let mut words = [0u32; N];
         words[0] = u32::from(r.at_chest);
         words[1] = r.total;
-        for (i, (held, stored)) in r.held.into_iter().zip(r.stored).enumerate() {
+        for (i, (held, stored)) in r.held.into_iter().zip(r.stored).take(11).enumerate() {
             words[2 + i] = u32::from(held);
             words[13 + i] = u32::from(stored);
+        }
+        // SAFETY: caller guarantees enough aligned writable memory.
+        unsafe {
+            std::ptr::copy_nonoverlapping(words.as_ptr(), out, N);
+        }
+        N
+    })
+}
+/// 26 words: at-chest, total stored, twelve held counts, twelve stored counts.
+/// Null or too-short caller storage returns required capacity without writing.
+///
+/// # Safety
+/// Non-null sufficient output must point to writable storage for 26 u32 values.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dw_mobile_storage_review_v2(
+    id: u64,
+    out: *mut u32,
+    capacity: usize,
+) -> usize {
+    access(0, |s| {
+        let Some(r) = s.storage_review(id) else {
+            return 0;
+        };
+        const N: usize = 26;
+        if out.is_null() || capacity < N {
+            return N;
+        }
+        let mut words = [0u32; N];
+        words[0] = u32::from(r.at_chest);
+        words[1] = r.total;
+        for (i, (held, stored)) in r.held.into_iter().zip(r.stored).enumerate() {
+            words[2 + i] = u32::from(held);
+            words[14 + i] = u32::from(stored);
         }
         // SAFETY: caller guarantees enough aligned writable memory.
         unsafe {
@@ -1328,6 +1361,14 @@ mod tests {
             assert_eq!(chest[24], 99);
             assert_eq!(chest[0], 0);
             assert_eq!(dw_mobile_storage_review(0, chest.as_mut_ptr(), 25), 0);
+            let mut full = [99u32; 27];
+            assert_eq!(dw_mobile_storage_review_v2(a, std::ptr::null_mut(), 0), 26);
+            assert_eq!(dw_mobile_storage_review_v2(a, full.as_mut_ptr(), 25), 26);
+            assert_eq!(full, [99; 27]);
+            assert_eq!(dw_mobile_storage_review_v2(a, full.as_mut_ptr(), 27), 26);
+            assert_eq!(full[0], 0);
+            assert_eq!(full[26], 99);
+            assert_eq!(dw_mobile_storage_review_v2(0, full.as_mut_ptr(), 27), 0);
         }
         assert_eq!(dw_mobile_storage_preview(a, 1, 1, 0), 2);
         assert_eq!(dw_mobile_storage_preview(a, 1, 1, 2), u32::MAX);

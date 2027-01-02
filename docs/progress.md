@@ -1442,3 +1442,8 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - Native pocket release at shore, 11-kind trade, sixth exhibit, 12-kind chest, plus actual browser deposit/withdraw/reload proof.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 88 Node tests, and 145 browser tests per route passed.
+
+## v0.268.0 — Copperwake portable mobile inventory bridge
+
+- Added reviewed sale, exhibit donation, and release in shared mobile dispatch, with versioned 26-word chest review. Legacy 24-word storage callers keep their exact field offsets.
+- Rust tests, bounded C ABI, Swift and Kotlin host tests exercise actual Copperwake caught-fish fixtures, stale reviewed quantities, and old/new layouts.

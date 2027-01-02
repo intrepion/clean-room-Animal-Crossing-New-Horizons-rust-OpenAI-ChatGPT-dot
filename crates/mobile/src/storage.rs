@@ -1,11 +1,11 @@
 //! Read-only native home chest review, with a stale-selection check before transfer.
 use driftwillow_world::{World, storage::STORAGE_LIMIT};
-pub const KINDS: [u32; 11] = [1, 2, 6, 8, 4, 5, 10, 12, 13, 16, 18];
+pub const KINDS: [u32; 12] = [1, 2, 6, 8, 4, 5, 10, 12, 13, 16, 18, 20];
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct StorageReview {
     pub at_chest: bool,
-    pub held: [u16; 11],
-    pub stored: [u16; 11],
+    pub held: [u16; 12],
+    pub stored: [u16; 12],
     pub total: u32,
 }
 impl StorageReview {
@@ -26,6 +26,7 @@ impl StorageReview {
                 p.moths(),
                 p.stones(),
                 p.wood(),
+                p.copperwake(),
             ],
             stored,
             total: stored.into_iter().map(u32::from).sum(),
@@ -69,6 +70,27 @@ pub fn transfer_reviewed(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn copperwake_chest_preserves_exact_review_and_total() {
+        let mut w = World::load_hex(
+            include_str!("../../../web/tests/fixtures/copperwake-chest.hex").trim(),
+        )
+        .unwrap();
+        let r = StorageReview::of(&w);
+        assert_eq!(r.held[11], 1);
+        assert_eq!(r.stored[11], 0);
+        let expected = r.expectation(20).unwrap();
+        assert_eq!(transfer_reviewed(&mut w, 20, 1, true, expected), 1);
+        let r = StorageReview::of(&w);
+        assert_eq!(r.held[11], 0);
+        assert_eq!(r.stored[11], 1);
+        assert_eq!(r.total, 1);
+        assert_eq!(transfer_reviewed(&mut w, 20, 1, false, expected), 7);
+        assert_eq!(
+            transfer_reviewed(&mut w, 20, 1, false, r.expectation(20).unwrap()),
+            1
+        );
+    }
     #[test]
     fn native_chest_review_and_transfer_preserve_exact_material_ledger() {
         let mut w = World::new(42);

@@ -30,6 +30,7 @@ pub fn activate(w: &mut World, index: usize, expected: u32) -> u32 {
         Item::Sunpear => w.plant_fruit(),
         Item::DawnBell => w.plant_flower(),
         Item::PottedSapling => w.replant_sapling(),
+        Item::Copperwake => w.release_fish(20),
         _ => 0,
     }
 }
@@ -97,6 +98,18 @@ mod tests {
             assert_eq!(activate(&mut w, i, e), expected);
             assert_eq!(w, copy);
         }
+    }
+    #[test]
+    fn copperwake_release_uses_authoritative_shore_rule() {
+        let mut w = World::load_hex(
+            include_str!("../../../web/tests/fixtures/copperwake-shore.hex").trim(),
+        )
+        .unwrap();
+        let (i, e) = select(&w, Item::Copperwake);
+        assert_eq!(activate(&mut w, i, e ^ 65536), 0);
+        assert_eq!(activate(&mut w, i, e), 1);
+        assert_eq!(w.pockets.copperwake(), 1);
+        assert_eq!(w.copperwake_caught(), 2);
     }
     #[test]
     fn mobile_placement_uses_existing_persistence_and_consumption() {

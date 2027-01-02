@@ -1,7 +1,7 @@
 //! Review one retained kind at a time against the authoritative cottage ledger.
 //! A changed quantity cannot produce the same quote for a single fixed-price kind.
 use driftwillow_world::{Action, World};
-pub const SALE_KINDS: u32 = 10;
+pub const SALE_KINDS: u32 = 11;
 pub fn sale_quote(w: &World, kind: u32) -> u32 {
     if kind >= SALE_KINDS {
         return 0;
@@ -24,7 +24,7 @@ pub fn sell_reviewed(w: &mut World, kind: u32, expected: u32) -> u32 {
 /// Stable pocket item IDs: silverfin, moonstripe, fossil, cedarwing, amber moth.
 pub fn donate(w: &mut World, item: u32) -> u32 {
     match item {
-        4 | 5 => w.donate_fish(item),
+        4 | 5 | 20 => w.donate_fish(item),
         10 => w.donate_fossil(),
         12 => w.donate_insect(),
         13 => w.donate_moth(),
@@ -53,8 +53,8 @@ mod tests {
         w = at_counter(include_str!(
             "../../../web/tests/fixtures/v0.22-sold-retained.hex"
         ));
-        assert_eq!(sale_quote(&w, 10), 0);
-        assert_eq!(sell_reviewed(&mut w, 10, 0), 5);
+        assert_eq!(sale_quote(&w, 11), 0);
+        assert_eq!(sell_reviewed(&mut w, 11, 0), 5);
         assert_eq!(sale_quote(&w, 0), 40);
         assert_eq!(sale_quote(&w, 9), 0);
         let before = w.clone();
@@ -68,11 +68,25 @@ mod tests {
         assert_eq!(w, after);
     }
     #[test]
+    fn copperwake_trade_and_unique_exhibit_use_real_caught_fish() {
+        let mut w = World::load_hex(
+            include_str!("../../../web/tests/fixtures/copperwake-counter.hex").trim(),
+        )
+        .unwrap();
+        assert_eq!(sale_quote(&w, 10), 520);
+        assert_eq!(donation_preview(&w, 20), 1);
+        assert_eq!(donate(&mut w, 20), 1);
+        assert_eq!(sell_reviewed(&mut w, 10, 520), 6);
+        assert_eq!(sell_reviewed(&mut w, 10, 260), 1);
+        assert_eq!(w.balance(), 260);
+        assert_eq!(w.collection_mask(), 32);
+    }
+    #[test]
     fn exhibit_previews_match_real_donations_and_have_no_coin_reward() {
         let mut w = World::new(42);
         assert_eq!(donation_preview(&w, 0), 0);
         assert_eq!(donate(&mut w, 0), 0);
-        for id in [4, 5, 10, 12, 13] {
+        for id in [4, 5, 10, 12, 13, 20] {
             assert_eq!(donation_preview(&w, id), 2);
         }
         for (id, fixture) in [

@@ -59,6 +59,7 @@ uint32_t dw_mobile_gift_reviewed(uint64_t id,uint32_t who,uint32_t day,uint32_t 
 uint32_t dw_mobile_errand_reviewed(uint64_t id,uint32_t day,uint32_t status,uint32_t kind);
 /* 24 words: at-chest, stored total, eleven held and eleven stored counts. */
 size_t dw_mobile_storage_review(uint64_t id,uint32_t *out,size_t capacity);
+size_t dw_mobile_storage_review_v2(uint64_t id,uint32_t *out,size_t capacity);
 uint32_t dw_mobile_storage_preview(uint64_t id,uint32_t kind,uint32_t count,uint32_t deposit);
 uint32_t dw_mobile_storage_transfer_reviewed(uint64_t id,uint32_t kind,uint32_t count,uint32_t deposit,uint64_t expected);
 typedef struct DwMobileStyleV1 {uint32_t valid,indoors,expanded,layout,decor,outfit,next_layout_status;} DwMobileStyleV1;

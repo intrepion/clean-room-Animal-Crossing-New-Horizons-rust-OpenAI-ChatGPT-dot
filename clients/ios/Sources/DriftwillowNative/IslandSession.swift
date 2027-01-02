@@ -228,6 +228,15 @@ public final class IslandSession {
         guard fields.count>=24,(0...10).contains(index) else{return nil}
         return UInt64(fields[2+index]&65535)|(UInt64(fields[13+index]&65535)<<16)|(UInt64(fields[1])<<32)
     }
+    public func fillStorageReviewV2(_ output:inout [UInt32])->Bool {
+        guard output.count>=26 else{return false}
+        return output.withUnsafeMutableBufferPointer{dw_mobile_storage_review_v2(handle,$0.baseAddress,$0.count)==26}
+    }
+    public static let storageKindsV2:[UInt32]=[1,2,6,8,4,5,10,12,13,16,18,20]
+    public static func storageExpectationV2(_ fields:[UInt32],index:Int)->UInt64? {
+        guard fields.count>=26,(0...11).contains(index) else{return nil}
+        return UInt64(fields[2+index]&65535)|(UInt64(fields[14+index]&65535)<<16)|(UInt64(fields[1])<<32)
+    }
     public func storagePreview(kind:UInt32,count:UInt32,deposit:Bool)->UInt32? {
         let code=dw_mobile_storage_preview(handle,kind,count,deposit ? 1:0)
         return code==UInt32.max ? nil : code

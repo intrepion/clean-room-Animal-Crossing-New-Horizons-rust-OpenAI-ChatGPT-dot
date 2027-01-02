@@ -128,6 +128,22 @@ fun main() {
             check(b.storageTransferReviewed(1,1,true,IslandStorage.expectation(chest,0)!!)==1)
             check(b.snapshot()!!.contentEquals(initial))
             check(b.restore(originalChest))
+            val copperOriginal=b.snapshot()!!
+            val copperChest=java.io.File("web/tests/fixtures/copperwake-chest.hex").readText().trim().toByteArray()
+            val expandedChest=IntArray(27){99}
+            val shortExpanded=IntArray(25){99}
+            check(!a.fillStorageReviewV2(shortExpanded)&&shortExpanded.all{it==99})
+            check(b.restore(copperChest)&&b.fillStorageReviewV2(expandedChest)&&expandedChest[26]==99&&expandedChest[13]==1)
+            val copperExpected=IslandStorageV2.expectation(expandedChest,11)!!
+            check(b.storageTransferReviewed(20,1,true,copperExpected)==1)
+            check(b.fillStorageReview(chest)&&chest[1]==1&&chest[24]==99)
+            check(b.fillStorageReviewV2(expandedChest)&&expandedChest[13]==0&&expandedChest[25]==1)
+            check(b.storageTransferReviewed(20,1,false,copperExpected)==7)
+            check(b.storageTransferReviewed(20,1,false,IslandStorageV2.expectation(expandedChest,11)!!)==1)
+            val copperCounter=java.io.File("web/tests/fixtures/copperwake-counter.hex").readText().trim().toByteArray()
+            check(b.restore(copperCounter)&&b.saleQuote(10)==520&&b.donationPreview(20)==1)
+            check(b.donate(20)==1&&b.sellReviewed(10,520)==6&&b.sellReviewed(10,260)==1)
+            check(b.restore(copperOriginal))
             check(IslandMenus.chest(a)==null)
             val storageOriginal=b.snapshot()!!
             val storageFixture=java.io.File("web/tests/fixtures/dw38-stored-shell.hex").readText().trim().toByteArray()

@@ -101,6 +101,21 @@ struct SwiftHost {
         precondition(b.fillStorageReview(&chest))
         precondition(b.storageTransferReviewed(kind:1,count:1,deposit:true,expected:IslandSession.storageExpectation(chest,index:0)!)==1)
         precondition(b.snapshot()==initial && b.restore(originalChest))
+        let copperOriginal=b.snapshot()!
+        let copperChest=try! String(contentsOfFile:"web/tests/fixtures/copperwake-chest.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
+        var expandedChest=[UInt32](repeating:99,count:27),shortExpanded=[UInt32](repeating:99,count:25)
+        precondition(!a.fillStorageReviewV2(&shortExpanded)&&shortExpanded.allSatisfy{$0==99})
+        precondition(b.restore(Data(copperChest.utf8))&&b.fillStorageReviewV2(&expandedChest)&&expandedChest[26]==99&&expandedChest[13]==1)
+        let copperExpected=IslandSession.storageExpectationV2(expandedChest,index:11)!
+        precondition(b.storageTransferReviewed(kind:20,count:1,deposit:true,expected:copperExpected)==1)
+        precondition(b.fillStorageReview(&chest)&&chest[1]==1&&chest[24]==99)
+        precondition(b.fillStorageReviewV2(&expandedChest)&&expandedChest[13]==0&&expandedChest[25]==1)
+        precondition(b.storageTransferReviewed(kind:20,count:1,deposit:false,expected:copperExpected)==7)
+        precondition(b.storageTransferReviewed(kind:20,count:1,deposit:false,expected:IslandSession.storageExpectationV2(expandedChest,index:11)!)==1)
+        let copperCounter=try! String(contentsOfFile:"web/tests/fixtures/copperwake-counter.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
+        precondition(b.restore(Data(copperCounter.utf8))&&b.saleQuote(10)==520&&b.donationPreview(20)==1)
+        precondition(b.donate(20)==1&&b.sellReviewed(10,520)==6&&b.sellReviewed(10,260)==1)
+        precondition(b.restore(copperOriginal))
         precondition(IslandMenus.chest(a)==nil)
         let chestOriginal=b.snapshot()!
         let chestFixture=try! String(contentsOfFile:"web/tests/fixtures/dw38-stored-shell.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)

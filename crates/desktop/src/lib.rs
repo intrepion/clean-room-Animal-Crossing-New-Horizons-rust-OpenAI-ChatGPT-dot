@@ -11,6 +11,7 @@ pub mod menu;
 pub mod pad;
 pub mod pocket;
 pub mod resident;
+pub mod roof;
 pub mod rug;
 pub mod savefile;
 pub mod seat;

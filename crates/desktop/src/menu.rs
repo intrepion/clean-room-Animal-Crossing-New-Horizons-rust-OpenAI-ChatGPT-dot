@@ -20,6 +20,7 @@ pub enum Menu {
     Table(u32, u32),
     Seat(u32, u32),
     Cultivar(usize),
+    Roof(u32, u32),
     Market(Option<driftwillow_world::market::Review>, u32, u32),
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -58,6 +59,7 @@ impl Menu {
         hud.seat_panel = None;
         hud.market_panel = None;
         hud.cultivar_panel = None;
+        hud.roof_panel = None;
         match self {
             Self::None => {}
             Self::Pockets(c) => hud.pocket = Some(PocketPanel::new(w, c)),
@@ -68,6 +70,9 @@ impl Menu {
             Self::Storage(c, q, d) => hud.storage = Some(StoragePanel::new(w, c, q, d)),
             Self::Resident(c) => hud.resident = Some(ResidentPanel::new(w, time, c)),
             Self::Atlas(x, z) => hud.atlas = Some(crate::atlas::Atlas::new(w, (x, z))),
+            Self::Roof(expected, desired) => {
+                hud.roof_panel = Some(crate::roof::RoofPanel::new(expected, desired))
+            }
             Self::Cultivar(c) => {
                 hud.cultivar_panel = Some(crate::cultivar::CultivarPanel::new(w, c))
             }
@@ -168,6 +173,21 @@ impl Menu {
                     PageDown => *self = Self::Storage(c, p.quantity(-10), d),
                     Tab => *self = Self::Storage(c, q, !d),
                     Activate => result.changed = p.activate(w) == 1,
+                    _ => {}
+                }
+            }
+            Self::Roof(expected, desired) => {
+                let panel = crate::roof::RoofPanel::new(expected, desired);
+                match command {
+                    Up => *self = Self::Roof(expected, panel.moved(-1)),
+                    Down => *self = Self::Roof(expected, panel.moved(1)),
+                    Activate if expected != desired => {
+                        result.changed = w.change_roof_finish(expected, desired) == 1;
+                        result.rebuild = result.changed;
+                        if result.changed {
+                            *self = Self::None;
+                        }
+                    }
                     _ => {}
                 }
             }
@@ -338,6 +358,7 @@ mod tests {
             Menu::Seat(0, 0),
             Menu::Market(None, 1, 0),
             Menu::Cultivar(0),
+            Menu::Roof(0, 0),
         ];
         for m in menu_values {
             let hud = m.overlay(Hud::new(&w, t, crate::View::Island, false, false), &w, t);
@@ -355,7 +376,8 @@ mod tests {
                     hud.table_panel.is_some(),
                     hud.seat_panel.is_some(),
                     hud.market_panel.is_some(),
-                    hud.cultivar_panel.is_some()
+                    hud.cultivar_panel.is_some(),
+                    hud.roof_panel.is_some()
                 ]
                 .into_iter()
                 .filter(|x| *x)
@@ -396,6 +418,53 @@ mod tests {
         assert_eq!(trade, Menu::Trade(0, 1));
         assert!(trade.apply(&mut w, t, MenuCommand::Activate).changed);
         assert_eq!(trade, Menu::Trade(0, 0));
+    }
+    #[test]
+    fn native_roof_menu_review_cancel_and_rebuild() {
+        let t = CivilTime::default_epoch();
+        let mut w = World::new(42);
+        assert!(!crate::roof::RoofPanel::can_open(&w));
+        w = World::load_hex(
+            include_str!("../../../web/tests/fixtures/side-table-counter.hex").trim(),
+        )
+        .unwrap();
+        assert!(!crate::roof::RoofPanel::can_open(&w));
+        assert_eq!(w.buy_cottage_expansion(), 1);
+        assert!(crate::roof::RoofPanel::can_open(&w));
+        let mut m = Menu::Roof(0, 0);
+        let before = w.clone();
+        assert!(!m.apply(&mut w, t, MenuCommand::Activate).changed);
+        m.apply(&mut w, t, MenuCommand::Up);
+        assert_eq!(m, Menu::Roof(0, 3));
+        let hud = m.overlay(Hud::new(&w, t, crate::View::Island, false, false), &w, t);
+        assert!(
+            hud.roof_panel
+                .unwrap()
+                .lines()
+                .iter()
+                .any(|s| s.contains("> DUSK PLUM"))
+        );
+        assert!(hud.mesh(320, 240).count() > 0);
+        m.apply(&mut w, t, MenuCommand::Close);
+        assert_eq!(w, before);
+        m = Menu::Roof(3, 2);
+        assert!(!m.apply(&mut w, t, MenuCommand::Activate).changed);
+        assert_eq!(w, before);
+        m = Menu::Roof(0, 0);
+        m.apply(&mut w, t, MenuCommand::Down);
+        assert_eq!(
+            m.apply(&mut w, t, MenuCommand::Activate),
+            Change {
+                changed: true,
+                rebuild: true
+            }
+        );
+        assert_eq!(m, Menu::None);
+        assert_eq!(w.roof_finish(), 1);
+        assert_eq!(w.balance(), before.balance());
+        w.x = 16500;
+        w.z = 16500;
+        assert!(!crate::roof::RoofPanel::can_open(&w));
     }
     #[test]
     fn original_cultivar_panel_uses_discovery_and_checked_planting() {

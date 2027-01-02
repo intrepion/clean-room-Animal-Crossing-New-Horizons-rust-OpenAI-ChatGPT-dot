@@ -61,6 +61,7 @@ The native preview uses the same authoritative world, local civil time, seasonal
 | Z | Arrange owned window seat: arrows select, Tab rotates, Space stows, Enter applies, Esc cancels |
 | N | Saltroot market at the cottage counter: Tab reviews, arrows select count, Enter confirms |
 | L | Facing an empty garden bed: choose an available dawnbell seed strain |
+| H | Facing the expanded cottage: review and apply a free roof finish |
 | Escape | Close a menu, pause, or resume |
 | F5 / F12 | Save / export a separate draft |
 

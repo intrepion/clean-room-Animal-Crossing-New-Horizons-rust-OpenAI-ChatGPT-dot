@@ -1073,7 +1073,8 @@ impl App {
                     | (Menu::Table(..), KeyCode::KeyK)
                     | (Menu::Seat(..), KeyCode::KeyZ)
                     | (Menu::Market(..), KeyCode::KeyN)
-                    | (Menu::Cultivar(..), KeyCode::KeyL) => Close,
+                    | (Menu::Cultivar(..), KeyCode::KeyL)
+                    | (Menu::Roof(..), KeyCode::KeyH) => Close,
                     (_, KeyCode::ArrowUp) => Up,
                     (_, KeyCode::ArrowDown) => Down,
                     (_, KeyCode::ArrowLeft) => Left,
@@ -1152,6 +1153,16 @@ impl App {
                     .set_title(&format!("Draft exported: {}", path.display())),
                 Err(e) => g.window.set_title(&format!("Draft export failed: {e}")),
             },
+            KeyCode::KeyH
+                if pressed
+                    && !repeat
+                    && driftwillow_desktop::roof::RoofPanel::can_open(&self.world) =>
+            {
+                let finish = self.world.roof_finish();
+                self.menu = Menu::Roof(finish, finish);
+                self.motion = Motion::default();
+                g.window.request_redraw();
+            }
             KeyCode::KeyL
                 if pressed
                     && !repeat

@@ -1324,3 +1324,8 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - Native geometry preserves vertex positions and recolors only the original roof geometry.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 83 Node tests, and 138 browser tests per route passed.
+
+## v0.245.0 — desktop reviewed cottage roof menu
+
+- H opens the expanded cottage roof menu; cursor preview, cancel, stale review, checked Apply, and static mesh rebuild.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 83 Node tests, and 138 browser tests per route passed.

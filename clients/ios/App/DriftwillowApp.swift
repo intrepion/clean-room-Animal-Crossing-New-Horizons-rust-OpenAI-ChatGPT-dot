@@ -582,12 +582,14 @@ struct IslandContent:View {
         playSurface
         .sheet(isPresented:$model.showPockets,onDismiss:{model.acceptNeutral()}){
             NavigationStack{
-                List(model.pocketItems.indices.filter{model.pocketItems[$0] != 0},id:\.self){index in
-                    let word=model.pocketItems[index]
-                    let kind=word&65535
-                    let title=kind==20 ? "Release Copperwake at shore" : itemName(kind)+" ×"+String(word>>16)
-                    Button(title){model.selectPocket(index)}
-                }.navigationTitle("Pockets")
+                if let menu=model.pocketMenu{
+                    List(menu.choices){choice in
+                        Button(choice.label){
+                            if choice.eat{model.eatPocket(choice,charges:menu.charges)}
+                            else{model.selectPocket(choice.index)}
+                        }
+                    }.navigationTitle(menu.title)
+                }else{Text("Pockets unavailable.").navigationTitle("Pockets")}
             }
         }
         .sheet(item:$model.utility,onDismiss:{pendingChoice=nil;model.neighborMenu=nil;model.chestMenu=nil;model.atlasSnapshot=nil;model.natureGuide=nil;model.rugPoseMenu=nil;model.tablePoseMenu=nil;model.seatPoseMenu=nil;model.marketMenu=nil;model.cultivarMenu=nil;model.roofMenu=nil;model.careMenu=nil;model.fenceMenu=nil;model.natureMenu=nil;model.mailMenu=nil;model.trailMenu=nil;model.catchDayMenu=nil;model.appearanceMenu=nil;model.flourishingMenu=nil;model.acceptNeutral()}){menu in

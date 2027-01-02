@@ -9,6 +9,7 @@ import DriftwillowMobile
 final class IslandModel:ObservableObject {
     @Published var status="Driftwillow"
     @Published var pocketItems:[UInt32] = []
+    @Published var pocketMenu:NativeSnackPocketMenu?
     @Published var showPockets=false
     @Published var paused=false
     @Published var utility:IslandUtility?
@@ -152,12 +153,19 @@ final class IslandModel:ObservableObject {
         if !paused {
             running=feedback.running != 0
             if feedback.pockets != 0 {
-                var slots=Array(repeating:UInt32(0),count:30)
-                if island?.fillPockets(&slots)==true{pocketItems=slots;showPockets=true;resetInput()}
+                if let island,let menu=NativeSnackPocketMenu.read(island){pocketMenu=menu;pocketItems=menu.slots;showPockets=true;resetInput()}
             }
             if feedback.camera != 0 {view=(view+1)%3}
             if feedback.action_valid != 0 {
                 status=feedback.action_tool != 0 && feedback.action_kind==1 && feedback.action_code==7 ? "Caught a copperwake!" : "Interacted with the island."
+                if feedback.action_tool != 0 && feedback.action_kind==3{
+                    switch feedback.action_code{
+                    case 13:status="Lifted the adult sunpear tree. One landscaping charge used."
+                    case 14:status="Enjoy a sunpear snack before moving this tree."
+                    case 15:status="Let the tree rest before moving."
+                    default:break
+                    }
+                }
                 if feedback.action_tool==0 && (feedback.action_kind==7 || feedback.action_kind==8) && feedback.action_code != 0,
                    let island,let menu=IslandMenus.neighbor(island){
                     neighborMenu=menu;choices=menu.choices;utility = .neighbor;resetInput()
@@ -177,6 +185,16 @@ final class IslandModel:ObservableObject {
             }
         }
         renderer?.requestVisual()
+    }
+    func eatPocket(_ choice:NativeSnackPocketChoice,charges:UInt32){
+        guard showPockets,choice.eat else{return}
+        let result=island?.eatReviewed(index:choice.index,expected:choice.expected,charges:charges) ?? 0
+        switch result{
+        case 1:status="Enjoyed a sunpear! One landscaping charge earned."
+        case 3:status="You already have three landscaping charges."
+        default:status="Pocket selection changed. Reopen to review."
+        }
+        showPockets=false;acceptNeutral();renderer?.requestVisual()
     }
     func selectPocket(_ index:Int){
         guard pocketItems.indices.contains(index) else{return}

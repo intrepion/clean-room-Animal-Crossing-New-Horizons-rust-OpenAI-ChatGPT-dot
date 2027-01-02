@@ -736,3 +736,35 @@ struct NativeCatchDayMenu{
         return NativeCatchDayMenu(day:f[0],onPier:f[1]==1,caught:f[2],claimed:f[3]==1,pennants:f[4],completed:f[5])
     }
 }
+
+struct NativeSnackPocketChoice:Identifiable{
+    let index:Int,expected:UInt32,eat:Bool,label:String
+    var id:Int{index*2+(eat ? 1:0)}
+}
+struct NativeSnackPocketMenu{
+    let charges:UInt32,slots:[UInt32],choices:[NativeSnackPocketChoice]
+    var title:String{"Pockets · Landscaping \(charges)/3"}
+    static func decode(_ words:[UInt32])->NativeSnackPocketMenu?{
+        guard words.count>=34,words[0]==1,words[1]<=3,words[3]<=4 else{return nil}
+        let names=["","Shell","Twig","Fishing rod","Silverfin","Moonstripe","Dawnbell","Watering can","Sunpear","Shovel","Fossil","Net","Cedarwing","Amber lantern moth","Potted sapling","Cedar bench","Stone","Axe","Wood","Coastal lantern","Copperwake"]
+        let slots=Array(words[4..<34]);var choices:[NativeSnackPocketChoice]=[];var fruit:UInt32=0
+        for (index,word) in slots.enumerated() where word != 0{
+            let kind=Int(word&65535),count=word>>16
+            guard kind>0,kind<names.count,count>0 else{return nil}
+            let name=kind==14&&words[3]==4 ? "Potted adult tree":names[kind]
+            let title=kind==8 ? "Plant sunpear ×\(count)":kind==20 ? "Release copperwake at shore":kind==14 ? "Replant "+name:name+" ×\(count)"
+            choices.append(NativeSnackPocketChoice(index:index,expected:word,eat:false,label:title))
+            if kind==8{
+                fruit+=count
+                if words[1]<3{choices.append(NativeSnackPocketChoice(index:index,expected:word,eat:true,label:"Eat a sunpear · +1 landscaping charge"))}
+            }
+        }
+        guard fruit==words[2] else{return nil}
+        return NativeSnackPocketMenu(charges:words[1],slots:slots,choices:choices)
+    }
+    static func read(_ island:IslandSession)->NativeSnackPocketMenu?{
+        var words=[UInt32](repeating:0,count:34)
+        guard island.fillSnackReview(&words) else{return nil}
+        return decode(words)
+    }
+}

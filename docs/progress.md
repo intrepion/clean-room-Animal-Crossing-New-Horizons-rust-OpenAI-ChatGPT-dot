@@ -1940,3 +1940,7 @@ outdoor p50_ns=256 p99_ns=308 checksum=8519680
 ## v0.382.0 — Android snack and mature-tree inventory menu
 
 - Android review uses one coherent native snapshot; distinct plant and eat choices, explicit charge count, stale selection feedback, and adult-tree label. Pure native host tests exercise selection labels, cap hiding, and malformed-review refusal.
+
+## v0.383.0 — iOS snack and mature-tree inventory menu
+
+- SwiftUI pockets use the same bounded review with explicit eat and plant choices. Native feedback distinguishes mature lift, snack prerequisite, and cooldown. Swift host tests exercise menu review, cap hiding, and malformed-review refusal.

@@ -44,6 +44,16 @@ struct SwiftHost {
         var review=[UInt32](repeating:99,count:35)
         precondition(b.restore(Data(snack.utf8))&&b.fillSnackReview(&review)&&review[34]==99)
         precondition(Array(review[..<4])==[1,0,1,0])
+        let snackMenu=NativeSnackPocketMenu.read(b)!
+        precondition(snackMenu.title=="Pockets · Landscaping 0/3")
+        let eatChoice=snackMenu.choices.first{$0.eat}!
+        let plantChoice=snackMenu.choices.first{!$0.eat&&$0.label.hasPrefix("Plant sunpear")}!
+        precondition(eatChoice.index==plantChoice.index&&eatChoice.expected==plantChoice.expected)
+        var fullCharges=review;fullCharges[1]=3
+        precondition(NativeSnackPocketMenu.decode(fullCharges)!.choices.allSatisfy{!$0.eat})
+        var invalidFruit=review;invalidFruit[2]=99
+        precondition(NativeSnackPocketMenu.decode(invalidFruit)==nil)
+        precondition(NativeSnackPocketMenu.decode([0])==nil)
         let snackIndex=(4..<34).first{review[$0]&65535==8}!-4
         let snackWord=review[4+snackIndex]
         precondition(b.eatReviewed(index:-1,expected:snackWord,charges:0)==nil)

@@ -102,6 +102,9 @@ impl World {
         if let Some(i) = self.facing_custom_bed() {
             return if self.custom_garden[i] == 1 { 8 } else { 9 };
         }
+        if let Some(code) = self.mature_transplant_preview() {
+            return code;
+        }
         if self.sapling_target().is_some() {
             return 6;
         }
@@ -123,6 +126,9 @@ impl World {
         }
         if result == 8 {
             return self.remove_custom_bed();
+        }
+        if result == 13 {
+            return self.lift_mature_tree();
         }
         if result == 6 {
             return self.lift_sapling();

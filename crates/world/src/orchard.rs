@@ -31,6 +31,31 @@ impl World {
         self.holes[i] = true;
         6
     }
+    /// Only original player-planted adult trees can be moved. Never discard drops or reset
+    /// a harvested tree into a fresh source: it must first have fully rested.
+    pub(super) fn mature_transplant_preview(&self) -> Option<u32> {
+        let i = self.tree_target()?;
+        if self.orchard[i] != 4 {
+            return None;
+        }
+        Some(if self.transplant_charges() == 0 {
+            14
+        } else if self.fruit_states[i] != 0 || self.tree_drops[i] != 0 || self.wood_states[i] != 0 {
+            15
+        } else {
+            13
+        })
+    }
+    pub(super) fn lift_mature_tree(&mut self) -> u32 {
+        let i = self.tree_target().expect("reviewed grown tree");
+        if !self.pockets.store_sapling(4) {
+            return 7;
+        }
+        self.mature_transplants += 1;
+        self.orchard[i] = 0;
+        self.holes[i] = true;
+        13
+    }
     pub fn replant_sapling(&mut self) -> u32 {
         if self.room().is_some() || self.daily_key == 0 {
             return 2;
@@ -48,6 +73,10 @@ impl World {
             return 5;
         }
         self.orchard[i] = self.pockets.take_sapling();
+        // An adult fruit tree needs to settle after transplantation; no added fruit.
+        if self.orchard[i] == 4 {
+            self.fruit_states[i] = super::fruit::FRUIT_REGROW_DAYS;
+        }
         self.holes[i] = false;
         1
     }
@@ -92,10 +121,7 @@ impl World {
             return 4;
         }
         if !self.plantable_tile(i as i32 % SIZE, i as i32 / SIZE)
-            || u64::from(self.sold_fruit)
-                + u64::from(self.gifted_fruit)
-                + u64::from(self.fruit_planted)
-                >= u64::from(self.fruit_gathered)
+            || self.fruit_disposed() >= u64::from(self.fruit_gathered)
         {
             return 5;
         }
@@ -146,6 +172,84 @@ mod tests {
         assert_eq!(w.dig_action(), 1);
         w.toggle_shovel();
         w
+    }
+    #[test]
+    fn mature_relocation_does_not_offer_removal_of_natural_trees() {
+        let mut w = World::new(42);
+        let (x, z) = (1..SIZE - 1)
+            .flat_map(|x| (1..SIZE - 1).map(move |z| (x, z)))
+            .find(|&(x, z)| {
+                w.cell(x, z).feature == Feature::Tree && w.passable(x * 1000 + 500, z * 1000 - 250)
+            })
+            .unwrap();
+        w.x = x * 1000 + 500;
+        w.z = z * 1000 - 250;
+        w.facing = (0, 1);
+        assert!(w.tree_target().is_some());
+        assert_eq!(w.mature_transplant_preview(), None);
+    }
+    #[test]
+    fn adult_tree_relocation_costs_one_snack_and_conserves_the_planted_tree() {
+        let mut w = prepared();
+        assert_eq!(w.eat_sunpear(), 2);
+        assert!(w.pockets.insert(Item::Sunpear, 5));
+        w.fruit_gathered = 5;
+        assert_eq!(w.plant_fruit(), 1);
+        w.refresh_day(day(4));
+        assert_eq!(w.orchard_stage(16, 15), 4);
+        w.toggle_shovel();
+        assert_eq!(w.context_hint(), 55);
+        assert_eq!(w.dig_action(), 14);
+        for _ in 0..3 {
+            assert_eq!(w.eat_sunpear(), 1);
+        }
+        assert_eq!(w.eat_sunpear(), 3);
+        assert_eq!(w.transplant_charges(), 3);
+        assert_eq!(w.fruit_eaten(), 3);
+        let i = (15 * SIZE + 16) as usize;
+        for material in 0..3 {
+            match material {
+                0 => w.fruit_states[i] = 3,
+                1 => w.tree_drops[i] = 1,
+                _ => w.wood_states[i] = 1,
+            }
+            assert_eq!(w.context_hint(), 56);
+            assert_eq!(w.dig_action(), 15);
+            assert_eq!(w.transplant_charges(), 3);
+            w.fruit_states[i] = 0;
+            w.tree_drops[i] = 0;
+            w.wood_states[i] = 0;
+        }
+        assert_eq!(w.context_hint(), 54);
+        w.pockets.insert_shells(180);
+        let before = w.clone();
+        assert_eq!(w.dig_action(), 7);
+        assert_eq!(w, before);
+        // Clear the test-only surplus before canonical conservation checks.
+        for _ in 0..180 {
+            w.pockets.remove_shell();
+        }
+        assert_eq!(w.dig_action(), 13);
+        assert_eq!(w.potted_stage(), 4);
+        assert_eq!(w.transplant_charges(), 2);
+        assert_eq!(w.orchard_stage(16, 15), 0);
+        assert_eq!(w.fruit_planted(), 1);
+        let save = w.save();
+        let mut w = World::load(&save).unwrap();
+        assert_eq!(w.save(), save);
+        assert_eq!(w.potted_stage(), 4);
+        assert_eq!(w.transplant_charges(), 2);
+        w.facing = (1, 0);
+        assert_eq!(w.toggle_shovel(), 1);
+        assert_eq!(w.dig_action(), 1);
+        assert_eq!(w.replant_sapling(), 1);
+        assert_eq!(w.orchard_stage(17, 16), 4);
+        assert_eq!(w.fruit_status(17, 16), 2);
+        assert_eq!(w.fruit_planted(), 1);
+        assert_eq!(w.transplant_charges(), 2);
+        assert_eq!(World::load(&w.save()).unwrap().save(), w.save());
+        w.fruit_gathered = 0;
+        assert_eq!(w.eat_sunpear(), 4);
     }
     #[test]
     fn shovel_moves_a_sapling_without_consuming_another_fruit() {

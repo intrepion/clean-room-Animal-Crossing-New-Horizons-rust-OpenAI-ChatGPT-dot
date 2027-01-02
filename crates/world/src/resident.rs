@@ -163,9 +163,7 @@ impl World {
             ),
             8 => (
                 self.pockets.fruit(),
-                u64::from(self.sold_fruit)
-                    + u64::from(self.gifted_fruit)
-                    + u64::from(self.fruit_planted),
+                self.fruit_disposed(),
                 self.fruit_gathered,
             ),
             _ => return 6,

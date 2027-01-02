@@ -1,7 +1,37 @@
 //! Original sunpear trees. A dropped fruit and its regrowth countdown are independent.
 use super::{Feature, Pickup, SIZE, World, pockets::Item};
 pub const FRUIT_REGROW_DAYS: u8 = 3;
+pub const MAX_TRANSPLANT_CHARGES: u32 = 3;
 impl World {
+    pub(super) fn fruit_disposed(&self) -> u64 {
+        u64::from(self.sold_fruit)
+            + u64::from(self.gifted_fruit)
+            + u64::from(self.fruit_planted)
+            + u64::from(self.fruit_eaten)
+    }
+    /// A sunpear snack gives one landscaping charge, not a timed hunger mechanic.
+    pub fn transplant_charges(&self) -> u32 {
+        self.fruit_eaten.saturating_sub(self.mature_transplants)
+    }
+    pub fn fruit_eaten(&self) -> u32 {
+        self.fruit_eaten
+    }
+    /// 1 eaten, 2 none retained, 3 enough charges already, 4 invalid ledger.
+    pub fn eat_sunpear(&mut self) -> u32 {
+        if self.pockets.fruit() == 0 {
+            return 2;
+        }
+        if self.transplant_charges() >= MAX_TRANSPLANT_CHARGES {
+            return 3;
+        }
+        if self.fruit_disposed() >= u64::from(self.fruit_gathered) {
+            return 4;
+        }
+        self.pockets.remove_fruit();
+        self.fruit_eaten += 1;
+        1
+    }
+
     pub fn fruit_gathered(&self) -> u32 {
         self.fruit_gathered
     }

@@ -22,7 +22,7 @@ object IslandFeedback {
         when(kind){
             1->pick(listOf("Equip a fishing rod first.","Face the water.","Cast the line. Watch for a bite.","Too early.","Caught a silverfin!","Pockets full; fish released.","Caught a moonstripe!","Caught a copperwake!"),code)
             2->if(code>0)"Watered $code garden ${if(code==1)"bed" else "beds"}." else "No thirsty plants in reach."
-            3->pick(listOf("The shovel is not ready.","Dug a hole.","Filled the hole.","That ground cannot be dug.","Found a fossil!","Pockets full; fossil remains.","Lifted a sapling.","Cannot carry another sapling.","Cleared an empty flower bed.","A plant is still growing here.","Loosened a stone.","Pick up the loose stone first.","This rock is finished for today."),code)
+            3->pick(listOf("The shovel is not ready.","Dug a hole.","Filled the hole.","That ground cannot be dug.","Found a fossil!","Pockets full; fossil remains.","Lifted a sapling.","Cannot carry another sapling.","Cleared an empty flower bed.","A plant is still growing here.","Loosened a stone.","Pick up the loose stone first.","This rock is finished for today.","Lifted the adult sunpear tree.","Enjoy a sunpear snack before moving this tree.","Let the tree rest before moving."),code)
             4->if(code!=0)"Net ready. Release to swing." else "Hold to ready your net."
             5->pick(listOf("The axe is not ready.","Loosened a piece of wood.","Pick up the wood first.","This tree is finished for today.","Face a tree."),code)
             6->pick(listOf("Landscape mode is unavailable.","Laid a path.","Cleared a path.","That tile is blocked.","Replaced the path material."),code)

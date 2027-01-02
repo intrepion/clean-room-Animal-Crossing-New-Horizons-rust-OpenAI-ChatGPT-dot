@@ -337,9 +337,7 @@ impl World {
         if self.pockets.fruit() == 0 {
             return Sale::Empty;
         }
-        if u64::from(self.sold_fruit) + u64::from(self.gifted_fruit) + u64::from(self.fruit_planted)
-            >= u64::from(self.fruit_gathered)
-        {
+        if self.fruit_disposed() >= u64::from(self.fruit_gathered) {
             return Sale::LedgerFull;
         }
         self.pockets.remove_fruit();

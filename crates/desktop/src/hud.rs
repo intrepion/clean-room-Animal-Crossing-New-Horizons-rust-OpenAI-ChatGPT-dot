@@ -145,6 +145,9 @@ impl Hud {
                 42 => "E ROTATE BENCH",
                 43 => "E STAND",
                 53 => "E SWITCH LIGHT",
+                54 => "E MOVE ADULT SUNPEAR",
+                55 => "EAT A SUNPEAR FIRST",
+                56 => "LET THE TREE REST",
                 _ => "WASD MOVE  SHIFT RUN",
             }
         };
@@ -379,7 +382,7 @@ mod tests {
         assert_eq!(h.lines()[1], "POCKET 2/20  ISLAND");
         for hint in [
             0, 1, 2, 6, 7, 8, 12, 13, 14, 15, 17, 18, 19, 20, 25, 30, 29, 38, 40, 42, 43, 44, 49,
-            53,
+            53, 54, 55, 56,
         ] {
             h.hint = hint;
             assert!(h.lines()[2].ends_with(

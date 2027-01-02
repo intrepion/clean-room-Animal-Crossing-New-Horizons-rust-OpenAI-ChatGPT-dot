@@ -1920,3 +1920,7 @@ outdoor p50_ns=256 p99_ns=308 checksum=8519680
 ## v0.377.0 — iOS reviewed maximum chest selection
 
 - SwiftUI transfer stepper and maximum selection use the shared coherent review, hold a separate Transfer button, and exclude impossible directions. Verified actual large chest Swift model.
+
+## v0.378.0 — original sunpear snack and grown orchard relocation
+
+- Eating retained sunpears grants up to three persistent original landscaping charges; an adult planted tree can be transplanted only when fully rested, consuming exactly one. New fruit ledger conserves sales, gifts, planting, storage, snacks, and charges; mature potted trees regrow naturally after relocation. DW73 compatible ledger migration.

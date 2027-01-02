@@ -162,6 +162,10 @@ struct SwiftHost {
         var looks=[UInt32](repeating:99,count:3),shortLooks=[UInt32](repeating:99,count:1)
         precondition(!b.fillAppearanceReview(&shortLooks)&&b.fillAppearanceReview(&looks))
         precondition(looks==[0,1,99]&&b.appearanceText(group:3,index:3)=="Short bun"&&b.appearancePalette(code:0,index:0)==0xe6b997)
+        let appearanceMenu=NativeAppearanceMenu.read(b)!
+        precondition(appearanceMenu.available&&appearanceMenu.groups.map{$0.count}==[5,5,3,4])
+        precondition(appearanceMenu.groups[0][0].color==0xe6b997&&appearanceMenu.groups[3][3].name=="Short bun")
+        precondition(appearanceMenu.desired([4,4,0,3])==804&&appearanceMenu.desired([5,0,0,0])==nil)
         precondition(b.prepareGeometry() != nil)
         precondition(b.changeAppearance(expected:1,desired:804)==4&&b.changeAppearance(expected:0,desired:804)==1)
         precondition(b.refreshGeometry()?.changed==2&&b.fillAppearanceReview(&looks)&&looks[0]==804)

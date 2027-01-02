@@ -305,6 +305,43 @@ private struct NativeCultivarView:View{
     }
 }
 @MainActor
+private struct NativeAppearanceView:View{
+    let menu:NativeAppearanceMenu
+    let apply:@MainActor (UInt32)->Void
+    @State private var selection:[Int]
+    init(menu:NativeAppearanceMenu,apply:@escaping @MainActor (UInt32)->Void){
+        self.menu=menu;self.apply=apply
+        _selection=State(initialValue:(0..<4).map{menu.selected($0)})
+    }
+    private let labels=["Skin tone","Hair color","Eye color","Hairstyle"]
+    private func swatch(_ rgb:UInt32)->Color{
+        Color(red:Double((rgb>>16)&255)/255,green:Double((rgb>>8)&255)/255,blue:Double(rgb&255)/255)
+    }
+    var body:some View{
+        List{
+            Section{
+                Text(menu.available ? "Change your appearance for free. Preview choices before applying." : "Visit your cottage to change appearance.")
+            }
+            Section("Appearance"){
+                ForEach(0..<4,id:\.self){group in
+                    Picker(labels[group],selection:$selection[group]){
+                        ForEach(menu.groups[group].indices,id:\.self){index in
+                            let option=menu.groups[group][index]
+                            HStack{
+                                if let color=option.color{Circle().fill(swatch(color)).frame(width:18,height:18)}
+                                Text(option.name)
+                            }.tag(index)
+                        }
+                    }.disabled(!menu.available)
+                }
+            }
+            Button("Apply appearance"){
+                if let desired=menu.desired(selection){apply(desired)}
+            }.disabled(!menu.available || menu.desired(selection)==menu.code)
+        }.navigationTitle("Explorer appearance")
+    }
+}
+@MainActor
 private struct NativeTrailView:View{
     let menu:NativeTrailMenu
     let stamp:@MainActor ()->Void
@@ -478,7 +515,7 @@ struct IslandContent:View {
                 HoldControl(title:model.paused ? "Resume":"Pause"){model.press(128,$0)}
             }
             ScrollView(.horizontal,showsIndicators:false){HStack{
-                ForEach([IslandUtility.workbench,.improvements,.landscape,.trade,.market,.seeds,.roof,.care,.fence,.mail,.trail,.nature,.milestones]){menu in
+                ForEach([IslandUtility.workbench,.improvements,.landscape,.trade,.market,.seeds,.roof,.care,.fence,.mail,.trail,.appearance,.nature,.milestones]){menu in
                     let label: String = switch menu{
                         case .workbench:"Craft"
                         case .improvements:"Home"
@@ -492,6 +529,7 @@ struct IslandContent:View {
                         case .nature:"Nature"
                         case .mail:"Mail"
                         case .trail:"Trail"
+                        case .appearance:"Looks"
                         default:"Journal"
                     }
                     Button(label){directions=0;model.openUtility(menu)}
@@ -513,9 +551,12 @@ struct IslandContent:View {
                 }.navigationTitle("Pockets")
             }
         }
-        .sheet(item:$model.utility,onDismiss:{pendingChoice=nil;model.neighborMenu=nil;model.chestMenu=nil;model.atlasSnapshot=nil;model.natureGuide=nil;model.rugPoseMenu=nil;model.tablePoseMenu=nil;model.seatPoseMenu=nil;model.marketMenu=nil;model.cultivarMenu=nil;model.roofMenu=nil;model.careMenu=nil;model.fenceMenu=nil;model.natureMenu=nil;model.mailMenu=nil;model.trailMenu=nil;model.acceptNeutral()}){menu in
+        .sheet(item:$model.utility,onDismiss:{pendingChoice=nil;model.neighborMenu=nil;model.chestMenu=nil;model.atlasSnapshot=nil;model.natureGuide=nil;model.rugPoseMenu=nil;model.tablePoseMenu=nil;model.seatPoseMenu=nil;model.marketMenu=nil;model.cultivarMenu=nil;model.roofMenu=nil;model.careMenu=nil;model.fenceMenu=nil;model.natureMenu=nil;model.mailMenu=nil;model.trailMenu=nil;model.appearanceMenu=nil;model.acceptNeutral()}){menu in
             NavigationStack{
-                if menu == .trail,let trail=model.trailMenu{
+                if menu == .appearance,let appearance=model.appearanceMenu{
+                    NativeAppearanceView(menu:appearance){model.changeAppearance(appearance,desired:$0)}
+                        .toolbar{ToolbarItem(placement:.cancellationAction){Button("Cancel"){model.utility=nil}}}
+                }else if menu == .trail,let trail=model.trailMenu{
                     NativeTrailView(menu:trail){model.stampTrail(trail)}
                         .toolbar{ToolbarItem(placement:.cancellationAction){Button("Close"){model.utility=nil}}}
                 }else if menu == .mail,let mail=model.mailMenu{

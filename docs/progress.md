@@ -1707,3 +1707,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.331.0 — Android explorer appearance menu
 
 - Native Looks menu reviews all four fields, supports cancel, and commits a checked, free, saved appearance change.
+
+## v0.332.0 — iOS explorer appearance menu
+
+- Native SwiftUI Looks menu presents the shared option names and palette swatches, with checked apply, cancel, and save.

@@ -1,7 +1,7 @@
 import Foundation
 
 enum IslandUtility:String,Identifiable {
-    case workbench="Workbench", improvements="Improvements", landscape="Landscape", trade="Cottage counter", milestones="Island journal", neighbor="Neighbor", chest="Home chest", style="Cottage style", market="Saltroot market", seeds="Dawnbell seeds", roof="Cottage roof", care="Daily island care", fence="Cedar fence", nature="Nature journal", mail="Island mail", trail="Tideglass Trail", atlas="Island atlas"
+    case workbench="Workbench", improvements="Improvements", landscape="Landscape", trade="Cottage counter", milestones="Island journal", neighbor="Neighbor", chest="Home chest", style="Cottage style", market="Saltroot market", seeds="Dawnbell seeds", roof="Cottage roof", care="Daily island care", fence="Cedar fence", nature="Nature journal", mail="Island mail", trail="Tideglass Trail", appearance="Explorer appearance", atlas="Island atlas"
     var id:String{rawValue}
 }
 struct NativeMenuChoice:Identifiable {
@@ -121,7 +121,7 @@ enum IslandMenus {
         var rows:[NativeMenuChoice]=[]
         switch selected{
         case .neighbor:return neighbor(island)?.choices
-        case .chest,.market,.seeds,.roof,.care,.fence,.nature,.mail,.trail:return nil
+        case .chest,.market,.seeds,.roof,.care,.fence,.nature,.mail,.trail,.appearance:return nil
         case .style:return style(island)
         case .atlas:return nil
         case .workbench:
@@ -617,5 +617,41 @@ struct NativeTrailMenu{
             shores.append(NativeTrailShore(id:code,name:name,x:(tile-1)%32,z:(tile-1)/32,stamped:stamped,standing:f[1]==code))
         }
         return NativeTrailMenu(day:f[0],station:f[1],visits:f[2],badges:f[3],completed:f[4],shores:shores)
+    }
+}
+
+struct NativeAppearanceOption{
+    let name:String
+    let color:UInt32?
+}
+struct NativeAppearanceMenu{
+    let code:UInt32
+    let available:Bool
+    let groups:[[NativeAppearanceOption]]
+    func selected(_ group:Int)->Int{Int((code >> [0,3,6,8][group]) & [7,7,3,3][group])}
+    func desired(_ indices:[Int])->UInt32?{
+        guard indices.count==4,indices.indices.allSatisfy({groups[$0].indices.contains(indices[$0])}) else{return nil}
+        return UInt32(indices[0]) | (UInt32(indices[1])<<3) | (UInt32(indices[2])<<6) | (UInt32(indices[3])<<8)
+    }
+    static func read(_ island:IslandSession)->NativeAppearanceMenu?{
+        var f=[UInt32](repeating:0,count:2)
+        guard island.fillAppearanceReview(&f),f[0]<=1023,f[1]<=1 else{return nil}
+        var groups:[[NativeAppearanceOption]]=[]
+        for (group,count) in [5,5,3,4].enumerated(){
+            var options:[NativeAppearanceOption]=[]
+            for i in 0..<count{
+                guard let name=island.appearanceText(group:UInt32(group),index:UInt32(i)) else{return nil}
+                var color:UInt32?
+                if group<3{
+                    guard let value=island.appearancePalette(code:UInt32(i)<<[0,3,6][group],index:UInt32(group)) else{return nil}
+                    color=value
+                }
+                options.append(NativeAppearanceOption(name:name,color:color))
+            }
+            groups.append(options)
+        }
+        let menu=NativeAppearanceMenu(code:f[0],available:f[1]==1,groups:groups)
+        guard menu.desired((0..<4).map{menu.selected($0)})==f[0] else{return nil}
+        return menu
     }
 }

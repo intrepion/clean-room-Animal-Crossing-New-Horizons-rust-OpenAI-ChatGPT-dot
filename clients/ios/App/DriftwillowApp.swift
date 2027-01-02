@@ -305,6 +305,33 @@ private struct NativeCultivarView:View{
     }
 }
 @MainActor
+private struct NativeTrailView:View{
+    let menu:NativeTrailMenu
+    let stamp:@MainActor ()->Void
+    var body:some View{
+        List{
+            Section{
+                Text("Saturdays 05:00–22:00 · Four shores · No coins or pocket space needed.")
+                Text(menu.detail)
+                Button("Stamp this shore",action:stamp).disabled(!menu.canStamp)
+            }
+            Section("Shore stations"){
+                ForEach(menu.shores){shore in
+                    VStack(alignment:.leading,spacing:4){
+                        Text(shore.name).font(.headline)
+                        Text(shore.label).font(.caption)
+                        Text(shore.state)
+                    }
+                }
+            }
+            Section("Seasonal keepsakes"){
+                ForEach(menu.keepsakeLabels,id:\.self){label in Text(label)}
+                Text(menu.completedLabel)
+            }
+        }.navigationTitle("Tideglass Trail")
+    }
+}
+@MainActor
 private struct NativeMarketView:View{
     let menu:NativeMarketMenu
     let apply:@MainActor (UInt32)->Void
@@ -451,7 +478,7 @@ struct IslandContent:View {
                 HoldControl(title:model.paused ? "Resume":"Pause"){model.press(128,$0)}
             }
             ScrollView(.horizontal,showsIndicators:false){HStack{
-                ForEach([IslandUtility.workbench,.improvements,.landscape,.trade,.market,.seeds,.roof,.care,.fence,.mail,.nature,.milestones]){menu in
+                ForEach([IslandUtility.workbench,.improvements,.landscape,.trade,.market,.seeds,.roof,.care,.fence,.mail,.trail,.nature,.milestones]){menu in
                     let label: String = switch menu{
                         case .workbench:"Craft"
                         case .improvements:"Home"
@@ -464,6 +491,7 @@ struct IslandContent:View {
                         case .fence:"Fence"
                         case .nature:"Nature"
                         case .mail:"Mail"
+                        case .trail:"Trail"
                         default:"Journal"
                     }
                     Button(label){directions=0;model.openUtility(menu)}
@@ -485,9 +513,12 @@ struct IslandContent:View {
                 }.navigationTitle("Pockets")
             }
         }
-        .sheet(item:$model.utility,onDismiss:{pendingChoice=nil;model.neighborMenu=nil;model.chestMenu=nil;model.atlasSnapshot=nil;model.natureGuide=nil;model.rugPoseMenu=nil;model.tablePoseMenu=nil;model.seatPoseMenu=nil;model.marketMenu=nil;model.cultivarMenu=nil;model.roofMenu=nil;model.careMenu=nil;model.fenceMenu=nil;model.natureMenu=nil;model.mailMenu=nil;model.acceptNeutral()}){menu in
+        .sheet(item:$model.utility,onDismiss:{pendingChoice=nil;model.neighborMenu=nil;model.chestMenu=nil;model.atlasSnapshot=nil;model.natureGuide=nil;model.rugPoseMenu=nil;model.tablePoseMenu=nil;model.seatPoseMenu=nil;model.marketMenu=nil;model.cultivarMenu=nil;model.roofMenu=nil;model.careMenu=nil;model.fenceMenu=nil;model.natureMenu=nil;model.mailMenu=nil;model.trailMenu=nil;model.acceptNeutral()}){menu in
             NavigationStack{
-                if menu == .mail,let mail=model.mailMenu{
+                if menu == .trail,let trail=model.trailMenu{
+                    NativeTrailView(menu:trail){model.stampTrail(trail)}
+                        .toolbar{ToolbarItem(placement:.cancellationAction){Button("Close"){model.utility=nil}}}
+                }else if menu == .mail,let mail=model.mailMenu{
                     List{
                         Section{Text(String(mail.unread)+" unread · "+String(mail.cards.count)+" / 7 postcards")}
                         if mail.cards.isEmpty{Text("No postcards yet. Check again on a new island day.")}

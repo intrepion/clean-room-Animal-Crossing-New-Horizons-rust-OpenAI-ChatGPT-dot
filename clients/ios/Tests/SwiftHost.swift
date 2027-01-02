@@ -164,7 +164,12 @@ struct SwiftHost {
         var trail=[UInt32](repeating:99,count:6),shortTrail=[UInt32](repeating:99,count:4)
         precondition(!b.fillTrailReview(&shortTrail)&&b.fillTrailReview(&trail))
         precondition(trail==[20270102,4,7,0,0,99]&&b.trailText(station:4)=="West shell cove")
-        precondition(b.stampTrail(day:trail[0],station:3)==4&&b.stampTrail(day:trail[0],station:4)==2)
+        let trailMenu=NativeTrailMenu.read(b)!
+        precondition(trailMenu.canStamp&&trailMenu.shores.count==4&&trailMenu.shores.last!.standing)
+        precondition(trailMenu.detail.contains("West shell cove"))
+        precondition(b.stampTrail(day:trail[0],station:3)==4&&b.stampTrail(day:trailMenu.day,station:trailMenu.station)==2)
+        let finishedTrail=NativeTrailMenu.read(b)!
+        precondition(!finishedTrail.canStamp&&finishedTrail.keepsakeLabels[0]=="Winter: Collected"&&finishedTrail.completed==1)
         precondition(b.fillTrailReview(&trail)&&trail[2]==15&&trail[3]==1&&trail[4]==1)
         precondition(b.restore(trailOriginal))
         let postOriginal=b.snapshot()!

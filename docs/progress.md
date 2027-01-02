@@ -1655,3 +1655,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.318.0 — Android native Tideglass Trail journal
 
 - Native Android modal shows four shores and seasonal keepsakes, reviewed stamp with immediate save. Kotlin host completes genuine shared WASM route fixture.
+
+## v0.319.0 — iOS native Tideglass Trail journal
+
+- SwiftUI original weekly trail panel displays current station and seasonal keepsakes. Reviewed stamp saves immediately, refreshes at civil minute; Swift host verifies shared route.

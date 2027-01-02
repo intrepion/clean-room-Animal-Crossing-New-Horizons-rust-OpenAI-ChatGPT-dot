@@ -1487,7 +1487,7 @@ mod tests {
             let r = dw_mobile_inspect_backup(old.as_ptr(), old.len());
             assert_eq!(r.valid, 1);
             assert_eq!(r.frame.coins, 40);
-            assert_eq!(r.canonical_bytes, 5956);
+            assert_eq!(r.canonical_bytes, 5958);
             assert_eq!(
                 dw_mobile_restore_reviewed(
                     id,
@@ -1614,7 +1614,7 @@ mod tests {
         assert_eq!(dw_mobile_improvement_cost(3), 300);
         assert_eq!(dw_mobile_improvement_cost(10), 100);
         assert_eq!(dw_mobile_improvement_cost(11), 240);
-        assert_eq!(dw_mobile_improvement_cost(12), u32::MAX);
+        assert_eq!(dw_mobile_improvement_cost(13), u32::MAX);
         assert_eq!(dw_mobile_sale_quote(a, 0), 0);
         assert_eq!(dw_mobile_sell_reviewed(a, 0, 0), 2);
         let mut care = [99u32; 9];

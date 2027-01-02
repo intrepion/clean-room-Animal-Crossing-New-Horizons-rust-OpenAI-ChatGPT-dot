@@ -9,7 +9,7 @@ use crate::{
     room::{DECOR_COST, EXPANSION_COST, RUG_COST, SEAT_COST, TABLE_COST},
 };
 
-pub const COUNT: usize = 12;
+pub const COUNT: usize = 13;
 pub const COST: [u64; COUNT] = [
     BENCH_COST,
     EXPANSION_COST,
@@ -23,6 +23,7 @@ pub const COST: [u64; COUNT] = [
     SEAT_COST,
     crate::fence::COST,
     crate::pier::NORTHLIGHT_COST,
+    crate::storage::UPGRADE_STAMPS,
 ];
 enum Plan {
     Bench(Pockets),
@@ -37,6 +38,7 @@ enum Plan {
     Seat,
     Fence,
     Pier,
+    Storage,
 }
 fn review(w: &World, id: u32) -> Result<Plan, u32> {
     if id >= COUNT as u32 {
@@ -57,7 +59,8 @@ fn review(w: &World, id: u32) -> Result<Plan, u32> {
         8 => w.side_table != 0,
         9 => w.window_seat != 0,
         10 => w.fence_owned,
-        _ => w.north_pier,
+        11 => w.north_pier,
+        _ => w.storage_expanded,
     };
     if owned {
         return Err(3);
@@ -72,7 +75,10 @@ fn review(w: &World, id: u32) -> Result<Plan, u32> {
             .ok_or(4u32)?;
         return Ok(Plan::Mira((z * SIZE + x) as u16 + 1));
     }
-    let funds = if id == 4 || id == 5 {
+    if id == 12 && !w.cottage_expanded() {
+        return Err(5);
+    }
+    let funds = if matches!(id, 4 | 5 | 12) {
         u64::from(w.island_stamps())
     } else {
         w.balance()
@@ -97,10 +103,11 @@ fn review(w: &World, id: u32) -> Result<Plan, u32> {
         8 => Plan::Table,
         9 => Plan::Seat,
         10 => Plan::Fence,
-        _ => Plan::Pier,
+        11 => Plan::Pier,
+        _ => Plan::Storage,
     })
 }
-/// Stable improvement IDs 0–3 and 7–11 cost coins; 4–5 cost stamps; 6 is free.
+/// Stable improvement IDs 0–3 and 7–11 cost coins; 4–5 and 12 cost stamps; 6 is free.
 /// A result of 0 indicates an unknown ID. Other results follow the specific transaction.
 pub fn purchase(w: &mut World, id: u32) -> u32 {
     let plan = match review(w, id) {
@@ -123,6 +130,7 @@ pub fn purchase(w: &mut World, id: u32) -> u32 {
         Plan::Seat => w.window_seat = 1,
         Plan::Fence => w.fence_owned = true,
         Plan::Pier => w.north_pier = true,
+        Plan::Storage => w.storage_expanded = true,
     }
     1
 }
@@ -163,8 +171,8 @@ mod tests {
             assert_eq!(preview(&w, id), 2);
             assert_eq!(purchase(&mut w, id), 2);
         }
-        assert_eq!(preview(&w, 12), 0);
-        assert_eq!(purchase(&mut w, 12), 0);
+        assert_eq!(preview(&w, 13), 0);
+        assert_eq!(purchase(&mut w, 13), 0);
         assert_eq!(w, before);
         w.x = 13500;
         w.z = 14250;

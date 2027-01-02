@@ -17,6 +17,7 @@ const LABELS: [&str; N] = [
     "WINDOW SEAT",
     "CEDAR FENCE KIT",
     "NORTHLIGHT PIER",
+    "HOME CHEST EXPANSION",
 ];
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ShopPanel {
@@ -46,7 +47,7 @@ impl ShopPanel {
             format!("COINS {}  STAMPS {}", self.balance, self.stamps),
         ];
         for (i, label) in LABELS.iter().enumerate() {
-            let unit = if !(4..7).contains(&i) {
+            let unit = if !(4..7).contains(&i) && i != 12 {
                 "COINS"
             } else if i == 6 {
                 "FREE"
@@ -60,7 +61,7 @@ impl ShopPanel {
                 2 => "UNAVAILABLE",
                 3 => "OWNED",
                 4 if i == 6 => "NO SITE",
-                5 if i == 6 => "EXPAND FIRST",
+                5 if i == 6 || i == 12 => "EXPAND FIRST",
                 4 => "NEED FUNDS",
                 5 => "POCKET FULL",
                 _ => "UNAVAILABLE",
@@ -107,7 +108,7 @@ mod tests {
     fn real_earned_coins_spent_once_and_preview_never_changes_state() {
         let mut w = World::new(42);
         assert!(!ShopPanel::can_open(&w));
-        assert_eq!(ShopPanel::activate(&mut w, 12), 0);
+        assert_eq!(ShopPanel::activate(&mut w, 13), 0);
         assert_eq!(ShopPanel::activate(&mut w, usize::MAX), 0);
         assert_eq!(ShopPanel::activate(&mut w, 0), 2);
         w.x = 13500;
@@ -115,7 +116,7 @@ mod tests {
         w.facing = (0, -1);
         assert!(ShopPanel::can_open(&w));
         let poor = ShopPanel::new(&w, 99);
-        assert_eq!(poor.cursor, 11);
+        assert_eq!(poor.cursor, 12);
         assert_eq!(poor.moved(1), 0);
         assert!(poor.lines()[2].contains("NEED FUNDS"));
         assert!(poor.lines()[8].contains("EXPAND FIRST"));
@@ -219,7 +220,7 @@ mod tests {
         );
         assert!(hud.lines()[1].contains("G RUG STORM"));
         let mut synthetic = ShopPanel::new(&w, 0);
-        synthetic.status = [0, 2, 5, 1, 3, 4, 4, 1, 4, 4, 4, 4];
-        assert_eq!(synthetic.lines().len(), 15);
+        synthetic.status = [0, 2, 5, 1, 3, 4, 4, 1, 4, 4, 4, 4, 5];
+        assert_eq!(synthetic.lines().len(), 16);
     }
 }

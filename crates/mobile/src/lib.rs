@@ -1085,7 +1085,7 @@ mod tests {
         assert_eq!(inspect_backup(&"0".repeat(8193)), None);
         let review = inspect_backup(proposed).unwrap();
         assert_eq!(review.frame.coins, 40);
-        assert_eq!(review.canonical_bytes, 5956);
+        assert_eq!(review.canonical_bytes, 5958);
         assert_eq!(s.snapshot(id).as_deref(), Some(before.as_str()));
         assert_eq!(s.restore_reviewed(0, proposed, &before), 0);
         assert_eq!(s.restore_reviewed(id, "", &before), 2);
@@ -1945,7 +1945,7 @@ mod tests {
         }
         assert_eq!(s.snapshot(id), initial);
         let old = s.prepare_geometry(id).unwrap();
-        assert_eq!(s.purchase_improvement(id, 12), Some(0));
+        assert_eq!(s.purchase_improvement(id, 13), Some(0));
         assert_eq!(s.refresh_geometry(id), Some((old, 0)));
         // Moving away invalidates a previously actionable quote.
         assert!(s.step(id, 100, 0, true));

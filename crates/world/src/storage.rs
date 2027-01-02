@@ -10,7 +10,23 @@ struct StoragePlan {
     stored: u16,
 }
 pub const STORAGE_LIMIT: u16 = 100;
+pub const EXPANDED_STORAGE_LIMIT: u16 = 200;
+pub const UPGRADE_STAMPS: u64 = 3;
 impl World {
+    pub fn storage_capacity(&self) -> u16 {
+        if self.storage_expanded {
+            EXPANDED_STORAGE_LIMIT
+        } else {
+            STORAGE_LIMIT
+        }
+    }
+    pub fn storage_expanded(&self) -> bool {
+        self.storage_expanded
+    }
+    pub fn redeem_storage_upgrade(&mut self) -> u32 {
+        crate::improvements::purchase(self, 12)
+    }
+
     pub fn stored_material(&self, kind: u32) -> u16 {
         match kind {
             1 => self.home_storage[0],
@@ -59,14 +75,14 @@ impl World {
             20 => (11, Item::Copperwake),
             _ => return Err(3),
         };
-        if !(1..=u32::from(STORAGE_LIMIT)).contains(&count) {
+        if !(1..=u32::from(self.storage_capacity())).contains(&count) {
             return Err(3);
         }
         let count = count as u16;
         let mut pockets = self.pockets;
         let stored = if deposit {
             if self.home_storage.iter().map(|&v| u32::from(v)).sum::<u32>() + u32::from(count)
-                > u32::from(STORAGE_LIMIT)
+                > u32::from(self.storage_capacity())
             {
                 return Err(5);
             }
@@ -109,6 +125,98 @@ impl World {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn enlarged_chest_costs_three_stamps_once_and_conserves_materials() {
+        use crate::{pockets::Item, room::EXPANSION_COST};
+        let mut w = World::new(42);
+        assert_eq!(w.storage_capacity(), 100);
+        assert!(!w.storage_expanded());
+        assert_eq!(w.redeem_storage_upgrade(), 2);
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        assert_eq!(w.redeem_storage_upgrade(), 5);
+        // Harvest histories are realistic and conserved: 13 sold shells fund the expansion,
+        // 200 retained shells and 5 wood give two additional lifetime achievements.
+        w.cottage_expanded = true;
+        w.shells_gathered = 213;
+        w.sold_shells = 13;
+        assert!(w.pockets.insert(Item::Shell, 200));
+        w.wood_gathered = 5;
+        // This bounded in-memory case checks exact capacity limits; a separate test performs real pickups and a canonical restore.
+        assert_eq!(w.redeem_storage_upgrade(), 4);
+        for id in [0, 5, 8] {
+            assert_eq!(w.claim_milestone(id), 1);
+        }
+        assert_eq!(w.island_stamps(), 3);
+        assert_eq!(w.redeem_storage_upgrade(), 1);
+        assert_eq!(w.storage_capacity(), 200);
+        assert!(w.storage_expanded());
+        assert_eq!(w.island_stamps(), 0);
+        assert_eq!(w.redeem_storage_upgrade(), 3);
+        assert!(w.enter_cottage());
+        let room = w.room.as_mut().unwrap();
+        room.x = 4500;
+        room.z = 1500;
+        room.facing = (0, -1);
+        assert_eq!(w.storage_transfer(1, 201, true), 3);
+        assert_eq!(w.storage_transfer(1, 200, true), 1);
+        assert!(w.pockets.insert(Item::Wood, 5));
+        assert_eq!(w.storage_preview(18, 1, true), 5);
+        assert_eq!(w.storage_transfer(18, 1, true), 5);
+        assert_eq!(w.stored_material(1), 200);
+        assert_eq!(w.storage_transfer(1, 101, false), 1);
+        assert_eq!(w.stored_material(1), 99);
+        assert_eq!(w.pockets.count(), 101);
+        assert_eq!(w.balance(), 13 * 40 - EXPANSION_COST);
+    }
+    #[test]
+    fn expanded_storage_portable_ledger_is_funded_by_genuine_existing_achievements() {
+        let mut w = World::load_hex(
+            include_str!("../../../web/tests/fixtures/dw51-earned-milestones.hex").trim(),
+        )
+        .unwrap();
+        'days: for day in 1..=31 {
+            w.refresh_day(crate::calendar::CivilTime::new(2027, 1, day, 5, 0).unwrap());
+            for z in 0..crate::SIZE {
+                for x in 0..crate::SIZE {
+                    if w.cell(x, z).feature == crate::Feature::Shell {
+                        w.x = x * TILE + 500;
+                        w.z = z * TILE + 500;
+                        assert_eq!(w.pickup(), crate::Pickup::Collected);
+                        if w.pockets.count() == 120 {
+                            break 'days;
+                        }
+                    }
+                }
+            }
+        }
+        assert_eq!(w.pockets.count(), 120);
+        for id in [0, 1, 5] {
+            assert_eq!(w.claim_milestone(id), 1);
+        }
+        assert_eq!(w.island_stamps(), 3);
+        let stamps = w.island_stamps();
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        assert_eq!(w.redeem_storage_upgrade(), 1);
+        assert_eq!(w.island_stamps(), stamps - 3);
+        assert!(w.enter_cottage());
+        let room = w.room.as_mut().unwrap();
+        room.x = 4500;
+        room.z = 1500;
+        room.facing = (0, -1);
+        assert_eq!(w.storage_transfer(1, 120, true), 1);
+        assert_eq!(w.stored_material(1), 120);
+        let serial = w.save();
+        let mut restored = World::load(&serial).unwrap();
+        assert_eq!(restored.save(), serial);
+        assert_eq!(restored.storage_capacity(), 200);
+        assert_eq!(restored.storage_transfer(1, 120, false), 1);
+        assert_eq!(restored.pockets.count(), 120);
+        assert_eq!(restored.stored_material(1), 0);
+    }
     #[test]
     fn immutable_storage_review_matches_commit_on_each_genuine_fixture() {
         for fixture in [

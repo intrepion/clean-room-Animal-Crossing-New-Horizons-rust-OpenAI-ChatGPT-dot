@@ -7,7 +7,9 @@ pub fn milestone_target(id: u32) -> u32 {
 }
 impl World {
     pub(super) fn stamp_spent(&self) -> u32 {
-        u32::from(self.wardrobe != 0) + 2 * u32::from(self.pockets.expanded())
+        u32::from(self.wardrobe != 0)
+            + 2 * u32::from(self.pockets.expanded())
+            + 3 * u32::from(self.storage_expanded)
     }
     pub fn pocket_upgrade_owned(&self) -> bool {
         self.pockets.expanded()

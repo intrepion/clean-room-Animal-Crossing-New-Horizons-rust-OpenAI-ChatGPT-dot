@@ -1,5 +1,5 @@
 //! Native home chest: explicitly review one real material and transfer quantity.
-use driftwillow_world::{World, storage::STORAGE_LIMIT};
+use driftwillow_world::World;
 const KINDS: [u32; 12] = [1, 2, 6, 8, 4, 5, 10, 12, 13, 16, 18, 20];
 const N: usize = KINDS.len();
 const LABELS: [&str; N] = [
@@ -24,12 +24,13 @@ pub struct StoragePanel {
     held: [u16; N],
     stored: [u16; N],
     status: u32,
+    capacity: u16,
 }
 impl StoragePanel {
     pub fn new(w: &World, cursor: usize, amount: u32, deposit: bool) -> Self {
         let p = &w.pockets;
         let cursor = cursor.min(N - 1);
-        let amount = amount.clamp(1, u32::from(STORAGE_LIMIT));
+        let amount = amount.clamp(1, u32::from(w.storage_capacity()));
         Self {
             cursor,
             amount,
@@ -50,18 +51,19 @@ impl StoragePanel {
             ],
             stored: KINDS.map(|kind| w.stored_material(kind)),
             status: w.storage_preview(KINDS[cursor], amount, deposit),
+            capacity: w.storage_capacity(),
         }
     }
     pub fn moved(self, delta: i32) -> usize {
         (self.cursor as i32 + delta).rem_euclid(N as i32) as usize
     }
     pub fn quantity(self, delta: i32) -> u32 {
-        (self.amount as i32 + delta).clamp(1, i32::from(STORAGE_LIMIT)) as u32
+        (self.amount as i32 + delta).clamp(1, i32::from(self.capacity)) as u32
     }
     pub fn lines(self) -> Vec<String> {
         let total: u32 = self.stored.into_iter().map(u32::from).sum();
         let mut lines = vec![
-            format!("HOME CHEST {total}/{STORAGE_LIMIT}  -  ESC CLOSE"),
+            format!("HOME CHEST {total}/{}  -  ESC CLOSE", self.capacity),
             "MATERIAL      HELD  STORED".into(),
         ];
         for (i, label) in LABELS.iter().enumerate() {

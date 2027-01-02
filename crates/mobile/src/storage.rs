@@ -1,5 +1,5 @@
 //! Read-only native home chest review, with a stale-selection check before transfer.
-use driftwillow_world::{World, storage::STORAGE_LIMIT};
+use driftwillow_world::World;
 pub const KINDS: [u32; 12] = [1, 2, 6, 8, 4, 5, 10, 12, 13, 16, 18, 20];
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct StorageReview {
@@ -56,7 +56,7 @@ pub fn transfer_reviewed(
     if !w.at_storage() {
         return 2;
     }
-    if !(1..=u32::from(STORAGE_LIMIT)).contains(&count) {
+    if !(1..=u32::from(w.storage_capacity())).contains(&count) {
         return 3;
     }
     let Some(current) = StorageReview::of(w).expectation(kind) else {

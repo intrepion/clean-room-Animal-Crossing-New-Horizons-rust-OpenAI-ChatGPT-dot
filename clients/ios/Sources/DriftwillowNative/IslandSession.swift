@@ -49,6 +49,10 @@ public final class IslandSession {
         let result=dw_mobile_pickup(handle)
         return result==UInt32.max ? nil : result
     }
+    public func fillFriendshipReview(_ output:inout [UInt32])->Bool{
+        guard output.count>=5 else{return false}
+        return output.withUnsafeMutableBufferPointer{dw_mobile_friendship_review(handle,$0.baseAddress,$0.count)==5}
+    }
     public func fillToolRing(_ output:inout [UInt32])->Bool{
         guard output.count>=4 else{return false}
         return output.withUnsafeMutableBufferPointer{dw_mobile_tool_ring_review(handle,$0.baseAddress,$0.count)==4}

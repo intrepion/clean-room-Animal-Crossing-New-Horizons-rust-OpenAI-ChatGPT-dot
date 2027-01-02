@@ -227,6 +227,26 @@ pub extern "C" fn dw_mobile_hint(id: u64) -> u32 {
 pub extern "C" fn dw_mobile_pickup(id: u64) -> u32 {
     access(u32::MAX, |s| s.pickup(id).unwrap_or(u32::MAX))
 }
+/// Five-word friendship portrait review; null or short buffer queries count.
+/// # Safety
+/// Non-null sufficient output must provide five aligned writable u32 words.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dw_mobile_friendship_review(
+    id: u64,
+    out: *mut u32,
+    capacity: usize,
+) -> usize {
+    let Some(words) = access(None, |s| s.friendship_review(id)) else {
+        return 0;
+    };
+    if !out.is_null() && capacity >= 5 {
+        // SAFETY: aligned caller-provided capacity and private source array.
+        unsafe {
+            std::ptr::copy_nonoverlapping(words.as_ptr(), out, 5);
+        }
+    }
+    5
+}
 /// Coherent four-word tool review; null or short buffer queries size without writing.
 /// # Safety
 /// A non-null sufficient buffer must supply four aligned writable u32 words.
@@ -2187,6 +2207,25 @@ mod tests {
         assert_eq!(dw_mobile_net_press(0), 0);
         assert_eq!(dw_mobile_net_release(0, 1), u32::MAX);
         assert_eq!(dw_mobile_net_cancel(0), u32::MAX);
+        let mut friendship = [77; 6];
+        // SAFETY: stack storage and count-only requests.
+        unsafe {
+            assert_eq!(dw_mobile_friendship_review(a, std::ptr::null_mut(), 0), 5);
+            assert_eq!(
+                dw_mobile_friendship_review(a, friendship.as_mut_ptr(), 4),
+                5
+            );
+            assert_eq!(friendship, [77; 6]);
+            assert_eq!(
+                dw_mobile_friendship_review(a, friendship.as_mut_ptr(), 6),
+                5
+            );
+            assert_eq!(friendship, [1, 0, 12, 0, 0, 77]);
+            assert_eq!(
+                dw_mobile_friendship_review(0, friendship.as_mut_ptr(), 6),
+                0
+            );
+        }
         let mut ring_words = [99; 5];
         // SAFETY: aligned stack storage, null/short queries write nothing.
         unsafe {

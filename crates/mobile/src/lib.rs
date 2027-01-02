@@ -736,6 +736,18 @@ impl Sessions {
                 })
         })
     }
+    /// Version, earned portrait mask, target, independent saved friendship values.
+    pub fn friendship_review(&self, id: Handle) -> Option<[u32; 5]> {
+        self.world(id).map(|w| {
+            [
+                1,
+                w.friendship_mementos(),
+                u32::from(driftwillow_world::resident::MEMENTO_THRESHOLD),
+                u32::from(w.alder_friendship()),
+                u32::from(w.mira_friendship()),
+            ]
+        })
+    }
     /// Twenty words: version, exhibit mask, six lifetime found, six pocket, six chest counts.
     /// Order is silverfin, moonstripe, fossil, cedarwing, amber lantern moth, copperwake.
     /// Read only, with no heap allocation or geometry refresh.
@@ -2436,6 +2448,22 @@ mod tests {
         assert!(s.controls_profile(id, 1));
         assert_eq!(s.controls(id, SOUTH).unwrap(), ControlFeedback::default());
         assert_eq!(s.controls(0, 0), None);
+    }
+    #[test]
+    fn friendship_review_uses_independent_saved_portrait_rewards() {
+        let mut s = Sessions::default();
+        let id = s.create(42).unwrap();
+        assert_eq!(s.friendship_review(0), None);
+        assert_eq!(s.friendship_review(id), Some([1, 0, 12, 0, 0]));
+        assert!(s.restore(
+            id,
+            include_str!("../../../web/tests/fixtures/mira-portrait-ready.hex").trim()
+        ));
+        assert_eq!(s.friendship_review(id), Some([1, 0, 12, 0, 11]));
+        let w = s.world_mut(id).unwrap();
+        w.refresh_day(driftwillow_world::calendar::CivilTime::new(2027, 2, 12, 12, 0).unwrap());
+        assert_eq!(w.greet_mira(), 1);
+        assert_eq!(s.friendship_review(id), Some([1, 2, 12, 0, 12]));
     }
     #[test]
     fn tool_ring_review_guard_preserves_the_same_hold_and_cancels_a_real_switch() {

@@ -920,6 +920,7 @@ test('3D net brace and strike have separate bounded actor updates',async({page})
  await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
  await page.clock.install({time:new Date(2027,0,1,12,0)});await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
  await page.getByRole('button',{name:'3D preview'}).click();const c=page.locator('#world-3d');await expect(c).toHaveAttribute('data-renderer','webgl2');
+ await page.clock.pauseAt(new Date(await page.evaluate(()=>Date.now())+5000));
  await page.keyboard.press('n');await page.clock.runFor(100);const uploads=Number(await c.getAttribute('data-actor-uploads'));
  await page.keyboard.down('e');await page.clock.runFor(100);await expect(c).toHaveAttribute('data-actor-uploads',String(uploads+1));
  await page.keyboard.up('e');await page.clock.runFor(60);await expect(c).toHaveAttribute('data-actor-uploads',String(uploads+2));await expect(page.locator('#message')).toHaveText('Caught a cedarwing beetle!');

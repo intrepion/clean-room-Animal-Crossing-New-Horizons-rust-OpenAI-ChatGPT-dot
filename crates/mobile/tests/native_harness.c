@@ -16,6 +16,9 @@ int main(void) {
     assert(dw_mobile_hint(a) != UINT32_MAX);
     assert(dw_mobile_pickup(a)==0 && dw_mobile_cycle_tool(a,1)==0);
     assert(dw_mobile_hint(0)==UINT32_MAX);
+    uint32_t friendship_words[6]={77,77,77,77,77,77};
+    assert(dw_mobile_friendship_review(a,friendship_words,4)==5&&friendship_words[0]==77);
+    assert(dw_mobile_friendship_review(a,friendship_words,6)==5&&friendship_words[0]==1&&friendship_words[1]==0&&friendship_words[2]==12&&friendship_words[3]==0&&friendship_words[4]==0&&friendship_words[5]==77);
     uint32_t tool_ring[5]={99,99,99,99,99};
     assert(dw_mobile_tool_ring_review(a,tool_ring,3)==4&&tool_ring[0]==99);
     assert(dw_mobile_tool_ring_review(a,tool_ring,5)==4&&tool_ring[0]==1&&tool_ring[1]==0&&tool_ring[2]==1&&tool_ring[3]==0&&tool_ring[4]==99);

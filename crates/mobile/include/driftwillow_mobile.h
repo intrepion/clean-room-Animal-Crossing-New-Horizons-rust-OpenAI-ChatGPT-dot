@@ -134,6 +134,7 @@ DwMobileFrameV1 dw_mobile_frame(uint64_t id);
 uint32_t dw_mobile_tile(uint64_t id, int32_t x, int32_t z);
 uint32_t dw_mobile_hint(uint64_t id);
 uint32_t dw_mobile_pickup(uint64_t id);
+size_t dw_mobile_friendship_review(uint64_t id,uint32_t *out,size_t capacity);
 size_t dw_mobile_tool_ring_review(uint64_t id,uint32_t *out,size_t capacity);
 uint32_t dw_mobile_choose_tool(uint64_t id,uint32_t expected,uint32_t desired);
 uint32_t dw_mobile_cycle_tool(uint64_t id, int32_t direction);

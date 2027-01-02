@@ -25,6 +25,7 @@ fun main() {
             val shortTiles = IntArray(1023) { 55 }
             check(!a.fillTiles(shortTiles) && shortTiles.all { it == 55 })
             check(a.contextHint != null && a.pickup()==0 && a.cycleTool(1)==0)
+            val friendshipWords=IntArray(6){77};check(a.fillFriendshipReview(friendshipWords)&&friendshipWords.contentEquals(intArrayOf(1,0,12,0,0,77)))
             val ring=IntArray(5){99};check(a.fillToolRing(ring)&&ring.contentEquals(intArrayOf(1,0,1,0,99)))
             check(a.chooseTool(0,4)==3&&a.chooseTool(0,0)==2&&a.chooseTool(4,0)==4)
             val ringMenu=checkNotNull(ToolRingMenu.from(a))

@@ -1988,3 +1988,7 @@ outdoor p50_ns=256 p99_ns=308 checksum=8519680
 ## v0.394.0 — native friendship portrait journal
 
 - Raw-wgpu resident and journal panels show independent derived portrait progress, including earned state after actual greeting and reload. Existing milestone selection and donation controls stay unchanged.
+
+## v0.395.0 — portable friendship portrait review
+
+- Five-word bounded C/JNI/Swift review exposes derived mask, threshold, and two independent saved friendship totals. Actual eleven-to-twelve-point greeting and invalid/short handle cases verified.

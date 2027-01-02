@@ -44,6 +44,13 @@ JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_hint(JNIEnv *
 JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_pickup(JNIEnv *env,jclass cls,jlong handle){
     (void)env;(void)cls;uint32_t value=dw_mobile_pickup((uint64_t)handle);return value==UINT32_MAX?-1:(jint)value;
 }
+JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_fillFriendshipReview(JNIEnv *env,jclass cls,jlong handle,jintArray output){
+    (void)cls;if(output==NULL||(*env)->GetArrayLength(env,output)<5)return JNI_FALSE;
+    uint32_t words[5];if(dw_mobile_friendship_review((uint64_t)handle,words,5)!=5)return JNI_FALSE;
+    jint values[5];for(size_t i=0;i<5;i++)values[i]=(jint)words[i];
+    (*env)->SetIntArrayRegion(env,output,0,5,values);
+    return (*env)->ExceptionCheck(env)?JNI_FALSE:JNI_TRUE;
+}
 JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_fillToolRing(JNIEnv *env,jclass cls,jlong handle,jintArray output){
     (void)cls;if(output==NULL||(*env)->GetArrayLength(env,output)<4)return JNI_FALSE;
     uint32_t words[4];if(dw_mobile_tool_ring_review((uint64_t)handle,words,4)!=4)return JNI_FALSE;

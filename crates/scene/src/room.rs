@@ -1,6 +1,6 @@
 //! A cutaway cottage mesh derived from the same layout and collision cells as the simulation.
 use super::Mesh;
-use driftwillow_world::World;
+use driftwillow_world::{World, room::RugPlacement};
 fn rug_palette(design: u8) -> Option<[[f32; 3]; 3]> {
     let rgb = match design {
         1 => [0x375a4du32, 0xa5bf91, 0xf2db9e],
@@ -16,28 +16,33 @@ fn rug_palette(design: u8) -> Option<[[f32; 3]; 3]> {
         ]
     }))
 }
-fn rug(mesh: &mut Mesh, center: f32, design: u8) {
+fn rug(mesh: &mut Mesh, pose: RugPlacement, design: u8) {
     let Some([edge, fill, stripe]) = rug_palette(design) else {
         return;
     };
-    let left = center - 1.6;
-    // Three thin coplanar-style layers, separated by 1 mm, avoid z-fighting.
+    // Match the browser's inset geometry inside the reviewed footprint.
+    // Three thin layers, separated by 1 mm, avoid z-fighting.
     let mut rectangle = |x: f32, z: f32, w: f32, d: f32, y: f32, color: [f32; 3]| {
+        let (x, z, w, d) = if pose.turned {
+            (pose.x as f32 + 3. - z - d, pose.z as f32 + x, d, w)
+        } else {
+            (pose.x as f32 + x, pose.z as f32 + z, w, d)
+        };
         mesh.quad(
             [[x, y, z], [x + w, y, z], [x + w, y, z + d], [x, y, z + d]],
             color,
         );
     };
-    rectangle(left, 1.6, 3.2, 2.15, 0.01, edge);
-    rectangle(left + 0.12, 1.72, 2.96, 1.91, 0.011, fill);
+    rectangle(0.4, 0.6, 3.2, 2.15, 0.01, edge);
+    rectangle(0.52, 0.72, 2.96, 1.91, 0.011, fill);
     for n in 0..6 {
-        let x = left + 0.28 + n as f32 * 0.45;
-        rectangle(x, 1.86, 0.12, 1.67, 0.012, stripe);
-        rectangle(x + 0.02, 1.48, 0.06, 0.12, 0.01, edge);
-        rectangle(x + 0.02, 3.75, 0.06, 0.12, 0.01, edge);
+        let x = 0.68 + n as f32 * 0.45;
+        rectangle(x, 0.86, 0.12, 1.67, 0.012, stripe);
+        rectangle(x + 0.02, 0.48, 0.06, 0.12, 0.01, edge);
+        rectangle(x + 0.02, 2.75, 0.06, 0.12, 0.01, edge);
     }
     for n in 0..3 {
-        rectangle(left + 0.22, 2.1 + n as f32 * 0.51, 2.72, 0.09, 0.013, edge);
+        rectangle(0.62, 1.1 + n as f32 * 0.51, 2.72, 0.09, 0.013, edge);
     }
 }
 pub fn cottage(world: &World) -> Mesh {
@@ -128,7 +133,9 @@ pub fn cottage(world: &World) -> Mesh {
             }
         }
     }
-    rug(&mut mesh, width as f32 / 2., world.woven_rug());
+    if let Some(pose) = world.rug_placement() {
+        rug(&mut mesh, pose, world.woven_rug());
+    }
     // Far and side walls only, so the actual door and walkable floor remain visible.
     mesh.block(
         width as f32 / 2.,
@@ -177,6 +184,46 @@ pub fn camera(world: &World, width: u32, height: u32, actor: [f32; 3]) -> [u8; 4
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn reviewed_rug_position_rotation_and_stow_change_only_floor_mesh() {
+        let mut w = World::load_hex(
+            include_str!("../../../web/tests/fixtures/dw54-developed-interchange.hex").trim(),
+        )
+        .unwrap();
+        let bare = cottage(&w);
+        for _ in 0..5 {
+            w.step(-100, 0, true);
+        }
+        for _ in 0..80 {
+            w.step(0, 100, true);
+        }
+        assert!(w.leave_cottage());
+        assert_eq!(w.buy_woven_rug(), 1);
+        assert!(w.enter_cottage());
+        let centered = cottage(&w);
+        let position = w.room();
+        let pose = RugPlacement {
+            x: 3,
+            z: 2,
+            turned: true,
+        };
+        let packed = pose.packed().unwrap();
+        assert_eq!(w.change_rug_pose(0, packed), 1);
+        let rotated = cottage(&w);
+        assert_eq!(rotated.count(), centered.count());
+        assert_ne!(rotated.bytes, centered.bytes);
+        assert_eq!(w.room(), position);
+        assert_eq!(w.balance(), 0);
+        assert_eq!(
+            cottage(&World::load(&w.save()).unwrap()).bytes,
+            rotated.bytes
+        );
+        assert_eq!(w.change_rug_pose(packed, 1), 1);
+        assert_eq!(cottage(&w).bytes, bare.bytes);
+        let mut invalid = Mesh::default();
+        rug(&mut invalid, pose, 4);
+        assert_eq!(invalid.count(), 0);
+    }
     #[test]
     fn real_woven_rug_changes_only_the_original_cottage_geometry() {
         let mut w = World::load_hex(

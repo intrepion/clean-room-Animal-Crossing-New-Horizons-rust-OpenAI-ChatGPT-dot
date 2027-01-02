@@ -1099,3 +1099,8 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 
 - Original floor preview with directional placement, rotation, stow, center, cancel, and explicit confirmation; rendered position and reload persistence verified.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 73 Node tests, and 131 browser tests per route passed.
+
+## v0.204.0 — shared native floor rug relocation and rotation geometry
+
+- Native shared terrain mesh matches browser footprint and orientation; stow restores unowned bare native floor, with exact persisted geometry.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 73 Node tests, and 131 browser tests per route passed.

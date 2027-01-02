@@ -208,16 +208,20 @@ export async function start(root) {
   const cultivarOptions=root.querySelector('#cultivar-options'),cultivarStatus=root.querySelector('#cultivar-status');
   function showCultivar(){
     if(paused||anyModal()||world.context_hint()!==8)return;
+    const tile=world.cultivar_target();
+    if(!tile)return;
+    const x=(tile-1)%32,z=Math.floor((tile-1)/32);
     clearInput();flush();cultivarOptions.replaceChildren();cultivarStatus.textContent='';
+    root.querySelector('#cultivar-target').textContent='Garden bed: column '+(x+1)+', row '+(z+1)+'.';
     const mask=world.cultivar_mask();
     for(let i=0;i<CULTIVAR_NAMES.length;i++){
       const button=document.createElement('button'),swatch=document.createElement('span');
       button.className='save';button.disabled=!(mask&(1<<i));swatch.className='cultivar-swatch';swatch.style.background=cultivarColor(i);
       swatch.setAttribute('aria-hidden','true');button.append(swatch,document.createTextNode((button.disabled?'Discover ':'Plant ')+CULTIVAR_NAMES[i]+' dawnbell'));
       button.addEventListener('click',()=>{
-        if(paused||!cultivarDialog.open)return;const result=world.plant_cultivar(i);
+        if(paused||!cultivarDialog.open)return;const result=world.plant_cultivar_reviewed(x,z,i);
         if(result===1){cultivarDialog.close();persist();gardenRevision++;viewportRevision++;message.textContent=CULTIVAR_NAMES[i]+' dawnbell planted. Water the new sprout.';}
-        else cultivarStatus.textContent=['Face an established garden bed.','','This bed is occupied.','Stow your tool first.','Discover this hybrid first.'][result];
+        else cultivarStatus.textContent=['Face an established garden bed.','','This bed is occupied.','Stow your tool first.','Discover this hybrid first.','Garden target changed. Close and reopen seed selection.'][result];
       });cultivarOptions.append(button);
     }
     cultivarDialog.showModal();

@@ -299,6 +299,19 @@ pub extern "C" fn cultivar_mask() -> u32 {
 pub extern "C" fn plant_cultivar(design: u32) -> u32 {
     WORLD.with(|w| w.borrow_mut().plant_cultivar(design))
 }
+/// Zero means no available target; otherwise one plus the packed island tile.
+#[unsafe(no_mangle)]
+pub extern "C" fn cultivar_target() -> u32 {
+    WORLD.with(|w| {
+        w.borrow()
+            .cultivar_target()
+            .map_or(0, |(x, z)| 1 + x + 32 * z)
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn plant_cultivar_reviewed(x: u32, z: u32, design: u32) -> u32 {
+    WORLD.with(|w| w.borrow_mut().plant_cultivar_reviewed(x, z, design))
+}
 #[unsafe(no_mangle)]
 pub extern "C" fn garden_at(x: i32, z: i32) -> u32 {
     WORLD.with(|w| w.borrow().garden_at(x, z))
@@ -1501,6 +1514,8 @@ mod tests {
         assert_eq!(cultivar_mask(), 3);
         assert_eq!(cultivar_at(0, 0), 0);
         assert_eq!(plant_cultivar(0), 3);
+        assert_eq!(cultivar_target(), 0);
+        assert_eq!(plant_cultivar_reviewed(0, 0, 0), 5);
         assert_eq!(market_spoiled(), 0);
         assert_eq!(market_review_slot(), 0);
         assert_eq!(market_review_limit(), 0);
@@ -1739,7 +1754,11 @@ mod tests {
         });
         assert_eq!(interact(), 7);
         assert_eq!(garden_at(15, 17), 1);
-        assert_eq!(tend_garden(), 1);
+        assert_eq!(cultivar_target(), 1 + 15 + 32 * 17);
+        assert_eq!(plant_cultivar_reviewed(14, 17, 1), 5);
+        assert_eq!(plant_cultivar_reviewed(15, 17, 2), 4);
+        assert_eq!(plant_cultivar_reviewed(15, 17, 0), 1);
+        assert_eq!(cultivar_target(), 0);
         assert_eq!(tend_garden(), 2);
         assert_eq!(garden_at(15, 17), 3);
         clock_set(2027, 1, 2, 5, 0);

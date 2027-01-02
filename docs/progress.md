@@ -1294,3 +1294,8 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - SwiftUI seed selection and discovery with locked entries, exact tile review, horizontally scrolling utility bar. Actual hosted iOS SDK compilation required.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 79 Node tests, and 136 browser tests per route passed.
+
+## v0.239.0 — reviewed browser garden seed target
+
+- Browser uses the same frozen tile review as native clients; stale and locked choices cannot mutate the world.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 80 Node tests, and 136 browser tests per route passed.

@@ -727,3 +727,21 @@ test('dawnbell primary strains propagate, discover hybrid, and preserve DW59 gar
  const hybrid=w.cultivar_at(15,17);assert.ok(hybrid===2||hybrid===3);assert.equal(w.cultivar_mask(),3);
  const saved=encodeSnapshot(w);assert.ok(restoreSnapshot(w,saved));assert.equal(encodeSnapshot(w),saved);assert.equal(w.cultivar_at(15,17),hybrid);
 });
+
+test('reviewed browser seed planting targets only the displayed garden bed',async()=>{
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ const {encodeSnapshot,restoreSnapshot}=await import('../src/save.js');
+ w.reset(42);assert.equal(w.cultivar_target(),0);
+ assert.equal(w.plant_cultivar_reviewed(0,0,0),5);
+ const fixture=await readFile(new URL('./fixtures/cultivar-parent.hex',import.meta.url),'utf8');
+ assert.equal(restoreSnapshot(w,fixture.trim()),true);
+ w.clock_set(2027,1,1,12,0);w.refresh_day();
+ assert.equal(w.cultivar_target(),1+17+32*17);
+ const before=encodeSnapshot(w);
+ assert.equal(w.plant_cultivar_reviewed(16,17,1),5);
+ assert.equal(w.plant_cultivar_reviewed(17,17,3),4);
+ assert.equal(encodeSnapshot(w),before);
+ assert.equal(w.plant_cultivar_reviewed(17,17,1),1);
+ assert.equal(w.cultivar_target(),0);
+ assert.equal(w.cultivar_at(17,17),1);
+});

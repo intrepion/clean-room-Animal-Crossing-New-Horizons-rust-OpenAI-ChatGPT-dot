@@ -1640,7 +1640,7 @@ test('choose cream seeds, water, discover a hybrid on a forward day and unlock a
  const save=await atCultivarParent();await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
  await page.clock.setFixedTime(new Date(2027,0,1,12,0));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
  const choose=page.getByRole('button',{name:'Choose dawnbell seeds'}),dialog=page.getByRole('dialog',{name:'Choose dawnbell seeds'});
- await choose.click();await expect(dialog.getByRole('button',{name:'Discover Violet dawnbell'})).toBeDisabled();
+ await choose.click();await expect(dialog.locator('#cultivar-target')).toHaveText('Garden bed: column 18, row 18.');await expect(dialog.getByRole('button',{name:'Discover Violet dawnbell'})).toBeDisabled();
  await expect(dialog.getByRole('button',{name:'Discover Seaglass dawnbell'})).toBeDisabled();
  await dialog.getByRole('button',{name:'Plant Cream dawnbell'}).click();await expect(page.locator('#message')).toContainText('Cream dawnbell planted');
  await page.keyboard.press('e');await expect(page.locator('#context-hint')).toContainText('Watered');

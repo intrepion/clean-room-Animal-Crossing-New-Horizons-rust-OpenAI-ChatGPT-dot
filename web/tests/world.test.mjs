@@ -782,3 +782,17 @@ test('original roof finish mesh keeps all positions and changes only the palette
    for(let i=0;i<painted.length;i+=6)assert.deepEqual(painted.slice(i,i+3),original.slice(i,i+3));
  }
 });
+
+test('daily island care uses actual island actions and exact single-reward persistence',async()=>{
+ const {decodeCareWord}=await import('../src/care-board.js');const {restoreSnapshot,encodeSnapshot}=await import('../src/save.js');
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ const old=(await readFile(new URL('./fixtures/dw61-developed-interchange.hex',import.meta.url),'utf8')).trim();
+ const expected=(await readFile(new URL('./fixtures/dw62-developed-interchange.hex',import.meta.url),'utf8')).trim();
+ assert.ok(restoreSnapshot(w,old));assert.equal(encodeSnapshot(w),expected);assert.equal(decodeCareWord(w.care_word()),null);
+ const {atCareLastShell}=await import('../e2e/fixtures.mjs');assert.ok(restoreSnapshot(w,await atCareLastShell()));
+ assert.deepEqual(decodeCareWord(w.care_word()),{kind:1,shells:1,greeted:1,activity:1,claimed:0,complete:false});
+ assert.equal(w.claim_care_reward(20270101),2);assert.equal(w.pickup(),1);assert.equal(decodeCareWord(w.care_word()).complete,true);
+ const coins=w.balance();assert.equal(w.claim_care_reward(20270101),1);assert.equal(w.balance(),coins+40n);assert.equal(w.claim_care_reward(20270101),3);
+ const saved=encodeSnapshot(w);assert.ok(restoreSnapshot(w,saved));assert.equal(encodeSnapshot(w),saved);
+ w.clock_set(2027,1,2,5,0);w.refresh_day();assert.equal(w.claim_care_reward(20270101),4);assert.equal(w.care_rewards(),1);assert.equal(w.balance(),coins+40n);
+});

@@ -1,5 +1,5 @@
 import {readFile} from 'node:fs/promises';
-import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod,atCounterWithGoods,atAlder,atAlderWithShell,besideBed,atGarden,atBloom,atTree,atFullWorkbench,atCanGarden,atShoreCaught,atFruitRecipient,atFlowerRecipient,atDigSite,atFossilSite,atCedarwing,atAmbermoth,besideCollection,atOrchardHole,atCustomFlowerHole,atLandscapeCounter,atLandscapeSite,atBenchSite,atPlacedBench,atExpansionCounter,atStorageChest,atGardenStorageChest,atWildlifeChest,atMiraCounter,atMira,atMiraWithShell,atMiraWithTwig,atRockSite,atStoneCounter,atAxeWorkbench,atWoodSite,atWoodCounter,atLanternWorkbench,atFurnishedExpansionCounter,atCultivarParent} from './fixtures.mjs';
+import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod,atCounterWithGoods,atAlder,atAlderWithShell,besideBed,atGarden,atBloom,atTree,atFullWorkbench,atCanGarden,atShoreCaught,atFruitRecipient,atFlowerRecipient,atDigSite,atFossilSite,atCedarwing,atAmbermoth,besideCollection,atOrchardHole,atCustomFlowerHole,atLandscapeCounter,atLandscapeSite,atBenchSite,atPlacedBench,atExpansionCounter,atStorageChest,atGardenStorageChest,atWildlifeChest,atMiraCounter,atMira,atMiraWithShell,atMiraWithTwig,atRockSite,atStoneCounter,atAxeWorkbench,atWoodSite,atWoodCounter,atLanternWorkbench,atFurnishedExpansionCounter,atCultivarParent,atCareLastShell} from './fixtures.mjs';
 import {test,expect} from '@playwright/test';
 const path=process.env.PAGES==='1'?'/clean-room-Animal-Crossing-New-Horizons-rust-OpenAI-ChatGPT-dot/':'/';
 test('world loads and renders; keyboard movement and interaction work',async({page})=>{
@@ -1697,4 +1697,24 @@ test('expanded cottage roof shows original finish choices, applies free paint, a
  await expect(page.locator('#message')).toContainText('Seaglass cottage roof applied');
  await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('e');await open.click();
  await expect(dialog.getByRole('button',{name:'Seaglass'})).toHaveAttribute('aria-pressed','true');await expect(page.locator('#balance')).toHaveText('80');
+});
+
+test('daily care board recognizes real actions, claims once, and starts new goals at 5 AM',async({page})=>{
+ const save=await atCareLastShell();await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.setFixedTime(new Date(2027,0,1,12,0));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ const journal=page.getByRole('dialog',{name:'Nature journal'});await page.keyboard.press('j');
+ await expect(journal.locator('#care-tasks li').filter({hasText:'Collect two shells'})).toContainText('1 / 2');
+ await expect(journal.getByRole('button',{name:'Claim 40 island coins'})).toBeDisabled();await page.keyboard.press('Escape');
+ await page.keyboard.press('f');await page.keyboard.press('j');
+ await expect(journal.locator('#care-tasks li').filter({hasText:'Collect two shells'})).toContainText('2 / 2');
+ await journal.getByRole('button',{name:'Claim 40 island coins'}).click();
+ await expect(journal.locator('#care-feedback')).toContainText('40 coins earned');await expect(page.locator('#balance')).toHaveText('40');
+ await expect(journal.getByRole('button',{name:'Reward claimed'})).toBeDisabled();
+ await page.keyboard.press('Escape');await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('j');
+ await expect(journal.getByRole('button',{name:'Reward claimed'})).toBeDisabled();await expect(journal.locator('#care-total')).toHaveText('1 daily reward earned');
+ await page.keyboard.press('Escape');await page.clock.setFixedTime(new Date(2027,0,2,4,59));await page.waitForTimeout(1100);await page.keyboard.press('j');
+ await expect(journal.getByRole('button',{name:'Reward claimed'})).toBeDisabled();await page.keyboard.press('Escape');
+ await page.clock.setFixedTime(new Date(2027,0,2,5,0));await page.waitForTimeout(1100);await page.keyboard.press('j');
+ await expect(journal.locator('#care-date')).toContainText('2027-01-02');await expect(journal.locator('#care-tasks li').filter({hasText:'Collect two shells'})).toContainText('0 / 2');
+ await expect(journal.getByRole('button',{name:'Claim 40 island coins'})).toBeDisabled();await expect(page.locator('#balance')).toHaveText('40');
 });

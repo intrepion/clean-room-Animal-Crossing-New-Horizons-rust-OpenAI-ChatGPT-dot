@@ -7,6 +7,7 @@ import {InputGate,ToolCycleGate,PanelGate,inputVector,controllerProfile,rolePres
 import {photoFilename,photoData} from './photo.js';
 import {CULTIVAR_NAMES,cultivarColor,cultivarCollection} from './garden-art.js';
 import {ROOF_NAMES,roofPalette} from './roof-art.js';
+import {CARE_TASKS,decodeCareWord} from './care-board.js';
 import {outfitPalette,OUTFIT_NAMES} from './outfit-art.js';
 import {lanternParts,lanternLight} from './lantern-art.js';
 import {benchParts,benchFacing,benchSeat} from './bench-art.js';
@@ -346,6 +347,26 @@ export async function start(root) {
     if(!storageDialog.open||paused)return;const result=world.storage_transfer(Number(button.dataset.storageKind),Number(button.dataset.count),Number(button.dataset.store));
     root.querySelector('#storage-feedback').textContent=['','Material moved.','Face the chest.','Choose a valid amount.','Not enough materials in the source.','Chest is full.','Pockets are full.'][result];
     if(result===1){shells.textContent=String(world.shells());twigs.textContent=String(world.twigs());fishCount.textContent=String(world.fish_count()+world.moonstripe_count());drawStorage();persist();refreshRecipe();}}));
+  const careDate=root.querySelector('#care-date'),careTasks=root.querySelector('#care-tasks'),careTotal=root.querySelector('#care-total'),careClaim=root.querySelector('#care-claim'),careFeedback=root.querySelector('#care-feedback');
+  let reviewedCareDay=0;
+  function drawCareBoard(){
+    const board=decodeCareWord(world.care_word()),day=world.gameplay_day();
+    reviewedCareDay=day;careTasks.replaceChildren();careFeedback.textContent='';
+    careTotal.textContent=world.care_rewards()+' daily reward'+(world.care_rewards()===1?'':'s')+' earned';
+    if(!board){careDate.textContent='The next board arrives on the next island day at 5 AM.';careClaim.disabled=true;return;}
+    const d=String(day);careDate.textContent='Island day '+d.slice(0,-4)+'-'+d.slice(-4,-2)+'-'+d.slice(-2)+' · resets at 5 AM';
+    for(const [name,value,target] of [['Collect two shells',board.shells,2],['Say hello to Alder Finch',board.greeted,1],[CARE_TASKS[board.kind],board.activity,1]]){
+      const row=document.createElement('li'),label=document.createElement('span'),status=document.createElement('strong');
+      label.textContent=name;status.textContent=value+' / '+target;row.append(label,status);careTasks.append(row);
+    }
+    careClaim.textContent=board.claimed?'Reward claimed':'Claim 40 island coins';careClaim.disabled=!board.complete||!!board.claimed;
+  }
+  careClaim.addEventListener('click',()=>{
+    if(paused||!journal.open||careClaim.disabled)return;
+    const result=world.claim_care_reward(reviewedCareDay);drawCareBoard();
+    if(result===1){balance.textContent=String(world.balance());persist();careFeedback.textContent='Thank you for caring for your island! 40 coins earned.';}
+    else careFeedback.textContent='The daily board changed. Review today’s goals.';
+  });
   function showJournal(){
     if(paused||pockets.open||backup.open||conversation.open||collection.open||saleTray.open||atlas.open||storageDialog.open||photoDialog.open)return;
     if(journal.open){journal.close();return;}
@@ -389,7 +410,7 @@ export async function start(root) {
       name.textContent=entry.name+' dawnbell';status.textContent=entry.primary?'Starter seeds':entry.unlocked?'Discovered · seeds available':'Not yet discovered';
       row.append(swatch,name,status);cultivarList.append(row);
     }
-    drawMilestones();
+    drawCareBoard();drawMilestones();
     journal.showModal();flush();
   }
   function drawMilestones(){

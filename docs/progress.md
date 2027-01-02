@@ -1349,3 +1349,8 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - Three fixed-per-day original daily activities, one 40-coin reward, tool-eligible bonus, validated ledger and exact DW61 migration.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 83 Node tests, and 138 browser tests per route passed.
+
+## v0.250.0 — browser daily island care board with real action fixture
+
+- Daily goals in nature journal, real tree shake, greeting, shell collection, reward and persisted 5 AM reset.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 84 Node tests, and 139 browser tests per route passed.

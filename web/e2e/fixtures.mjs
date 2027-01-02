@@ -395,3 +395,20 @@ export async function atCultivarParent(){
  if(w.context_hint()!==8)throw Error('cream parent bed');
  return encodeSnapshot(w);
 }
+
+export async function atCareLastShell(){
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ if(!restoreSnapshot(w,await atTree(false)))throw Error('care tree fixture');
+ w.clock_set(2027,1,1,5,0);w.refresh_day();
+ if(w.care_word()!==1||w.shake_tree()!==1||w.pickup()!==3)throw Error('care branch');
+ walkTo(w,18,15);w.step(0,-100,0);if(w.greet_alder()!==1)throw Error('care greeting');
+ let visited=0;
+ for(let z=0;z<32;z++)for(let x=0;x<32;x++)if(Math.floor(w.cell(x,z)/8)===3){
+  const before=encodeSnapshot(w);
+  try{walkTo(w,x,z);if(Math.floor(w.cell(Math.floor(w.x()/1000),Math.floor(w.z()/1000))/8)!==3)throw Error('care shell position');}
+  catch{restoreSnapshot(w,before);continue;}
+  if(visited===1){if(w.care_word()!==209)throw Error('care ready progress '+w.care_word());return encodeSnapshot(w);}
+  if(w.pickup()!==1)throw Error('care shell pickup');visited++;
+ }
+ throw Error('Two reachable shells required');
+}

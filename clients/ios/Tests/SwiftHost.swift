@@ -117,9 +117,15 @@ struct SwiftHost {
         precondition(b.storageTransferReviewed(kind:20,count:1,deposit:false,expected:IslandSession.storageExpectationV2(expandedChest,index:11)!)==1)
         let copperCounter=try! String(contentsOfFile:"web/tests/fixtures/copperwake-counter.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
         precondition(b.restore(Data(copperCounter.utf8))&&b.saleQuote(10)==520&&b.donationPreview(20)==1)
+        var copperNature=[UInt32](repeating:99,count:21),shortCopperNature=[UInt32](repeating:99,count:19)
+        precondition(!b.fillCollectionReview(&shortCopperNature)&&shortCopperNature.allSatisfy{$0==99})
+        let copperNatureBefore=b.snapshot()!
+        precondition(b.fillCollectionReview(&copperNature)&&copperNature[0]==1&&copperNature[7]==2&&copperNature[13]==2&&copperNature[20]==99)
+        precondition(b.snapshot()==copperNatureBefore)
         let copperTrade=IslandMenus.choices(.trade,b)!
         precondition(copperTrade.first{$0.id==10}!.quote==520&&copperTrade.first{$0.id==120}!.ready)
         precondition(b.donate(20)==1&&b.sellReviewed(10,520)==6&&b.sellReviewed(10,260)==1)
+        precondition(b.fillCollectionReview(&copperNature)&&copperNature[1]==32&&copperNature[7]==2&&copperNature[13]==0)
         let copperShore=try! String(contentsOfFile:"web/tests/fixtures/copperwake-shore.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)
         precondition(b.restore(Data(copperShore.utf8)))
         var copperSlots=[UInt32](repeating:0,count:30)

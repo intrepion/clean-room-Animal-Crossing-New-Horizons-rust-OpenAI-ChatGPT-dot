@@ -620,6 +620,40 @@ impl Sessions {
                 })
         })
     }
+    /// Twenty words: version, exhibit mask, six lifetime found, six pocket, six chest counts.
+    /// Order is silverfin, moonstripe, fossil, cedarwing, amber lantern moth, copperwake.
+    /// Read only, with no heap allocation or geometry refresh.
+    pub fn collection_review(&self, id: Handle) -> Option<[u32; 20]> {
+        self.world(id).map(|w| {
+            let found = [
+                w.fish_caught(),
+                w.moonstripe_caught(),
+                w.fossils_gathered(),
+                w.insects_caught(),
+                w.moths_caught(),
+                w.copperwake_caught(),
+            ];
+            let ids = [4, 5, 10, 12, 13, 20];
+            let p = &w.pockets;
+            let held = [
+                p.fish(),
+                p.moonstripe(),
+                p.fossils(),
+                p.insects(),
+                p.moths(),
+                p.copperwake(),
+            ];
+            let mut words = [0; 20];
+            words[0] = 1;
+            words[1] = w.collection_mask();
+            words[2..8].copy_from_slice(&found);
+            for (i, kind) in ids.into_iter().enumerate() {
+                words[8 + i] = u32::from(held[i]);
+                words[14 + i] = u32::from(w.stored_material(kind));
+            }
+            words
+        })
+    }
     pub fn claim_care_reward(&mut self, id: Handle, day: u32) -> Option<u32> {
         let i = self.index(id)?;
         let slot = self.slots.get_mut(i)?.as_mut()?;
@@ -1286,6 +1320,28 @@ mod tests {
             s.errand_reviewed(id, review.day, 1, review.errand_kind),
             Some(2)
         );
+    }
+    #[test]
+    fn native_collection_review_tracks_real_fish_and_never_mutates() {
+        let mut s = Sessions::default();
+        assert_eq!(s.collection_review(0), None);
+        let id = s.create(42).unwrap();
+        let empty = s.collection_review(id).unwrap();
+        assert_eq!(empty[0], 1);
+        assert_eq!(empty[1..], [0; 19]);
+        let fixture = include_str!("../../../web/tests/fixtures/copperwake-counter.hex").trim();
+        assert!(s.restore(id, fixture));
+        let before = s.snapshot(id);
+        let r = s.collection_review(id).unwrap();
+        assert_eq!(r[7], 2);
+        assert_eq!(r[13], 2);
+        assert_eq!(r[19], 0);
+        assert_eq!(s.snapshot(id), before);
+        assert_eq!(s.donate(id, 20), Some(1));
+        let r = s.collection_review(id).unwrap();
+        assert_eq!(r[1], 32);
+        assert_eq!(r[7], 2);
+        assert_eq!(r[13], 1);
     }
     #[test]
     fn native_care_review_real_actions_rewards_once_without_geometry_rebuild() {

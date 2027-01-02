@@ -148,6 +148,10 @@ public final class IslandSession {
         guard output.count>=8 else{return false}
         return output.withUnsafeMutableBufferPointer{dw_mobile_care_review(handle,$0.baseAddress,$0.count)==8}
     }
+    public func fillCollectionReview(_ output:inout [UInt32])->Bool{
+        guard output.count>=20 else{return false}
+        return output.withUnsafeMutableBufferPointer{dw_mobile_collection_review(handle,$0.baseAddress,$0.count)==20}
+    }
     public func claimCareReward(day:UInt32)->UInt32?{
         let code=dw_mobile_claim_care_reward(handle,day);return code==UInt32.max ? nil:code
     }

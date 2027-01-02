@@ -1457,3 +1457,8 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - Native SwiftUI pocket, trade, donated specimen, and home chest interfaces expose the original Copperwake species with catch and release feedback.
 - Swift host checks use actual season-caught portable fixtures and old/new ABI compatibility; actual iOS SDK compilation required before counting.
+
+## v0.271.0 — shared mobile nature journal review
+
+- Added allocation-free bounded 20-word collection review with six lifetime discovery counts, retained pocket and chest counts, and the exhibit mask.
+- Read-only C/JNI/Swift bridge tested actual Copperwake fixture before and after donation and stored fish. Old save format and geometry remain unchanged.

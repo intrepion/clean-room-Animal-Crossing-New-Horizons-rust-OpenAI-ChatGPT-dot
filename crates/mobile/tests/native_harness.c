@@ -63,6 +63,9 @@ int main(void) {
     assert(dw_mobile_storage_review(copper,chest,25)==24&&chest[1]==1&&chest[24]==99);
     assert(dw_mobile_storage_review_v2(copper,expanded_chest,27)==26&&expanded_chest[13]==0&&expanded_chest[25]==1);
     assert(dw_mobile_storage_transfer_reviewed(copper,20,1,0,copper_reviewed)==7);
+    uint32_t collection[21];for(size_t i=0;i<21;i++)collection[i]=99;
+    assert(dw_mobile_collection_review(copper,collection,19)==20&&collection[0]==99);
+    assert(dw_mobile_collection_review(copper,collection,21)==20&&collection[0]==1&&collection[7]==1&&collection[13]==0&&collection[19]==1&&collection[20]==99);
     assert(dw_mobile_destroy(copper)==1);
     assert(dw_mobile_storage_preview(a,1,1,0)==2);
     DwMobileStyleV1 style=dw_mobile_style_review(a);

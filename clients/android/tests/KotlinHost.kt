@@ -145,10 +145,16 @@ fun main() {
             check(b.storageTransferReviewed(20,1,false,IslandStorageV2.expectation(expandedChest,11)!!)==1)
             val copperCounter=java.io.File("web/tests/fixtures/copperwake-counter.hex").readText().trim().toByteArray()
             check(b.restore(copperCounter)&&b.saleQuote(10)==520&&b.donationPreview(20)==1)
+            val copperNature=IntArray(21){99};val shortCopperNature=IntArray(19){99}
+            check(!b.fillCollectionReview(shortCopperNature)&&shortCopperNature.all{it==99})
+            val copperNatureBefore=b.snapshot()!!
+            check(b.fillCollectionReview(copperNature)&&copperNature[0]==1&&copperNature[7]==2&&copperNature[13]==2&&copperNature[20]==99)
+            check(b.snapshot()!!.contentEquals(copperNatureBefore))
             val copperTrade=IslandMenus.trade(b)!!
             check(copperTrade.single{!it.donation&&it.id==10}.quote==520)
             check(copperTrade.single{it.donation&&it.id==20}.result==1)
             check(b.donate(20)==1&&b.sellReviewed(10,520)==6&&b.sellReviewed(10,260)==1)
+            check(b.fillCollectionReview(copperNature)&&copperNature[1]==32&&copperNature[7]==2&&copperNature[13]==0)
             val copperShore=java.io.File("web/tests/fixtures/copperwake-shore.hex").readText().trim().toByteArray()
             check(b.restore(copperShore))
             val copperSlots=IntArray(30);check(b.fillPockets(copperSlots))

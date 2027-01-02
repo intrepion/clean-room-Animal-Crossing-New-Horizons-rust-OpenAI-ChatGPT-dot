@@ -324,6 +324,29 @@ pub unsafe extern "C" fn dw_mobile_care_review(id: u64, out: *mut u32, capacity:
         8
     })
 }
+/// Twenty aligned u32 values, versioned nature collection review.
+/// # Safety
+/// A sufficient non-null output must point to twenty aligned writable u32 words.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dw_mobile_collection_review(
+    id: u64,
+    out: *mut u32,
+    capacity: usize,
+) -> usize {
+    access(0, |s| {
+        let Some(fields) = s.collection_review(id) else {
+            return 0;
+        };
+        if out.is_null() || capacity < 20 {
+            return 20;
+        }
+        // SAFETY: the caller guarantees writable storage.
+        unsafe {
+            std::ptr::copy_nonoverlapping(fields.as_ptr(), out, 20);
+        }
+        20
+    })
+}
 #[unsafe(no_mangle)]
 pub extern "C" fn dw_mobile_claim_care_reward(id: u64, day: u32) -> u32 {
     access(u32::MAX, |s| {
@@ -1272,6 +1295,23 @@ mod tests {
             assert_eq!(care[0], 1);
             assert_eq!(care[8], 99);
             assert_eq!(dw_mobile_care_review(0, care.as_mut_ptr(), 9), 0);
+            let mut collection = [99u32; 21];
+            assert_eq!(dw_mobile_collection_review(a, std::ptr::null_mut(), 0), 20);
+            assert_eq!(
+                dw_mobile_collection_review(a, collection.as_mut_ptr(), 19),
+                20
+            );
+            assert_eq!(collection, [99; 21]);
+            assert_eq!(
+                dw_mobile_collection_review(a, collection.as_mut_ptr(), 21),
+                20
+            );
+            assert_eq!(collection[0], 1);
+            assert_eq!(collection[20], 99);
+            assert_eq!(
+                dw_mobile_collection_review(0, collection.as_mut_ptr(), 21),
+                0
+            );
         }
         assert_eq!(dw_mobile_claim_care_reward(a, 0), 0);
         assert_eq!(dw_mobile_claim_care_reward(0, 0), u32::MAX);

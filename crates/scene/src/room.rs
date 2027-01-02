@@ -129,6 +129,33 @@ pub fn cottage(world: &World) -> Mesh {
                         [0.78, 0.72, 0.45],
                     );
                 }
+                4 => {
+                    // Original cedar side table: four tapered-looking square legs,
+                    // slab top, and teal woven runner. Collision is the shared tile.
+                    for (dx, dz) in [(-0.34, -0.34), (-0.34, 0.34), (0.34, -0.34), (0.34, 0.34)] {
+                        mesh.block(
+                            xf + 0.5 + dx,
+                            0.,
+                            zf + 0.5 + dz,
+                            [0.12, 0.56, 0.12],
+                            [0.46, 0.33, 0.25],
+                        );
+                    }
+                    mesh.block(
+                        xf + 0.5,
+                        0.56,
+                        zf + 0.5,
+                        [0.86, 0.14, 0.80],
+                        [0.84, 0.67, 0.47],
+                    );
+                    mesh.block(
+                        xf + 0.5,
+                        0.701,
+                        zf + 0.5,
+                        [0.40, 0.003, 0.70],
+                        [0.44, 0.61, 0.55],
+                    );
+                }
                 _ => {}
             }
         }
@@ -184,6 +211,41 @@ pub fn camera(world: &World, width: u32, height: u32, actor: [f32; 3]) -> [u8; 4
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn real_owned_solid_table_updates_mesh_on_placement_relocation_and_stow() {
+        let mut w = World::new(42);
+        for z in 0..32 {
+            for x in 0..32 {
+                if w.cell(x, z).feature == driftwillow_world::Feature::Shell {
+                    w.x = x * 1000 + 500;
+                    w.z = z * 1000 + 500;
+                    assert_eq!(w.pickup(), driftwillow_world::Pickup::Collected);
+                }
+            }
+        }
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        assert_eq!(w.sell_bundle(1), 1);
+        assert_eq!(w.buy_side_table(), 1);
+        assert!(w.enter_cottage());
+        let bare = cottage(&w);
+        let first = 2 + 3 + 8 * 2;
+        let second = 2 + 2 + 8;
+        assert_eq!(w.change_side_table(1, first), 1);
+        let placed = cottage(&w);
+        assert_eq!(placed.count(), bare.count() + 216);
+        assert_eq!(w.cottage_furniture(3, 2), 4);
+        assert_eq!(w.change_side_table(first, second), 1);
+        let moved = cottage(&w);
+        assert_eq!(moved.count(), placed.count());
+        assert_ne!(moved.bytes, placed.bytes);
+        assert_eq!(w.cottage_furniture(3, 2), 0);
+        assert_eq!(w.cottage_furniture(2, 1), 4);
+        assert_eq!(cottage(&World::load(&w.save()).unwrap()).bytes, moved.bytes);
+        assert_eq!(w.change_side_table(second, 1), 1);
+        assert_eq!(cottage(&w).bytes, bare.bytes);
+    }
     #[test]
     fn reviewed_rug_position_rotation_and_stow_change_only_floor_mesh() {
         let mut w = World::load_hex(

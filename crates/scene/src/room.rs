@@ -45,6 +45,66 @@ fn rug(mesh: &mut Mesh, pose: RugPlacement, design: u8) {
         rectangle(0.62, 1.1 + n as f32 * 0.51, 2.72, 0.09, 0.013, edge);
     }
 }
+/// Original wall-mounted tideglass keepsake shadowbox; never occupies a floor tile.
+fn keepsake_gallery(mesh: &mut Mesh, width: i32, badges: u32) {
+    if badges == 0 {
+        return;
+    }
+    let x = width as f32 / 2. + 1.06;
+    let mut face = |x: f32, y: f32, w: f32, h: f32, z: f32, color: [f32; 3]| {
+        mesh.quad(
+            [[x, y, z], [x + w, y, z], [x + w, y + h, z], [x, y + h, z]],
+            color,
+        );
+    };
+    face(
+        x,
+        0.56,
+        1.06,
+        0.78,
+        0.015,
+        [134. / 255., 99. / 255., 68. / 255.],
+    );
+    face(
+        x + 0.05,
+        0.61,
+        0.96,
+        0.68,
+        0.016,
+        [234. / 255., 219. / 255., 181. / 255.],
+    );
+    for (i, &rgb) in driftwillow_world::trail::KEEPSAKE_COLORS.iter().enumerate() {
+        let earned = badges & (1 << i) != 0;
+        let rgb = if earned { rgb } else { 0xb3a187 };
+        let color = [
+            ((rgb >> 16) & 255) as f32 / 255.,
+            ((rgb >> 8) & 255) as f32 / 255.,
+            (rgb & 255) as f32 / 255.,
+        ];
+        let x = x + 0.18 + (i % 2) as f32 * 0.48;
+        let y = 0.78 + (i / 2) as f32 * 0.32;
+        mesh.quad(
+            [
+                [x, y + 0.105, 0.018],
+                [x + 0.105, y, 0.018],
+                [x, y - 0.105, 0.018],
+                [x - 0.105, y, 0.018],
+            ],
+            color,
+        );
+        if earned {
+            mesh.quad(
+                [
+                    [x, y + 0.06, 0.019],
+                    [x + 0.04, y + 0.10, 0.019],
+                    [x + 0.065, y + 0.045, 0.019],
+                    [x + 0.025, y + 0.04, 0.019],
+                ],
+                [1., 244. / 255., 203. / 255.],
+            );
+        }
+    }
+}
 pub fn cottage(world: &World) -> Mesh {
     let (width, depth) = world.room_size();
     let mut mesh = Mesh::default();
@@ -193,6 +253,7 @@ pub fn cottage(world: &World) -> Mesh {
         [width as f32 + 0.3, 1.65, 0.24],
         colors[1],
     );
+    keepsake_gallery(&mut mesh, width, world.trail_badges());
     for x in [-0.12, width as f32 + 0.12] {
         mesh.block(
             x,
@@ -233,6 +294,33 @@ pub fn camera(world: &World, width: u32, height: u32, actor: [f32; 3]) -> [u8; 4
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn keepsake_shadowbox_appears_after_earned_trail_without_floor_collision() {
+        let mut w = World::load_hex(
+            include_str!("../../../web/tests/fixtures/trail-final-station.hex").trim(),
+        )
+        .unwrap();
+        let t = driftwillow_world::calendar::CivilTime::new(2027, 1, 2, 12, 0).unwrap();
+        let before = cottage(&w);
+        let (width, depth) = w.room_size();
+        let floor = (0..depth)
+            .flat_map(|z| (0..width).map(move |x| (x, z)))
+            .map(|(x, z)| w.cottage_furniture(x, z))
+            .collect::<Vec<_>>();
+        assert_eq!(w.stamp_trail(t, 20270102, 4), 2);
+        let after = cottage(&w);
+        assert_eq!(after.count(), before.count() + 42);
+        assert_ne!(after.bytes, before.bytes);
+        let floor_after = (0..depth)
+            .flat_map(|z| (0..width).map(move |x| (x, z)))
+            .map(|(x, z)| w.cottage_furniture(x, z))
+            .collect::<Vec<_>>();
+        assert_eq!(floor, floor_after);
+        assert_eq!(cottage(&World::load(&w.save()).unwrap()).bytes, after.bytes);
+        let mut all = Mesh::default();
+        keepsake_gallery(&mut all, 8, 15);
+        assert_eq!(all.count(), 60);
+    }
     #[test]
     fn seat_mesh_rotates_and_saved_rest_anchor_stays_on_actual_furniture() {
         let mut w = World::new(42);

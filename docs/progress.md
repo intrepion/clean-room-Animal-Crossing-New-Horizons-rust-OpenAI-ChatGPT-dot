@@ -1481,3 +1481,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.275.0 — combined furnishing restore and reachable seat approaches
 
 - Validate the completed combined furniture snapshot, not an invalid intermediate load. New placements, rearrangements, and stows require connected floor and at least one cardinal seat approach; old valid combined states can be recovered without losing ownership. Actual cardinal movement reaches the freed seat.
+
+## v0.276.0 — browser enclosed seat regression
+
+- Actual browser purchase, rotate, blocked enclosing table, safe table placement, and exact reload exercise the newly reviewed floor rules.

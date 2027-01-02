@@ -1782,3 +1782,28 @@ test('copperwake home chest transfer conserves caught fish and persists independ
  await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('e');await expect(chest.locator('#storage-copperwake')).toHaveText('Pockets: 0 · Chest: 1');
  await chest.getByRole('button',{name:'Take 1 copperwake',exact:true}).click();await expect(chest.locator('#storage-copperwake')).toHaveText('Pockets: 1 · Chest: 0');
 });
+
+test('a side table cannot enclose the window seat and the safe arrangement survives reload',async({page})=>{
+ const save=await atExpansionCounter();await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.setFixedTime(new Date(2027,0,1,12,0));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('e');await page.getByRole('button',{name:'Window seat · 160'}).click();await page.getByRole('button',{name:'Cedar side table · 120'}).click();
+ await expect(page.locator('#balance')).toHaveText('300');
+ await page.getByRole('button',{name:'Enter cottage'}).click();await page.locator('#arrange-cottage').click();
+ await expect(page.locator('#arrange-cottage')).toHaveText('Furniture: Framed window');
+ const seat=page.getByRole('dialog',{name:'Arrange window seat'});
+ await page.getByRole('button',{name:'Arrange window seat'}).click();await seat.getByRole('button',{name:'Rotate seat'}).click();
+ await seat.getByRole('button',{name:'Column 1, row 1',exact:true}).click();
+ await seat.getByRole('button',{name:'Apply window seat arrangement'}).click();
+ await page.getByRole('button',{name:'Arrange side table'}).click();
+ const table=page.getByRole('dialog',{name:'Arrange cedar side table'});
+ await expect(table.getByRole('button',{name:'Column 1, row 3 blocked'})).toBeDisabled();
+ await table.getByRole('button',{name:'Column 4, row 3',exact:true}).click();
+ await table.getByRole('button',{name:'Apply side table arrangement'}).click();
+ await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.getByRole('button',{name:'Arrange side table'}).click();
+ await expect(table.getByRole('button',{name:'Column 1, row 3 blocked'})).toBeDisabled();
+ await expect(page.locator('#table-placement-status')).toHaveText('Column 4, row 3');
+ await page.keyboard.press('Escape');await page.getByRole('button',{name:'Arrange window seat'}).click();
+ await expect(page.locator('#seat-status')).toHaveText('Column 1, row 1 · vertical');
+ await expect(page.locator('#balance')).toHaveText('300');
+});

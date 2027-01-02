@@ -101,6 +101,7 @@ class IslandActivity:Activity() {
             {options,coins,stamps->runOnUiThread{if(alive)showImprovements(options,coins,stamps)}},
             {state->runOnUiThread{if(alive)showLandscape(state)}},
             {options,coins->runOnUiThread{if(alive)showTrade(options,coins)}},
+            {menu->runOnUiThread{if(alive)showMarket(menu)}},
             {options,stamps->runOnUiThread{if(alive)showMilestones(options,stamps)}},
             {menu->runOnUiThread{if(alive)showNeighbor(menu)}},
             {menu->runOnUiThread{if(alive)showChest(menu)}},
@@ -139,7 +140,7 @@ class IslandActivity:Activity() {
         }
         root.addView(utilities)
         val menus=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
-        for((title,request) in listOf<Pair<String,()->Unit>>("Craft" to {renderer.requestRecipes()},"Home" to {renderer.requestImprovements()},"Paths" to {renderer.requestLandscape()},"Trade" to {renderer.requestTrade()},"Journal" to {renderer.requestMilestones()},"Map" to {renderer.requestAtlas()})){
+        for((title,request) in listOf<Pair<String,()->Unit>>("Craft" to {renderer.requestRecipes()},"Home" to {renderer.requestImprovements()},"Paths" to {renderer.requestLandscape()},"Trade" to {renderer.requestTrade()},"Market" to {renderer.requestMarket()},"Journal" to {renderer.requestMilestones()},"Map" to {renderer.requestAtlas()})){
             menus.addView(Button(this).apply{text=title;isAllCaps=false;minWidth=0;minimumWidth=0;setPadding(4,0,4,0);textSize=12f;setOnClickListener{surface.queueEvent{request()}}},LinearLayout.LayoutParams(0,-2,1f))
         }
         root.addView(menus)
@@ -475,6 +476,20 @@ class IslandActivity:Activity() {
                 }
             }.setNegativeButton("Goodbye"){_,_->surface.queueEvent{renderer.closeModal()}}
             .setOnCancelListener{surface.queueEvent{renderer.closeModal()}}.show()
+    }
+    private fun showMarket(menu:MarketMenu){
+        val content=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(24,12,24,12)}
+        val description=TextView(this).apply{text="Sunday 5 AM–noon buy; Mon–Sat 8 AM–10 PM sell. New price at noon. Baskets spoil next Sunday.\n"+menu.detail()+"\n"+menu.held+" held · "+menu.spoiled+" spoiled · "+menu.balance+" coins."}
+        content.addView(description)
+        val count=android.widget.NumberPicker(this).apply{minValue=1;maxValue=menu.limit.coerceAtLeast(1);value=1;wrapSelectorWheel=false;isEnabled=menu.open&&menu.limit>0}
+        val total=TextView(this).apply{text=if(menu.open&&menu.limit>0)menu.total(1) else "No trade available."}
+        count.setOnValueChangedListener{_,_,value->total.text=menu.total(value)}
+        content.addView(count);content.addView(total)
+        val dialog=AlertDialog.Builder(this).setTitle("Saltroot market").setView(content)
+            .setPositiveButton(if(menu.side==1)"Confirm purchase" else "Confirm sale"){_,_->surface.queueEvent{renderer.commitMarket(menu,count.value)}}
+            .setNegativeButton("Close"){_,_->surface.queueEvent{renderer.closeModal()}}
+            .setOnCancelListener{surface.queueEvent{renderer.closeModal()}}.show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled=menu.open&&menu.limit>0
     }
     private fun showTrade(options:List<TradeOption>,coins:Long){
         val labels=options.map{option->

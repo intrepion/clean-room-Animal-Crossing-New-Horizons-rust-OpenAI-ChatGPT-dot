@@ -299,6 +299,7 @@ fun main() {
             check(b.setClock(2027,1,3,5,0,IntArray(IslandClock.SIZE)))
             val market=LongArray(10){99};check(b.fillMarketReview(market)&&market[9]==99L&&market[1]==1L&&market[3]==1L)
             check(b.marketTrade(market[2].toInt(),market[4].toInt(),0,market[7],2)==1)
+            val menu=checkNotNull(MarketMenu.from(b));check(menu.open&&menu.detail().contains("Buy")&&menu.held==2&&menu.total(1).contains("Total cost"))
             val oldMarket=market.copyOf()
             check(b.marketTrade(oldMarket[2].toInt(),oldMarket[4].toInt(),0,oldMarket[7],2)==3)
             check(b.fillMarketReview(market)&&market[5]==2L&&market[7]==oldMarket[7]-2*oldMarket[4])

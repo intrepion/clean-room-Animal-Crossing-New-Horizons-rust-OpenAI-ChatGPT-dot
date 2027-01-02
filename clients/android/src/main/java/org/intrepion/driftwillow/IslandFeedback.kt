@@ -370,3 +370,15 @@ data class SeatPoseMenu(val width:Int,val depth:Int,val expected:Int,val horizon
     }
     fun label(code:Int):String=if(code==1)"Window seat stowed" else "Column "+((code-2)%8+1)+", row "+(((code-2)/8)%8+1)+(if(code>=66)" · vertical" else " · horizontal")
 }
+
+data class MarketMenu(val open:Boolean,val slot:Int,val side:Int,val price:Int,val held:Int,val limit:Int,val balance:Long,val spoiled:Long){
+    companion object{
+        fun from(session:IslandSession):MarketMenu?{
+            val f=LongArray(9)
+            if(!session.fillMarketReview(f)||f[0]!=1L||f[1] !in 0L..1L||f[2] !in 0L..Int.MAX_VALUE.toLong()||f[3] !in 0L..2L||f[4] !in 0L..220L||f[5] !in 0L..20L||f[6] !in 0L..20L||f[7]<0||f[8]<0)return null
+            return MarketMenu(f[1]==1L,f[2].toInt(),f[3].toInt(),f[4].toInt(),f[5].toInt(),f[6].toInt(),f[7],f[8])
+        }
+    }
+    fun detail():String=if(!open)"Market closed or face the cottage counter." else (if(side==1)"Buy" else "Sell")+" · $price island coins per basket · up to $limit"
+    fun total(count:Int):String=(if(side==1)"Total cost: " else "Total proceeds: ")+(count.toLong()*price)+" island coins"
+}

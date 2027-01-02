@@ -26,6 +26,7 @@ class IslandRenderer(
     private val improvementsRequested:(List<ImprovementOption>,Long,Int)->Unit,
     private val landscapeRequested:(Int)->Unit,
     private val tradeRequested:(List<TradeOption>,Long)->Unit,
+    private val marketRequested:(MarketMenu)->Unit,
     private val milestonesRequested:(List<MilestoneOption>,Int)->Unit,
     private val neighborRequested:(NeighborMenu)->Unit,
     private val chestRequested:(ChestMenu)->Unit,
@@ -312,6 +313,20 @@ class IslandRenderer(
             val result=s.giftReviewed(menu.who,menu.day,option.item)?:0
             notify(if(result==1)IslandFeedback.neighborName(menu.who)+" accepted your gift." else IslandFeedback.giftStatus(result))
         }
+        finishMenu(s)
+    }
+    fun requestMarket(){
+        val s=island?:return
+        if(paused||modal||graphicsFailed)return
+        val menu=MarketMenu.from(s)?:return
+        modal=true;resetInput();marketRequested(menu)
+    }
+    fun commitMarket(menu:MarketMenu,count:Int){
+        if(!modal)return
+        if(paused||graphicsFailed){closeModal();notify("Market review canceled.");return}
+        val s=island?:return
+        val result=s.marketTrade(menu.slot,menu.price,menu.held,menu.balance,count)?:0
+        notify(when(result){1->(if(menu.side==1)"Purchased " else "Sold ")+count+" saltroot baskets.";2->"Quantity unavailable.";3->"Quote changed. Review again; nothing traded.";else->"Market closed."})
         finishMenu(s)
     }
     fun requestTrade(){

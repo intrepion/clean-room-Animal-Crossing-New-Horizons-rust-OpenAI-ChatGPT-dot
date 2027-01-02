@@ -1612,3 +1612,26 @@ test('window seat purchase, two-tile rotation preview, cancellation and exact re
  await dialog.getByRole('button',{name:'Stow window seat'}).click();await dialog.getByRole('button',{name:'Apply window seat arrangement'}).click();await page.reload();await arrange.click();
  await expect(page.locator('#seat-status')).toContainText('Window seat stowed');await expect(page.locator('#balance')).toHaveText('420');
 });
+
+test('weekly saltroot market purchase, stale review, sale, offline spoilage and reload',async({page})=>{
+ const save=await atExpansionCounter();await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.setFixedTime(new Date(2027,0,3,5,0));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('e');await page.getByRole('button',{name:'Saltroot market',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:'Saltroot market'}),quote=page.locator('#market-quote'),status=page.locator('#market-status');
+ await expect(quote).toContainText('Buy ·');
+ const price=Number((await quote.innerText()).match(/(\d+) island coins/)[1]);await page.getByLabel('Baskets to trade').fill('3');
+ await expect(page.locator('#market-total')).toHaveText('Total cost: '+3*price+' island coins');
+ await dialog.getByRole('button',{name:'Confirm purchase'}).click();await expect(status).toContainText('Purchased 3 baskets');
+ await expect(page.locator('#market-held')).toHaveText('3');await expect(page.locator('#balance')).toHaveText(String(580-3*price));
+ await page.keyboard.press('Escape');await page.reload();await expect(page.locator('#market-held')).toHaveText('3');
+ await page.clock.setFixedTime(new Date(2027,0,4,8,0));await page.waitForTimeout(1100);
+ await page.keyboard.press('e');await page.getByRole('button',{name:'Saltroot market',exact:true}).click();await expect(quote).toContainText('Sell ·');
+ const beforeSale=await page.locator('#balance').innerText();await page.clock.setFixedTime(new Date(2027,0,4,12,0));await page.waitForTimeout(1100);
+ await dialog.getByRole('button',{name:'Confirm sale'}).click();await expect(status).toContainText('Quote changed');
+ await expect(page.locator('#balance')).toHaveText(beforeSale);await expect(page.locator('#market-held')).toHaveText('3');
+ await dialog.getByRole('button',{name:'Review current quote'}).click();const resale=Number((await quote.innerText()).match(/(\d+) island coins/)[1]);
+ await dialog.getByRole('button',{name:'Confirm sale'}).click();await expect(status).toContainText('Sold 1 basket');
+ await expect(page.locator('#balance')).toHaveText(String(Number(beforeSale)+resale));await expect(page.locator('#market-held')).toHaveText('2');
+ await page.keyboard.press('Escape');await page.clock.setFixedTime(new Date(2027,0,10,5,0));await expect(page.locator('#market-held')).toHaveText('0');
+ await page.reload();await expect(page.locator('#market-held')).toHaveText('0');await page.keyboard.press('e');await page.getByRole('button',{name:'Saltroot market',exact:true}).click();await expect(page.locator('#market-stock')).toContainText('2 spoiled');
+});

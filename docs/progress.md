@@ -1234,3 +1234,8 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - 20 basket weekly cap, earned coin purchase and resale, expiration, stale exact review, quantity and lifetime conservation checks, 38-byte portable ledger and old DW58 migration. Exact cross-client interchange.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 78 Node tests, and 134 browser tests per route passed.
+
+## v0.227.0 — browser saltroot market and perishable inventory
+
+- Visible crate count, Sunday/weekday rules, exact unit and total price, explicit quantity review and confirm, stale rejection, expiry, and reload. Actual earned browser end-to-end exercise.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 78 Node tests, and 135 browser tests per route passed.

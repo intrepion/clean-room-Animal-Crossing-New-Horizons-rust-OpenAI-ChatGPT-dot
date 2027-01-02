@@ -61,14 +61,15 @@ export async function start(root) {
   setInterval(flush,1000);
   addEventListener('pagehide',()=>{flush();lease.release();});
   addEventListener('pageshow',event=>{if(event.persisted)void lease.acquire();});
-  const islandClock=root.querySelector('#island-clock');
+  const islandClock=root.querySelector('#island-clock'),marketHeld=root.querySelector('#market-held');
   const weatherLabel=root.querySelector('#island-weather');
   let gardenRevision=0,sceneRevision=0,landscapeRevision=0;
   const refreshClock=()=>{
     if(!updateClock(world,islandClock))return;
     const text=WEATHER[world.clock_weather()];if(weatherLabel.textContent!==text)weatherLabel.textContent=text;
-    const previousDay=world.gameplay_day();
-    if(world.refresh_day()===1){landscapeRevision++;persist();if(previousDay!==0)message.textContent='A new island day! Fresh shells have washed ashore.';}
+    const previousDay=world.gameplay_day(),spoiled=world.market_spoiled();
+    if(world.refresh_day()===1){landscapeRevision++;persist();if(previousDay!==0)message.textContent='A new island day! Fresh shells have washed ashore.';const lost=world.market_spoiled()-spoiled;if(lost>0)message.textContent=lost+' saltroot basket'+(lost===1?' spoiled.':'s spoiled.')+' A new market week has begun.';}
+    const marketCountText=String(world.market_held());if(marketHeld.textContent!==marketCountText)marketHeld.textContent=marketCountText;
     const watered=world.rain_water();if(watered){gardenRevision++;persist();message.textContent='Rain watered '+watered+(watered===1?' garden bed.':' garden beds.');}
   };refreshClock();setInterval(refreshClock,1000);
   ready.textContent='Island ready';
@@ -164,9 +165,10 @@ export async function start(root) {
   });
 
   const conversation=root.querySelector('#conversation'),collection=root.querySelector('#collection'),collectionButton=root.querySelector('#open-collection'),saleTray=root.querySelector('#sale-tray'),bulkSaleButton=root.querySelector('#bulk-sale');
+  const marketDialog=root.querySelector('#market-dialog'),marketButton=root.querySelector('#market-open');
   const storageDialog=root.querySelector("#home-storage"),rugDialog=root.querySelector("#rug-placement"),tableDialog=root.querySelector("#table-placement"),seatDialog=root.querySelector("#seat-placement");
   const photoDialog=root.querySelector('#photo-dialog'),photoButton=root.querySelector('#open-photo'),photoView=root.querySelector('#photo-view'),photoPreview=root.querySelector('#photo-preview'),photoSave=root.querySelector('#save-photo'),photoStatus=root.querySelector('#photo-status');
-  const anyModal=()=>photoDialog.open||pockets.open||journal.open||backup.open||conversation.open||collection.open||saleTray.open||atlas.open||storageDialog.open||rugDialog.open||tableDialog.open||seatDialog.open;
+  const anyModal=()=>photoDialog.open||pockets.open||journal.open||backup.open||conversation.open||collection.open||saleTray.open||atlas.open||storageDialog.open||rugDialog.open||tableDialog.open||seatDialog.open||marketDialog.open;
   function closeConversation(){clearInput();previous=performance.now();conversation.close();if(!paused)root.querySelector('#action').focus();}
   conversation.querySelector('button').addEventListener('click',closeConversation);
   const giftReplies={1:['Alder: Thank you! I’ll put this on my windowsill.','Mira: What a lovely shell. I’ll sketch its little ridges.'],6:['Alder: You grew this? It will brighten my kitchen.','Mira: I can’t wait to see how it looks on my table.'],8:['Alder: A sunpear! I was saving an afternoon snack.','Mira: Oh, sunpears are my favorite! Thank you.']};
@@ -201,6 +203,41 @@ export async function start(root) {
     if(result===1||result===3){persist();viewportRevision++;}root.querySelector("#mira-errand-feedback").textContent="";refreshMiraErrand();conversation.showModal();
   }
 
+  let marketReview=null;
+  const marketCount=root.querySelector('#market-count'),marketStock=root.querySelector('#market-stock'),marketQuote=root.querySelector('#market-quote'),marketTotal=root.querySelector('#market-total'),marketApply=root.querySelector('#market-apply'),marketStatus=root.querySelector('#market-status');
+  function marketSelection(){
+    const count=Number(marketCount.value),r=marketReview;
+    const valid=!!r&&Number.isInteger(count)&&count>=1&&count<=r.limit;
+    marketApply.disabled=!valid;
+    marketTotal.textContent=valid?(r.mode===1?'Total cost: ':'Total proceeds: ')+String(count*r.price)+' island coins':'Choose a valid quantity.';
+    marketApply.textContent=r?.mode===1?'Confirm purchase':r?.mode===2?'Confirm sale':'Confirm trade';
+  }
+  function reviewMarket(){
+    const packed=world.market_quote(),slot=world.market_review_slot(),limit=world.market_review_limit(),held=world.market_held();
+    marketStock.textContent=held+' basket'+(held===1?'':'s')+' in your market crate · '+world.market_spoiled()+' spoiled over time.';
+    marketReview=slot?{slot,mode:packed&3,price:packed>>>8,limit,held,balance:world.balance()}:null;
+    marketQuote.textContent=marketReview?(marketReview.mode===1?'Buy':'Sell')+' · '+marketReview.price+' island coins per basket · up to '+limit:'Market closed or quote unavailable.';
+    marketCount.max=String(Math.max(1,limit));marketCount.disabled=!marketReview||limit===0;
+    const old=Number(marketCount.value);marketCount.value=String(Math.max(1,Math.min(limit,Number.isInteger(old)?old:1)));
+    marketStatus.textContent=marketReview&&limit===0?(marketReview.mode===1?'No remaining capacity or funds.':'No baskets available to sell.'):'';marketSelection();
+  }
+  function closeMarket(){marketDialog.close();}
+  marketDialog.querySelector('button').addEventListener('click',closeMarket);
+  marketDialog.addEventListener('close',()=>{marketReview=null;clearInput();previous=performance.now();if(!paused)marketButton.focus();});
+  marketButton.addEventListener('click',()=>{if(paused||anyModal()||world.context_hint()!==6)return;clearInput();flush();marketCount.value='1';reviewMarket();marketDialog.showModal();});
+  root.querySelector('#market-review').addEventListener('click',reviewMarket);
+  marketCount.addEventListener('input',marketSelection);
+  marketApply.addEventListener('click',()=>{
+    if(paused||!marketDialog.open||!marketReview||marketApply.disabled)return;
+    const r=marketReview,count=Number(marketCount.value);
+    const result=world.market_trade(r.slot,r.price,r.held,r.balance,count);
+    marketReview=null;marketCount.disabled=true;marketSelection();
+    if(result===1){
+      balance.textContent=String(world.balance());marketHeld.textContent=String(world.market_held());persist();
+      marketStock.textContent=world.market_held()+' baskets in your market crate · '+world.market_spoiled()+' spoiled over time.';
+      marketStatus.textContent=(r.mode===1?'Purchased ':'Sold ')+count+' basket'+(count===1?'':'s')+' for '+count*r.price+' island coins. Review again to trade more.';
+    }else marketStatus.textContent=result===3?'Quote changed. Review the current quote; nothing was traded.':result===2?'Quantity unavailable. Review the current quote.':'Market no longer available. Review the current quote.';
+  });
   let saleMask=0;
   const saleKinds=root.querySelector('#sale-kinds'),confirmSale=root.querySelector('#confirm-sale'),saleTotal=root.querySelector('#sale-total');
   function closeSale(){saleTray.close();clearInput();previous=performance.now();if(!paused)bulkSaleButton.focus();}
@@ -356,7 +393,7 @@ export async function start(root) {
   const clearInput=()=>{cancelNetAim();if(netStrikeUntil){netStrikeUntil=0;viewportRevision++;}keys.clear();pointers.clear();gate.reset();toolGate.reset();panelGate.reset();lastAction=false;lastCamera=false;lastPickup=false;acc=0;};
   function setPaused(value){
     if(paused===value)return;
-    paused=value;if(value&&pockets.open)pockets.close();if(value&&journal.open)journal.close();if(value&&backup.open)closeBackup();if(value&&conversation.open)closeConversation();if(value&&collection.open)closeCollection();if(value&&saleTray.open)closeSale();if(value&&storageDialog.open)closeStorage();if(value&&rugDialog.open)rugDialog.close();if(value&&tableDialog.open)tableDialog.close();if(value&&seatDialog.open)seatDialog.close();if(value&&atlas.open)atlas.close();if(value&&photoDialog.open)photoDialog.close();clearInput();previous=performance.now();
+    paused=value;if(value&&pockets.open)pockets.close();if(value&&journal.open)journal.close();if(value&&backup.open)closeBackup();if(value&&conversation.open)closeConversation();if(value&&collection.open)closeCollection();if(value&&saleTray.open)closeSale();if(value&&storageDialog.open)closeStorage();if(value&&rugDialog.open)rugDialog.close();if(value&&tableDialog.open)tableDialog.close();if(value&&seatDialog.open)seatDialog.close();if(value&&marketDialog.open)marketDialog.close();if(value&&atlas.open)atlas.close();if(value&&photoDialog.open)photoDialog.close();clearInput();previous=performance.now();
     pauseScreen.hidden=!paused;pauseButton.textContent=paused?'Resume':'Pause';
     pauseButton.setAttribute('aria-pressed',String(paused));
     if(paused){pauseScreen.querySelector('button').focus();flush();}
@@ -564,7 +601,7 @@ export async function start(root) {
   function pickup(){if(paused||anyModal()||world.inside())return;const result=world.pickup();message.textContent=result===1?'A pretty shell! You tucked it safely away.':result===2?'Your pockets are full.':result===3?'A fallen twig! You tucked it away.':result===4?'You picked a dawnbell!':result===5?'You picked a sunpear!':result===6?'Cedar bench returned to pockets.':result===7?'You picked up a stone!':result===8?'You picked up a piece of wood!':result===9?'Coastal lantern returned to pockets.':'There is nothing loose within reach.';shells.textContent=String(world.shells());twigs.textContent=String(world.twigs());fishCount.textContent=String(world.fish_count()+world.moonstripe_count());if(result===1||result===3||result===4||result===5||result===6||result===7||result===8||result===9){if(result===6||result===9)landscapeRevision++;persist();viewportRevision++;sceneRevision++;}}
   addEventListener('keydown',e=>{
     const key=e.key.toLowerCase();
-    if(key==='escape'&&!e.repeat){e.preventDefault();if(pockets.open)pockets.close();else if(journal.open)journal.close();else if(backup.open)closeBackup();else if(conversation.open)closeConversation();else if(collection.open)closeCollection();else if(saleTray.open)closeSale();else if(atlas.open)atlas.close();else if(storageDialog.open)closeStorage();else if(rugDialog.open)rugDialog.close();else if(tableDialog.open)tableDialog.close();else if(seatDialog.open)seatDialog.close();else if(photoDialog.open)photoDialog.close();else setPaused(!paused);return;}
+    if(key==='escape'&&!e.repeat){e.preventDefault();if(pockets.open)pockets.close();else if(journal.open)journal.close();else if(backup.open)closeBackup();else if(conversation.open)closeConversation();else if(collection.open)closeCollection();else if(saleTray.open)closeSale();else if(atlas.open)atlas.close();else if(storageDialog.open)closeStorage();else if(rugDialog.open)rugDialog.close();else if(tableDialog.open)tableDialog.close();else if(seatDialog.open)seatDialog.close();else if(marketDialog.open)marketDialog.close();else if(photoDialog.open)photoDialog.close();else setPaused(!paused);return;}
     if(key==='h'&&!e.repeat){e.preventDefault();if(!paused&&!anyModal())collapseNotes(notesPanel.dataset.collapsed!=='true');return;}
     if(key==='j'&&!e.repeat){e.preventDefault();showJournal();return;}
     if(key==='i'&&!e.repeat){e.preventDefault();togglePockets();return;}
@@ -849,7 +886,7 @@ export async function start(root) {
   // photo operations may be closed by the controller but remain explicit pointer/keyboard actions.
   function controllerPanel(command){
     if(!command)return;
-    const dialog=[pockets,journal,conversation,collection,saleTray,atlas,storageDialog,rugDialog,tableDialog,seatDialog,backup,photoDialog].find(d=>d.open);
+    const dialog=[pockets,journal,conversation,collection,saleTray,atlas,storageDialog,rugDialog,tableDialog,seatDialog,marketDialog,backup,photoDialog].find(d=>d.open);
     if(!dialog)return;
     if(command==='close'){dialog.querySelector('button').click();return;}
     if(dialog===backup||dialog===photoDialog)return;

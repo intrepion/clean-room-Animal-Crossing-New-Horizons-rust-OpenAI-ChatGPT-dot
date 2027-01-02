@@ -64,6 +64,20 @@ impl Mesh {
             );
         }
     }
+    pub fn fence(&mut self, x: f32, z: f32, style: u32) {
+        for ([dx, y, dz], [w, h, d], color) in [
+            ([-0.38, 0., 0.], [0.12, 0.85, 0.12], [0.59, 0.38, 0.22]),
+            ([0.38, 0., 0.], [0.12, 0.85, 0.12], [0.59, 0.38, 0.22]),
+            ([0., 0.28, 0.], [0.82, 0.13, 0.09], [0.77, 0.55, 0.33]),
+            ([0., 0.58, 0.], [0.82, 0.13, 0.09], [0.77, 0.55, 0.33]),
+        ] {
+            if style == 2 {
+                self.block(x - dz, y, z + dx, [d, h, w], color);
+            } else {
+                self.block(x + dx, y, z + dz, [w, h, d], color);
+            }
+        }
+    }
     pub fn cottage(&mut self, x: f32, z: f32, finish: u32) {
         // Four original weathered roof colors. Geometry and collision remain unchanged.
         let (lower, upper) = match finish {
@@ -88,13 +102,7 @@ impl Mesh {
             Feature::Stone => self.block(x, 0., z, [0.73, 0.45, 0.65], [0.57, 0.66, 0.63]),
             Feature::Shell => self.block(x, 0., z, [0.28, 0.14, 0.24], [0.92, 0.74, 0.59]),
             Feature::House => self.cottage(x, z, 0),
-            Feature::Fence => {
-                for dx in [-0.38, 0.38] {
-                    self.block(x + dx, 0., z, [0.12, 0.85, 0.12], [0.59, 0.38, 0.22]);
-                }
-                self.block(x, 0.28, z, [0.82, 0.13, 0.09], [0.77, 0.55, 0.33]);
-                self.block(x, 0.58, z, [0.82, 0.13, 0.09], [0.77, 0.55, 0.33]);
-            }
+            Feature::Fence => self.fence(x, z, 1),
             Feature::Twig => self.block(x, 0., z, [0.6, 0.09, 0.12], [0.57, 0.38, 0.24]),
             Feature::Resident => {
                 self.block(x, 0., z, [0.46, 0.55, 0.4], [0.35, 0.56, 0.53]);
@@ -276,6 +284,8 @@ pub fn terrain_season(world: &World, season: driftwillow_world::calendar::Season
                 mesh.bench(x + 0.5, z + 0.5, world.bench_orientation());
             } else if cell.feature == Feature::House {
                 mesh.cottage(x + 0.5, z + 0.5, world.roof_finish());
+            } else if cell.feature == Feature::Fence {
+                mesh.fence(x + 0.5, z + 0.5, world.fence_style_at(x as i32, z as i32));
             } else {
                 mesh.feature(x + 0.5, z + 0.5, cell.feature);
             }
@@ -523,6 +533,32 @@ mod tests {
             mesh.feature(0., 0., f);
         }
         assert!(mesh.count() > 600);
+    }
+    #[test]
+    fn native_fence_render_follows_shared_orientation_and_restores_exactly() {
+        let mut w = World::load_hex(
+            include_str!("../../../web/tests/fixtures/side-table-counter.hex").trim(),
+        )
+        .unwrap();
+        assert_eq!(w.buy_fence_kit(), 1);
+        w.x = 16500;
+        w.z = 16500;
+        w.facing = (0, -1);
+        let t = w.fence_target();
+        let empty = terrain(&w);
+        assert_eq!(w.change_fence(t, 0, 1), 1);
+        let horizontal = terrain(&w);
+        assert!(horizontal.count() > empty.count());
+        assert_eq!(w.change_fence(t, 1, 2), 1);
+        let vertical = terrain(&w);
+        assert_eq!(vertical.count(), horizontal.count());
+        assert_ne!(vertical.bytes, horizontal.bytes);
+        assert_eq!(
+            terrain(&World::load(&w.save()).unwrap()).bytes,
+            vertical.bytes
+        );
+        assert_eq!(w.change_fence(t, 2, 0), 2);
+        assert_eq!(terrain(&w).bytes, empty.bytes);
     }
     #[test]
     fn native_cottage_repaint_changes_only_roof_vertex_colors() {

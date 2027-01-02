@@ -819,3 +819,15 @@ test('original fence art rotates rails and shared reviewed fence shop preserves 
  assert.equal(w.change_fence(t,0,1),1);assert.equal(w.fence_stock(),7);assert.equal(w.fence_style_at(x,z),1);
  const saved=encodeSnapshot(w);assert.ok(restoreSnapshot(w,saved));assert.equal(encodeSnapshot(w),saved);assert.equal(w.change_fence(t,1,2),1);assert.equal(w.change_fence(t,2,0),2);assert.equal(w.fence_stock(),8);
 });
+
+test('atlas and original WebGL mesh follow checked fence rotation and lift',async()=>{
+ const {buildIslandMesh}=await import('../src/scene-3d.js');const {describeMapTile}=await import('../src/map.js');const {restoreSnapshot}=await import('../src/save.js');
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ const {atFenceSite}=await import('../e2e/fixtures.mjs');assert.ok(restoreSnapshot(w,await atFenceSite()));
+ const t=w.fence_target(),x=(t-1)%32,z=Math.floor((t-1)/32),empty=buildIslandMesh(w,1);
+ assert.equal(w.change_fence(t,0,1),1);assert.match(describeMapTile(w,x,z),/Cedar fence · east–west/);
+ const horiz=buildIslandMesh(w,1);assert.ok(horiz.length>empty.length);
+ assert.equal(w.change_fence(t,1,2),1);assert.match(describeMapTile(w,x,z),/Cedar fence · north–south/);
+ const vert=buildIslandMesh(w,1);assert.equal(vert.length,horiz.length);assert.notDeepEqual(vert,horiz);
+ assert.equal(w.change_fence(t,2,0),2);assert.deepEqual(buildIslandMesh(w,1),empty);
+});

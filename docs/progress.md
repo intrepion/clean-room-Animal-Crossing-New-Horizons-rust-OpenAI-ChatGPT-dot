@@ -1395,3 +1395,8 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - Browser counter kit purchase, frozen direction preview, explicit Apply, lift to stock, Canvas and WebGL geometry, atlas marking, repeat purchase and reload proof.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 86 Node tests, and 142 browser tests per route passed.
+
+## v0.259.0 — shared native fence rotation and atlas detail
+
+- Native geometry follows both original rail directions; exact restore and lift; browser map orientation and WebGL mesh test.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 87 Node tests, and 142 browser tests per route passed.

@@ -253,7 +253,12 @@ fun main() {
             val rugAction=IntArray(3);check(b.interact(rugAction))
             check(b.purchaseImprovement(7)==1 && b.purchaseImprovement(7)==3)
             check(b.interact(rugAction)&&b.rugStyle()==1)
+            val rugOption=checkNotNull(IslandMenus.style(b)).single{it.kind==3}
+            check(rugOption.ready&&rugOption.label=="Woven rug: Tidegrass")
+            check(IslandFeedback.improvementName(7)=="Woven rug"&&IslandFeedback.improvementPrice(7,80)=="80 coins")
+            check(IslandFeedback.rugResult(3).contains("Review again"))
             check(b.changeRug(2,3)==3&&b.changeRug(1,2)==1&&b.rugStyle()==2)
+            check(checkNotNull(IslandMenus.style(b)).single{it.kind==3}.label=="Woven rug: Sunset")
             check(b.restore(b.snapshot()!!)&&b.rugStyle()==2)
             check(b.restore(rugBefore))
             val camera=FloatArray(35)

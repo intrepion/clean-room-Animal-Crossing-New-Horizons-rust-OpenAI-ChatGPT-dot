@@ -360,7 +360,7 @@ class IslandRenderer(
         modal=true;resetInput()
         val style=IslandMenus.style(s)
         if(style!=null){styleRequested(style);return}
-        val options=(0..6).map{ImprovementOption(it,s.improvementCost(it)?:0,s.improvementPreview(it)?:0)}
+        val options=(0..7).map{ImprovementOption(it,s.improvementCost(it)?:0,s.improvementPreview(it)?:0)}
         improvementsRequested(options,frame[IslandFrame.COINS],s.islandStamps()?:0)
     }
     fun commitStyle(option:HomeStyleOption){
@@ -368,11 +368,11 @@ class IslandRenderer(
         if(paused||graphicsFailed){closeModal();notify("Style selection canceled.");return}
         val s=island?:return
         if(!option.ready){closeModal();return}
-        val result=s.changeStyle(option.kind,option.expected)?:0
+        val result=if(option.kind==3)s.changeRug(option.expected,option.expected%3+1)?:0 else s.changeStyle(option.kind,option.expected)?:0
         if(result==1){
             val updated=IslandMenus.style(s)?.firstOrNull{it.kind==option.kind}
             notify(updated?.label ?: "Cottage style changed.")
-        }else notify(IslandFeedback.styleResult(result))
+        }else notify(if(option.kind==3)IslandFeedback.rugResult(result) else IslandFeedback.styleResult(result))
         finishMenu(s)
     }
     fun purchaseImprovement(item:Int){

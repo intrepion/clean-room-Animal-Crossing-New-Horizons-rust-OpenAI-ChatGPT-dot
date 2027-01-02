@@ -46,9 +46,9 @@ object IslandFeedback {
     fun recipe(code:Int):String=when(code){
         1->"Ready to craft";2->"Already owned";3->"Missing ingredients";4->"Face the cottage workbench";5->"Pockets full";else->"Recipe unavailable"
     }
-    fun improvementName(id:Int):String=pick(listOf("Cedar bench","Cottage expansion","Decor palettes","Landscape permit","Wardrobe","Pocket expansion","Invite Mira"),id)
+    fun improvementName(id:Int):String=pick(listOf("Cedar bench","Cottage expansion","Decor palettes","Landscape permit","Wardrobe","Pocket expansion","Invite Mira","Woven rug"),id)
     fun improvementPrice(id:Int,cost:Int):String=when(id){
-        in 0..3->"$cost coins";4,5->"$cost island stamps";6->"Free";else->"Unavailable"
+        in 0..3,7->"$cost coins";4,5->"$cost island stamps";6->"Free";else->"Unavailable"
     }
     fun improvement(id:Int,code:Int):String=when(code){
         1->"Ready";2->"Face the cottage counter";3->"Already owned"
@@ -82,7 +82,11 @@ object IslandFeedback {
         0->if(value==0)"By the walls" else "Framed window"
         1->pick(listOf("Locked","Original","Sea glass","Evening ochre"),value)
         2->pick(listOf("Locked","Original","Kelp green","Berry","Twilight"),value)
+        3->pick(listOf("Locked","Tidegrass","Sunset","Storm"),value)
         else->"Unavailable"
+    }
+    fun rugResult(code:Int):String=when(code){
+        0->"Enter the cottage with an owned rug.";2->"Invalid rug pattern.";3->"Rug changed. Review again.";else->"Rug unavailable."
     }
     fun styleResult(code:Int):String=when(code){
         0->"Not available in the cottage.";2->"Invalid style.";3->"Step clear of the new furniture first.";4->"Style changed. Review again.";else->"Style unavailable."
@@ -121,10 +125,12 @@ object IslandMenus {
         if(!session.fillStyleReview(f)||f[IslandStyle.INDOORS]==0)return null
         val layout=f[IslandStyle.LAYOUT];val decor=f[IslandStyle.DECOR];val outfit=f[IslandStyle.OUTFIT]
         val move=f[IslandStyle.NEXT_LAYOUT]==1
+        val rug=session.rugStyle()?:0
         return listOf(
             HomeStyleOption(0,layout,move,"Furniture: "+IslandFeedback.styleName(0,layout)+(if(move)"" else " — Step clear first")),
             HomeStyleOption(1,decor,decor!=0,"Wallpaper: "+IslandFeedback.styleName(1,decor)),
-            HomeStyleOption(2,outfit,outfit!=0,"Outfit: "+IslandFeedback.styleName(2,outfit))
+            HomeStyleOption(2,outfit,outfit!=0,"Outfit: "+IslandFeedback.styleName(2,outfit)),
+            HomeStyleOption(3,rug,rug!=0,"Woven rug: "+IslandFeedback.styleName(3,rug))
         )
     }
     fun chest(session:IslandSession):ChestMenu?{

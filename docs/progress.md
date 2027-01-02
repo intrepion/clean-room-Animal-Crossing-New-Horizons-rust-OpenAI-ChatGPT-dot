@@ -1079,3 +1079,8 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 
 - Separate scalar C/JNI/Swift adapter preserves existing v1 style ABI; outdoor purchase avoids any mesh update, stale and same-design changes are no-ops, and an actual design refreshes only cottage terrain.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 71 Node tests, and 130 browser tests per route passed.
+
+## v0.200.0 — native Android woven rug purchasing and styling
+
+- Android cottage counter and Home menu display the original woven rug and current design, with stale guard and actual hosted SDK assembly required.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 71 Node tests, and 130 browser tests per route passed.

@@ -921,3 +921,16 @@ test('Tideglass trail original inlays occupy all four shores without a mesh rebu
  }
  assert.equal(w.trail_stamp(20270102,4),2);assert.deepEqual(buildIslandMesh(w,0),mesh);
 });
+
+test('original seasonal keepsake gallery displays only earned shared colors and remains portable',async()=>{
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ const {restoreSnapshot,encodeSnapshot}=await import('../src/save.js');
+ const {atFinalTrailStation}=await import('../e2e/fixtures.mjs');
+ const {keepsakeGallery}=await import('../src/trail-art.js');
+ assert.ok(restoreSnapshot(w,await atFinalTrailStation()));w.clock_set(2027,1,2,12,0);
+ assert.deepEqual(keepsakeGallery(w,6),[]);
+ assert.equal(w.trail_stamp(20270102,4),2);const slots=keepsakeGallery(w,6);
+ assert.equal(slots.length,4);assert.deepEqual(slots.map(s=>s.earned),[true,false,false,false]);assert.equal(slots[0].color,'#a4d6e5');
+ const snapshot=encodeSnapshot(w);assert.ok(restoreSnapshot(w,snapshot));assert.deepEqual(keepsakeGallery(w,6),slots);
+ assert.equal(keepsakeGallery(w,8)[0].x-slots[0].x,1);
+});

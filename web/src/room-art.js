@@ -1,3 +1,4 @@
+import {keepsakeGallery} from './trail-art.js';
 // Original starter-cottage cutaway art. All coordinates descend from the Rust room grid.
 const palettes=[
  ['#f4e1b9','#83a39a','#527b72','#d0986c','#d2a677','#e1bb86','#b88b63','#df9c83','#9bada1','#d8dfbb','#afbfaa'],
@@ -51,6 +52,15 @@ export function drawRoom(ctx,width,height,world,drawPlayer){
  wall(wx+2.95,.65,.1,.62,'#e7d7a6');wall(wx+2.22,.92,1.56,.07,'#e7d7a6');
  wall(wx+2.12,.59,.21,.8,drape);wall(wx+3.67,.59,.21,.8,drape);
  wall(wx+2.08,.55,1.84,.055,'#795e4d');
+ // Once earned, original tideglass keepsakes appear in a little wall-mounted frame.
+ const keepsakes=keepsakeGallery(world,rw);
+ if(keepsakes.length){
+  const x=rw/2+1.06;wall(x,.56,1.06,.78,'#866344');wall(x+.05,.61,.96,.68,'#eadbb5');
+  for(const {x,y,color,earned} of keepsakes){
+   poly([[x,0,y+.105],[x+.105,0,y],[x,0,y-.105],[x-.105,0,y]],color);
+   if(earned)poly([[x,0,y+.06],[x+.04,0,y+.10],[x+.065,0,y+.045]],'#fff4cb');
+  }
+ }
  // The rug preview and actual drawing use the same authoritative tile anchor.
  const pose=design?decodeRugPose(world.rug_visible_pose()):centeredRugPose(rw);
  if(pose){

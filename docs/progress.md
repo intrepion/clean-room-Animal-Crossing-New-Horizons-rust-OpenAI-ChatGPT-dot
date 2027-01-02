@@ -1659,3 +1659,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.319.0 — iOS native Tideglass Trail journal
 
 - SwiftUI original weekly trail panel displays current station and seasonal keepsakes. Reviewed stamp saves immediately, refreshes at civil minute; Swift host verifies shared route.
+
+## v0.320.0 — original cottage seasonal keepsake display
+
+- Shared original four tideglass colors. Earned badges add a non-solid wall-mounted shadowbox in the browser cottage, with locked slots and expansion-relative placement.

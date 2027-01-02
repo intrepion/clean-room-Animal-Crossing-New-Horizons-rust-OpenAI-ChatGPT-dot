@@ -1160,6 +1160,13 @@ pub extern "C" fn wildlife_text_byte(index: u32, part: u32, byte: u32) -> i32 {
         .map_or(-1, |&b| i32::from(b))
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn trail_badge_color(index: u32) -> u32 {
+    driftwillow_world::trail::KEEPSAKE_COLORS
+        .get(index as usize)
+        .copied()
+        .unwrap_or(u32::MAX)
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn trail_review_word(index: u32) -> u32 {
     CLOCK.with(|c| {
         WORLD.with(|w| {
@@ -1347,6 +1354,14 @@ mod tests {
         reset(42);
         assert_eq!(trail_review_word(0), 0);
         assert_eq!(trail_review_word(5), u32::MAX);
+        assert_eq!(trail_badge_color(4), u32::MAX);
+        for index in 0..4 {
+            assert_eq!(
+                trail_badge_color(index),
+                driftwillow_world::trail::KEEPSAKE_COLORS[index as usize]
+            );
+        }
+
         assert_eq!(trail_station_tile(0), 0);
         assert_eq!(trail_station_tile(5), 0);
         clock_set(2027, 1, 2, 12, 0);

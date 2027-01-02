@@ -38,6 +38,8 @@ impl World {
             .map_or(0, |i| i as u32 + 1)
     }
 }
+/// Original seasonal tideglass colors, independent of the wallpaper palette.
+pub const KEEPSAKE_COLORS: [u32; 4] = [0xA4D6E5, 0xE7A2A0, 0xEBC465, 0xA67BBA];
 pub(super) const RECORD_BYTES: usize = 10;
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) struct Ledger {
@@ -64,6 +66,9 @@ fn season_bit(day: u32) -> u8 {
     })
 }
 impl World {
+    pub fn trail_badges(&self) -> u32 {
+        u32::from(self.trail.badges)
+    }
     pub fn trail_review(&self, time: CivilTime) -> TrailReview {
         let open_day = self.trail_open_day(time).unwrap_or(0);
         TrailReview {
@@ -74,7 +79,7 @@ impl World {
             } else {
                 0
             },
-            badges: u32::from(self.trail.badges),
+            badges: self.trail_badges(),
             completed: self.trail.completed,
         }
     }

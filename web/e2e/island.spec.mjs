@@ -1718,3 +1718,15 @@ test('daily care board recognizes real actions, claims once, and starts new goal
  await expect(journal.locator('#care-date')).toContainText('2027-01-02');await expect(journal.locator('#care-tasks li').filter({hasText:'Collect two shells'})).toContainText('0 / 2');
  await expect(journal.getByRole('button',{name:'Claim 40 island coins'})).toBeDisabled();await expect(page.locator('#balance')).toHaveText('40');
 });
+
+test('open daily board refreshes at 5 AM instead of paying an expired unclaimed reward',async({page})=>{
+ const save=await atCareLastShell();await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.setFixedTime(new Date(2027,0,2,4,59));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('f');await page.keyboard.press('j');
+ const journal=page.getByRole('dialog',{name:'Nature journal'}),claim=journal.getByRole('button',{name:'Claim 40 island coins'});
+ await expect(claim).toBeEnabled();await expect(journal.locator('#care-date')).toContainText('2027-01-01');
+ await page.clock.setFixedTime(new Date(2027,0,2,5,0));
+ await expect(journal.locator('#care-date')).toContainText('2027-01-02');
+ await expect(claim).toBeDisabled();await expect(page.locator('#balance')).toHaveText('0');
+ await expect(journal.locator('#care-total')).toHaveText('0 daily rewards earned');
+});

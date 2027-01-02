@@ -67,11 +67,12 @@ export async function start(root) {
   const islandClock=root.querySelector('#island-clock'),marketHeld=root.querySelector('#market-held');
   const weatherLabel=root.querySelector('#island-weather');
   let gardenRevision=0,sceneRevision=0,landscapeRevision=0;
+  let onCareDayChange=()=>{};
   const refreshClock=()=>{
     if(!updateClock(world,islandClock))return;
     const text=WEATHER[world.clock_weather()];if(weatherLabel.textContent!==text)weatherLabel.textContent=text;
     const previousDay=world.gameplay_day(),spoiled=world.market_spoiled();
-    if(world.refresh_day()===1){landscapeRevision++;gardenRevision++;persist();if(previousDay!==0)message.textContent='A new island day! Fresh shells have washed ashore.';const lost=world.market_spoiled()-spoiled;if(lost>0)message.textContent=lost+' saltroot basket'+(lost===1?' spoiled.':'s spoiled.')+' A new market week has begun.';}
+    if(world.refresh_day()===1){landscapeRevision++;gardenRevision++;persist();onCareDayChange();if(previousDay!==0)message.textContent='A new island day! Fresh shells have washed ashore.';const lost=world.market_spoiled()-spoiled;if(lost>0)message.textContent=lost+' saltroot basket'+(lost===1?' spoiled.':'s spoiled.')+' A new market week has begun.';}
     const marketCountText=String(world.market_held());if(marketHeld.textContent!==marketCountText)marketHeld.textContent=marketCountText;
     const watered=world.rain_water();if(watered){gardenRevision++;persist();message.textContent='Rain watered '+watered+(watered===1?' garden bed.':' garden beds.');}
   };refreshClock();setInterval(refreshClock,1000);
@@ -353,7 +354,7 @@ export async function start(root) {
     const board=decodeCareWord(world.care_word()),day=world.gameplay_day();
     reviewedCareDay=day;careTasks.replaceChildren();careFeedback.textContent='';
     careTotal.textContent=world.care_rewards()+' daily reward'+(world.care_rewards()===1?'':'s')+' earned';
-    if(!board){careDate.textContent='The next board arrives on the next island day at 5 AM.';careClaim.disabled=true;return;}
+    if(!board){careDate.textContent='The next board arrives on the next island day at 5 AM.';careClaim.textContent='Claim 40 island coins';careClaim.disabled=true;return;}
     const d=String(day);careDate.textContent='Island day '+d.slice(0,-4)+'-'+d.slice(-4,-2)+'-'+d.slice(-2)+' · resets at 5 AM';
     for(const [name,value,target] of [['Collect two shells',board.shells,2],['Say hello to Alder Finch',board.greeted,1],[CARE_TASKS[board.kind],board.activity,1]]){
       const row=document.createElement('li'),label=document.createElement('span'),status=document.createElement('strong');
@@ -361,6 +362,7 @@ export async function start(root) {
     }
     careClaim.textContent=board.claimed?'Reward claimed':'Claim 40 island coins';careClaim.disabled=!board.complete||!!board.claimed;
   }
+  onCareDayChange=()=>{if(journal.open)drawCareBoard();};
   careClaim.addEventListener('click',()=>{
     if(paused||!journal.open||careClaim.disabled)return;
     const result=world.claim_care_reward(reviewedCareDay);drawCareBoard();

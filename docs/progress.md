@@ -1374,3 +1374,8 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - SwiftUI progress and reviewed reward, disabled incomplete claims, hosted SDK compilation required.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 84 Node tests, and 139 browser tests per route passed.
+
+## v0.255.0 — live open daily care board rollover
+
+- Update the open browser daily care panel exactly when a forward day is adopted; expired unclaimed reward remains unpaid.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 84 Node tests, and 140 browser tests per route passed.

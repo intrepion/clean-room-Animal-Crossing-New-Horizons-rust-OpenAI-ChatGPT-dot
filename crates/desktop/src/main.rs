@@ -1071,7 +1071,8 @@ impl App {
                     | (Menu::Atlas(..), KeyCode::KeyM)
                     | (Menu::Rug(..), KeyCode::KeyY)
                     | (Menu::Table(..), KeyCode::KeyK)
-                    | (Menu::Seat(..), KeyCode::KeyZ) => Close,
+                    | (Menu::Seat(..), KeyCode::KeyZ)
+                    | (Menu::Market(..), KeyCode::KeyN) => Close,
                     (_, KeyCode::ArrowUp) => Up,
                     (_, KeyCode::ArrowDown) => Down,
                     (_, KeyCode::ArrowLeft) => Left,
@@ -1150,6 +1151,15 @@ impl App {
                     .set_title(&format!("Draft exported: {}", path.display())),
                 Err(e) => g.window.set_title(&format!("Draft export failed: {e}")),
             },
+            KeyCode::KeyN
+                if pressed
+                    && !repeat
+                    && self.world.interact() == driftwillow_world::Action::House =>
+            {
+                self.menu = Menu::Market(self.world.market_review(self.civil), 1, 0);
+                self.motion = Motion::default();
+                g.window.request_redraw();
+            }
             KeyCode::KeyM if pressed && !repeat && self.world.room().is_none() => {
                 let (x, z) = driftwillow_desktop::atlas::Atlas::player(&self.world);
                 self.menu = Menu::Atlas(x, z);

@@ -19,6 +19,7 @@ pub enum Menu {
     Rug(u32, u32),
     Table(u32, u32),
     Seat(u32, u32),
+    Market(Option<driftwillow_world::market::Review>, u32, u32),
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MenuCommand {
@@ -54,6 +55,7 @@ impl Menu {
         hud.rug_panel = None;
         hud.table_panel = None;
         hud.seat_panel = None;
+        hud.market_panel = None;
         match self {
             Self::None => {}
             Self::Pockets(c) => hud.pocket = Some(PocketPanel::new(w, c)),
@@ -64,6 +66,11 @@ impl Menu {
             Self::Storage(c, q, d) => hud.storage = Some(StoragePanel::new(w, c, q, d)),
             Self::Resident(c) => hud.resident = Some(ResidentPanel::new(w, time, c)),
             Self::Atlas(x, z) => hud.atlas = Some(crate::atlas::Atlas::new(w, (x, z))),
+            Self::Market(review, count, feedback) => {
+                hud.market_panel = Some(crate::market::MarketPanel::new(
+                    w, time, review, count, feedback,
+                ))
+            }
             Self::Seat(expected, candidate) => {
                 hud.seat_panel = Some(crate::seat::SeatPanel::new(w, expected, candidate))
             }
@@ -156,6 +163,44 @@ impl Menu {
                     PageDown => *self = Self::Storage(c, p.quantity(-10), d),
                     Tab => *self = Self::Storage(c, q, !d),
                     Activate => result.changed = p.activate(w) == 1,
+                    _ => {}
+                }
+            }
+            Self::Market(review, count, feedback) => {
+                let delta = match command {
+                    Up | Right => 1,
+                    Down | Left => -1,
+                    PageUp => 5,
+                    PageDown => -5,
+                    _ => 0,
+                };
+                match command {
+                    Tab => *self = Self::Market(w.market_review(time), 1, 0),
+                    Activate => {
+                        let code = review.map_or(0, |r| {
+                            w.trade_market(
+                                time,
+                                r.quote.slot,
+                                r.quote.price,
+                                r.held,
+                                r.balance,
+                                count,
+                            )
+                        });
+                        result.changed = code == 1;
+                        *self = Self::Market(
+                            if code == 1 { None } else { review },
+                            if code == 1 { 1 } else { count },
+                            if code == 0 { 4 } else { code },
+                        );
+                    }
+                    Up | Down | Left | Right | PageUp | PageDown => {
+                        *self = Self::Market(
+                            review,
+                            crate::market::MarketPanel::amount(review, count, delta),
+                            feedback,
+                        )
+                    }
                     _ => {}
                 }
             }
@@ -271,6 +316,7 @@ mod tests {
             Menu::Rug(0, 0),
             Menu::Table(0, 0),
             Menu::Seat(0, 0),
+            Menu::Market(None, 1, 0),
         ];
         for m in menu_values {
             let hud = m.overlay(Hud::new(&w, t, crate::View::Island, false, false), &w, t);
@@ -286,7 +332,8 @@ mod tests {
                     hud.atlas.is_some(),
                     hud.rug_panel.is_some(),
                     hud.table_panel.is_some(),
-                    hud.seat_panel.is_some()
+                    hud.seat_panel.is_some(),
+                    hud.market_panel.is_some()
                 ]
                 .into_iter()
                 .filter(|x| *x)
@@ -327,6 +374,84 @@ mod tests {
         assert_eq!(trade, Menu::Trade(0, 1));
         assert!(trade.apply(&mut w, t, MenuCommand::Activate).changed);
         assert_eq!(trade, Menu::Trade(0, 0));
+    }
+    #[test]
+    fn desktop_market_freezes_exact_quote_and_preserves_currency_when_stale() {
+        let mut w = World::load_hex(
+            include_str!("../../../web/tests/fixtures/side-table-counter.hex").trim(),
+        )
+        .unwrap();
+        let sunday = CivilTime::new(2027, 1, 3, 5, 0).unwrap();
+        let monday = CivilTime::new(2027, 1, 4, 8, 0).unwrap();
+        let afternoon = CivilTime::new(2027, 1, 4, 12, 0).unwrap();
+        w.refresh_day(sunday);
+        let review = w.market_review(sunday).unwrap();
+        let before = w.balance();
+        let mut menu = Menu::Market(Some(review), 1, 0);
+        assert!(!menu.apply(&mut w, sunday, MenuCommand::Up).changed);
+        assert!(!menu.apply(&mut w, sunday, MenuCommand::Up).changed);
+        let hud = menu.overlay(
+            Hud::new(&w, sunday, crate::View::Island, false, false),
+            &w,
+            sunday,
+        );
+        assert!(
+            hud.market_panel
+                .unwrap()
+                .lines()
+                .iter()
+                .any(|l| l.contains("BUY"))
+        );
+        assert!(hud.mesh(640, 480).count() > 0);
+        assert_eq!(
+            menu.apply(&mut w, sunday, MenuCommand::Activate),
+            Change {
+                changed: true,
+                rebuild: false
+            }
+        );
+        assert_eq!(w.market_held(), 3);
+        assert_eq!(w.balance(), before - 3 * u64::from(review.quote.price));
+        assert!(
+            menu.overlay(
+                Hud::new(&w, sunday, crate::View::Island, false, false),
+                &w,
+                sunday
+            )
+            .market_panel
+            .unwrap()
+            .lines()
+            .iter()
+            .any(|l| l.contains("TRADE COMPLETE"))
+        );
+        w.refresh_day(monday);
+        menu.apply(&mut w, monday, MenuCommand::Tab);
+        let before = w.clone();
+        let stale = menu
+            .overlay(
+                Hud::new(&w, afternoon, crate::View::Island, false, false),
+                &w,
+                afternoon,
+            )
+            .market_panel
+            .unwrap();
+        assert!(stale.lines().iter().any(|l| l.contains("QUOTE CHANGED")));
+        assert!(stale.lines().iter().any(|l| l.contains("SELL")));
+        assert!(!menu.apply(&mut w, afternoon, MenuCommand::Activate).changed);
+        assert_eq!(w, before);
+        menu.apply(&mut w, afternoon, MenuCommand::Tab);
+        assert!(menu.apply(&mut w, afternoon, MenuCommand::Activate).changed);
+        assert_eq!(w.market_held(), 2);
+        let invalid = Menu::Market(w.market_review(afternoon), 0, 0).apply(
+            &mut w,
+            afternoon,
+            MenuCommand::Activate,
+        );
+        assert!(!invalid.changed);
+        for feedback in 0..5 {
+            let p = crate::market::MarketPanel::new(&w, afternoon, None, 1, feedback);
+            assert!(!p.lines().is_empty());
+        }
     }
     #[test]
     fn seat_panel_reviews_rotated_footprints_and_earned_catalog_purchase() {

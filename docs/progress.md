@@ -1239,3 +1239,8 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - Visible crate count, Sunday/weekday rules, exact unit and total price, explicit quantity review and confirm, stale rejection, expiry, and reload. Actual earned browser end-to-end exercise.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 78 Node tests, and 135 browser tests per route passed.
+
+## v0.228.0 — desktop raw-wgpu saltroot market review
+
+- Native original HUD panel N, exact frozen quote, Tab refresh, quantity and explicit confirmation, stale review prevention and no geometry rebuild on market transaction.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 78 Node tests, and 135 browser tests per route passed.

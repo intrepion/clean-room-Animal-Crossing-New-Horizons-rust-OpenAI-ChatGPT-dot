@@ -5,6 +5,7 @@ pub mod benchmark;
 pub mod gesture;
 pub mod hud;
 pub mod journal;
+pub mod market;
 pub mod menu;
 pub mod pad;
 pub mod pocket;

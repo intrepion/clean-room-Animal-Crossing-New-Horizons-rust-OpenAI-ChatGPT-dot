@@ -21,6 +21,7 @@ pub struct Hud {
     pub table_panel: Option<crate::table::TablePanel>,
     pub table_owned: bool,
     pub seat_panel: Option<crate::seat::SeatPanel>,
+    pub market_panel: Option<crate::market::MarketPanel>,
     pub seat_owned: bool,
     pub aiming: bool,
     pub controller: Option<super::pad::Profile>,
@@ -55,6 +56,7 @@ impl Hud {
             table_panel: None,
             table_owned: world.room().is_some() && world.side_table() != 0,
             seat_panel: None,
+            market_panel: None,
             seat_owned: world.room().is_some() && world.window_seat() != 0,
             aiming: world.net_aiming(),
             controller: None,
@@ -99,7 +101,7 @@ impl Hud {
                 30 | 32 => "HOLD ACTION TO BRACE",
                 49 => "E CHOP",
                 2 | 22 => "E SHAKE",
-                6 => "E ENTER  B CRAFT  T TRADE  U SHOP",
+                6 => "E ENTER  B CRAFT  T TRADE  U SHOP  N MARKET",
                 7 | 45 => "E TALK",
                 12 => "E EXIT",
                 15 | 33 => "E EXHIBITS",
@@ -157,7 +159,9 @@ impl Hud {
         if let Some(atlas) = self.atlas {
             return atlas.mesh(width, height);
         }
-        let lines = if let Some(p) = self.seat_panel {
+        let lines = if let Some(p) = self.market_panel {
+            p.lines()
+        } else if let Some(p) = self.seat_panel {
             p.lines()
         } else if let Some(p) = self.table_panel {
             p.lines()

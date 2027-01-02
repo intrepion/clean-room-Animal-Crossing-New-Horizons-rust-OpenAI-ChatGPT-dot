@@ -1501,3 +1501,29 @@ test('focus loss closes atlas and photo dialogs before resuming',async({page})=>
  await expect(page.getByRole('dialog',{name:'Photo mode'})).not.toBeVisible();await expect(page.locator('#pause-screen')).toBeVisible();
  await page.getByRole('button',{name:'Resume island'}).click();await expect(page.locator('#pause-screen')).not.toBeVisible();
 });
+
+test('buy the original woven rug once, change pattern indoors, and preserve it after reload',async({page})=>{
+ const save=await atExpansionCounter();await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.setFixedTime(new Date(2027,0,1,12,0));
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await expect(page.locator('#balance')).toHaveText('580');
+ await page.keyboard.press('e');
+ await page.getByRole('button',{name:'Woven rug · 80'}).click();
+ await expect(page.locator('#balance')).toHaveText('500');
+ await page.getByRole('button',{name:'Woven rug owned'}).click();
+ await expect(page.locator('#balance')).toHaveText('500');
+ await page.getByRole('button',{name:'Enter cottage'}).click();
+ await expect(page.getByRole('button',{name:'Rug: Tidegrass'})).toBeVisible();
+ const canvas=page.locator('#world');
+ const before=await canvas.evaluate(c=>c.toDataURL());
+ await page.getByRole('button',{name:'Rug: Tidegrass'}).click();
+ await expect(page.getByRole('button',{name:'Rug: Sunset'})).toBeVisible();
+ await expect.poll(()=>canvas.evaluate(c=>c.toDataURL())).not.toBe(before);
+ await page.getByRole('button',{name:'Rug: Sunset'}).click();
+ await expect(page.getByRole('button',{name:'Rug: Storm'})).toBeVisible();
+ await page.getByRole('button',{name:'Save island'}).click();
+ await page.reload();
+ await expect(page.locator('#ready')).toHaveText('Island ready');
+ await expect(page.getByRole('button',{name:'Rug: Storm'})).toBeVisible();
+ await expect(page.locator('#balance')).toHaveText('500');
+});

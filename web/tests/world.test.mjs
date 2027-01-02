@@ -596,3 +596,12 @@ test('woven rug purchase and reviewed design preserve earned ledger and DW54 mig
  assert.equal(w.room_x(),x);assert.equal(w.room_z(),z);
  const saved=encodeSnapshot(w);assert.ok(restoreSnapshot(w,saved));assert.equal(w.woven_rug(),3);assert.equal(w.balance(),0n);
 });
+
+test('original woven rug palettes are independent from wall palettes',async()=>{
+ const {wovenRugPalette,roomPalette,rugNames}=await import('../src/room-art.js');
+ assert.equal(wovenRugPalette(0),null);assert.equal(wovenRugPalette(99),null);
+ assert.deepEqual(rugNames,['Not owned','Tidegrass','Sunset','Storm']);
+ const patterns=[1,2,3].map(wovenRugPalette);
+ assert.equal(new Set(patterns.map(p=>p.join(','))).size,3);
+ for(const colors of patterns){assert.equal(colors.length,3);assert.ok(colors.every(c=>/^#[0-9a-f]{6}$/.test(c)));assert.notDeepEqual(colors,roomPalette(1).slice(-3));}
+});

@@ -4,10 +4,20 @@ const palettes=[
  ['#d9ebe3','#78a9aa','#427e86','#8db8b0','#a9b8ae','#c1d0c1','#879e94','#9ec4b9','#728f9f','#b8dde3','#86b5c0'],
  ['#ecd7bb','#b57d6e','#83565c','#d6a177','#bc876d','#d4a387','#a66f58','#d2a06e','#aa8f88','#e1c5a7','#c4a597']
 ];
+// Original woven patterns use independent colors, so changing the walls does not change the owned rug.
+const rugs=[
+ null,
+ ['#375a4d','#a5bf91','#f2db9e'],
+ ['#954c3b','#f4c58d','#c66c52'],
+ ['#3c5068','#a0b8ca','#e0dfda'],
+];
+export const rugNames=['Not owned','Tidegrass','Sunset','Storm'];
+export function wovenRugPalette(design){return rugs[design]??null;}
 export const decorNames=['Original','Original','Sea glass','Evening ochre'];
 export function roomPalette(decor){return palettes[Math.max(0,decor-1)]??palettes[0];}
 export function drawRoom(ctx,width,height,world,drawPlayer){
- const [wallColor,panel,trim,crown,boardA,boardB,seam,drape,rugEdge,rugFill,rugStripe]=roomPalette(world.room_decor());
+ const [wallColor,panel,trim,crown,boardA,boardB,seam,drape,baseEdge,baseFill,baseStripe]=roomPalette(world.room_decor());
+ const design=world.woven_rug(),[rugEdge,rugFill,rugStripe]=wovenRugPalette(design)??[baseEdge,baseFill,baseStripe];
  const rw=world.room_width(),rd=world.room_depth(),cx=rw/2,wx=cx-3,dz=rd-5;
  const depth=.64,u=Math.min(width/(rw+2.2),height/(rd*depth+2.5));
  const left=width/2-cx*u,top=height*.79-rd*u*depth;
@@ -28,7 +38,12 @@ export function drawRoom(ctx,width,height,world,drawPlayer){
  wall(wx+2.08,.55,1.84,.055,'#795e4d');
  // Woven rug and the marked exit threshold.
  rect(wx+1.4,1.6,3.2,2.15,rugEdge);rect(wx+1.52,1.72,2.96,1.91,rugFill);
- for(let n=0;n<6;n++)rect(wx+1.68+n*.45,1.9,.13,1.55,rugStripe);
+ if(!design){for(let n=0;n<6;n++)rect(wx+1.68+n*.45,1.9,.13,1.55,rugStripe);}
+ else{
+  // Original geometric woven motif and small tassels. Walkable floor; no collision.
+  for(let n=0;n<6;n++){rect(wx+1.68+n*.45,1.86,.12,1.67,rugStripe);rect(wx+1.7+n*.45,1.48,.06,.12,rugEdge);rect(wx+1.7+n*.45,3.75,.06,.12,rugEdge);}
+  for (let n=0;n<3;n++)rect(wx+1.62,2.1+n*.51,2.72,.09,rugEdge);
+ }
  rect(wx+2.5,dz+4.45,1,.55,'#b77d56');rect(wx+2.6,dz+4.54,.8,.35,'#f2dcaa');
  ctx.fillStyle='#715b41';ctx.font='bold '+Math.max(10,u*.16)+'px system-ui';ctx.textAlign='center';ctx.fillText('EXIT',...pt(cx,dz+4.83));ctx.textAlign='start';
  // Draw only the furniture anchors described by the shared collision grid.

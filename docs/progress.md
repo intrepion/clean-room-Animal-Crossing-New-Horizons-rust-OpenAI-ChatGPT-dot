@@ -1059,3 +1059,8 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 
 - A real 80-coin purchase, three reviewed patterns, exact prior DW54 migration including 30-slot pockets, full canonical cross-client transfer and malformed/unpaid state rejection.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 70 Node tests, and 129 browser tests per route passed.
+
+## v0.196.0 — browser cottage woven rug purchase and original pattern art
+
+- Original tidegrass, sunset, and storm motifs, a visible counter item, and reviewed indoor pattern control. Browser playthrough verifies payment once, canvas redraw, and persistent selection.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 71 Node tests, and 130 browser tests per route passed.

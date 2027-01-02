@@ -5,6 +5,8 @@ pub const COST: u64 = 100;
 pub const CAPACITY: usize = 8;
 pub(super) const RECORD_BYTES: usize = 1 + 2 * CAPACITY;
 const TILES: usize = (SIZE * SIZE) as usize;
+/// Derived two-bit lookup cache; never serialized or trusted at restore.
+pub(super) const INDEX_BYTES: usize = TILES / 4;
 fn index(x: i32, z: i32) -> Option<usize> {
     if !(0..SIZE).contains(&x) || !(0..SIZE).contains(&z) {
         return None;
@@ -68,14 +70,15 @@ impl World {
         let Some(tile) = index(x, z) else {
             return 0;
         };
+        u32::from((self.fence_cache[tile / 4] >> ((tile % 4) * 2)) & 3)
+    }
+    fn rebuild_fence_cache(&mut self) {
+        self.fence_cache.fill(0);
         for &code in &self.fences {
-            if let Some((i, style)) = decode(code)
-                && i == tile
-            {
-                return style;
+            if let Some((tile, style)) = decode(code) {
+                self.fence_cache[tile / 4] |= (style as u8) << ((tile % 4) * 2);
             }
         }
-        0
     }
     /// 1 purchased, 2 not counter, 3 owned, 4 insufficient coins.
     pub fn buy_fence_kit(&mut self) -> u32 {
@@ -211,6 +214,7 @@ impl World {
             }
             self.fences
                 .sort_unstable_by_key(|&v| if v == 0 { u16::MAX } else { v });
+            self.rebuild_fence_cache();
         }
         result
     }
@@ -249,6 +253,7 @@ impl World {
             last = Some(tile);
         }
         self.fences = fences;
+        self.rebuild_fence_cache();
         true
     }
 }
@@ -417,13 +422,16 @@ mod tests {
         }
         assert_eq!(n, CAPACITY);
         w.fences = all;
+        w.rebuild_fence_cache();
         assert_eq!(w.fence_stock(), 0);
         assert_eq!(w.change_fence(target, 0, 1), 4);
         let valid = w.encode_fences();
         w.fences = [0; CAPACITY];
+        w.rebuild_fence_cache();
         assert!(w.load_fences(valid));
         assert_eq!(w.fence_stock(), 0);
         w.fences = [0; CAPACITY];
+        w.rebuild_fence_cache();
         let mut bad = valid;
         bad[0] = 2;
         assert!(!w.load_fences(bad));
@@ -456,5 +464,45 @@ mod tests {
         walk[32] = true;
         assert_eq!(flood(&walk, 0, None).0, 3);
         assert_eq!(flood(&walk, 0, Some(1)).0, 2);
+    }
+    #[test]
+    fn derived_cache_matches_linear_reference_for_every_tile_rotation_and_restore() {
+        let mut w = funded();
+        for z in 0..SIZE {
+            for x in 0..SIZE {
+                let idx = index(x, z).unwrap();
+                for style in 1..=2 {
+                    w.fences = [0; CAPACITY];
+                    w.fences[0] = encode(idx, style);
+                    w.rebuild_fence_cache();
+                    for tile in 0..TILES {
+                        let reference = w
+                            .fences
+                            .iter()
+                            .find_map(|&code| {
+                                decode(code).and_then(|(i, s)| (i == tile).then_some(s))
+                            })
+                            .unwrap_or(0);
+                        assert_eq!(
+                            w.fence_style_at((tile % 32) as i32, (tile / 32) as i32),
+                            reference
+                        );
+                    }
+                }
+            }
+        }
+        w.fences = [0; CAPACITY];
+        w.rebuild_fence_cache();
+        w.x = 16500;
+        w.z = 16500;
+        w.facing = (0, -1);
+        let t = w.fence_target();
+        assert_eq!(w.change_fence(t, 0, 2), 1);
+        let bytes = w.save();
+        let restored = World::load(&bytes).unwrap();
+        assert_eq!(restored.fence_cache, w.fence_cache);
+        assert_eq!(restored.save(), bytes);
+        assert_eq!(w.change_fence(t, 2, 0), 2);
+        assert_eq!(w.fence_cache, [0; INDEX_BYTES]);
     }
 }

@@ -1421,3 +1421,9 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - Native SwiftUI direction picker and reviewed Apply, invalid options disabled; simpler typed utility labels. Hosted iOS compilation required.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 87 Node tests, and 142 browser tests per route passed.
+
+## v0.264.0 — constant-time derived fence lookup
+
+- Packed two-bit derived cache rebuilds only after checked placement, lifting, or restore; canonical save stays unchanged. Exhaustive tile/orientation comparison to the linear reference.
+- Uninstrumented release benchmark measured a fully developed 1,024-cell scan with 0, 4, and 8 fences and reviewed placement, using identical checksums and paired runs.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 87 Node tests, and 142 browser tests per route passed.

@@ -57,3 +57,14 @@ GLES source `795de5ed46e9f150183ed2ff2db7d6dcd54dd2ac`, Mesa 26.3.0-devel (git-2
 | Cottage | 1,116 | 0.001500 / 0.001667 / 0.003125 | 0.225 / 0.312 / 0.505 | 1.034 |
 
 These are reproducible local development measurements, not physical phone or display performance, GPU utilization, or input-to-display latency. No screenshots were saved.
+
+## v0.264: original cedar fence cache
+
+Uninstrumented optimized Rust on Omarchy ARM64, three paired runs. 32 warmups then 512 scans or 256 reviews; median of run p50 and p99 in microseconds. Identical workload checksums; no hardware GPU or end-to-end frame claim. Run `bash scripts/bench-fence-lookup.sh`. Serialized record unchanged; derived cache adds 256 bytes per world.
+
+| Workload | Before p50 µs | After p50 µs | Before p99 µs | After p99 µs | p50 gain |
+|---|---:|---:|---:|---:|---:|
+| kit_empty_1024_cells | 9.33 | 6.25 | 15.88 | 11.33 | 1.49× |
+| four_fences_1024_cells | 11.67 | 6.29 | 17.83 | 11.29 | 1.85× |
+| four_fences_review | 13.50 | 9.88 | 20.29 | 16.88 | 1.37× |
+| eight_fences_1024_cells | 10.79 | 6.25 | 17.75 | 10.67 | 1.73× |

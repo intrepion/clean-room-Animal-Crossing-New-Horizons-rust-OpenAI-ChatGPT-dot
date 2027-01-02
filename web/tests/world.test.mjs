@@ -963,3 +963,18 @@ test('island review uses shared bounded scores and updates only after a genuine 
  const updated=readIslandReview(w);assert.equal(updated.total,before.total+3);assert.equal(updated.measures[3].score,before.measures[3].score+3);
  assert.ok(restoreSnapshot(w,encodeSnapshot(w)));assert.deepEqual(readIslandReview(w),updated);
 });
+
+test('reviewed material requests conserve distinct resources and reject stale or duplicate commits',async()=>{
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ const {restoreSnapshot,encodeSnapshot}=await import('../src/save.js');
+ for(const [item,day,kind,reward] of [['stone',20270107,3,90],['wood',20270114,4,110]]){
+  const fixture=(await readFile(new URL('./fixtures/mira-'+item+'-request.hex',import.meta.url),'utf8')).trim();
+  assert.ok(restoreSnapshot(w,fixture));const cash=w.balance(),before=encodeSnapshot(w);
+  assert.equal(w.mira_errand_kind(),kind);assert.equal(w.mira_errand_reward(),reward);
+  assert.equal(w.reviewed_mira_errand(day-1,1,kind),2);assert.equal(w.reviewed_mira_errand(day,1,1),2);assert.equal(encodeSnapshot(w),before);
+  assert.equal(w.reviewed_mira_errand(day,1,kind),1);assert.ok(restoreSnapshot(w,encodeSnapshot(w)));
+  assert.equal(w.reviewed_mira_errand(day,1,kind),2);assert.equal(w.reviewed_mira_errand(day,2,kind),1);assert.equal(w.balance(),cash+BigInt(reward));
+  assert.equal(w.reviewed_mira_errand(day,2,kind),2);assert.equal(w.mira_errands(),1);
+  assert.ok(restoreSnapshot(w,encodeSnapshot(w)));assert.equal(w.mira_errand_status(),3);
+ }
+});

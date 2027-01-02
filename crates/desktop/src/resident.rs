@@ -10,6 +10,7 @@ pub struct ResidentPanel {
     friendship: u16,
     gifts: [u32; 3],
     errand: u32,
+    day: u32,
     reward: u32,
     kind: u32,
 }
@@ -34,6 +35,7 @@ impl ResidentPanel {
             },
             gifts: GIFTS.map(|kind| w.gift_preview(resident, kind)),
             errand: w.mira_errand_status(),
+            day: w.daily_key(),
             reward: w.mira_errand_reward(),
             kind: w.mira_errand_kind(),
         }
@@ -109,11 +111,7 @@ impl ResidentPanel {
         }
         match self.cursor {
             0..=2 => Self::gift(w, self.resident, GIFTS[self.cursor]),
-            _ => match w.mira_errand_status() {
-                1 => w.accept_mira_errand(),
-                2 => w.complete_mira_errand(),
-                _ => 2,
-            },
+            _ => w.reviewed_mira_errand(self.day, self.errand, self.kind),
         }
     }
 }
@@ -218,6 +216,7 @@ mod tests {
                 .any(|line| line.contains("ERRAND") && line.contains("ACCEPT"))
         );
         assert_eq!(offered.activate(&mut mira), 1);
+        assert_eq!(offered.activate(&mut mira), 2);
         let anchor = (mira.x, mira.z, mira.facing);
         let tile = (0..32)
             .flat_map(|z| (0..32).map(move |x| (x, z)))

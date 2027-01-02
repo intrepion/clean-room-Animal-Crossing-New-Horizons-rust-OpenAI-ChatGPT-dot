@@ -1747,3 +1747,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.341.0 — original stone and wood neighbor errands
 
 - Once the relevant tools are owned, Mira has new stone and wood requests on four recurring monthly days. DW68 preserves existing saves and conserves distinct material delivery ledgers. All clients label the actual requested item.
+
+## v0.342.0 — reviewed material errand delivery
+
+- Shared Rust reviews the exact day, status, and kind; stale or duplicate commands are rejected. Genuine engine-produced fixtures prove stone and wood deliveries, payment, native labels, save reload, and offline browser behavior.

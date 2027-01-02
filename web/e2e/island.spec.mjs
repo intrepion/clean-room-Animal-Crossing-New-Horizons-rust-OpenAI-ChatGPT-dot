@@ -1954,3 +1954,20 @@ test('island flourishing review reflects genuine donations and remains read-only
  await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('j');
  await expect(summary).toHaveText(after);await expect(rows.nth(3)).toContainText('3 / 20');
 });
+
+for(const [item,day,reward] of [['stone',7,90],['wood',14,110]]){
+ test('Mira '+item+' request uses the accepted material and persists payment exactly once',async({page,context})=>{
+  const save=(await readFile(new URL('../tests/fixtures/mira-'+item+'-request.hex',import.meta.url),'utf8')).trim();
+  await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+  await page.clock.setFixedTime(new Date(2027,0,day,12,0));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+  await page.keyboard.press('e');const dialog=page.getByRole('dialog',{name:'Mira Sedge'});
+  await expect(dialog.locator('#mira-errand-description')).toContainText('Reward: '+reward);
+  await dialog.getByRole('button',{name:'Accept '+item+' errand'}).click();await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');
+  await page.keyboard.press('e');await dialog.getByRole('button',{name:'Deliver '+item}).click();await expect(dialog.locator('#mira-errand-feedback')).toContainText(reward+' island coins');
+  await expect(dialog.locator('#mira-errand-description')).toContainText('Completed: 1');await page.keyboard.press('Escape');
+  await expect(page.locator('#balance')).toHaveText(String(20+reward));
+  await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);await context.setOffline(true);await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');
+  await expect(page.locator('#balance')).toHaveText(String(20+reward));await page.keyboard.press('e');
+  await expect(dialog.getByRole('button',{name:'Deliver '+item})).toBeHidden();
+ });
+}

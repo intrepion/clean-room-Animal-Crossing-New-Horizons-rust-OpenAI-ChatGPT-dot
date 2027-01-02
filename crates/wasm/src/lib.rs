@@ -1048,6 +1048,10 @@ pub extern "C" fn mira_errand_status() -> u32 {
     WORLD.with(|w| w.borrow().mira_errand_status())
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn reviewed_mira_errand(day: u32, status: u32, kind: u32) -> u32 {
+    WORLD.with(|w| w.borrow_mut().reviewed_mira_errand(day, status, kind))
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn accept_mira_errand() -> u32 {
     WORLD.with(|w| w.borrow_mut().accept_mira_errand())
 }
@@ -2206,6 +2210,7 @@ mod tests {
         assert_eq!(greet_mira(), 0);
         assert_eq!(gift_mira(1), 4);
         assert_eq!(mira_errand_status(), 0);
+        assert_eq!(reviewed_mira_errand(0, 1, 1), 2);
         assert_eq!(mira_errand_kind(), 0);
         assert_eq!(mira_errand_reward(), 0);
         assert_eq!(accept_mira_errand(), 2);

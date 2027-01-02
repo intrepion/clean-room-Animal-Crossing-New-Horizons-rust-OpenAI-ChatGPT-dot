@@ -52,14 +52,7 @@ pub fn gift_reviewed(w: &mut World, resident: u32, day: u32, item: u32) -> u32 {
 }
 /// A reviewed errand cannot switch from acceptance to delivery, or to another day.
 pub fn errand_reviewed(w: &mut World, day: u32, expected: u32, kind: u32) -> u32 {
-    if w.daily_key() != day || w.mira_errand_status() != expected || w.mira_errand_kind() != kind {
-        return 2;
-    }
-    match expected {
-        1 => w.accept_mira_errand(),
-        2 => w.complete_mira_errand(),
-        _ => 2,
-    }
+    w.reviewed_mira_errand(day, expected, kind)
 }
 #[cfg(test)]
 mod tests {

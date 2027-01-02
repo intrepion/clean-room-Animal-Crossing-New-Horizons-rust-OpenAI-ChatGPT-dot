@@ -79,6 +79,20 @@ impl World {
         }
         1
     }
+    /// Accept or deliver only the exact reviewed day, status, and requested material.
+    pub fn reviewed_mira_errand(&mut self, day: u32, expected: u32, kind: u32) -> u32 {
+        if self.daily_key() != day
+            || self.mira_errand_status() != expected
+            || self.mira_errand_kind() != kind
+        {
+            return 2;
+        }
+        match expected {
+            1 => self.accept_mira_errand(),
+            2 => self.complete_mira_errand(),
+            _ => 2,
+        }
+    }
     pub fn accept_mira_errand(&mut self) -> u32 {
         if self.mira_errand_status() != 1 {
             return 2;
@@ -134,6 +148,34 @@ impl World {
 mod tests {
     use super::*;
     use crate::{calendar::CivilTime, pockets::Item};
+    #[test]
+    fn stale_material_review_rejects_changed_day_status_and_kind() {
+        for (fixture, kind) in [
+            (
+                include_str!("../../../web/tests/fixtures/mira-stone-request.hex"),
+                3,
+            ),
+            (
+                include_str!("../../../web/tests/fixtures/mira-wood-request.hex"),
+                4,
+            ),
+        ] {
+            let mut w = World::load_hex(fixture.trim()).unwrap();
+            let day = w.daily_key();
+            let before = w.save_hex();
+            assert_eq!(w.reviewed_mira_errand(day - 1, 1, kind), 2);
+            assert_eq!(w.reviewed_mira_errand(day, 2, kind), 2);
+            assert_eq!(w.reviewed_mira_errand(day, 1, 1), 2);
+            assert_eq!(w.save_hex(), before);
+            assert_eq!(w.reviewed_mira_errand(day, 1, kind), 1);
+            let accepted = w.save_hex();
+            assert_eq!(w.reviewed_mira_errand(day, 1, kind), 2);
+            assert_eq!(w.save_hex(), accepted);
+            assert_eq!(w.reviewed_mira_errand(day, 2, kind), 1);
+            assert_eq!(w.reviewed_mira_errand(day, 3, kind), 2);
+            assert_eq!(World::load(&w.save()).unwrap(), w);
+        }
+    }
     #[test]
     fn material_errands_unlock_with_tools_and_conserve_each_lifetime_ledger() {
         for (fixture, day, kind, reward, item) in [

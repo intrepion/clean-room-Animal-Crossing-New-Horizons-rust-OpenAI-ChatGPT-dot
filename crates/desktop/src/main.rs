@@ -1076,7 +1076,8 @@ impl App {
                     | (Menu::Cultivar(..), KeyCode::KeyL)
                     | (Menu::Roof(..), KeyCode::KeyH)
                     | (Menu::Care(..), KeyCode::F2)
-                    | (Menu::Fence(..), KeyCode::F3) => Close,
+                    | (Menu::Fence(..), KeyCode::F3)
+                    | (Menu::Mail(..), KeyCode::F4) => Close,
                     (_, KeyCode::ArrowUp) => Up,
                     (_, KeyCode::ArrowDown) => Down,
                     (_, KeyCode::ArrowLeft) => Left,
@@ -1155,6 +1156,12 @@ impl App {
                     .set_title(&format!("Draft exported: {}", path.display())),
                 Err(e) => g.window.set_title(&format!("Draft export failed: {e}")),
             },
+            KeyCode::F4 if pressed && !repeat => {
+                let (day, kind) = driftwillow_desktop::mail::MailPanel::newest(&self.world);
+                self.menu = Menu::Mail(day, kind);
+                self.motion = Motion::default();
+                g.window.request_redraw();
+            }
             KeyCode::F3 if pressed && !repeat && self.world.fence_target() != 0 => {
                 let (target, expected) =
                     driftwillow_desktop::fence::FencePanel::current(&self.world);

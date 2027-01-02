@@ -22,6 +22,7 @@ pub enum Menu {
     Cultivar(usize),
     Roof(u32, u32),
     Care(u32),
+    Mail(u32, u32),
     Fence(u32, u32, u32, u32),
     Market(Option<driftwillow_world::market::Review>, u32, u32),
 }
@@ -63,6 +64,7 @@ impl Menu {
         hud.cultivar_panel = None;
         hud.roof_panel = None;
         hud.care_panel = None;
+        hud.mail_panel = None;
         hud.fence_panel = None;
         match self {
             Self::None => {}
@@ -78,6 +80,9 @@ impl Menu {
                 hud.fence_panel = Some(crate::fence::FencePanel::new(
                     w, target, expected, desired, result,
                 ))
+            }
+            Self::Mail(day, kind) => {
+                hud.mail_panel = Some(crate::mail::MailPanel::new(w, day, kind))
             }
             Self::Care(day) => hud.care_panel = Some(crate::care::CarePanel::new(w, day)),
             Self::Roof(expected, desired) => {
@@ -208,6 +213,21 @@ impl Menu {
                             *self = Self::Fence(target, expected, desired, code);
                         }
                     }
+                    _ => {}
+                }
+            }
+            Self::Mail(day, kind) => {
+                let panel = crate::mail::MailPanel::new(w, day, kind);
+                match command {
+                    Up | Down => {
+                        let (d, k) = panel.moved(if command == Up { -1 } else { 1 });
+                        *self = Self::Mail(d, k);
+                    }
+                    Tab => {
+                        let (d, k) = crate::mail::MailPanel::newest(w);
+                        *self = Self::Mail(d, k);
+                    }
+                    Activate => result.changed = w.read_postcard(day, kind) == 1,
                     _ => {}
                 }
             }
@@ -400,6 +420,7 @@ mod tests {
             Menu::Cultivar(0),
             Menu::Roof(0, 0),
             Menu::Care(0),
+            Menu::Mail(0, 0),
             Menu::Fence(0, 0, 0, 0),
         ];
         for m in menu_values {
@@ -421,6 +442,7 @@ mod tests {
                     hud.cultivar_panel.is_some(),
                     hud.roof_panel.is_some(),
                     hud.care_panel.is_some(),
+                    hud.mail_panel.is_some(),
                     hud.fence_panel.is_some()
                 ]
                 .into_iter()
@@ -462,6 +484,40 @@ mod tests {
         assert_eq!(trade, Menu::Trade(0, 1));
         assert!(trade.apply(&mut w, t, MenuCommand::Activate).changed);
         assert_eq!(trade, Menu::Trade(0, 0));
+    }
+    #[test]
+    fn native_mail_review_marks_exact_postcard_without_rebuilding_geometry() {
+        let mut w = World::new(42);
+        let time = CivilTime::new(2027, 1, 1, 5, 0).unwrap();
+        w.refresh_day(time);
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        let (d, k) = crate::mail::MailPanel::newest(&w);
+        let mut menu = Menu::Mail(d, k);
+        let prior = w.balance();
+        let hud = menu.overlay(
+            Hud::new(&w, time, crate::View::Island, false, false),
+            &w,
+            time,
+        );
+        assert!(!hud.mesh(640, 480).bytes.is_empty());
+        let result = menu.apply(&mut w, time, MenuCommand::Activate);
+        assert!(result.changed);
+        assert!(!result.rebuild);
+        assert_eq!(w.balance(), prior);
+        assert_eq!(w.unread_mail(), 0);
+        assert!(!menu.apply(&mut w, time, MenuCommand::Activate).changed);
+        w.refresh_day(CivilTime::new(2027, 1, 2, 5, 0).unwrap());
+        menu.apply(&mut w, time, MenuCommand::Up);
+        assert_eq!(
+            menu,
+            Menu::Mail(
+                crate::mail::MailPanel::newest(&w).0,
+                crate::mail::MailPanel::newest(&w).1
+            )
+        );
+        assert!(menu.apply(&mut w, time, MenuCommand::Activate).changed);
     }
     #[test]
     fn native_fence_shop_preview_and_confirm_reuses_stock() {

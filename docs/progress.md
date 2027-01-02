@@ -1509,3 +1509,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.282.0 — browser native island mail and dawn refresh
 
 - Original postcard card layout, unread indicator, archive, explicit read, forward-day refresh, pause/focus/modal handling, and real browser save/reload proof.
+
+## v0.283.0 — desktop original island mail controls
+
+- F4 opens the native raw-wgpu mailbox; arrows select reviewed identities, Tab refreshes, Enter marks read without rebuilding geometry. Shared catalog text wraps to bounded lines, with mailbox HUD count.

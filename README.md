@@ -64,6 +64,7 @@ The native preview uses the same authoritative world, local civil time, seasonal
 | H | Facing the expanded cottage: review and apply a free roof finish |
 | F2 | Open daily island care; Tab reviews the current day and Enter claims earned reward |
 | F3 | Review cedar fence target; choose orientation or lift, then Enter to apply |
+| F4 | Read island postcards by the cottage counter; arrows select, Enter marks read |
 | Escape | Close a menu, pause, or resume |
 | F5 / F12 | Save / export a separate draft |
 

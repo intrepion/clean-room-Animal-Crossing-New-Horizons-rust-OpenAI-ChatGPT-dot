@@ -25,6 +25,8 @@ pub struct Hud {
     pub cultivar_panel: Option<crate::cultivar::CultivarPanel>,
     pub roof_panel: Option<crate::roof::RoofPanel>,
     pub care_panel: Option<crate::care::CarePanel>,
+    pub mail_panel: Option<crate::mail::MailPanel>,
+    pub unread_mail: u32,
     pub fence_panel: Option<crate::fence::FencePanel>,
     pub care_status: Option<(u8, bool)>,
     pub seat_owned: bool,
@@ -65,6 +67,8 @@ impl Hud {
             cultivar_panel: None,
             roof_panel: None,
             care_panel: None,
+            mail_panel: None,
+            unread_mail: world.unread_mail(),
             fence_panel: None,
             care_status: world.care_board().map(|b| {
                 (
@@ -168,7 +172,8 @@ impl Hud {
                 if self.seat_owned { "  Z SEAT" } else { "" }
             ),
             format!(
-                "{action}  {save}  I POCKETS  J JOURNAL{}",
+                "{action}  {save}  I POCKETS  J JOURNAL  F4 MAIL {}{}",
+                self.unread_mail,
                 self.controller.map_or_else(String::new, |profile| format!(
                     "  PAD {} F8",
                     profile.label()
@@ -181,7 +186,9 @@ impl Hud {
         if let Some(atlas) = self.atlas {
             return atlas.mesh(width, height);
         }
-        let lines = if let Some(p) = self.fence_panel {
+        let lines = if let Some(p) = self.mail_panel {
+            p.lines()
+        } else if let Some(p) = self.fence_panel {
             p.lines()
         } else if let Some(p) = self.care_panel {
             p.lines()
@@ -301,6 +308,9 @@ pub(crate) fn glyph(c: u8) -> [u8; 7] {
         b'7' => [31, 1, 2, 4, 8, 8, 8],
         b'8' => [14, 17, 17, 14, 17, 17, 14],
         b'9' => [14, 17, 17, 15, 1, 1, 14],
+        b'.' => [0, 0, 0, 0, 0, 4, 4],
+        b',' => [0, 0, 0, 0, 4, 4, 8],
+        b'!' => [4, 4, 4, 4, 4, 0, 4],
         b':' => [0, 4, 4, 0, 4, 4, 0],
         b'/' => [1, 1, 2, 4, 8, 16, 16],
         b'-' => [0, 0, 0, 31, 0, 0, 0],
@@ -327,7 +337,7 @@ mod tests {
     use super::*;
     #[test]
     fn all_symbols_and_fallback_are_bounded() {
-        for c in b"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:/- ?" {
+        for c in b"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:/- ?.,!" {
             let rows = glyph(*c);
             assert!(rows.into_iter().all(|bits| bits <= 31));
         }
@@ -352,7 +362,7 @@ mod tests {
             53,
         ] {
             h.hint = hint;
-            assert!(h.lines()[2].ends_with("SAVED  I POCKETS  J JOURNAL"));
+            assert!(h.lines()[2].ends_with("SAVED  I POCKETS  J JOURNAL  F4 MAIL 0"));
         }
         for style in 1..=3 {
             h.path = style;
@@ -389,7 +399,7 @@ mod tests {
         let lines = h.lines();
         assert_eq!(
             lines[2],
-            "PAUSED - ESC RESUME  UNSAVED  I POCKETS  J JOURNAL"
+            "PAUSED - ESC RESUME  UNSAVED  I POCKETS  J JOURNAL  F4 MAIL 0"
         );
         assert!(lines[1].ends_with("OVERHEAD"));
         for (w, t) in [(0, 0), (256, 192), (320, 720), (1280, 720)] {

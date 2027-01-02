@@ -53,6 +53,13 @@ pub extern "C" fn redeem_storage_upgrade() -> u32 {
     WORLD.with(|w| w.borrow_mut().redeem_storage_upgrade())
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn storage_max_transfer(kind: u32, deposit: u32) -> u32 {
+    if deposit > 1 {
+        return 0;
+    }
+    WORLD.with(|w| w.borrow().storage_max_transfer(kind, deposit == 1))
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn storage_preview(kind: u32, count: u32, deposit: u32) -> u32 {
     if deposit > 1 {
         return 3;
@@ -1679,6 +1686,9 @@ mod tests {
         assert_eq!(upgraded_chest_color(3), u32::MAX);
         assert_eq!(storage_capacity(), 100);
         assert_eq!(redeem_storage_upgrade(), 2);
+        assert_eq!(storage_max_transfer(1, 2), 0);
+        assert_eq!(storage_max_transfer(1, 0), 0);
+        assert_eq!(storage_max_transfer(1, 1), 0);
         assert_eq!(storage_preview(1, 1, 2), 3);
         assert_eq!(storage_preview(1, 1, 1), 2);
         assert_eq!(storage_preview(1, 1, 0), 2);

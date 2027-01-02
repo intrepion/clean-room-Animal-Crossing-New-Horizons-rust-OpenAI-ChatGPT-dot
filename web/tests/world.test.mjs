@@ -1051,3 +1051,12 @@ test('earned fishing pennants contribute to flourishing care without duplicate r
  assert.equal(w.catch_day_claim(20270117),1);const after=fields();assert.deepEqual(after.slice(3,7),before.slice(3,7));assert.equal(after[7],before[7]+2);assert.equal(after[2],before[2]+2);
  const saved=encodeSnapshot(w);assert.ok(restoreSnapshot(w,saved));assert.deepEqual(fields(),after);assert.equal(w.catch_day_claim(20270117),3);assert.deepEqual(fields(),after);
 });
+
+test('maximum chest transfer follows real capacity and partial occupied pocket slots without mutation',async()=>{
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ const {restoreSnapshot,encodeSnapshot}=await import('../src/save.js');const data=(await readFile(new URL('./fixtures/dw72-expanded-chest.hex',import.meta.url),'utf8')).trim();
+ assert.ok(restoreSnapshot(w,data));const saved=encodeSnapshot(w);
+ assert.equal(w.storage_max_transfer(1,0),120);assert.equal(w.storage_max_transfer(1,1),0);assert.equal(w.storage_max_transfer(999,0),0);assert.equal(w.storage_max_transfer(1,9),0);
+ assert.equal(encodeSnapshot(w),saved);assert.equal(w.storage_transfer(1,120,0),1);assert.equal(w.storage_max_transfer(1,1),120);
+ assert.equal(w.storage_transfer(1,120,1),1);assert.equal(encodeSnapshot(w),saved);
+});

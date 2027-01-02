@@ -1896,3 +1896,7 @@ outdoor p50_ns=256 p99_ns=308 checksum=8519680
 ## v0.371.0 — original sea-glass chest upgrade artwork
 
 - Earned larger chest uses an original sea-glass cedar and brass palette in browser and shared native room. No change to footprint or vertex count, real pixel proof and offline restore.
+
+## v0.372.0 — bounded exact maximum chest transfer
+
+- Shared storage planner finds the exact largest valid transfer in at most eight immutable previews. Real fixture exhaustive checks cover every quantity in both directions, invalid items, partial stacks, full pockets and chest. Add WASM query and unchanged canonical snapshot proof.

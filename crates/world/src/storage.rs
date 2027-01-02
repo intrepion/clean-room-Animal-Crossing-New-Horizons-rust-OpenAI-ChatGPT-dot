@@ -113,6 +113,26 @@ impl World {
         self.storage_plan(kind, count, deposit)
             .map_or_else(|code| code, |_| 1)
     }
+    /// Maximum quantity that can be moved now. The transfer predicate is monotone:
+    /// a smaller positive transfer needs no more source items, chest space, or pocket slots.
+    /// At most eight bounded previews for a 200-item chest, with no island mutation.
+    pub fn storage_max_transfer(&self, kind: u32, deposit: bool) -> u32 {
+        let mut low = 0;
+        let mut high = u32::from(if deposit {
+            self.storage_capacity()
+        } else {
+            self.stored_material(kind)
+        });
+        while low < high {
+            let middle = (low + high).div_ceil(2);
+            if self.storage_preview(kind, middle, deposit) == 1 {
+                low = middle;
+            } else {
+                high = middle - 1;
+            }
+        }
+        low
+    }
     /// Recalculate against the current island and apply only the two changed records.
     pub fn storage_transfer(&mut self, kind: u32, count: u32, deposit: bool) -> u32 {
         let plan = match self.storage_plan(kind, count, deposit) {
@@ -127,6 +147,47 @@ impl World {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn max_transfer_matches_every_single_quantity_for_real_saved_chests() {
+        for fixture in [
+            include_str!("../../../web/tests/fixtures/dw38-stored-shell.hex"),
+            include_str!("../../../web/tests/fixtures/dw39-stored-garden.hex"),
+            include_str!("../../../web/tests/fixtures/copperwake-chest.hex"),
+            include_str!("../../../web/tests/fixtures/dw72-expanded-chest.hex"),
+            include_str!("../../../web/tests/fixtures/copperwake-shore.hex"),
+        ] {
+            let w = World::load_hex(fixture.trim()).unwrap();
+            let before = w.save();
+            for kind in [1, 2, 6, 8, 4, 5, 10, 12, 13, 16, 18, 20, 99] {
+                for deposit in [false, true] {
+                    let max = w.storage_max_transfer(kind, deposit);
+                    for count in 1..=u32::from(w.storage_capacity()) {
+                        assert_eq!(w.storage_preview(kind, count, deposit) == 1, count <= max);
+                    }
+                    assert_eq!(w.save(), before);
+                }
+            }
+        }
+    }
+    #[test]
+    fn max_transfer_accounts_for_real_stack_slots_and_partial_chest_room() {
+        let mut w = World::load_hex(
+            include_str!("../../../web/tests/fixtures/dw72-expanded-chest.hex").trim(),
+        )
+        .unwrap();
+        assert_eq!(w.storage_max_transfer(1, false), 120);
+        // Fill most pocket slots with two kinds: empty space cannot be inferred solely from item totals.
+        assert!(w.pockets.insert(Item::Twig, 170));
+        let maximum = w.storage_max_transfer(1, false);
+        assert!(maximum < 120);
+        assert!(maximum > 0);
+        assert_eq!(w.storage_transfer(1, maximum, false), 1);
+        assert_eq!(w.storage_max_transfer(1, false), 0);
+        assert_eq!(w.storage_max_transfer(2, true), 80 + maximum);
+        let deposit = w.storage_max_transfer(2, true);
+        assert_eq!(w.storage_transfer(2, deposit, true), 1);
+        assert_eq!(w.storage_max_transfer(1, true), 0);
+    }
     #[test]
     fn enlarged_chest_costs_three_stamps_once_and_conserves_materials() {
         use crate::{pockets::Item, room::EXPANSION_COST};

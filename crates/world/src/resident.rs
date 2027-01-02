@@ -19,6 +19,56 @@ pub const MIRA_SITES: [(i32, i32); 12] = [
     (23, 14),
     (23, 15),
 ];
+// Original lines, checked in as plain text and shared by every client.
+const ALDER_DIALOGUE: [&str; 18] = [
+    "Rain makes everything smell like cedar. I don't mind getting a little damp.",
+    "The beach is so quiet in snowfall. Even the gulls seem to whisper.",
+    "Morning! The early light on the water was worth getting up for.",
+    "Oh, hello! I'm looking for a sunny spot for a tiny garden.",
+    "The sky is turning peach. I think this is my favorite part of the day.",
+    "Still out exploring? The waves seem louder at night.",
+    "Looks like the rain is doing my watering for me. I'll put the kettle on instead.",
+    "I found a little trail of footprints in the snow. Something was out before me.",
+    "I checked the dawnbells first thing. It's lovely seeing a new bud.",
+    "I took the long way round the island today. Found a sunny patch by the trees.",
+    "I should head home soon, but I hate to miss the last of this light.",
+    "I heard an owl a while ago. I hope it has better luck fishing than I do.",
+    "The paths will be soft after this rain. Mind your shoes by the garden.",
+    "I've been saving a few twigs for when the weather warms up.",
+    "Fancy a stroll? There's hardly anyone out at this hour.",
+    "I can never decide what to plant next. That's half the fun.",
+    "The air smells of salt. Let's enjoy it before the sun disappears.",
+    "There you are! I was just counting stars. Lost count somewhere around twenty.",
+];
+const MIRA_DIALOGUE: [&str; 18] = [
+    "My notebook got a few raindrops on it. They make such funny marks on the page.",
+    "Snow makes familiar paths look new. I'm glad I wore my scarf.",
+    "Good morning! I'm trying to learn the names of the island birds.",
+    "Hi, neighbor! I've been looking for a quiet place to sketch the dunes.",
+    "The light on the grass is beautiful. I think I'll stay out another minute.",
+    "I'm listening to the tide before I head home. Thanks for stopping by.",
+    "I forgot my umbrella again. At least the paper in my bag is still dry.",
+    "I keep trying to catch a snowflake on my sleeve long enough to draw it.",
+    "The shore was almost empty this morning. I could hear the little birds in the reeds.",
+    "I tried sketching a shell and got distracted watching a beetle instead.",
+    "I need another page for all these sunset colors. One pencil isn't enough.",
+    "I brought my notebook out, but I think I'll just listen for a while.",
+    "I like how the wet stones pick up the color of the sky.",
+    "It's cold enough that my pencil hand has turned into a mitten.",
+    "I found a feather near the trees. Maybe I'll draw it when I get home.",
+    "I've got a half-finished picture of the dunes. Want to see it sometime?",
+    "The shadows are getting long. Even the grass looks taller.",
+    "I thought I saw a moth in the lantern light. It was gone before I could look.",
+];
+/// Stable bounded catalog codes, with zero reserved for no conversation.
+pub fn dialogue_text(resident: u32, code: u32) -> Option<&'static str> {
+    let lines = match resident {
+        1 => &ALDER_DIALOGUE,
+        2 => &MIRA_DIALOGUE,
+        _ => return None,
+    };
+    lines.get(code.checked_sub(1)? as usize).copied()
+}
 impl World {
     pub fn mira_site(&self) -> u16 {
         self.mira_site
@@ -229,6 +279,15 @@ impl World {
         self.alder_friendship = (self.alder_friendship + 4).min(100);
         1
     }
+    /// Daily variants follow the adopted gameplay day, never a rewound clock.
+    /// The six weather/time contexts remain the authoritative base selector.
+    pub fn conversation_code(&self, time: CivilTime) -> u32 {
+        let context = self.resident_line(time);
+        if context == 0 || self.daily_key == 0 {
+            return context;
+        }
+        context + 6 * (super::calendar::day_ordinal(self.daily_key) % 3)
+    }
     /// 0 is unavailable (not facing the resident); 1–6 select original dialogue.
     pub fn resident_line(&self, time: CivilTime) -> u32 {
         if self.interact() != Action::Resident {
@@ -249,6 +308,52 @@ impl World {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn original_banter_is_bounded_distinct_and_rotates_without_mutation() {
+        use std::collections::BTreeSet;
+        let mut unique = BTreeSet::new();
+        for resident in [1, 2] {
+            for code in 1..=18 {
+                let text = dialogue_text(resident, code).unwrap();
+                assert!(text.is_ascii());
+                assert!((20..=128).contains(&text.len()));
+                assert!(unique.insert(text));
+            }
+            assert_eq!(dialogue_text(resident, 0), None);
+            assert_eq!(dialogue_text(resident, 19), None);
+        }
+        assert_eq!(dialogue_text(0, 1), None);
+        let mut w = World::new(42);
+        let t = CivilTime::new(2027, 7, 1, 12, 0).unwrap();
+        assert_eq!(w.conversation_code(t), 0);
+        w.x = 18500;
+        w.z = 15250;
+        w.facing = (0, -1);
+        assert_eq!(w.conversation_code(t), w.resident_line(t));
+        let mut seen = BTreeSet::new();
+        for day in 1..=3 {
+            let t = CivilTime::new(2027, 7, day, 12, 0).unwrap();
+            w.refresh_day(t);
+            let before = w.save();
+            let base = w.resident_line(t);
+            let code = w.conversation_code(t);
+            assert_eq!((code - 1) % 6 + 1, base);
+            seen.insert((code - 1) / 6);
+            assert_eq!(w.conversation_code(t), code);
+            assert_eq!(w.save(), before);
+        }
+        assert_eq!(seen.len(), 3);
+        let prior = CivilTime::new(2027, 7, 1, 12, 0).unwrap();
+        let before = w.save();
+        let variant = (w.conversation_code(prior) - 1) / 6;
+        assert!(!w.refresh_day(prior));
+        assert_eq!((w.conversation_code(prior) - 1) / 6, variant);
+        assert_eq!(w.save(), before);
+        assert_eq!(
+            World::load(&before).unwrap().conversation_code(prior),
+            w.conversation_code(prior)
+        );
+    }
     #[test]
     fn dialogue_is_adjacent_and_context_appropriate() {
         let mut w = World::new(42);

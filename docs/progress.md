@@ -1587,3 +1587,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.301.0 — iOS live nature journal island outlook
 
 - SwiftUI nature journal displays upcoming periods and refreshes with the native island clock; Swift host verifies two exact labels.
+
+## v0.302.0 — original daily neighbor conversation catalog
+
+- Thirty-six unique original weather and time-aware neighbor lines, three variants driven by the adopted civil gameplay day. No save mutation.

@@ -1,4 +1,4 @@
-import {atFinalTrailStation,atTrailGallery,atNorthlightPier,atFishingPennantGallery} from "./fixtures.mjs";
+import {atFinalTrailStation,atTrailGallery,atNorthlightPier,atFishingPennantGallery,atStorageUpgradeCounter} from "./fixtures.mjs";
 import {readFile} from 'node:fs/promises';
 import {islandAtShell,atWorkbenchWithTwigs,atShoreWithRod,atCounterWithGoods,atAlder,atAlderWithShell,besideBed,atGarden,atBloom,atTree,atFullWorkbench,atCanGarden,atShoreCaught,atFruitRecipient,atFlowerRecipient,atDigSite,atFossilSite,atCedarwing,atAmbermoth,besideCollection,atOrchardHole,atCustomFlowerHole,atLandscapeCounter,atLandscapeSite,atBenchSite,atPlacedBench,atExpansionCounter,atStorageChest,atGardenStorageChest,atWildlifeChest,atMiraCounter,atMira,atMiraWithShell,atMiraWithTwig,atRockSite,atStoneCounter,atAxeWorkbench,atWoodSite,atWoodCounter,atLanternWorkbench,atFurnishedExpansionCounter,atCultivarParent,atCareLastShell,atFenceSite,atCopperwakeCounter,atCopperwakeChest} from './fixtures.mjs';
 import {test,expect} from '@playwright/test';
@@ -2065,4 +2065,25 @@ test('new pier builder and catch-day stamps can be claimed once and retain their
  await page.keyboard.press('Escape');await expect(page.locator('#balance')).toHaveText('460');await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);
  await context.setOffline(true);await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('j');
  await expect(pier).toContainText('Claimed');await expect(catchDay).toContainText('Claimed');await expect(journal.locator('#island-stamps')).toHaveText('2 island stamps');
+});
+
+test('earned chest expansion spends three stamps once and stores over 100 real items offline',async({page,context})=>{
+ const save=await atStorageUpgradeCounter();await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.install({time:new Date(2027,0,31,12,0)});await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.press('j');const journal=page.getByRole('dialog',{name:'Nature journal'});
+ for(const title of ['Shorecomber','Patient angler','Room to grow'])await journal.locator('#milestone-list li').filter({hasText:title}).getByRole('button',{name:/Claim stamp/}).click();
+ await expect(journal.locator('#island-stamps')).toHaveText('3 island stamps');await page.keyboard.press('Escape');
+ await page.keyboard.press('e');await page.getByRole('button',{name:'Home chest expansion · 3 stamps'}).click();
+ await expect(page.locator('#message')).toContainText('200 items');await page.getByRole('button',{name:'Home chest expansion owned'}).click();
+ await expect(page.locator('#message')).toContainText('already expanded');
+ await page.keyboard.press('j');await expect(journal.locator('#island-stamps')).toHaveText('0 island stamps');await page.keyboard.press('Escape');
+ await page.keyboard.press('e');await expect(page.locator('#scene-label')).toContainText('8 × 7');
+ for(let n=0;n<120&&!((await page.locator('#context-hint').textContent())||'').includes('Open home storage');n++){await page.keyboard.down('w');await page.clock.runFor(50);await page.keyboard.up('w');}
+ await expect(page.locator('#context-hint')).toContainText('Open home storage');
+ await page.keyboard.press('e');const chest=page.getByRole('dialog',{name:'Home storage'});await expect(chest.locator('#storage-capacity')).toHaveText('0 / 200 items stored');
+ for(let n=1;n<=12;n++)await chest.getByRole('button',{name:'Store 10 shells',exact:true}).click();
+ await expect(chest.locator('#storage-capacity')).toHaveText('120 / 200 items stored');await expect(chest.locator('#storage-shells')).toHaveText('Pockets: 0 · Chest: 120');
+ await page.keyboard.press('Escape');await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);await context.setOffline(true);await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await page.keyboard.press('e');
+ await expect(chest.locator('#storage-capacity')).toHaveText('120 / 200 items stored');await chest.getByRole('button',{name:'Take 10 shells',exact:true}).click();
+ await expect(chest.locator('#storage-shells')).toHaveText('Pockets: 10 · Chest: 110');
 });

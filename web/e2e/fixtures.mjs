@@ -486,3 +486,20 @@ export async function atFishingPennantGallery(){
  if(!w.enter_cottage())throw Error('pennant cottage not reached');
  return encodeSnapshot(w);
 }
+
+export async function atStorageUpgradeCounter(){
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ const old=(await readFile(new URL('../tests/fixtures/dw51-earned-milestones.hex',import.meta.url),'utf8')).trim();
+ if(!restoreSnapshot(w,old))throw Error('storage upgrade fixture');
+ days:for(let day=1;day<=31;day++){
+  w.clock_set(2027,1,day,5,0);w.refresh_day();
+  for(let z=0;z<32;z++)for(let x=0;x<32;x++){
+   if(Math.floor(w.cell(x,z)/8)!==3)continue;
+   walkTo(w,x,z);if(w.pickup()!==1)throw Error('storage upgrade shell pickup');
+   if(w.shells()===120)break days;
+  }
+ }
+ if(w.shells()!==120)throw Error('storage upgrade shell goal');
+ walkTo(w,13,14);w.step(0,-100,0);if(w.interact()!==4)throw Error('storage upgrade counter');
+ return encodeSnapshot(w);
+}

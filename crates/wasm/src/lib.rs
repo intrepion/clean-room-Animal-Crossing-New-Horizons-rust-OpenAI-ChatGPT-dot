@@ -38,6 +38,21 @@ pub extern "C" fn room_fz() -> i32 {
     WORLD.with(|w| w.borrow().room().map_or(0, |r| r.facing.1))
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn storage_capacity() -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().storage_capacity()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn redeem_storage_upgrade() -> u32 {
+    WORLD.with(|w| w.borrow_mut().redeem_storage_upgrade())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn storage_preview(kind: u32, count: u32, deposit: u32) -> u32 {
+    if deposit > 1 {
+        return 3;
+    }
+    WORLD.with(|w| w.borrow().storage_preview(kind, count, deposit == 1))
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn stored_material(kind: u32) -> u32 {
     WORLD.with(|w| u32::from(w.borrow().stored_material(kind)))
 }
@@ -1649,6 +1664,15 @@ mod tests {
         }
         assert_eq!(resident_dialogue_len(0, 1), 0);
         assert_eq!(resident_dialogue_byte(1, 0, 0), -1);
+    }
+    #[test]
+    fn storage_capacity_and_preview_are_bounded_and_use_current_world() {
+        reset(42);
+        assert_eq!(storage_capacity(), 100);
+        assert_eq!(redeem_storage_upgrade(), 2);
+        assert_eq!(storage_preview(1, 1, 2), 3);
+        assert_eq!(storage_preview(1, 1, 1), 2);
+        assert_eq!(storage_preview(1, 1, 0), 2);
     }
     #[test]
     fn event_calendar_words_are_bounded_and_match_clock() {

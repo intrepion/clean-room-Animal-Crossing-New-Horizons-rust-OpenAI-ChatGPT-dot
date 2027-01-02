@@ -1876,3 +1876,7 @@ outdoor p50_ns=256 p99_ns=308 checksum=8519680
 ## v0.366.0 — earned home chest expansion and DW72 migration
 
 - Three genuinely earned island stamps enlarge a cottage chest from 100 to 200 items after cottage expansion. Bounded immutable review and exact ledger conservation. DW72 appends one versioned flag; legacy saves retain 100 capacity and all records. Native desktop shop and chest review use live capacity. Redemption is local and fictional, duplicate redemptions reject.
+
+## v0.367.0 — browser home chest expansion and live capacity
+
+- Cottage counter redemption uses three genuine earned stamps, rejects duplicate redemption, shows live capacity, and persists over 100 real shells across offline reload. WASM bounded read-only transfer review and capacity.

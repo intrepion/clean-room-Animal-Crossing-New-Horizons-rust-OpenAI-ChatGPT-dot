@@ -147,11 +147,14 @@ pub struct World {
     rug_pose: u8,
     side_table: u8,
     window_seat: u8,
-    home_storage: [u16; 11],
+    home_storage: [u16; 12],
     fishing: fishing::Fishing,
     fish_caught: u32,
     fish_donations: u8,
     moonstripe_caught: u32,
+    copperwake_caught: u32,
+    copperwake_sold: u32,
+    copperwake_donated: bool,
     sold_moonstripe: u32,
     sold_shells: u32,
     shells_gathered: u32,
@@ -251,11 +254,14 @@ impl World {
             rug_pose: 0,
             side_table: 0,
             window_seat: 0,
-            home_storage: [0; 11],
+            home_storage: [0; 12],
             fishing: fishing::Fishing::Idle,
             fish_caught: 0,
             fish_donations: 0,
             moonstripe_caught: 0,
+            copperwake_caught: 0,
+            copperwake_sold: 0,
+            copperwake_donated: false,
             sold_moonstripe: 0,
             sold_shells: 0,
             shells_gathered: 0,
@@ -349,6 +355,9 @@ impl World {
         self.daily_key = day;
         self.begin_care_day();
         true
+    }
+    pub fn copperwake_caught(&self) -> u32 {
+        self.copperwake_caught
     }
     pub fn moonstripe_caught(&self) -> u32 {
         self.moonstripe_caught

@@ -15,6 +15,7 @@ impl World {
             13 => self.home_storage[8],
             16 => self.home_storage[9],
             18 => self.home_storage[10],
+            20 => self.home_storage[11],
             _ => 0,
         }
     }
@@ -47,6 +48,7 @@ impl World {
             13 => (8, Item::Ambermoth),
             16 => (9, Item::Stone),
             18 => (10, Item::Wood),
+            20 => (11, Item::Copperwake),
             _ => return 3,
         };
         if !(1..=u32::from(STORAGE_LIMIT)).contains(&count) {
@@ -124,6 +126,42 @@ mod tests {
         assert_eq!(w.storage_transfer(2, 1, false), 6);
         assert_eq!(w, before);
         assert!(!w.pockets.remove_material(Item::Rod, 1));
+    }
+    #[test]
+    fn chest_retains_original_copperwake_separately() {
+        let mut w = World::new(42);
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        w.cottage_expanded = true;
+        w.sold_shells = 13;
+        w.shells_gathered = 13;
+        w.pockets = crate::pockets::Pockets::from_validated_harvest(
+            0,
+            0,
+            (true, false, false, false, false, false),
+            0,
+            0,
+            0,
+            (0, 0, 0, 0, 0, 0, 0),
+        )
+        .unwrap();
+        w.refresh_day(crate::calendar::CivilTime::new(2027, 6, 1, 5, 0).unwrap());
+        w.tree_twigs_gathered = 5;
+        w.copperwake_caught = 2;
+        assert!(w.pockets.insert(Item::Copperwake, 2));
+        assert!(w.enter_cottage());
+        let r = w.room.as_mut().unwrap();
+        r.x = 4500;
+        r.z = 1500;
+        r.facing = (0, -1);
+        assert_eq!(w.storage_transfer(20, 1, true), 1);
+        assert_eq!(w.stored_material(20), 1);
+        assert_eq!(w.pockets.copperwake(), 1);
+        assert_eq!(World::load(&w.save()), Ok(w.clone()));
+        assert_eq!(w.storage_transfer(20, 1, false), 1);
+        assert_eq!(w.pockets.copperwake(), 2);
+        assert_eq!(w.stored_material(20), 0);
     }
     #[test]
     fn chest_preserves_flower_and_fruit_provenance() {

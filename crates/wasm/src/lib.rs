@@ -693,6 +693,18 @@ pub extern "C" fn sell_moonstripe() -> u32 {
     WORLD.with(|w| w.borrow_mut().sell_moonstripe() as u32)
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn copperwake_count() -> u32 {
+    WORLD.with(|w| u32::from(w.borrow().pockets.copperwake()))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn copperwake_caught() -> u32 {
+    WORLD.with(|w| w.borrow().copperwake_caught())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn sell_copperwake() -> u32 {
+    WORLD.with(|w| w.borrow_mut().sell_copperwake() as u32)
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn fish_count() -> u32 {
     WORLD.with(|w| u32::from(w.borrow().pockets.fish()))
 }
@@ -1065,7 +1077,7 @@ use driftwillow_world::save::{
     V32_LEN, V33_LEN, V34_LEN, V35_LEN, V36_LEN, V37_LEN, V38_LEN, V39_LEN, V40_LEN, V41_LEN,
     V42_LEN, V43_LEN, V44_LEN, V45_LEN, V46_LEN, V47_LEN, V48_LEN, V49_LEN, V50_LEN, V51_LEN,
     V52_LEN, V53_LEN, V54_LEN, V55_LEN, V56_LEN, V57_LEN, V58_LEN, V59_LEN, V60_LEN, V61_LEN,
-    V62_LEN,
+    V62_LEN, V63_LEN,
 };
 thread_local! { static SNAPSHOT: RefCell<[u8; SAVE_LEN]> = const { RefCell::new([0; SAVE_LEN]) }; static SNAPSHOT_LEN: std::cell::Cell<usize> = const { std::cell::Cell::new(SAVE_LEN) }; }
 #[unsafe(no_mangle)]
@@ -1090,6 +1102,7 @@ pub extern "C" fn save_byte(index: u32) -> i32 {
 pub extern "C" fn restore_prepare(len: u32) -> u32 {
     let n = len as usize;
     if n != SAVE_LEN
+        && n != V63_LEN
         && n != V62_LEN
         && n != V61_LEN
         && n != V60_LEN
@@ -1333,6 +1346,7 @@ mod tests {
         assert_eq!(restore_prepare(V60_LEN as u32), 1);
         assert_eq!(restore_prepare(V61_LEN as u32), 1);
         assert_eq!(restore_prepare(V62_LEN as u32), 1);
+        assert_eq!(restore_prepare(V63_LEN as u32), 1);
         assert_eq!(restore_prepare(V3_LEN as u32), 1);
         assert_eq!(restore_prepare(V4_LEN as u32), 1);
         assert_eq!(restore_prepare(V5_LEN as u32), 1);
@@ -1406,6 +1420,9 @@ mod tests {
         assert_eq!(path_action(), 0);
         assert_eq!(donate_fish(4), 3);
         assert_eq!(fish_count(), 0);
+        assert_eq!(copperwake_count(), 0);
+        assert_eq!(copperwake_caught(), 0);
+        assert_eq!(sell_copperwake(), 3);
     }
     #[test]
     fn furniture_pickup_bridge() {

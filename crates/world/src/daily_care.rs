@@ -54,7 +54,10 @@ impl World {
     fn care_count(&self, kind: u8) -> u32 {
         match kind {
             1 => self.tree_twigs_gathered,
-            2 => self.fish_caught.saturating_add(self.moonstripe_caught),
+            2 => self
+                .fish_caught
+                .saturating_add(self.moonstripe_caught)
+                .saturating_add(self.copperwake_caught),
             3 => self.stones_gathered,
             4 => self.wood_gathered,
             5 => self.insects_caught.saturating_add(self.moths_caught),

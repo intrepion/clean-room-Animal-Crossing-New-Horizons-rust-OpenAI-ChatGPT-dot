@@ -5,6 +5,7 @@ pub const STONE_VALUE: u64 = 25;
 pub const WOOD_VALUE: u64 = 30;
 pub const FISH_VALUE: u64 = 120;
 pub const MOONSTRIPE_VALUE: u64 = 180;
+pub const COPPERWAKE_VALUE: u64 = 260;
 pub const FLOWER_VALUE: u64 = 60;
 pub const FRUIT_VALUE: u64 = 100;
 pub const FOSSIL_VALUE: u64 = 250;
@@ -26,11 +27,13 @@ impl World {
             | (u32::from(self.fossil_donated) << 2)
             | (u32::from(self.insect_donated) << 3)
             | (u32::from(self.moth_donated) << 4)
+            | (u32::from(self.copperwake_donated) << 5)
     }
     pub(super) fn gross_earnings(&self) -> u64 {
         u64::from(self.sold_shells) * SHELL_VALUE
             + u64::from(self.sold_fish) * FISH_VALUE
             + u64::from(self.sold_moonstripe) * MOONSTRIPE_VALUE
+            + u64::from(self.copperwake_sold) * COPPERWAKE_VALUE
             + u64::from(self.sold_flowers) * FLOWER_VALUE
             + u64::from(self.sold_fruit) * FRUIT_VALUE
             + u64::from(self.fossils_sold) * FOSSIL_VALUE
@@ -56,7 +59,7 @@ impl World {
     pub fn balance(&self) -> u64 {
         self.gross_earnings().saturating_sub(self.purchase_total())
     }
-    fn sale_counts(&self) -> [u16; 10] {
+    fn sale_counts(&self) -> [u16; 11] {
         [
             self.pockets.count(),
             self.pockets.fish(),
@@ -68,11 +71,12 @@ impl World {
             self.pockets.moths(),
             self.pockets.stones(),
             self.pockets.wood(),
+            self.pockets.copperwake(),
         ]
     }
-    /// Ten stable bits, one per sellable kind. Tools and twigs are excluded.
+    /// Eleven stable bits, one per sellable kind. Tools and twigs are excluded.
     pub fn sale_quote(&self, mask: u32) -> u32 {
-        if self.interact() != Action::House || mask > 1023 {
+        if self.interact() != Action::House || mask > 2047 {
             return 0;
         }
         let prices = [
@@ -86,6 +90,7 @@ impl World {
             MOTH_VALUE,
             STONE_VALUE,
             WOOD_VALUE,
+            COPPERWAKE_VALUE,
         ];
         self.sale_counts()
             .into_iter()
@@ -100,13 +105,13 @@ impl World {
         if self.interact() != Action::House {
             return 2;
         }
-        if mask > 1023 {
+        if mask > 2047 {
             return 5;
         }
         if self.sale_quote(mask) == 0 {
             return 3;
         }
-        let methods: [fn(&mut Self) -> Sale; 10] = [
+        let methods: [fn(&mut Self) -> Sale; 11] = [
             Self::sell_shell,
             Self::sell_fish,
             Self::sell_moonstripe,
@@ -117,6 +122,7 @@ impl World {
             Self::sell_moth,
             Self::sell_stone,
             Self::sell_wood,
+            Self::sell_copperwake,
         ];
         let mut next = self.clone();
         for (i, count) in self.sale_counts().into_iter().enumerate() {
@@ -175,6 +181,22 @@ impl World {
             return Sale::Empty;
         }
         self.sold_shells += 1;
+        Sale::Sold
+    }
+    pub fn sell_copperwake(&mut self) -> Sale {
+        if self.interact() != Action::House {
+            return Sale::NotAtCounter;
+        }
+        if self.pockets.copperwake() == 0 {
+            return Sale::Empty;
+        }
+        if u64::from(self.copperwake_sold) + u64::from(self.copperwake_donated)
+            >= u64::from(self.copperwake_caught)
+        {
+            return Sale::LedgerFull;
+        }
+        self.pockets.remove_copperwake();
+        self.copperwake_sold += 1;
         Sale::Sold
     }
     pub fn sell_moonstripe(&mut self) -> Sale {
@@ -346,6 +368,7 @@ impl World {
         match kind {
             4 => self.fish_donations & 1 != 0,
             5 => self.fish_donations & 2 != 0,
+            20 => self.copperwake_donated,
             _ => false,
         }
     }
@@ -354,6 +377,20 @@ impl World {
     pub fn donate_fish(&mut self, kind: u32) -> u32 {
         if self.interact() != Action::House {
             return 2;
+        }
+        if kind == 20 {
+            if self.copperwake_donated {
+                return 4;
+            }
+            if self.pockets.copperwake() == 0 {
+                return 3;
+            }
+            if self.copperwake_sold >= self.copperwake_caught {
+                return 5;
+            }
+            self.pockets.remove_copperwake();
+            self.copperwake_donated = true;
+            return 1;
         }
         let (held, sold, caught, bit) = match kind {
             4 => (self.pockets.fish(), self.sold_fish, self.fish_caught, 1),
@@ -414,8 +451,8 @@ mod tests {
         assert_eq!(w.sale_quote(3), 0);
         assert_eq!(w.sell_bundle(3), 2);
         counter(&mut w);
-        assert_eq!(w.sale_quote(1024), 0);
-        assert_eq!(w.sell_bundle(1024), 5);
+        assert_eq!(w.sale_quote(2048), 0);
+        assert_eq!(w.sell_bundle(2048), 5);
         assert_eq!(w.sell_bundle(0), 3);
         w.pockets.insert(Item::Shell, 2);
         w.shells_gathered = 2;
@@ -577,6 +614,30 @@ mod tests {
         assert_eq!(w.pockets.fish(), 0);
     }
 
+    #[test]
+    fn original_copperwake_has_independent_sale_and_unique_exhibit() {
+        let mut w = World::new(42);
+        assert_eq!(w.sell_copperwake(), Sale::NotAtCounter);
+        assert_eq!(w.donate_fish(20), 2);
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        assert_eq!(w.sell_copperwake(), Sale::Empty);
+        assert_eq!(w.donate_fish(20), 3);
+        assert!(w.pockets.insert(Item::Copperwake, 3));
+        assert_eq!(w.sell_copperwake(), Sale::LedgerFull);
+        assert_eq!(w.donate_fish(20), 5);
+        w.copperwake_caught = 3;
+        assert_eq!(w.donate_fish(20), 1);
+        assert_eq!(w.donate_fish(20), 4);
+        assert!(w.fish_donated(20));
+        assert_eq!(w.collection_mask(), 32);
+        assert_eq!(w.balance(), 0);
+        assert_eq!(w.sale_quote(1024), 520);
+        assert_eq!(w.sell_bundle(1024), 1);
+        assert_eq!(w.balance(), 520);
+        assert_eq!(w.sell_copperwake(), Sale::Empty);
+    }
     #[test]
     fn moonstripe_trade_has_distinct_value() {
         let mut w = World::new(42);

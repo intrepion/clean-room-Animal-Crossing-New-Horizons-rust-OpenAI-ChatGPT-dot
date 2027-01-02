@@ -1,7 +1,7 @@
 //! Fixed-step fishing state with inventory-safe catches.
 use super::{
     Ground, TILE, World,
-    calendar::{CivilTime, Phase},
+    calendar::{CivilTime, Phase, Season},
     mix,
     pockets::Item,
 };
@@ -33,6 +33,7 @@ pub enum FishAction {
     Landed = 4,
     FullReleased = 5,
     MoonstripeLanded = 6,
+    CopperwakeLanded = 7,
 }
 impl Fishing {
     pub fn status(self) -> u32 {
@@ -87,10 +88,10 @@ impl World {
             }
             Fishing::Bite { species, .. } => {
                 self.fishing = Fishing::Idle;
-                let (caught, landed) = if species == Item::Moonstripe {
-                    (&mut self.moonstripe_caught, FishAction::MoonstripeLanded)
-                } else {
-                    (&mut self.fish_caught, FishAction::Landed)
+                let (caught, landed) = match species {
+                    Item::Moonstripe => (&mut self.moonstripe_caught, FishAction::MoonstripeLanded),
+                    Item::Copperwake => (&mut self.copperwake_caught, FishAction::CopperwakeLanded),
+                    _ => (&mut self.fish_caught, FishAction::Landed),
                 };
                 *caught = caught.saturating_add(1);
                 if self.pockets.insert(species, 1) {
@@ -108,6 +109,7 @@ impl World {
                         bite: self.tick.saturating_add(delay),
                         species: match time.phase() {
                             Phase::Dusk | Phase::Night => Item::Moonstripe,
+                            Phase::Dawn if time.season() == Season::Summer => Item::Copperwake,
                             _ => Item::Fish,
                         },
                     };
@@ -140,7 +142,10 @@ impl World {
     /// Return a single retained fish to the ocean. The lifetime journal is unchanged.
     /// 1 released, 2 not at the shore, 3 empty, 4 unsupported species.
     pub fn release_fish(&mut self, kind: u32) -> u32 {
-        if kind != Item::Fish as u32 && kind != Item::Moonstripe as u32 {
+        if kind != Item::Fish as u32
+            && kind != Item::Moonstripe as u32
+            && kind != Item::Copperwake as u32
+        {
             return 4;
         }
         if self.shore_target().is_none() {
@@ -151,11 +156,16 @@ impl World {
                 return 3;
             }
             self.pockets.remove_fish();
-        } else {
+        } else if kind == Item::Moonstripe as u32 {
             if self.pockets.moonstripe() == 0 {
                 return 3;
             }
             self.pockets.remove_moonstripe();
+        } else {
+            if self.pockets.copperwake() == 0 {
+                return 3;
+            }
+            self.pockets.remove_copperwake();
         }
         1
     }
@@ -196,6 +206,58 @@ mod tests {
         w.z = 29 * TILE + 500;
         w.facing = (0, 1);
         w
+    }
+    #[test]
+    fn original_summer_dawn_copperwake_has_independent_catch_and_release() {
+        let mut w = coast();
+        w.refresh_day(CivilTime::new(2027, 6, 1, 5, 0).unwrap());
+        w.tree_twigs_gathered = 5;
+        assert_eq!(w.toggle_rod(), 1);
+        let dawn = CivilTime::new(2027, 6, 1, 5, 0).unwrap();
+        let day = CivilTime::new(2027, 6, 1, 8, 0).unwrap();
+        assert_eq!(w.release_fish(20), 3);
+        assert_eq!(w.fish_action_at(dawn), FishAction::Cast);
+        for _ in 0..200 {
+            if w.fishing().status() == 2 {
+                break;
+            }
+            w.step(0, 0, false);
+        }
+        assert_eq!(w.fish_action_at(day), FishAction::CopperwakeLanded);
+        assert_eq!(w.copperwake_caught(), 1);
+        assert_eq!(w.pockets.copperwake(), 1);
+        assert_eq!(
+            w.pockets.slot(w.pockets.used() - 1),
+            Some((Item::Copperwake, 1))
+        );
+        assert_eq!(w.pockets.slot(0), Some((Item::Rod, 1)));
+        assert_eq!(w.pockets.slot(w.pockets.used()), None);
+        assert_eq!(w.release_fish(20), 1);
+        assert_eq!(w.pockets.copperwake(), 0);
+        assert_eq!(w.copperwake_caught(), 1);
+        assert_eq!(
+            w.fish_action_at(CivilTime::new(2027, 1, 1, 5, 0).unwrap()),
+            FishAction::Cast
+        );
+        for _ in 0..200 {
+            if w.fishing().status() == 2 {
+                break;
+            }
+            w.step(0, 0, false);
+        }
+        assert_eq!(w.fish_action_at(day), FishAction::Landed);
+        assert_eq!(w.fish_caught(), 1);
+        assert_eq!(w.moonstripe_caught(), 0);
+        assert_eq!(w.fish_action_at(dawn), FishAction::Cast);
+        for _ in 0..200 {
+            if w.fishing().status() == 2 {
+                break;
+            }
+            w.step(0, 0, false);
+        }
+        assert_eq!(w.fish_action_at(dawn), FishAction::CopperwakeLanded);
+        w.toggle_rod();
+        assert_eq!(World::load(&w.save()), Ok(w.clone()));
     }
     #[test]
     fn cast_wait_reel_cancel_and_timeout() {

@@ -24,6 +24,7 @@ pub enum Item {
     Axe = 17,
     Wood = 18,
     Lantern = 19,
+    Copperwake = 20,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Pockets {
@@ -36,6 +37,7 @@ pub struct Pockets {
     net: bool,
     fish: u16,
     moonstripe: u16,
+    copperwake: u16,
     flowers: u16,
     fruit: u16,
     fossils: u16,
@@ -70,6 +72,7 @@ impl Pockets {
             net: tools.3,
             fish,
             moonstripe,
+            copperwake: 0,
             flowers,
             fruit: fruit_fossils_insects.0,
             fossils: fruit_fossils_insects.1,
@@ -108,6 +111,7 @@ impl Pockets {
             + u16::from(self.net)
             + self.fish
             + self.moonstripe
+            + self.copperwake
             + self.flowers
             + self.fruit
             + self.fossils
@@ -142,6 +146,9 @@ impl Pockets {
     pub fn fish(&self) -> u16 {
         self.fish
     }
+    pub fn copperwake(&self) -> u16 {
+        self.copperwake
+    }
     pub fn moonstripe(&self) -> u16 {
         self.moonstripe
     }
@@ -166,6 +173,7 @@ impl Pockets {
             + usize::from(self.net)
             + usize::from(self.fish)
             + usize::from(self.moonstripe)
+            + usize::from(self.copperwake)
             + usize::from(self.flowers.div_ceil(STACK_LIMIT))
             + usize::from(self.fruit.div_ceil(STACK_LIMIT))
             + usize::from(self.fossils)
@@ -274,14 +282,18 @@ impl Pockets {
         if index >= self.capacity() {
             return None;
         }
-        if self.lantern && index == self.used() - 1 {
+        let old_used = self.used() - usize::from(self.copperwake);
+        if self.copperwake != 0 && index >= old_used && index < self.used() {
+            return Some((Item::Copperwake, 1));
+        }
+        if self.lantern && index == old_used - 1 {
             return Some((Item::Lantern, 1));
         }
-        if self.bench && index == self.used() - usize::from(self.lantern) - 1 {
+        if self.bench && index == old_used - usize::from(self.lantern) - 1 {
             return Some((Item::Bench, 1));
         }
         let stone_slots = usize::from(self.stones.div_ceil(STACK_LIMIT));
-        let wood_end = self.used() - usize::from(self.bench) - usize::from(self.lantern);
+        let wood_end = old_used - usize::from(self.bench) - usize::from(self.lantern);
         let wood_start = wood_end - usize::from(self.wood.div_ceil(STACK_LIMIT));
         if (wood_start..wood_end).contains(&index) {
             return Some((
@@ -412,6 +424,7 @@ impl Pockets {
             Item::Sunpear => &mut self.fruit,
             Item::Fish => &mut self.fish,
             Item::Moonstripe => &mut self.moonstripe,
+            Item::Copperwake => &mut self.copperwake,
             Item::Fossil => &mut self.fossils,
             Item::Cedarwing => &mut self.insects,
             Item::Ambermoth => &mut self.moths,
@@ -434,6 +447,9 @@ impl Pockets {
     }
     pub(super) fn remove_fish(&mut self) {
         self.fish -= 1;
+    }
+    pub(super) fn remove_copperwake(&mut self) {
+        self.copperwake -= 1;
     }
     pub(super) fn remove_moonstripe(&mut self) {
         self.moonstripe -= 1;
@@ -460,6 +476,7 @@ impl Pockets {
             Item::Wood => &mut proposed.wood,
             Item::Fish => &mut proposed.fish,
             Item::Moonstripe => &mut proposed.moonstripe,
+            Item::Copperwake => &mut proposed.copperwake,
             Item::DawnBell => &mut proposed.flowers,
             Item::Sunpear => &mut proposed.fruit,
             Item::Fossil => &mut proposed.fossils,

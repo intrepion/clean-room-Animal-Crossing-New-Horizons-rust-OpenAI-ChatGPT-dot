@@ -1100,7 +1100,7 @@ mod tests {
             let r = dw_mobile_inspect_backup(old.as_ptr(), old.len());
             assert_eq!(r.valid, 1);
             assert_eq!(r.frame.coins, 40);
-            assert_eq!(r.canonical_bytes, 5796);
+            assert_eq!(r.canonical_bytes, 5822);
             assert_eq!(
                 dw_mobile_restore_reviewed(
                     id,

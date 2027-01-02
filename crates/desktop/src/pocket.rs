@@ -93,6 +93,7 @@ fn name(item: Item) -> &'static str {
         Item::Axe => "AXE",
         Item::Wood => "WOOD",
         Item::Lantern => "LANTERN",
+        Item::Copperwake => "COPPERWAKE",
     }
 }
 fn tool_name(tool: u32) -> &'static str {
@@ -131,6 +132,7 @@ mod tests {
             Item::Axe,
             Item::Wood,
             Item::Lantern,
+            Item::Copperwake,
         ] {
             assert!(!name(item).is_empty());
         }

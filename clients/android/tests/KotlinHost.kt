@@ -164,7 +164,7 @@ fun main() {
             System.getenv("DRIFTWILLOW_INTERCHANGE")?.let{directory->
                 val folder=java.io.File(directory)
                 val document=java.io.File(folder,"desktop.driftwillow").inputStream().use{PortableBackup.read(it)}!!
-                val expected=java.io.File("web/tests/fixtures/dw63-developed-interchange.hex").readText().trim().toByteArray()
+                val expected=java.io.File("web/tests/fixtures/dw64-developed-interchange.hex").readText().trim().toByteArray()
                 check(document.contentEquals(expected))
                 val original=b.snapshot()!!
                 val durable=java.io.File(folder,"android-review-durable.hex")

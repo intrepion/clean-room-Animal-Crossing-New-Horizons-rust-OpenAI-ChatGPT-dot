@@ -76,7 +76,10 @@ impl World {
     pub fn milestone_progress(&self, id: u32) -> u32 {
         match id {
             0 => self.shells_gathered(),
-            1 => self.fish_caught().saturating_add(self.moonstripe_caught()),
+            1 => self
+                .fish_caught()
+                .saturating_add(self.moonstripe_caught())
+                .saturating_add(self.copperwake_caught()),
             2 => self.flowers_gathered(),
             3 => self.fruit_planted(),
             4 => self.collection_mask().count_ones(),

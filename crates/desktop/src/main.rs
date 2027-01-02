@@ -1341,6 +1341,7 @@ impl App {
                             | driftwillow_world::fishing::FishAction::Landed
                             | driftwillow_world::fishing::FishAction::FullReleased
                             | driftwillow_world::fishing::FishAction::MoonstripeLanded
+                            | driftwillow_world::fishing::FishAction::CopperwakeLanded
                     ),
                     25..=28 | 35..=37 | 46..=48 if self.world.shovel_equipped() => {
                         self.world.dig_action() != 0

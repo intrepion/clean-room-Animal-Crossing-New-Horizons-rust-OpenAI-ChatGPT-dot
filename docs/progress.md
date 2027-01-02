@@ -1928,3 +1928,7 @@ outdoor p50_ns=256 p99_ns=308 checksum=8519680
 ## v0.379.0 — browser sunpear snack and mature-tree relocation
 
 - Browser pockets explicitly offer eating a sunpear, live landscaping charges and mature-tree labeling. Real fruit growth, consumption, shovel lift, offline restore and replanted mature tree with three-day cooldown checked using actual WASM.
+
+## v0.380.0 — native pocket snack and mature-tree feedback
+
+- Original native desktop pocket modal offers a separate explicit snack action, live landscaping charges, and adult-tree labels; planting remains a separate action. Actual WASM-grown fruit fixture verifies consumption, stale selection refusal, mature lift, portable restore, and replant.

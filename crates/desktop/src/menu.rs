@@ -206,6 +206,7 @@ impl Menu {
                         result.changed = PocketPanel::activate(w, c);
                         result.rebuild = result.changed;
                     }
+                    Mark => result.changed = PocketPanel::snack(w, c),
                     _ => {}
                 }
             }

@@ -9,6 +9,8 @@ pub struct PocketPanel {
     pub capacity: usize,
     pub cursor: usize,
     pub tool: u32,
+    pub charges: u32,
+    pub potted_stage: u8,
     slots: [Option<(Item, u16)>; EXPANDED_SLOTS],
 }
 impl PocketPanel {
@@ -18,6 +20,8 @@ impl PocketPanel {
             capacity,
             cursor: cursor.min(capacity - 1),
             tool: world.active_tool(),
+            charges: world.transplant_charges(),
+            potted_stage: world.potted_stage(),
             slots: std::array::from_fn(|i| world.pockets.slot(i)),
         }
     }
@@ -36,7 +40,17 @@ impl PocketPanel {
                 };
                 let text = slot.map_or_else(
                     || "EMPTY".to_string(),
-                    |(item, n)| format!("{} {:02}", name(item), n),
+                    |(item, n)| {
+                        format!(
+                            "{} {:02}",
+                            if item == Item::PottedSapling && self.potted_stage == 4 {
+                                "ADULT TREE"
+                            } else {
+                                name(item)
+                            },
+                            n
+                        )
+                    },
                 );
                 use std::fmt::Write;
                 write!(line, "{marker}{text:11}").expect("String write");
@@ -46,15 +60,28 @@ impl PocketPanel {
         let action = match self.slots[self.cursor].map(|(item, _)| item) {
             Some(Item::Bench | Item::Lantern) => "ENTER PLACE",
             Some(Item::Copperwake) => "ENTER RELEASE AT SHORE",
-            Some(Item::PottedSapling | Item::Sunpear | Item::DawnBell) => "ENTER PLANT",
+            Some(Item::Sunpear) => "ENTER PLANT  SPACE EAT",
+            Some(Item::PottedSapling) if self.potted_stage == 4 => "ENTER REPLANT ADULT TREE",
+            Some(Item::PottedSapling | Item::DawnBell) => "ENTER PLANT",
             Some(Item::Rod | Item::WateringCan | Item::Shovel | Item::Net | Item::Axe) => {
                 "ENTER EQUIP/STOW"
             }
             _ => "SELECT A USABLE ITEM",
         };
         lines.push(format!("TOOL {}  {action}", tool_name(self.tool)));
-        lines.push("ARROWS SELECT   F5 SAVE".into());
+        lines.push(format!(
+            "ARROWS SELECT   F5 SAVE   LANDSCAPING {}/3",
+            self.charges
+        ));
         lines
+    }
+    /// Space is explicit consumption, never an implicit side effect of planting.
+    pub fn snack(world: &mut World, cursor: usize) -> bool {
+        world
+            .pockets
+            .slot(cursor)
+            .is_some_and(|(item, _)| item == Item::Sunpear)
+            && world.eat_sunpear() == 1
     }
     /// Resolve the selection again on the live world; never act on a cached label.
     pub fn activate(world: &mut World, cursor: usize) -> bool {
@@ -110,6 +137,67 @@ fn tool_name(tool: u32) -> &'static str {
 }
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn explicit_native_snack_and_adult_tree_replant_conserve_fruit() {
+        let mut w = World::load_hex(
+            include_str!("../../../web/tests/fixtures/mature-transplant-tree.hex").trim(),
+        )
+        .unwrap();
+        let fruit = (0..w.pockets.capacity())
+            .find(|&i| {
+                w.pockets
+                    .slot(i)
+                    .is_some_and(|(item, _)| item == Item::Sunpear)
+            })
+            .unwrap();
+        let mut menu = crate::menu::Menu::Pockets(fruit);
+        assert!(
+            PocketPanel::new(&w, fruit)
+                .lines()
+                .iter()
+                .any(|line| line.contains("SPACE EAT"))
+        );
+        let before = w.save_hex();
+        let cap = w.pockets.capacity();
+        assert!(!PocketPanel::snack(&mut w, cap));
+        assert_eq!(w.save_hex(), before);
+        let t = driftwillow_world::calendar::CivilTime::new(2027, 1, 7, 12, 0).unwrap();
+        assert!(
+            menu.apply(&mut w, t, crate::menu::MenuCommand::Mark)
+                .changed
+        );
+        assert_eq!(w.transplant_charges(), 1);
+        assert!(
+            !menu
+                .apply(&mut w, t, crate::menu::MenuCommand::Mark)
+                .changed
+        );
+        assert!(
+            PocketPanel::new(&w, fruit)
+                .lines()
+                .iter()
+                .any(|line| line.contains("LANDSCAPING 1/3"))
+        );
+        assert_eq!(w.toggle_shovel(), 1);
+        assert_eq!(w.dig_action(), 13);
+        assert_eq!(w.transplant_charges(), 0);
+        let mut w = World::load_hex(&w.save_hex()).unwrap();
+        let tree = (0..w.pockets.capacity())
+            .find(|&i| {
+                w.pockets
+                    .slot(i)
+                    .is_some_and(|(item, _)| item == Item::PottedSapling)
+            })
+            .unwrap();
+        assert!(
+            PocketPanel::new(&w, tree)
+                .lines()
+                .iter()
+                .any(|line| line.contains("ADULT TREE"))
+        );
+        assert!(PocketPanel::activate(&mut w, tree));
+        assert_eq!(w.potted_stage(), 0);
+    }
     #[test]
     fn native_copperwake_pocket_release_keeps_discovery() {
         let mut w = World::load_hex(

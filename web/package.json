@@ -1,6 +1,6 @@
 {
   "name": "driftwillow-web",
-  "version": "0.383.0",
+  "version": "0.384.0",
   "type": "module",
   "private": true,
   "scripts": {

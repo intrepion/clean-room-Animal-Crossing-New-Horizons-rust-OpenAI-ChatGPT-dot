@@ -1944,3 +1944,7 @@ outdoor p50_ns=256 p99_ns=308 checksum=8519680
 ## v0.383.0 — iOS snack and mature-tree inventory menu
 
 - SwiftUI pockets use the same bounded review with explicit eat and plant choices. Native feedback distinguishes mature lift, snack prerequisite, and cooldown. Swift host tests exercise menu review, cap hiding, and malformed-review refusal.
+
+## v0.384.0 — reviewed direct tool choice
+
+- Shared bounded tool-choice mask and review distinguish hands from landscaping, refuse unavailable or stale choices, preserve active cast or aim on unchanged selection, and cancel held actions only on real switches. Rust/WASM tests exercise every tool and indoor refusal.

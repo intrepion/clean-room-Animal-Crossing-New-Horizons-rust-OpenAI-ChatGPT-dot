@@ -430,6 +430,18 @@ fn craft_code(result: Craft) -> u32 {
     result.code()
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn tool_choice_mask() -> u32 {
+    WORLD.with(|w| w.borrow().tool_choice_mask())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn tool_choice_state() -> u32 {
+    WORLD.with(|w| w.borrow().tool_choice_state())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn choose_tool(expected: u32, desired: u32) -> u32 {
+    WORLD.with(|w| w.borrow_mut().choose_tool(expected, desired))
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn active_tool() -> u32 {
     WORLD.with(|w| w.borrow().active_tool())
 }
@@ -1687,6 +1699,15 @@ mod tests {
         }
         assert_eq!(resident_dialogue_len(0, 1), 0);
         assert_eq!(resident_dialogue_byte(1, 0, 0), -1);
+    }
+    #[test]
+    fn explicit_tool_words_share_real_inventory() {
+        reset(42);
+        assert_eq!(tool_choice_mask(), 1);
+        assert_eq!(tool_choice_state(), 0);
+        assert_eq!(choose_tool(0, 5), 3);
+        assert_eq!(choose_tool(1, 0), 4);
+        assert_eq!(choose_tool(0, 0), 2);
     }
     #[test]
     fn snack_words_use_shared_inventory() {

@@ -39,6 +39,8 @@ pub struct JournalPanel {
     retained: [u16; 6],
     donation: [u32; 6],
     schedule: Option<u32>,
+    portrait_mask: u32,
+    friendship: [u16; 2],
 }
 impl JournalPanel {
     pub fn new(w: &World, cursor: usize, museum: bool) -> Self {
@@ -67,6 +69,8 @@ impl JournalPanel {
                 w.pockets.copperwake(),
             ],
             schedule: None,
+            portrait_mask: w.friendship_mementos(),
+            friendship: [w.alder_friendship(), w.mira_friendship()],
             donation: if museum {
                 [4, 5, 10, 12, 13, 20].map(|kind| w.donation_preview(kind))
             } else {
@@ -137,6 +141,15 @@ impl JournalPanel {
                 ));
             }
             lines.push(format!("ISLAND STAMPS {}", self.stamps));
+            for (i, name) in ["ALDER", "MIRA"].iter().enumerate() {
+                lines.push(format!(
+                    "{name} PORTRAIT {}",
+                    crate::resident::portrait_status(
+                        self.friendship[i],
+                        self.portrait_mask & (1 << i) != 0
+                    )
+                ));
+            }
             lines.push("ARROWS SELECT  ENTER CLAIM  TAB EXHIBITS".into());
         }
         lines
@@ -163,6 +176,21 @@ impl JournalPanel {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn journal_portraits_progress_is_independent_and_saved() {
+        let mut w = World::load_hex(
+            include_str!("../../../web/tests/fixtures/mira-portrait-ready.hex").trim(),
+        )
+        .unwrap();
+        let lines = JournalPanel::new(&w, 0, false).lines();
+        assert!(lines.iter().any(|l| l == "ALDER PORTRAIT 0/12"));
+        assert!(lines.iter().any(|l| l == "MIRA PORTRAIT 11/12"));
+        w.refresh_day(driftwillow_world::calendar::CivilTime::new(2027, 2, 12, 12, 0).unwrap());
+        assert_eq!(w.greet_mira(), 1);
+        let lines = JournalPanel::new(&World::load(&w.save()).unwrap(), 0, false).lines();
+        assert!(lines.iter().any(|l| l == "MIRA PORTRAIT EARNED"));
+        assert!(lines.iter().any(|l| l == "ALDER PORTRAIT 0/12"));
+    }
     #[test]
     fn native_field_window_uses_shared_live_clock_and_does_not_mutate() {
         let mut w = World::new(42);

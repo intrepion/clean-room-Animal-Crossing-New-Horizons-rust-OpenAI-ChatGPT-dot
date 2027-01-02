@@ -1,5 +1,13 @@
 //! Original contextual conversations with explicit, ledger-backed daily gifts and errands.
 use driftwillow_world::{World, calendar::CivilTime};
+pub(crate) fn portrait_status(points: u16, earned: bool) -> String {
+    if earned {
+        "EARNED".into()
+    } else {
+        let target = driftwillow_world::resident::MEMENTO_THRESHOLD;
+        format!("{}/{}", points.min(target), target)
+    }
+}
 const GIFTS: [u32; 3] = [1, 6, 8];
 const LABELS: [&str; 3] = ["OFFER SHELL", "OFFER DAWNBELL", "OFFER SUNPEAR"];
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -8,6 +16,7 @@ pub struct ResidentPanel {
     pub resident: u32,
     line: u32,
     friendship: u16,
+    portrait: bool,
     gifts: [u32; 3],
     errand: u32,
     day: u32,
@@ -33,6 +42,7 @@ impl ResidentPanel {
             } else {
                 w.alder_friendship()
             },
+            portrait: w.friendship_mementos() & (if resident == 2 { 2 } else { 1 }) != 0,
             gifts: GIFTS.map(|kind| w.gift_preview(resident, kind)),
             errand: w.mira_errand_status(),
             day: w.daily_key(),
@@ -64,7 +74,11 @@ impl ResidentPanel {
             line.push_str(word);
         }
         out.push(line);
-        out.push(format!("FRIENDSHIP {}/100", self.friendship));
+        out.push(format!(
+            "FRIENDSHIP {}/100  PORTRAIT {}",
+            self.friendship,
+            portrait_status(self.friendship, self.portrait)
+        ));
         for (i, label) in LABELS.iter().enumerate() {
             let mark = if self.cursor == i { "-" } else { " " };
             let status = match self.gifts[i] {
@@ -118,6 +132,31 @@ impl ResidentPanel {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn portrait_progress_updates_from_real_greeting_and_is_read_only() {
+        let mut w = World::load_hex(
+            include_str!("../../../web/tests/fixtures/mira-portrait-ready.hex").trim(),
+        )
+        .unwrap();
+        let t = CivilTime::new(2027, 2, 12, 12, 0).unwrap();
+        let before = w.save_hex();
+        assert!(
+            ResidentPanel::new(&w, t, 0)
+                .lines()
+                .iter()
+                .any(|l| l.contains("PORTRAIT 11/12"))
+        );
+        assert_eq!(w.save_hex(), before);
+        w.refresh_day(t);
+        assert_eq!(ResidentPanel::greet(&mut w), 1);
+        assert!(
+            ResidentPanel::new(&w, t, 0)
+                .lines()
+                .iter()
+                .any(|l| l.contains("PORTRAIT EARNED"))
+        );
+        assert_eq!(portrait_status(15, false), "12/12");
+    }
     #[test]
     fn native_commit_dispatch_rejects_unavailable_gifts() {
         let mut w = World::new(42);

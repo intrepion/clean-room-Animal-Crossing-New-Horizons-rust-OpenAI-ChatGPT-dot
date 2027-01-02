@@ -1984,3 +1984,7 @@ outdoor p50_ns=256 p99_ns=308 checksum=8519680
 ## v0.393.0 — browser cottage friendship portrait art
 
 - Original geometric frames display earned portraits with matching native wall anchors and shared palette. Bounded palette unit test and in-memory rendered pixel proof persist offline.
+
+## v0.394.0 — native friendship portrait journal
+
+- Raw-wgpu resident and journal panels show independent derived portrait progress, including earned state after actual greeting and reload. Existing milestone selection and donation controls stay unchanged.

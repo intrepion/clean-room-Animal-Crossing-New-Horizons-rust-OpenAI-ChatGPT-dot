@@ -1159,6 +1159,39 @@ pub extern "C" fn wildlife_text_byte(index: u32, part: u32, byte: u32) -> i32 {
         .and_then(|s| s.as_bytes().get(byte as usize))
         .map_or(-1, |&b| i32::from(b))
 }
+#[unsafe(no_mangle)]
+pub extern "C" fn trail_review_word(index: u32) -> u32 {
+    CLOCK.with(|c| {
+        WORLD.with(|w| {
+            let r = w.borrow().trail_review(*c.borrow());
+            [r.open_day, r.station, r.visits, r.badges, r.completed]
+                .get(index as usize)
+                .copied()
+                .unwrap_or(u32::MAX)
+        })
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn trail_station_tile(station: u32) -> u32 {
+    station
+        .checked_sub(1)
+        .and_then(|i| driftwillow_world::trail::STATIONS.get(i as usize))
+        .map_or(0, |&(x, z)| (z * 32 + x + 1) as u32)
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn trail_station_text_len(station: u32) -> u32 {
+    driftwillow_world::trail::station_name(station).map_or(0, |s| s.len() as u32)
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn trail_station_text_byte(station: u32, index: u32) -> i32 {
+    driftwillow_world::trail::station_name(station)
+        .and_then(|s| s.as_bytes().get(index as usize))
+        .map_or(-1, |&b| i32::from(b))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn trail_stamp(day: u32, station: u32) -> u32 {
+    CLOCK.with(|c| WORLD.with(|w| w.borrow_mut().stamp_trail(*c.borrow(), day, station)))
+}
 // Copy through indexed bytes, avoiding unchecked host pointers or variable lengths.
 use driftwillow_world::save::{
     OLD_LEN, SAVE_LEN, V3_LEN, V4_LEN, V5_LEN, V6_LEN, V7_LEN, V8_LEN, V9_LEN, V10_LEN, V11_LEN,
@@ -1308,6 +1341,47 @@ mod tests {
         }
         assert_eq!(wildlife_text_len(6, 0), 0);
         assert_eq!(wildlife_text_byte(0, 2, 0), -1);
+    }
+    #[test]
+    fn trail_exports_use_real_world_location_and_calendar_with_bounded_fields() {
+        reset(42);
+        assert_eq!(trail_review_word(0), 0);
+        assert_eq!(trail_review_word(5), u32::MAX);
+        assert_eq!(trail_station_tile(0), 0);
+        assert_eq!(trail_station_tile(5), 0);
+        clock_set(2027, 1, 2, 12, 0);
+        refresh_day();
+        assert_eq!(trail_review_word(0), 20270102);
+        assert_eq!(trail_stamp(20270102, 1), 4);
+        for station in 1..=4 {
+            let tile = trail_station_tile(station) - 1;
+            WORLD.with(|w| {
+                let mut w = w.borrow_mut();
+                w.x = (tile as i32 % 32) * 1000 + 500;
+                w.z = (tile as i32 / 32) * 1000 + 500;
+            });
+            assert_eq!(trail_review_word(1), station);
+            assert_eq!(
+                trail_stamp(20270102, station),
+                if station == 4 { 2 } else { 1 }
+            );
+            assert_eq!(trail_review_word(2), (1 << station) - 1);
+            let count = trail_station_text_len(station);
+            let data = (0..count)
+                .map(|i| trail_station_text_byte(station, i) as u8)
+                .collect::<Vec<_>>();
+            assert_eq!(
+                data,
+                driftwillow_world::trail::station_name(station)
+                    .unwrap()
+                    .as_bytes()
+            );
+            assert_eq!(trail_station_text_byte(station, count), -1);
+        }
+        assert_eq!(trail_review_word(3), 1);
+        assert_eq!(trail_review_word(4), 1);
+        assert_eq!(trail_station_text_len(5), 0);
+        assert_eq!(trail_station_text_byte(0, 0), -1);
     }
     #[test]
     fn resident_conversation_exports_shared_original_text_and_bounds() {

@@ -1627,3 +1627,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.311.0 — persistent weekly trail and seasonal keepsakes
 
 - Checked station, once-per-event stamps, four original seasonal keepsakes, and no coin or pocket reward. DW66 migrates existing mail and other progress, with strict invalid-ledger checks.
+
+## v0.312.0 — bounded shared trail WASM review
+
+- Five authoritative review words, four exact station tiles and names, and checked stamp action. No UI-owned progression.

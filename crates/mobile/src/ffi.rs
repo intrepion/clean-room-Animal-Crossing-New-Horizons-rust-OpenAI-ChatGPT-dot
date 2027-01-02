@@ -227,6 +227,32 @@ pub extern "C" fn dw_mobile_hint(id: u64) -> u32 {
 pub extern "C" fn dw_mobile_pickup(id: u64) -> u32 {
     access(u32::MAX, |s| s.pickup(id).unwrap_or(u32::MAX))
 }
+/// Coherent four-word tool review; null or short buffer queries size without writing.
+/// # Safety
+/// A non-null sufficient buffer must supply four aligned writable u32 words.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dw_mobile_tool_ring_review(
+    id: u64,
+    out: *mut u32,
+    capacity: usize,
+) -> usize {
+    let Some(words) = access(None, |s| s.tool_ring_review(id)) else {
+        return 0;
+    };
+    if !out.is_null() && capacity >= 4 {
+        // SAFETY: caller provides capacity, source is our stack array.
+        unsafe {
+            std::ptr::copy_nonoverlapping(words.as_ptr(), out, 4);
+        }
+    }
+    4
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn dw_mobile_choose_tool(id: u64, expected: u32, desired: u32) -> u32 {
+    access(u32::MAX, |s| {
+        s.choose_tool(id, expected, desired).unwrap_or(u32::MAX)
+    })
+}
 #[unsafe(no_mangle)]
 pub extern "C" fn dw_mobile_cycle_tool(id: u64, direction: i32) -> u32 {
     access(u32::MAX, |s| {
@@ -2161,6 +2187,18 @@ mod tests {
         assert_eq!(dw_mobile_net_press(0), 0);
         assert_eq!(dw_mobile_net_release(0, 1), u32::MAX);
         assert_eq!(dw_mobile_net_cancel(0), u32::MAX);
+        let mut ring_words = [99; 5];
+        // SAFETY: aligned stack storage, null/short queries write nothing.
+        unsafe {
+            assert_eq!(dw_mobile_tool_ring_review(a, std::ptr::null_mut(), 0), 4);
+            assert_eq!(dw_mobile_tool_ring_review(a, ring_words.as_mut_ptr(), 3), 4);
+            assert_eq!(ring_words, [99; 5]);
+            assert_eq!(dw_mobile_tool_ring_review(a, ring_words.as_mut_ptr(), 5), 4);
+            assert_eq!(ring_words, [1, 0, 1, 0, 99]);
+            assert_eq!(dw_mobile_tool_ring_review(0, ring_words.as_mut_ptr(), 5), 0);
+        }
+        assert_eq!(dw_mobile_choose_tool(a, 0, 0), 2);
+        assert_eq!(dw_mobile_choose_tool(0, 0, 0), u32::MAX);
         assert_eq!(dw_mobile_cycle_tool(a, 1), 0);
         assert_eq!(dw_mobile_hint(0), u32::MAX);
         assert_eq!(dw_mobile_pickup(0), u32::MAX);

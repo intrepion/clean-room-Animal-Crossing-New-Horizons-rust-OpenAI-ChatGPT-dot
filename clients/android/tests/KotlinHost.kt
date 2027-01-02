@@ -25,6 +25,8 @@ fun main() {
             val shortTiles = IntArray(1023) { 55 }
             check(!a.fillTiles(shortTiles) && shortTiles.all { it == 55 })
             check(a.contextHint != null && a.pickup()==0 && a.cycleTool(1)==0)
+            val ring=IntArray(5){99};check(a.fillToolRing(ring)&&ring.contentEquals(intArrayOf(1,0,1,0,99)))
+            check(a.chooseTool(0,4)==3&&a.chooseTool(0,0)==2&&a.chooseTool(4,0)==4)
             val clock=IntArray(IslandClock.SIZE)
             val early=LocalDateTime.of(2027,1,1,4,59)
             check(a.observeLocalClock(clock,early) && clock[IslandClock.GAMEPLAY_DAY]==20261231)

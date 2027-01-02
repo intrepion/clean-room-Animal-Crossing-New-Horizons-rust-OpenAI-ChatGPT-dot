@@ -15,6 +15,8 @@ internal object NativeIsland {
     @JvmStatic external fun fillTiles(handle: Long, output: IntArray): Boolean
     @JvmStatic external fun hint(handle: Long): Int
     @JvmStatic external fun pickup(handle: Long): Int
+    @JvmStatic external fun fillToolRing(handle:Long,output:IntArray):Boolean
+    @JvmStatic external fun chooseTool(handle:Long,expected:Int,desired:Int):Int
     @JvmStatic external fun cycleTool(handle: Long, direction: Int): Int
     @JvmStatic external fun clock(handle: Long, output:IntArray):Boolean
     @JvmStatic external fun setClock(handle:Long,year:Int,month:Int,day:Int,hour:Int,minute:Int,output:IntArray):Boolean
@@ -242,6 +244,8 @@ class IslandSession private constructor(private var handle: Long) : AutoCloseabl
 
     val contextHint: Int? get() = NativeIsland.hint(handle).takeIf { it >= 0 }
     fun pickup(): Int? = NativeIsland.pickup(handle).takeIf { it >= 0 }
+    fun fillToolRing(output:IntArray):Boolean=NativeIsland.fillToolRing(handle,output)
+    fun chooseTool(expected:Int,desired:Int):Int?=NativeIsland.chooseTool(handle,expected,desired).takeIf{it>=0}
     fun cycleTool(direction: Int): Int? = NativeIsland.cycleTool(handle,direction).takeIf { it >= 0 }
 
     fun fillClock(output:IntArray):Boolean = NativeIsland.clock(handle,output)

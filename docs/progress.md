@@ -1956,3 +1956,7 @@ outdoor p50_ns=256 p99_ns=308 checksum=8519680
 ## v0.386.0 — raw-wgpu native tool palette
 
 - Desktop Tab or D-pad down opens a raw-wgpu tool selection panel, showing owned tools, active selection, and locked tools. Menu applies only reviewed choice, rejects stale state, and shares existing focus-neutral controls.
+
+## v0.387.0 — portable checked tool ring bridge
+
+- C, JNI, and Swift native clients receive one four-word reviewed tool palette snapshot. Shared selection rejects stale or unavailable tools, preserves a same-tool net hold, and invalidates genuinely switched gestures. Bounded native host review and selection verified.

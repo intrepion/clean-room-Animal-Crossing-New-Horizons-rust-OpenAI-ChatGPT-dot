@@ -16,6 +16,10 @@ int main(void) {
     assert(dw_mobile_hint(a) != UINT32_MAX);
     assert(dw_mobile_pickup(a)==0 && dw_mobile_cycle_tool(a,1)==0);
     assert(dw_mobile_hint(0)==UINT32_MAX);
+    uint32_t tool_ring[5]={99,99,99,99,99};
+    assert(dw_mobile_tool_ring_review(a,tool_ring,3)==4&&tool_ring[0]==99);
+    assert(dw_mobile_tool_ring_review(a,tool_ring,5)==4&&tool_ring[0]==1&&tool_ring[1]==0&&tool_ring[2]==1&&tool_ring[3]==0&&tool_ring[4]==99);
+    assert(dw_mobile_choose_tool(a,0,4)==3&&dw_mobile_choose_tool(a,0,0)==2&&dw_mobile_choose_tool(a,4,0)==4);
     assert(dw_mobile_controls(a,0).valid==1);
     assert(dw_mobile_controls_profile(a,0)==1);
     assert(dw_mobile_axis(0.5f)==50);

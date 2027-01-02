@@ -19,6 +19,8 @@ struct SwiftHost {
         var tooShort = [UInt32](repeating: 55,count: 1023)
         precondition(!a.fillTiles(&tooShort) && tooShort.allSatisfy { $0==55 })
         precondition(a.contextHint != nil && a.pickup()==0 && a.cycleTool(direction:1)==0)
+        var ring=[UInt32](repeating:99,count:5);precondition(a.fillToolRing(&ring)&&ring==[1,0,1,0,99])
+        precondition(a.chooseTool(expected:0,desired:4)==3&&a.chooseTool(expected:0,desired:0)==2&&a.chooseTool(expected:4,desired:0)==4)
         let utc=TimeZone(secondsFromGMT:0)!
         var calendar=Calendar(identifier:.gregorian);calendar.timeZone=utc
         let instant=calendar.date(from:DateComponents(year:2027,month:1,day:1,hour:4,minute:59))!

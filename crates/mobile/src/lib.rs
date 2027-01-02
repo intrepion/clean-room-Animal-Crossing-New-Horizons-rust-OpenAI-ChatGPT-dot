@@ -366,6 +366,27 @@ impl Sessions {
     pub fn pickup(&mut self, id: Handle) -> Option<u32> {
         self.world_mut(id).map(|w| w.pickup().code())
     }
+    /// One reviewed tool palette snapshot. Version, mode, ownership mask, indoors.
+    pub fn tool_ring_review(&self, id: Handle) -> Option<[u32; 4]> {
+        self.world(id).map(|w| {
+            [
+                1,
+                w.tool_choice_state(),
+                w.tool_choice_mask(),
+                u32::from(w.room().is_some()),
+            ]
+        })
+    }
+    pub fn choose_tool(&mut self, id: Handle, expected: u32, desired: u32) -> Option<u32> {
+        let i = self.index(id)?;
+        let slot = self.slots.get_mut(i)?.as_mut()?;
+        let code = slot.world.choose_tool(expected, desired);
+        if code == 1 {
+            slot.held_net = None;
+            slot.controller_net = None;
+        }
+        Some(code)
+    }
     pub fn cycle_tool(&mut self, id: Handle, direction: i32) -> Option<u32> {
         let i = self.index(id)?;
         let slot = self.slots.get_mut(i)?.as_mut()?;
@@ -2415,6 +2436,29 @@ mod tests {
         assert!(s.controls_profile(id, 1));
         assert_eq!(s.controls(id, SOUTH).unwrap(), ControlFeedback::default());
         assert_eq!(s.controls(0, 0), None);
+    }
+    #[test]
+    fn tool_ring_review_guard_preserves_the_same_hold_and_cancels_a_real_switch() {
+        let mut sessions = Sessions::default();
+        let id = sessions.create(42).unwrap();
+        assert_eq!(sessions.tool_ring_review(0), None);
+        assert_eq!(sessions.choose_tool(0, 0, 0), None);
+        assert_eq!(sessions.tool_ring_review(id), Some([1, 0, 1, 0]));
+        assert_eq!(sessions.choose_tool(id, 0, 4), Some(3));
+        assert!(sessions.restore(
+            id,
+            include_str!("../../../web/tests/fixtures/dw25-cedarwing.hex").trim()
+        ));
+        let words = sessions.tool_ring_review(id).unwrap();
+        assert_ne!(words[2] & 16, 0);
+        assert_eq!(sessions.choose_tool(id, words[1], 4), Some(1));
+        let token = sessions.net_press(id).unwrap();
+        assert_eq!(sessions.choose_tool(id, 0, 0), Some(4));
+        assert_eq!(sessions.choose_tool(id, 4, 4), Some(2));
+        assert_eq!(sessions.net_aiming(id), Some(true));
+        assert_eq!(sessions.choose_tool(id, 4, 0), Some(1));
+        assert_eq!(sessions.net_aiming(id), Some(false));
+        assert_eq!(sessions.net_release(id, token), None);
     }
     #[test]
     fn mobile_net_tokens_reject_stale_and_cancelled_releases_and_catch_real_cedarwing() {

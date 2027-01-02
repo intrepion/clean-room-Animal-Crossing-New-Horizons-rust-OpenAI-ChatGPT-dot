@@ -49,6 +49,13 @@ public final class IslandSession {
         let result=dw_mobile_pickup(handle)
         return result==UInt32.max ? nil : result
     }
+    public func fillToolRing(_ output:inout [UInt32])->Bool{
+        guard output.count>=4 else{return false}
+        return output.withUnsafeMutableBufferPointer{dw_mobile_tool_ring_review(handle,$0.baseAddress,$0.count)==4}
+    }
+    public func chooseTool(expected:UInt32,desired:UInt32)->UInt32?{
+        let code=dw_mobile_choose_tool(handle,expected,desired);return code==UInt32.max ? nil:code
+    }
     @discardableResult public func cycleTool(direction:Int32) -> UInt32? {
         let result=dw_mobile_cycle_tool(handle,direction)
         return result==UInt32.max ? nil : result

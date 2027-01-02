@@ -435,15 +435,35 @@ data class FenceMenu(val target:Int,val expected:Int,val stock:Int,val review:Li
 data class NatureRow(val item:Int,val found:Long,val held:Int,val stored:Int,val exhibited:Boolean,val window:String,val active:Boolean){
     fun label()=IslandFeedback.itemName(item)+" — "+(if(exhibited)"Displayed" else if(found>0)"Discovered" else "Not yet discovered")+"\nFound: $found · Pockets: $held · Chest: $stored\n"+(if(active)"Window open" else "Outside window")+" · "+window
 }
-data class NatureMenu(val rows:List<NatureRow>){
-    fun detail()=""+rows.count{it.exhibited}+" / "+rows.size+" exhibits · "+rows.count{it.found>0}+" discovered\n\n"+rows.joinToString("\n\n"){it.label()}+"\n\nWindows describe time and season, not a guaranteed catch. Visit the cottage counter to donate a retained specimen."
+data class WeatherSlot(val day:Int,val minute:Int,val condition:Int){
+    fun label():String{
+        val date=day.toString().padStart(8,'0').let{it.substring(0,4)+"-"+it.substring(4,6)+"-"+it.substring(6)}
+        return date+" "+(minute/60).toString().padStart(2,'0')+":00 · "+listOf("Clear","Cloudy","Rain","Snow")[condition]
+    }
+    companion object{
+        fun from(session:IslandSession):List<WeatherSlot>?{
+            val f=IntArray(6)
+            if(!session.fillWeatherOutlook(f))return null
+            val result=ArrayList<WeatherSlot>(2)
+            for(i in 0..1){
+                val day=f[i*3];val minute=f[i*3+1];val condition=f[i*3+2]
+                if(day == -1 && minute == -1 && condition == -1)continue
+                if(day !in 10101..99991231||minute !in 0..1260||minute%180!=0||condition !in 0..3)return null
+                result.add(WeatherSlot(day,minute,condition))
+            }
+            return result
+        }
+    }
+}
+data class NatureMenu(val rows:List<NatureRow>,val outlook:List<WeatherSlot>){
+    fun detail()=""+rows.count{it.exhibited}+" / "+rows.size+" exhibits · "+rows.count{it.found>0}+" discovered\n\nIsland weather outlook\n"+outlook.joinToString("\n"){it.label()}+"\n\n"+rows.joinToString("\n\n"){it.label()}+"\n\nWindows describe time and season, not a guaranteed catch. Visit the cottage counter to donate a retained specimen."
     companion object{
         fun from(session:IslandSession):NatureMenu?{
             val mask=session.wildlifeMask()?:return null
             val f=IntArray(20)
             if(!session.fillCollectionReview(f)||f[0]!=1||f[1] and 63!=f[1])return null
             val ids=intArrayOf(4,5,10,12,13,20)
-            return NatureMenu(ids.indices.map{i->NatureRow(ids[i],Integer.toUnsignedLong(f[2+i]),f[8+i],f[14+i],f[1] and (1 shl i)!=0,session.wildlifeText(i,1)?:return null,mask and (1 shl i)!=0)})
+            return NatureMenu(ids.indices.map{i->NatureRow(ids[i],Integer.toUnsignedLong(f[2+i]),f[8+i],f[14+i],f[1] and (1 shl i)!=0,session.wildlifeText(i,1)?:return null,mask and (1 shl i)!=0)},WeatherSlot.from(session)?:return null)
         }
     }
 }

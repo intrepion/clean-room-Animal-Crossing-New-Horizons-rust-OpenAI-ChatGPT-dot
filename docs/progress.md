@@ -1579,3 +1579,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.299.0 — shared mobile weather outlook ABI
 
 - Six bounded words across C, JNI, and Swift, preserving canonical island state; invalid and unavailable slots and midnight tested.
+
+## v0.300.0 — Android nature journal island outlook
+
+- Original native nature journal shows the shared weather forecast at open; actual Kotlin host validates midnight labels.

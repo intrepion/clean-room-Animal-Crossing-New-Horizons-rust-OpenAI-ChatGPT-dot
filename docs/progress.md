@@ -1126,3 +1126,8 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 - Seven coverage gates, C/Swift/Kotlin/GLES, 73 Node tests, and 131 browser tests per route passed.
 
 - v0.208 hosted iOS follow-up: explicit typed intermediate values in rug pose adjustment resolve Swift SDK type-check timeout without changing the arithmetic. All local gates rerun; hosted iOS compilation required.
+
+## v0.209.0 — original solid cedar side table purchase and collision-safe placement
+
+- Real earned 120-coin purchase, one bounded solid footprint, door and fixed-furniture accessibility, exact stale review and movement collision, and DW57 migration preserving rug and pocket upgrades.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 74 Node tests, and 131 browser tests per route passed.

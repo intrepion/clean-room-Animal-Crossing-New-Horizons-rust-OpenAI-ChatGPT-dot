@@ -46,6 +46,7 @@ impl World {
             + u64::from(self.cottage_expanded) * super::room::EXPANSION_COST
             + u64::from(self.room_decor != 0) * super::room::DECOR_COST
             + u64::from(self.woven_rug != 0) * super::room::RUG_COST
+            + u64::from(self.side_table != 0) * super::room::TABLE_COST
     }
     pub fn balance(&self) -> u64 {
         self.gross_earnings().saturating_sub(self.purchase_total())

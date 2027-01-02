@@ -5,6 +5,7 @@ pub const DEPTH: i32 = 5;
 pub const EXPANSION_COST: u64 = 500;
 pub const DECOR_COST: u64 = 180;
 pub const RUG_COST: u64 = 80;
+pub const TABLE_COST: u64 = 120;
 /// Floor-only rug footprint. Coordinates describe an integer tile anchor.
 /// The actual motif is inset inside the footprint and never changes collision.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -97,6 +98,9 @@ impl Room {
         0
     }
     fn passable(x: i32, z: i32, layout: u8) -> bool {
+        Self::passable_with_table(x, z, layout, None)
+    }
+    fn passable_with_table(x: i32, z: i32, layout: u8, table: Option<(i32, i32)>) -> bool {
         let (width, depth) = Self::size(layout);
         [-180, 180].into_iter().all(|dx| {
             [-180, 180].into_iter().all(|dz| {
@@ -105,16 +109,24 @@ impl Room {
                 (0..width).contains(&tx)
                     && (0..depth).contains(&tz)
                     && Self::furniture(tx, tz, layout) == 0
+                    && table != Some((tx, tz))
             })
         })
     }
-    pub(super) fn walk(&mut self, dx: i32, dz: i32, facing: (i32, i32), layout: u8) {
+    pub(super) fn walk(
+        &mut self,
+        dx: i32,
+        dz: i32,
+        facing: (i32, i32),
+        layout: u8,
+        table: Option<(i32, i32)>,
+    ) {
         self.facing = facing;
         self.resting = false;
-        if Self::passable(self.x + dx, self.z, layout) {
+        if Self::passable_with_table(self.x + dx, self.z, layout, table) {
             self.x += dx;
         }
-        if Self::passable(self.x, self.z + dz, layout) {
+        if Self::passable_with_table(self.x, self.z + dz, layout, table) {
             self.z += dz;
         }
     }
@@ -124,7 +136,125 @@ impl Room {
         (center - 500..center + 500).contains(&self.x) && self.z >= (depth - 1) * TILE
     }
 }
+/// A single original solid side-table footprint. Keep the entire door row clear
+/// and all walkable centers connected, with access to each fixed furnishing.
+fn table_fits(layout: u8, table: (i32, i32)) -> bool {
+    let (w, d) = Room::size(layout);
+    let (tx, tz) = table;
+    if !(0..w).contains(&tx) || !(0..d - 1).contains(&tz) || Room::furniture(tx, tz, layout) != 0 {
+        return false;
+    }
+    let open = |x: i32, z: i32| {
+        (0..w).contains(&x)
+            && (0..d).contains(&z)
+            && (x, z) != table
+            && Room::furniture(x, z, layout) == 0
+    };
+    let start = ((d - 1) * 8 + w / 2) as usize;
+    let mut seen = 1u64 << start;
+    let mut queue = [0usize; 64];
+    queue[0] = start;
+    let mut read = 0;
+    let mut len = 1;
+    let directions = [(-1, 0), (1, 0), (0, -1), (0, 1)];
+    while read < len {
+        let i = queue[read];
+        read += 1;
+        let x = (i % 8) as i32;
+        let z = (i / 8) as i32;
+        for (dx, dz) in directions {
+            let (nx, nz) = (x + dx, z + dz);
+            if !open(nx, nz) {
+                continue;
+            }
+            let n = (nz * 8 + nx) as usize;
+            if seen & (1u64 << n) == 0 {
+                seen |= 1u64 << n;
+                queue[len] = n;
+                len += 1;
+            }
+        }
+    }
+    let mut required = 0u8;
+    let mut accessible = 0u8;
+    for z in 0..d {
+        for x in 0..w {
+            if open(x, z) && seen & (1u64 << ((z * 8 + x) as usize)) == 0 {
+                return false;
+            }
+            let fixed = Room::furniture(x, z, layout);
+            if fixed != 0 {
+                required |= 1 << fixed;
+                if directions.into_iter().any(|(dx, dz)| open(x + dx, z + dz)) {
+                    accessible |= 1 << fixed;
+                }
+            }
+        }
+    }
+    required == accessible
+}
 impl World {
+    /// 0 unowned, 1 stowed, 2..65 are tile positions.
+    pub fn side_table(&self) -> u32 {
+        u32::from(self.side_table)
+    }
+    pub fn side_table_position(&self) -> Option<(i32, i32)> {
+        let code = self.side_table();
+        if code < 2 {
+            return None;
+        }
+        let n = code - 2;
+        Some(((n % 8) as i32, (n / 8) as i32))
+    }
+    /// Buy one solid furnishing with actual island coins.
+    pub fn buy_side_table(&mut self) -> u32 {
+        if self.interact() != Action::House {
+            return 2;
+        }
+        if self.side_table != 0 {
+            return 3;
+        }
+        if self.balance() < TABLE_COST {
+            return 4;
+        }
+        self.side_table = 1;
+        1
+    }
+    /// 1 ready, 0 unavailable, 2 invalid or blocks movement/access, 3 stale.
+    pub fn side_table_preview(&self, expected: u32, desired: u32) -> u32 {
+        if self.room.is_none() || self.side_table == 0 {
+            return 0;
+        }
+        if expected != self.side_table() {
+            return 3;
+        }
+        if desired == 0 || !self.valid_side_table(desired, self.room_layout()) {
+            return 2;
+        }
+        1
+    }
+    pub fn change_side_table(&mut self, expected: u32, desired: u32) -> u32 {
+        let result = self.side_table_preview(expected, desired);
+        if result == 1 {
+            self.side_table = desired as u8;
+        }
+        result
+    }
+    pub(super) fn valid_side_table(&self, desired: u32, layout: u8) -> bool {
+        if desired <= 1 {
+            return true;
+        }
+        if desired > 65 {
+            return false;
+        }
+        let n = desired - 2;
+        let table = ((n % 8) as i32, (n / 8) as i32);
+        if !table_fits(layout, table) {
+            return false;
+        }
+        self.room
+            .is_none_or(|r| Room::passable_with_table(r.x, r.z, layout, Some(table)))
+    }
     /// Stable portable reviewed position code, independent from the selected pattern.
     pub fn rug_pose(&self) -> u32 {
         u32::from(self.rug_pose)
@@ -292,7 +422,11 @@ impl World {
         self.cottage_layout
     }
     pub fn cottage_furniture(&self, x: i32, z: i32) -> u32 {
-        Room::furniture(x, z, self.room_layout())
+        if self.side_table_position() == Some((x, z)) {
+            4
+        } else {
+            Room::furniture(x, z, self.room_layout())
+        }
     }
     /// Swap to another curated furniture arrangement only if indoors and the player fits.
     pub fn arrange_cottage(&mut self, layout: u32) -> u32 {
@@ -306,6 +440,10 @@ impl World {
             || !Room::passable(
                 room.x,
                 room.z,
+                layout as u8 + 2 * u8::from(self.cottage_expanded),
+            )
+            || !self.valid_side_table(
+                self.side_table(),
                 layout as u8 + 2 * u8::from(self.cottage_expanded),
             )
         {
@@ -552,6 +690,98 @@ mod tests {
         assert_eq!(w.cottage_furniture(7, 0), 2);
         assert_eq!(w.arrange_cottage(1), 1);
         assert_eq!(w.cottage_furniture(6, 0), 2);
+    }
+    #[test]
+    fn solid_side_table_can_be_bought_once_and_cannot_block_the_door_or_player() {
+        let mut w = World::new(42);
+        assert_eq!(w.buy_side_table(), 2);
+        assert_eq!(w.side_table_position(), None);
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        assert_eq!(w.buy_side_table(), 4);
+        for z in 0..32 {
+            for x in 0..32 {
+                if w.cell(x, z).feature == crate::Feature::Shell {
+                    w.x = x * 1000 + 500;
+                    w.z = z * 1000 + 500;
+                    assert_eq!(w.pickup(), crate::Pickup::Collected);
+                }
+            }
+        }
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        assert_eq!(w.sell_bundle(1), 1);
+        let balance = w.balance();
+        assert!(balance >= TABLE_COST);
+        assert_eq!(w.buy_side_table(), 1);
+        assert_eq!(w.buy_side_table(), 3);
+        assert_eq!(w.balance(), balance - TABLE_COST);
+        assert_eq!(w.change_side_table(1, 2), 0);
+        assert!(w.enter_cottage());
+        let before = w.clone();
+        assert_eq!(w.side_table_preview(1, 2 + 8 * 4), 2); // door row
+        assert_eq!(w.side_table_preview(1, 2), 2); // bed
+        assert_eq!(w.side_table_preview(1, 66), 2);
+        assert_eq!(w.side_table_preview(1, 0), 2);
+        assert_eq!(w.change_side_table(2, 1), 3);
+        assert_eq!(w, before);
+        let target = 2 + 3 + 8 * 2;
+        assert_eq!(w.side_table_preview(1, target), 1);
+        assert_eq!(w.change_side_table(1, target), 1);
+        assert_eq!(w.cottage_furniture(3, 2), 4);
+        // Walking north along the table's column must stop before the occupied tile.
+        for _ in 0..65 {
+            w.step(0, -100, true);
+        }
+        let r = w.room().unwrap();
+        assert!(r.z >= 3180);
+        assert_eq!(r.x, 3000);
+        let snapshot = w.save();
+        assert_eq!(World::load(&snapshot), Ok(w.clone()));
+        // A reviewed attempt to move onto the current player footprint is rejected.
+        let (x, z) = (r.x / 1000, r.z / 1000);
+        assert_eq!(w.side_table_preview(target, 2 + (x + 8 * z) as u32), 2);
+        assert_eq!(w.change_side_table(target, 1), 1);
+        assert_eq!(w.cottage_furniture(3, 2), 0);
+        for _ in 0..65 {
+            w.step(0, -100, true);
+        }
+        assert!(w.room().unwrap().z < 2000);
+        assert_eq!(w.balance(), balance - TABLE_COST);
+    }
+    #[test]
+    fn all_table_placement_cells_are_bounded_and_fixed_furniture_remains_accessible() {
+        for layout in 0..4 {
+            let (w, d) = Room::size(layout);
+            assert!(!table_fits(layout, (-1, 0)));
+            assert!(!table_fits(layout, (0, -1)));
+            assert!(!table_fits(layout, (w, 0)));
+            assert!(!table_fits(layout, (0, d - 1)));
+            let mut valid = 0;
+            for z in 0..d {
+                for x in 0..w {
+                    if table_fits(layout, (x, z)) {
+                        valid += 1;
+                        assert_eq!(Room::furniture(x, z, layout), 0);
+                        assert!(z < d - 1);
+                    }
+                }
+            }
+            assert!(valid > 10);
+        }
+        let mut w = World::new(42);
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        assert!(w.enter_cottage());
+        assert_eq!(w.side_table_preview(0, 1), 0);
+        assert!(w.valid_side_table(1, 0));
+        // Old layout permits (1,0), new layout uses that cell for the bed.
+        w.side_table = 3;
+        assert_eq!(w.arrange_cottage(1), 3);
+        assert_eq!(w.cottage_layout(), 0);
     }
     #[test]
     fn rug_pose_review_rotation_stowing_and_expansion_preserve_player_and_currency() {

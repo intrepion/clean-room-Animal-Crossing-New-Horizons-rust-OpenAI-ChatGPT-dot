@@ -114,6 +114,7 @@ struct Detail {
     fruit: u32,
     insect: u32,
     garden: u32,
+    cultivar: u32,
     resident: u32,
     lit: bool,
 }
@@ -129,6 +130,7 @@ impl Detail {
             fruit: world.fruit_status(x, z),
             insect: world.insect_kind(x, z),
             garden: world.garden_at(x, z),
+            cultivar: world.cultivar_at(x, z),
             resident: world.resident_at(x, z),
             lit: world.lantern_at(x, z) & world.lantern_lit(),
         }
@@ -202,7 +204,13 @@ impl Detail {
         if self.garden >= 2 {
             m.block(x, 0.06, z, [0.1, 0.36, 0.1], [0.32, 0.62, 0.32]);
             if self.garden == 4 {
-                m.block(x, 0.42, z, [0.28, 0.18, 0.26], [0.93, 0.62, 0.56]);
+                let color = match self.cultivar {
+                    1 => [0.953, 0.875, 0.631],
+                    2 => [0.745, 0.604, 0.804],
+                    3 => [0.569, 0.788, 0.702],
+                    _ => [0.957, 0.769, 0.678],
+                };
+                m.block(x, 0.42, z, [0.28, 0.18, 0.26], color);
             }
         }
         if self.resident == 2 {
@@ -525,6 +533,39 @@ mod tests {
         assert!(w.z < 16500);
     }
     #[test]
+    fn four_original_cultivars_have_distinct_geometry_colors_and_same_bounds() {
+        let mut meshes = Vec::new();
+        for cultivar in 0..4 {
+            let mut mesh = Mesh::default();
+            Detail {
+                garden: 4,
+                cultivar,
+                ..Detail::default()
+            }
+            .draw(&mut mesh, 1., 2.);
+            for previous in &meshes {
+                let previous: &Mesh = previous;
+                assert_eq!(mesh.count(), previous.count());
+                assert_ne!(mesh.bytes, previous.bytes);
+            }
+            meshes.push(mesh);
+        }
+        let mut w = World::new(42);
+        w.refresh_day(driftwillow_world::calendar::CivilTime::new(2027, 1, 1, 5, 0).unwrap());
+        w.x = 14500;
+        w.z = 16250;
+        w.facing = (0, 1);
+        assert_eq!(w.plant_cultivar(1), 1);
+        assert_eq!(w.tend_garden(), 2);
+        w.refresh_day(driftwillow_world::calendar::CivilTime::new(2027, 1, 2, 5, 0).unwrap());
+        let detail = Detail::at(&w, 14, 17);
+        assert_eq!(detail.cultivar, 1);
+        assert_eq!(detail.garden, 4);
+        let actual = terrain(&w);
+        let copy = terrain(&World::load(&w.save()).unwrap());
+        assert_eq!(actual.bytes, copy.bytes);
+    }
+    #[test]
     fn native_details_reflect_visible_inventory_state_and_loaded_outfit() {
         let mut empty = Mesh::default();
         Detail::default().draw(&mut empty, 0., 0.);
@@ -540,6 +581,7 @@ mod tests {
             fruit: 1,
             insect: 1,
             garden: 4,
+            cultivar: 0,
             resident: 2,
             lit: true,
         };

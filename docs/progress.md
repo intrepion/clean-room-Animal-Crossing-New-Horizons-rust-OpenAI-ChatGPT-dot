@@ -1269,3 +1269,8 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - Visible seed picker, locked hybrid discovery, explicit reviewed planting, 2D and 3D original color palette; real browser seed/water/forward-day/hybrid unlock playthrough.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 79 Node tests, and 136 browser tests per route passed.
+
+## v0.234.0 — native shared cultivar color geometry
+
+- Shared raw-wgpu, Metal and GLES scene data contains actual world cultivar; four original palettes, identical geometry bounds and exact scene bytes after restore.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 79 Node tests, and 136 browser tests per route passed.

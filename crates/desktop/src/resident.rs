@@ -1,23 +1,5 @@
 //! Original contextual conversations with explicit, ledger-backed daily gifts and errands.
 use driftwillow_world::{World, calendar::CivilTime};
-const ALDER: [&str; 7] = [
-    "",
-    "RAIN MAKES EVERYTHING SMELL LIKE CEDAR",
-    "THE BEACH IS SO QUIET IN THE SNOW",
-    "THE EARLY LIGHT ON THE WATER WAS WORTH IT",
-    "HELLO NEIGHBOR - I AM PLANNING A GARDEN",
-    "THE SKY IS TURNING PEACH",
-    "THE WAVES SEEM LOUDER AT NIGHT",
-];
-const MIRA: [&str; 7] = [
-    "",
-    "RAINDROPS MAKE FUNNY MARKS IN MY NOTEBOOK",
-    "EVERY FAMILIAR PATH LOOKS NEW IN SNOW",
-    "GOOD MORNING - I AM LEARNING BIRD NAMES",
-    "I FOUND A QUIET PLACE TO SKETCH THE DUNES",
-    "THE LIGHT ON THE GRASS IS BEAUTIFUL",
-    "I AM LISTENING TO THE TIDE BEFORE HOME",
-];
 const GIFTS: [u32; 3] = [1, 6, 8];
 const LABELS: [&str; 3] = ["OFFER SHELL", "OFFER DAWNBELL", "OFFER SUNPEAR"];
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -44,7 +26,7 @@ impl ResidentPanel {
         Self {
             cursor: cursor.min(if resident == 2 { 3 } else { 2 }),
             resident,
-            line: w.resident_line(time),
+            line: w.conversation_code(time),
             friendship: if resident == 2 {
                 w.mira_friendship()
             } else {
@@ -60,17 +42,27 @@ impl ResidentPanel {
         (self.cursor as i32 + delta).rem_euclid(if self.resident == 2 { 4 } else { 3 }) as usize
     }
     pub fn lines(self) -> Vec<String> {
-        let (name, lines) = if self.resident == 2 {
-            ("MIRA SEDGE", MIRA)
+        let name = if self.resident == 2 {
+            "MIRA SEDGE"
         } else {
-            ("ALDER FINCH", ALDER)
+            "ALDER FINCH"
         };
-        let line = lines.get(self.line as usize).copied().unwrap_or("");
-        let mut out = vec![
-            format!("{name}  -  ESC CLOSE"),
-            line.into(),
-            format!("FRIENDSHIP {}/100", self.friendship),
-        ];
+        let text = driftwillow_world::resident::dialogue_text(self.resident, self.line)
+            .unwrap_or("")
+            .to_ascii_uppercase();
+        let mut out = vec![format!("{name}  -  ESC CLOSE")];
+        let mut line = String::new();
+        for word in text.split_whitespace() {
+            if !line.is_empty() && line.len() + word.len() + 1 > 36 {
+                out.push(std::mem::take(&mut line));
+            }
+            if !line.is_empty() {
+                line.push(' ');
+            }
+            line.push_str(word);
+        }
+        out.push(line);
+        out.push(format!("FRIENDSHIP {}/100", self.friendship));
         for (i, label) in LABELS.iter().enumerate() {
             let mark = if self.cursor == i { "-" } else { " " };
             let status = match self.gifts[i] {
@@ -131,6 +123,30 @@ impl ResidentPanel {
 mod tests {
     use super::*;
     #[test]
+    fn native_banter_displays_shared_text_without_mutation() {
+        let mut w = World::new(42);
+        w.x = 18500;
+        w.z = 15250;
+        w.facing = (0, -1);
+        for day in 1..=3 {
+            let t = CivilTime::new(2027, 7, day, 12, 0).unwrap();
+            w.refresh_day(t);
+            let before = w.save_hex();
+            let panel = ResidentPanel::new(&w, t, 0);
+            let lines = panel.lines();
+            let expected = driftwillow_world::resident::dialogue_text(1, w.conversation_code(t))
+                .unwrap()
+                .to_ascii_uppercase();
+            let end = lines
+                .iter()
+                .position(|l| l.starts_with("FRIENDSHIP"))
+                .unwrap();
+            assert_eq!(lines[1..end].join(" "), expected);
+            assert!(lines[1..end].iter().all(|l| l.len() <= 36));
+            assert_eq!(w.save_hex(), before);
+        }
+    }
+    #[test]
     fn real_greeting_gift_and_errand_are_independent_and_atomic() {
         use driftwillow_world::{Feature, Pickup};
         let time = CivilTime::new(2027, 1, 1, 12, 0).unwrap();
@@ -152,10 +168,19 @@ mod tests {
         assert_eq!(ResidentPanel::greet(&mut w), 2);
         let gift = ResidentPanel::new(&w, time, 0);
         assert_eq!(gift.moved(-1), 2);
-        assert!(gift.lines()[3].contains("READY"));
+        assert!(
+            gift.lines()
+                .iter()
+                .any(|line| line.contains("OFFER SHELL") && line.contains("READY"))
+        );
         assert_eq!(gift.activate(&mut w), 1);
         assert_eq!(gift.activate(&mut w), 2);
-        assert!(ResidentPanel::new(&w, time, 0).lines()[3].contains("ALREADY GIFTED"));
+        assert!(
+            ResidentPanel::new(&w, time, 0)
+                .lines()
+                .iter()
+                .any(|line| line.contains("OFFER SHELL") && line.contains("ALREADY GIFTED"))
+        );
         assert_eq!(w.alder_friendship(), 3);
         w.x = 16500;
         w.z = 16500;
@@ -167,13 +192,22 @@ mod tests {
         let p = ResidentPanel::new(&mira, time, 3);
         assert_eq!(p.resident, 2);
         assert_eq!(p.moved(1), 0);
-        assert!(p.lines()[6].contains("DELIVER"));
+        assert!(
+            p.lines()
+                .iter()
+                .any(|line| line.contains("ERRAND") && line.contains("DELIVER"))
+        );
         // A new local day offers a fresh, explicitly accepted shell errand.
         let future = CivilTime::new(2027, 1, 3, 12, 0).unwrap();
         mira.refresh_day(future);
         assert_eq!(ResidentPanel::greet(&mut mira), 1);
         let offered = ResidentPanel::new(&mira, future, 3);
-        assert!(offered.lines()[6].contains("ACCEPT"));
+        assert!(
+            offered
+                .lines()
+                .iter()
+                .any(|line| line.contains("ERRAND") && line.contains("ACCEPT"))
+        );
         assert_eq!(offered.activate(&mut mira), 1);
         let anchor = (mira.x, mira.z, mira.facing);
         let tile = (0..32)
@@ -190,17 +224,37 @@ mod tests {
         assert_eq!(mira.balance(), before + 100);
         assert_eq!(delivery.activate(&mut mira), 2);
         let completed = ResidentPanel::new(&mira, future, 3);
-        assert!(ResidentPanel::new(&mira, future, 0).lines()[6].starts_with(' '));
-        assert!(completed.lines()[6].contains("COMPLETED"));
+        assert!(
+            ResidentPanel::new(&mira, future, 0)
+                .lines()
+                .iter()
+                .any(|line| line.starts_with(" ERRAND"))
+        );
+        assert!(
+            completed
+                .lines()
+                .iter()
+                .any(|line| line.contains("ERRAND") && line.contains("COMPLETED"))
+        );
         let mut unavailable = completed;
         unavailable.errand = 0;
         unavailable.kind = 0;
-        assert!(unavailable.lines()[6].contains("UNAVAILABLE"));
+        assert!(
+            unavailable
+                .lines()
+                .iter()
+                .any(|line| line.contains("ERRAND") && line.contains("UNAVAILABLE"))
+        );
         let ready = World::load_hex(
             include_str!("../../../web/tests/fixtures/dw45-completed-twig.hex").trim(),
         )
         .unwrap();
-        assert!(ResidentPanel::new(&ready, time, 3).lines()[6].contains("TWIG"));
+        assert!(
+            ResidentPanel::new(&ready, time, 3)
+                .lines()
+                .iter()
+                .any(|line| line.contains("ERRAND") && line.contains("TWIG"))
+        );
         let mut labels = ResidentPanel::new(&w, time, 0);
         labels.gifts = [3, 4, 5];
         labels.lines();

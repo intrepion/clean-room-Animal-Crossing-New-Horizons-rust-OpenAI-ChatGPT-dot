@@ -1599,3 +1599,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.304.0 — web daily neighbor banter
 
 - Web conversation uses the shared catalog; actual browser verifies repeated greeting, forward day variation, and reload stability.
+
+## v0.305.0 — raw-wgpu native conversation text
+
+- Native desktop removed duplicate text and wraps shared original dialogue at a bounded width, preserving the gift and errand menu behavior.

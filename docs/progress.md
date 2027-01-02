@@ -1892,3 +1892,7 @@ outdoor p50_ns=256 p99_ns=308 checksum=8519680
 ## v0.370.0 — iOS expanded chest and redemption controls
 
 - SwiftUI improvements list and chest quantities use exact capacity from bounded native review, with original stamp pricing and genuine stored items verified through Swift host.
+
+## v0.371.0 — original sea-glass chest upgrade artwork
+
+- Earned larger chest uses an original sea-glass cedar and brass palette in browser and shared native room. No change to footprint or vertex count, real pixel proof and offline restore.

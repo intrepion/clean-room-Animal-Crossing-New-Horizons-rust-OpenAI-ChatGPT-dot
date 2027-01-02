@@ -215,27 +215,20 @@ pub fn cottage(world: &World) -> Mesh {
                     );
                 }
                 3 => {
-                    mesh.block(
-                        xf + 0.5,
-                        0.,
-                        zf + 0.5,
-                        [0.92, 0.52, 0.9],
-                        [0.52, 0.36, 0.27],
-                    );
-                    mesh.block(
-                        xf + 0.5,
-                        0.52,
-                        zf + 0.5,
-                        [0.98, 0.12, 0.94],
-                        [0.71, 0.55, 0.35],
-                    );
-                    mesh.block(
-                        xf + 0.5,
-                        0.3,
-                        zf + 0.96,
-                        [0.17, 0.12, 0.05],
-                        [0.78, 0.72, 0.45],
-                    );
+                    let colors = if world.storage_expanded() {
+                        driftwillow_world::storage::UPGRADED_CHEST_PALETTE.map(|c| {
+                            [
+                                ((c >> 16) & 255) as f32 / 255.,
+                                ((c >> 8) & 255) as f32 / 255.,
+                                (c & 255) as f32 / 255.,
+                            ]
+                        })
+                    } else {
+                        [[0.52, 0.36, 0.27], [0.71, 0.55, 0.35], [0.78, 0.72, 0.45]]
+                    };
+                    mesh.block(xf + 0.5, 0., zf + 0.5, [0.92, 0.52, 0.9], colors[0]);
+                    mesh.block(xf + 0.5, 0.52, zf + 0.5, [0.98, 0.12, 0.94], colors[1]);
+                    mesh.block(xf + 0.5, 0.3, zf + 0.96, [0.17, 0.12, 0.05], colors[2]);
                 }
                 4 => {
                     // Original cedar side table: four tapered-looking square legs,
@@ -343,6 +336,31 @@ pub fn camera(world: &World, width: u32, height: u32, actor: [f32; 3]) -> [u8; 4
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn expanded_chest_changes_original_palette_not_room_occupancy_or_mesh_size() {
+        let mut w = World::load_hex(
+            include_str!("../../../web/tests/fixtures/dw72-chest-upgrade-counter.hex").trim(),
+        )
+        .unwrap();
+        let before = cottage(&w);
+        let (width, depth) = w.room_size();
+        let floor = (0..depth)
+            .flat_map(|z| (0..width).map(move |x| (x, z)))
+            .map(|(x, z)| w.cottage_furniture(x, z))
+            .collect::<Vec<_>>();
+        assert_eq!(w.redeem_storage_upgrade(), 1);
+        let after = cottage(&w);
+        assert_ne!(before.bytes, after.bytes);
+        assert_eq!(before.count(), after.count());
+        assert_eq!(
+            floor,
+            (0..depth)
+                .flat_map(|z| (0..width).map(move |x| (x, z)))
+                .map(|(x, z)| w.cottage_furniture(x, z))
+                .collect::<Vec<_>>()
+        );
+        assert_eq!(cottage(&World::load(&w.save()).unwrap()).bytes, after.bytes);
+    }
     #[test]
     fn earned_fishing_pennant_changes_only_room_art_and_persists() {
         let mut w =

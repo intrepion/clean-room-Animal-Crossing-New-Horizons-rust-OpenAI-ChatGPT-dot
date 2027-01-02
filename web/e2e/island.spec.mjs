@@ -2087,3 +2087,13 @@ test('earned chest expansion spends three stamps once and stores over 100 real i
  await expect(chest.locator('#storage-capacity')).toHaveText('120 / 200 items stored');await chest.getByRole('button',{name:'Take 10 shells',exact:true}).click();
  await expect(chest.locator('#storage-shells')).toHaveText('Pockets: 10 · Chest: 110');
 });
+
+test('expanded home chest has an original sea-glass palette visible offline on the same tile',async({page,context})=>{
+ const save=(await readFile(new URL('../tests/fixtures/dw72-expanded-chest.hex',import.meta.url),'utf8')).trim();
+ await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ const count=()=>page.locator('#world').evaluate(c=>{const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i]===56&&d[i+1]===92&&d[i+2]===97&&d[i+3]===255)n++;return n;});
+ await expect.poll(count).toBeGreaterThan(5);const original=await count();
+ await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);await context.setOffline(true);await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');await expect.poll(count).toBe(original);
+ await page.keyboard.press('e');await expect(page.locator('#storage-capacity')).toHaveText('120 / 200 items stored');
+});

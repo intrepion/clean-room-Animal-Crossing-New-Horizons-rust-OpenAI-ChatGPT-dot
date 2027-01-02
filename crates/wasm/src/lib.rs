@@ -38,6 +38,13 @@ pub extern "C" fn room_fz() -> i32 {
     WORLD.with(|w| w.borrow().room().map_or(0, |r| r.facing.1))
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn upgraded_chest_color(index: u32) -> u32 {
+    driftwillow_world::storage::UPGRADED_CHEST_PALETTE
+        .get(index as usize)
+        .copied()
+        .unwrap_or(u32::MAX)
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn storage_capacity() -> u32 {
     WORLD.with(|w| u32::from(w.borrow().storage_capacity()))
 }
@@ -1668,6 +1675,8 @@ mod tests {
     #[test]
     fn storage_capacity_and_preview_are_bounded_and_use_current_world() {
         reset(42);
+        assert_eq!(upgraded_chest_color(0), 0x385c61);
+        assert_eq!(upgraded_chest_color(3), u32::MAX);
         assert_eq!(storage_capacity(), 100);
         assert_eq!(redeem_storage_upgrade(), 2);
         assert_eq!(storage_preview(1, 1, 2), 3);

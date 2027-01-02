@@ -12,6 +12,8 @@ struct StoragePlan {
 pub const STORAGE_LIMIT: u16 = 100;
 pub const EXPANDED_STORAGE_LIMIT: u16 = 200;
 pub const UPGRADE_STAMPS: u64 = 3;
+/// Original sea-glass painted cedar and brass latch, shared by every renderer.
+pub const UPGRADED_CHEST_PALETTE: [u32; 3] = [0x385c61, 0x83b6ae, 0xe7bf6f];
 impl World {
     pub fn storage_capacity(&self) -> u16 {
         if self.storage_expanded {

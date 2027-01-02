@@ -626,3 +626,20 @@ data class SnackPocketMenu(val charges:Int,val choices:List<SnackPocketChoice>){
         }
     }
 }
+
+data class ToolRingOption(val id:Int,val name:String,val owned:Boolean,val active:Boolean)
+data class ToolRingMenu(val expected:Int,val options:List<ToolRingOption>){
+    companion object{
+        fun decode(words:IntArray):ToolRingMenu?{
+            if(words.size<4||words[0]!=1||words[3]!=0||words[1] !in listOf(0,1,2,3,4,5,256)||words[2] !in 1..63||words[2] and 1==0)return null
+            val active=words[1]
+            if(active<6&&words[2] and (1 shl active)==0)return null
+            val names=listOf("Hands","Twig rod","Watering can","Twig shovel","Twig net","Stone axe")
+            return ToolRingMenu(active,names.mapIndexed{i,name->ToolRingOption(i,name,words[2] and (1 shl i)!=0,i==active)})
+        }
+        fun from(session:IslandSession):ToolRingMenu?{
+            val words=IntArray(4);if(!session.fillToolRing(words))return null
+            return decode(words)
+        }
+    }
+}

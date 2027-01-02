@@ -99,6 +99,7 @@ class IslandActivity:Activity() {
         renderer=IslandRenderer(applicationContext,{surface.requestRender()},{message->
             runOnUiThread{if(alive)status.text=message}
         },{items->runOnUiThread{if(alive)showPockets(items)}},
+            {menu->runOnUiThread{if(alive)showToolRing(menu)}},
             {codes->runOnUiThread{if(alive)showRecipes(codes)}},
             {options,coins,stamps->runOnUiThread{if(alive)showImprovements(options,coins,stamps)}},
             {state->runOnUiThread{if(alive)showLandscape(state)}},
@@ -150,6 +151,7 @@ class IslandActivity:Activity() {
         for((label,bit) in listOf("Tool ◀" to 16,"Tool ▶" to 32,"Camera" to 64,"Pause" to 128)){
             utilities.addView(holdButton(label){held->touchBit(bit,held)},LinearLayout.LayoutParams(0,-2,1f))
         }
+        utilities.addView(Button(this).apply{text="Tool ring";isAllCaps=false;setOnClickListener{surface.queueEvent{renderer.requestToolRing()}}},LinearLayout.LayoutParams(0,-2,1f))
         root.addView(utilities)
         val menus=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
         for((title,request) in listOf<Pair<String,()->Unit>>("Craft" to {renderer.requestRecipes()},"Home" to {renderer.requestImprovements()},"Paths" to {renderer.requestLandscape()},"Trade" to {renderer.requestTrade()},"Market" to {renderer.requestMarket()},"Seeds" to {renderer.requestCultivar()},"Roof" to {renderer.requestRoof()},"Care" to {renderer.requestCare()},"Fence" to {renderer.requestFence()},"Mail" to {renderer.requestMail()},"Trail" to {renderer.requestTrail()},"Catch Day" to {renderer.requestCatchDay()},"Looks" to {renderer.requestAppearance()},"Island" to {renderer.requestFlourishing()},"Nature" to {renderer.requestNature()},"Journal" to {renderer.requestMilestones()},"Map" to {renderer.requestAtlas()})){
@@ -210,7 +212,7 @@ class IslandActivity:Activity() {
     private fun keyBit(code:Int):Int=when(code){
         KeyEvent.KEYCODE_BUTTON_A->1; KeyEvent.KEYCODE_BUTTON_B->2
         KeyEvent.KEYCODE_BUTTON_X->4; KeyEvent.KEYCODE_BUTTON_Y->8
-        KeyEvent.KEYCODE_DPAD_LEFT->16; KeyEvent.KEYCODE_DPAD_RIGHT->32
+        KeyEvent.KEYCODE_DPAD_LEFT->16; KeyEvent.KEYCODE_DPAD_RIGHT->32; KeyEvent.KEYCODE_DPAD_DOWN->256
         KeyEvent.KEYCODE_BUTTON_R1->64; KeyEvent.KEYCODE_BUTTON_START->128
         else->0
     }
@@ -218,12 +220,13 @@ class IslandActivity:Activity() {
         if(event.isFromSource(InputDevice.SOURCE_GAMEPAD)){
             val bit=keyBit(event.keyCode)
             if(bit!=0){
+                val openRing=bit==256&&active&&!controllerNeedsNeutral&&event.action==KeyEvent.ACTION_DOWN&&event.repeatCount==0&&padButtons and bit==0
                 if(event.action==KeyEvent.ACTION_DOWN){
                     if(event.repeatCount>0&&(padButtons and bit)==0)controllerNeedsNeutral=true
                     padButtons=padButtons or bit
                 }
                 if(event.action==KeyEvent.ACTION_UP)padButtons=padButtons and bit.inv()
-                maybeRearm();pushButtons();return true
+                maybeRearm();pushButtons();if(openRing)surface.queueEvent{renderer.requestToolRing()};return true
             }
         }
         return super.dispatchKeyEvent(event)
@@ -698,6 +701,21 @@ class IslandActivity:Activity() {
         AlertDialog.Builder(this).setTitle("Workbench").setItems(labels){_,index->surface.queueEvent{renderer.craft(ids[index])}}
             .setNegativeButton("Close"){_,_->surface.queueEvent{renderer.closeModal()}}
             .setOnCancelListener{surface.queueEvent{renderer.closeModal()}}.show()
+    }
+    private fun showToolRing(menu:ToolRingMenu){
+        val content=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(24,8,24,8)}
+        lateinit var dialog:AlertDialog
+        for(option in menu.options){
+            content.addView(Button(this).apply{
+                text=option.name+(if(option.active)" · Equipped" else if(!option.owned)" · Locked" else "")
+                isAllCaps=false;isEnabled=option.owned
+                setOnClickListener{dialog.dismiss();surface.queueEvent{renderer.selectToolRing(menu.expected,option.id)}}
+            },LinearLayout.LayoutParams(-1,-2))
+        }
+        dialog=AlertDialog.Builder(this).setTitle("Tool ring").setView(content)
+            .setNegativeButton("Close"){_,_->surface.queueEvent{renderer.closeModal()}}
+            .setOnCancelListener{surface.queueEvent{renderer.closeModal()}}.create()
+        dialog.show()
     }
     private fun showPockets(review:IntArray){
         val menu=SnackPocketMenu.from(review)

@@ -22,6 +22,7 @@ class IslandRenderer(
     private val requestDraw:()->Unit,
     private val notify: (String)->Unit,
     private val pocketsRequested:(IntArray)->Unit,
+    private val toolsRequested:(ToolRingMenu)->Unit,
     private val recipesRequested:(IntArray)->Unit,
     private val improvementsRequested:(List<ImprovementOption>,Long,Int)->Unit,
     private val landscapeRequested:(Int)->Unit,
@@ -644,6 +645,20 @@ class IslandRenderer(
         notify(if(code==1)"Crafted ${IslandFeedback.itemName(recipe).lowercase()}." else IslandFeedback.recipe(code))
         closeModal()
         if(!graphicsFailed)try{if(refreshVisual(s))requestDraw()}catch(failure:Exception){graphicsFailed=true;paused=true;resetInput();notify("Native rendering stopped. Reopen the island to retry.")}
+    }
+    fun requestToolRing(){
+        if(paused||modal||graphicsFailed)return
+        val s=island?:return
+        val menu=ToolRingMenu.from(s)?:return
+        modal=true;resetInput();toolsRequested(menu)
+    }
+    fun selectToolRing(expected:Int,desired:Int){
+        if(paused||!modal)return
+        val s=island?:return
+        val code=s.chooseTool(expected,desired)?:0
+        notify(when(code){1,2->listOf("Tools stowed.","Twig rod equipped.","Watering can equipped.","Twig shovel equipped.","Twig net equipped.","Stone axe equipped.").getOrElse(desired){"Tool unavailable."};3->"Craft this tool first.";4->"Tool selection changed. Review again.";else->"Choose tools outdoors."})
+        closeModal()
+        try{if(refreshVisual(s))requestDraw()}catch(failure:Exception){graphicsFailed=true;paused=true;resetInput();notify("Native rendering stopped. Reopen the island to retry.")}
     }
     fun eatPocket(index:Int,expected:Int,charges:Int){
         val s=island?:return

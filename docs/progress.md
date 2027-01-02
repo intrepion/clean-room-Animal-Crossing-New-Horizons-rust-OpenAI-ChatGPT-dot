@@ -1960,3 +1960,7 @@ outdoor p50_ns=256 p99_ns=308 checksum=8519680
 ## v0.387.0 — portable checked tool ring bridge
 
 - C, JNI, and Swift native clients receive one four-word reviewed tool palette snapshot. Shared selection rejects stale or unavailable tools, preserves a same-tool net hold, and invalidates genuinely switched gestures. Bounded native host review and selection verified.
+
+## v0.388.0 — Android original tool-ring menu
+
+- Native Android shows owned, locked, and equipped tools in an explicit palette. Separate touch and fresh D-pad down shortcuts open the paused modal; the reviewed choice is sent to the Rust session.

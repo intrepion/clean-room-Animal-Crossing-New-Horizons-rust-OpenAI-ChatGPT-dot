@@ -354,6 +354,13 @@ JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_fillStora
     (*env)->SetIntArrayRegion(env,output,0,27,fields);
     return (*env)->ExceptionCheck(env)?JNI_FALSE:JNI_TRUE;
 }
+JNIEXPORT jboolean JNICALL Java_org_intrepion_driftwillow_NativeIsland_fillStorageReviewV4(JNIEnv *env,jclass cls,jlong handle,jintArray output){
+    (void)cls;if(output==NULL||(*env)->GetArrayLength(env,output)<51)return JNI_FALSE;
+    uint32_t words[51];if(dw_mobile_storage_review_v4((uint64_t)handle,words,51)!=51)return JNI_FALSE;
+    jint fields[51];for(size_t i=0;i<51;i++)fields[i]=(jint)words[i];
+    (*env)->SetIntArrayRegion(env,output,0,51,fields);
+    return (*env)->ExceptionCheck(env)?JNI_FALSE:JNI_TRUE;
+}
 JNIEXPORT jint JNICALL Java_org_intrepion_driftwillow_NativeIsland_storagePreview(JNIEnv *env,jclass cls,jlong handle,jint kind,jint count,jboolean deposit){
     (void)env;(void)cls;uint32_t code=dw_mobile_storage_preview((uint64_t)handle,(uint32_t)kind,(uint32_t)count,deposit==JNI_TRUE);return code==UINT32_MAX?-1:(jint)code;
 }

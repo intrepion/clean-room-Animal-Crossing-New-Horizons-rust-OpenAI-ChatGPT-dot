@@ -55,6 +55,9 @@ int main(void) {
     uint32_t expanded_chest[27];for(size_t i=0;i<27;i++)expanded_chest[i]=99;
     assert(dw_mobile_storage_review_v2(a,expanded_chest,25)==26&&expanded_chest[0]==99);
     assert(dw_mobile_storage_review_v2(a,expanded_chest,27)==26&&expanded_chest[26]==99);
+    uint32_t storage_v4[52];for(size_t i=0;i<52;i++)storage_v4[i]=99;
+    assert(dw_mobile_storage_review_v4(a,storage_v4,50)==51&&storage_v4[0]==99);
+    assert(dw_mobile_storage_review_v4(a,storage_v4,52)==51&&storage_v4[26]==100&&storage_v4[27]==0&&storage_v4[39]==0&&storage_v4[51]==99);
     uint32_t storage_v3[28];for(size_t i=0;i<28;i++)storage_v3[i]=99;
     assert(dw_mobile_storage_review_v3(a,storage_v3,26)==27&&storage_v3[0]==99);
     assert(dw_mobile_storage_review_v3(a,storage_v3,28)==27&&storage_v3[26]==100&&storage_v3[27]==99);

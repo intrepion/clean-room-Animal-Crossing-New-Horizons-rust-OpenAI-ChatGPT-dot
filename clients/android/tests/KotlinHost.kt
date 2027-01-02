@@ -242,9 +242,12 @@ fun main() {
             check(IslandFeedback.improvementName(12)=="Home chest expansion"&&IslandFeedback.improvementPrice(12,3)=="3 island stamps")
             check(IslandFeedback.improvement(12,4)=="Need more island stamps"&&IslandFeedback.improvement(12,5)=="Expand your cottage first")
             check(!b.fillStorageReviewV3(IntArray(26))&&b.fillStorageReviewV3(capacity))
+            val maxima=IntArray(52){99};check(!b.fillStorageReviewV4(IntArray(50))&&b.fillStorageReviewV4(maxima))
+            check(maxima[26]==200&&maxima[27]==0&&maxima[39]==120&&maxima[51]==99)
             check(capacity[0]==1&&capacity[1]==120&&capacity[14]==120&&capacity[26]==200&&capacity[27]==99)
             check(b.storageTransferReviewed(1,120,false,IslandStorageV2.expectation(capacity,0)!!)==1)
             check(b.fillStorageReviewV3(capacity)&&capacity[2]==120&&capacity[1]==0)
+            check(b.fillStorageReviewV4(maxima)&&maxima[27]==120&&maxima[39]==0)
             check(b.restore(largeChestOriginal))
             val catchOriginal=b.snapshot()!!
             val catchFixture=java.io.File("web/tests/fixtures/catch-day-ready.hex").readText().trim().toByteArray()

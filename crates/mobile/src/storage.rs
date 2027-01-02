@@ -44,6 +44,22 @@ impl StorageReview {
         )
     }
 }
+/// Coherent v4 review: v3's 27 words followed by twelve deposit maxima
+/// and twelve withdrawal maxima, in the same stable material order.
+pub fn maximum_review(w: &World) -> [u32; 51] {
+    let r = StorageReview::of(w);
+    let mut words = [0u32; 51];
+    words[0] = u32::from(r.at_chest);
+    words[1] = r.total;
+    words[26] = r.capacity;
+    for (i, kind) in KINDS.into_iter().enumerate() {
+        words[2 + i] = u32::from(r.held[i]);
+        words[14 + i] = u32::from(r.stored[i]);
+        words[27 + i] = w.storage_max_transfer(kind, true);
+        words[39 + i] = w.storage_max_transfer(kind, false);
+    }
+    words
+}
 pub fn preview(w: &World, kind: u32, count: u32, deposit: bool) -> u32 {
     w.storage_preview(kind, count, deposit)
 }

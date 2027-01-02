@@ -1908,3 +1908,7 @@ outdoor p50_ns=256 p99_ns=308 checksum=8519680
 ## v0.374.0 — raw-wgpu home chest maximum selection
 
 - Native chest shows engine-calculated maximum for selected direction. Space selects the amount without changing the world, Enter performs checked transfer. Real 120-item fixture and preserved zero maximum.
+
+## v0.375.0 — coherent native maximum transfer review
+
+- Bounded v4 51-word storage observation preserves v3 fields and includes all twelve deposit and withdrawal maxima from one shared session. Capacity checks and actual 120-shell transfer prove native C/JNI/Swift parity.

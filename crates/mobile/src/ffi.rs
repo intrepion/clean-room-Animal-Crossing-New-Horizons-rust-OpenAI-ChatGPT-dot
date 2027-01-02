@@ -979,6 +979,30 @@ pub unsafe extern "C" fn dw_mobile_storage_review_v3(
         N
     })
 }
+/// v4 is one coherent capacity and maximum-quantity observation, 51 words.
+/// # Safety
+/// A sufficient non-null output buffer must contain 51 aligned writable u32 values.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dw_mobile_storage_review_v4(
+    id: u64,
+    out: *mut u32,
+    capacity: usize,
+) -> usize {
+    access(0, |s| {
+        let Some(words) = s.storage_review_v4(id) else {
+            return 0;
+        };
+        const N: usize = 51;
+        if out.is_null() || capacity < N {
+            return N;
+        }
+        // SAFETY: caller supplies a sufficient aligned writable buffer.
+        unsafe {
+            std::ptr::copy_nonoverlapping(words.as_ptr(), out, N);
+        }
+        N
+    })
+}
 #[unsafe(no_mangle)]
 pub extern "C" fn dw_mobile_storage_preview(id: u64, kind: u32, count: u32, deposit: u32) -> u32 {
     if deposit > 1 {
@@ -1951,6 +1975,16 @@ mod tests {
             assert_eq!(chest[0], 0);
             assert_eq!(dw_mobile_storage_review(0, chest.as_mut_ptr(), 25), 0);
             let mut full = [99u32; 27];
+            let mut maxima = [99u32; 52];
+            assert_eq!(dw_mobile_storage_review_v4(0, maxima.as_mut_ptr(), 52), 0);
+            assert_eq!(dw_mobile_storage_review_v4(a, std::ptr::null_mut(), 0), 51);
+            assert_eq!(dw_mobile_storage_review_v4(a, maxima.as_mut_ptr(), 50), 51);
+            assert_eq!(maxima, [99; 52]);
+            assert_eq!(dw_mobile_storage_review_v4(a, maxima.as_mut_ptr(), 52), 51);
+            assert_eq!(maxima[26], 100);
+            assert_eq!(maxima[27], 0);
+            assert_eq!(maxima[39], 0);
+            assert_eq!(maxima[51], 99);
             let mut expanded = [99u32; 28];
             assert_eq!(dw_mobile_storage_review_v3(0, expanded.as_mut_ptr(), 28), 0);
             assert_eq!(dw_mobile_storage_review_v3(a, std::ptr::null_mut(), 0), 27);

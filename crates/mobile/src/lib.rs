@@ -594,6 +594,9 @@ impl Sessions {
         }
         Some(result)
     }
+    pub fn storage_review_v4(&self, id: Handle) -> Option<[u32; 51]> {
+        self.world(id).map(storage::maximum_review)
+    }
     pub fn storage_review(&self, id: Handle) -> Option<storage::StorageReview> {
         self.world(id).map(storage::StorageReview::of)
     }
@@ -1565,6 +1568,11 @@ mod tests {
             id,
             include_str!("../../../web/tests/fixtures/dw72-expanded-chest.hex").trim()
         ));
+        assert_eq!(s.storage_review_v4(0), None);
+        let words = s.storage_review_v4(id).unwrap();
+        assert_eq!(words[26], 200);
+        assert_eq!(words[27], 0);
+        assert_eq!(words[39], 120);
         let r = s.storage_review(id).unwrap();
         assert_eq!(r.total, 120);
         assert_eq!(r.capacity, 200);
@@ -1576,6 +1584,9 @@ mod tests {
         let r = s.storage_review(id).unwrap();
         assert_eq!(r.total, 0);
         assert_eq!(r.held[0], 120);
+        let words = s.storage_review_v4(id).unwrap();
+        assert_eq!(words[27], 120);
+        assert_eq!(words[39], 0);
         assert_eq!(
             s.storage_transfer_reviewed(id, 1, 120, true, r.expectation(1).unwrap()),
             Some(1)

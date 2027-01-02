@@ -78,6 +78,7 @@ internal object NativeIsland {
     @JvmStatic external fun giftReviewed(handle:Long,who:Int,day:Int,item:Int):Int
     @JvmStatic external fun errandReviewed(handle:Long,day:Int,status:Int,kind:Int):Int
     @JvmStatic external fun fillStorageReview(handle:Long,output:IntArray):Boolean
+    @JvmStatic external fun fillStorageReviewV4(handle:Long,output:IntArray):Boolean
     @JvmStatic external fun fillStorageReviewV3(handle:Long,output:IntArray):Boolean
     @JvmStatic external fun fillStorageReviewV2(handle:Long,output:IntArray):Boolean
     @JvmStatic external fun storagePreview(handle:Long,kind:Int,count:Int,deposit:Boolean):Int
@@ -309,6 +310,7 @@ class IslandSession private constructor(private var handle: Long) : AutoCloseabl
     fun giftReviewed(who:Int,day:Int,item:Int):Int?=NativeIsland.giftReviewed(handle,who,day,item).takeIf{it>=0}
     fun errandReviewed(day:Int,status:Int,kind:Int):Int?=NativeIsland.errandReviewed(handle,day,status,kind).takeIf{it>=0}
     fun fillStorageReview(output:IntArray):Boolean=output.size>=IslandStorage.SIZE&&NativeIsland.fillStorageReview(handle,output)
+    fun fillStorageReviewV4(output:IntArray):Boolean=output.size>=51&&NativeIsland.fillStorageReviewV4(handle,output)
     fun fillStorageReviewV3(output:IntArray):Boolean=output.size>=27&&NativeIsland.fillStorageReviewV3(handle,output)
     fun fillStorageReviewV2(output:IntArray):Boolean=output.size>=IslandStorageV2.SIZE&&NativeIsland.fillStorageReviewV2(handle,output)
     fun storagePreview(kind:Int,count:Int,deposit:Boolean):Int?=NativeIsland.storagePreview(handle,kind,count,deposit).takeIf{it>=0}

@@ -229,9 +229,13 @@ struct SwiftHost {
         precondition(IslandMenus.improvementLabel(12)=="Home chest expansion"&&IslandMenus.improvementStatus(12,4)=="Need more island stamps"&&IslandMenus.improvementStatus(12,5)=="Expand your cottage first")
         var capacity=[UInt32](repeating:99,count:28),shortCapacity=[UInt32](repeating:99,count:26)
         precondition(!b.fillStorageReviewV3(&shortCapacity)&&b.fillStorageReviewV3(&capacity))
+        var maxima=[UInt32](repeating:99,count:52),shortMaxima=[UInt32](repeating:99,count:50)
+        precondition(!b.fillStorageReviewV4(&shortMaxima)&&b.fillStorageReviewV4(&maxima))
+        precondition(maxima[26]==200&&maxima[27]==0&&maxima[39]==120&&maxima[51]==99)
         precondition(capacity[0]==1&&capacity[1]==120&&capacity[14]==120&&capacity[26]==200&&capacity[27]==99)
         precondition(b.storageTransferReviewed(kind:1,count:120,deposit:false,expected:IslandSession.storageExpectationV2(capacity,index:0)!)==1)
         precondition(b.fillStorageReviewV3(&capacity)&&capacity[2]==120&&capacity[1]==0)
+        precondition(b.fillStorageReviewV4(&maxima)&&maxima[27]==120&&maxima[39]==0)
         precondition(b.restore(largeChestOriginal))
         let catchOriginal=b.snapshot()!
         let catchFixture=try! String(contentsOfFile:"web/tests/fixtures/catch-day-ready.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)

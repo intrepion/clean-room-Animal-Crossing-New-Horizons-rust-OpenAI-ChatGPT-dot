@@ -1339,3 +1339,8 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 
 - Native Android reviewed roof chooser, cancel and explicit Apply, with hosted SDK assembly required.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 83 Node tests, and 138 browser tests per route passed.
+
+## v0.248.0 — iOS original roof finish review
+
+- Native SwiftUI picker and reviewed Apply, with hosted SDK compilation required.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 83 Node tests, and 138 browser tests per route passed.

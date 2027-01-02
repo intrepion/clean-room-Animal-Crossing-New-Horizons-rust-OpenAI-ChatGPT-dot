@@ -1,7 +1,7 @@
 import Foundation
 
 enum IslandUtility:String,Identifiable {
-    case workbench="Workbench", improvements="Improvements", landscape="Landscape", trade="Cottage counter", milestones="Island journal", neighbor="Neighbor", chest="Home chest", style="Cottage style", market="Saltroot market", seeds="Dawnbell seeds", atlas="Island atlas"
+    case workbench="Workbench", improvements="Improvements", landscape="Landscape", trade="Cottage counter", milestones="Island journal", neighbor="Neighbor", chest="Home chest", style="Cottage style", market="Saltroot market", seeds="Dawnbell seeds", roof="Cottage roof", atlas="Island atlas"
     var id:String{rawValue}
 }
 struct NativeMenuChoice:Identifiable {
@@ -124,7 +124,7 @@ enum IslandMenus {
         var rows:[NativeMenuChoice]=[]
         switch selected{
         case .neighbor:return neighbor(island)?.choices
-        case .chest,.market,.seeds:return nil
+        case .chest,.market,.seeds,.roof:return nil
         case .style:return style(island)
         case .atlas:return nil
         case .workbench:
@@ -453,4 +453,15 @@ struct NativeCultivarMenu{
         return Self(mask:f[2],x:f[3],z:f[4])
     }
     func ready(_ design:UInt32)->Bool{design<4&&(mask&(1<<design)) != 0}
+}
+
+struct NativeRoofMenu{
+    static let names=["Clay","Seaglass","Juniper","Dusk plum"]
+    let expected:UInt32
+    static func read(_ island:IslandSession)->Self?{
+        var f=[UInt32](repeating:0,count:3)
+        guard island.fillRoofReview(&f),f[0]==1,f[1]==1,f[2]<4 else{return nil}
+        return Self(expected:f[2])
+    }
+    func canApply(_ design:UInt32)->Bool{design<4&&design != expected}
 }

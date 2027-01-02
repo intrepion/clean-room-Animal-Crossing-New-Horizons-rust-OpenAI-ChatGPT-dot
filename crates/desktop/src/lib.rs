@@ -11,6 +11,7 @@ pub mod pocket;
 pub mod resident;
 pub mod rug;
 pub mod savefile;
+pub mod seat;
 pub mod shop;
 pub mod storage;
 pub mod table;

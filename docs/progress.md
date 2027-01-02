@@ -1183,3 +1183,8 @@ frames=6000 ticks=6000 updates=0 terrain_bytes=366912 actor_bytes=10368 initial_
 
 - Original five-block cedar and upholstery mesh, exact anchor rotation and stow, same native actor pose at the actual seat; exact reconstructed room mesh after reload.
 - Seven coverage gates, C/Swift/Kotlin/GLES, 76 Node tests, and 134 browser tests per route passed.
+
+## v0.220.0 — desktop window seat catalog and rotated floor plan
+
+- Stable 160-coin catalog ID9; the raw-wgpu HUD shows both selected cells, legal anchors and explicit rotation, application, and stow. Read-only preview preserves earned funds.
+- Seven coverage gates, C/Swift/Kotlin/GLES, 76 Node tests, and 134 browser tests per route passed.

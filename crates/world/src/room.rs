@@ -334,6 +334,31 @@ impl World {
         self.window_seat = 1;
         1
     }
+    /// Inspect a bounded, possibly blocked two-cell anchor without changing the island.
+    pub fn adjust_window_seat_pose(
+        &self,
+        candidate: u32,
+        dx: i32,
+        dz: i32,
+        rotate: bool,
+    ) -> Option<u32> {
+        if self.room.is_none_or(|r| r.resting)
+            || self.window_seat == 0
+            || !(1..=129).contains(&candidate)
+        {
+            return None;
+        }
+        let (w, d) = self.room_size();
+        let (x, z, turned) = if candidate == 1 {
+            (w / 2, 2, false)
+        } else {
+            let n = candidate - 2;
+            ((n % 8) as i32, ((n / 8) % 8) as i32, n >= 64)
+        };
+        let x = (x + dx.clamp(-1, 1)).clamp(0, w - 1);
+        let z = (z + dz.clamp(-1, 1)).clamp(0, d - 1);
+        Some(2 + (x + 8 * z) as u32 + 64 * u32::from(turned ^ rotate))
+    }
     pub fn window_seat_preview(&self, expected: u32, desired: u32) -> u32 {
         if self.room.is_none_or(|room| room.resting) || self.window_seat == 0 {
             return 0;

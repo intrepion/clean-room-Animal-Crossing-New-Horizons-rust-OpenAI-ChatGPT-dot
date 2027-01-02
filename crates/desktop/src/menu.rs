@@ -18,6 +18,7 @@ pub enum Menu {
     Atlas(i32, i32),
     Rug(u32, u32),
     Table(u32, u32),
+    Seat(u32, u32),
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MenuCommand {
@@ -52,6 +53,7 @@ impl Menu {
         hud.atlas = None;
         hud.rug_panel = None;
         hud.table_panel = None;
+        hud.seat_panel = None;
         match self {
             Self::None => {}
             Self::Pockets(c) => hud.pocket = Some(PocketPanel::new(w, c)),
@@ -62,6 +64,9 @@ impl Menu {
             Self::Storage(c, q, d) => hud.storage = Some(StoragePanel::new(w, c, q, d)),
             Self::Resident(c) => hud.resident = Some(ResidentPanel::new(w, time, c)),
             Self::Atlas(x, z) => hud.atlas = Some(crate::atlas::Atlas::new(w, (x, z))),
+            Self::Seat(expected, candidate) => {
+                hud.seat_panel = Some(crate::seat::SeatPanel::new(w, expected, candidate))
+            }
             Self::Table(expected, candidate) => {
                 hud.table_panel = Some(crate::table::TablePanel::new(w, expected, candidate))
             }
@@ -154,6 +159,29 @@ impl Menu {
                     _ => {}
                 }
             }
+            Self::Seat(expected, candidate) => {
+                let next = match command {
+                    Up => w.adjust_window_seat_pose(candidate, 0, -1, false),
+                    Down => w.adjust_window_seat_pose(candidate, 0, 1, false),
+                    Left => w.adjust_window_seat_pose(candidate, -1, 0, false),
+                    Right => w.adjust_window_seat_pose(candidate, 1, 0, false),
+                    Tab => w.adjust_window_seat_pose(candidate, 0, 0, true),
+                    Mark => Some(1),
+                    PageUp => w.adjust_window_seat_pose(1, 0, 0, false),
+                    Activate => {
+                        if w.change_window_seat(expected, candidate) == 1 {
+                            result.changed = expected != candidate;
+                            result.rebuild = result.changed;
+                            *self = Self::Seat(candidate, candidate);
+                        }
+                        None
+                    }
+                    _ => None,
+                };
+                if let Some(next) = next {
+                    *self = Self::Seat(expected, next);
+                }
+            }
             Self::Table(expected, candidate) => {
                 let next = match command {
                     Up => w.adjust_side_table_pose(candidate, 0, -1),
@@ -242,6 +270,7 @@ mod tests {
             Menu::Atlas(0, 0),
             Menu::Rug(0, 0),
             Menu::Table(0, 0),
+            Menu::Seat(0, 0),
         ];
         for m in menu_values {
             let hud = m.overlay(Hud::new(&w, t, crate::View::Island, false, false), &w, t);
@@ -256,7 +285,8 @@ mod tests {
                     hud.resident.is_some(),
                     hud.atlas.is_some(),
                     hud.rug_panel.is_some(),
-                    hud.table_panel.is_some()
+                    hud.table_panel.is_some(),
+                    hud.seat_panel.is_some()
                 ]
                 .into_iter()
                 .filter(|x| *x)
@@ -297,6 +327,79 @@ mod tests {
         assert_eq!(trade, Menu::Trade(0, 1));
         assert!(trade.apply(&mut w, t, MenuCommand::Activate).changed);
         assert_eq!(trade, Menu::Trade(0, 0));
+    }
+    #[test]
+    fn seat_panel_reviews_rotated_footprints_and_earned_catalog_purchase() {
+        let t = CivilTime::default_epoch();
+        let mut w = World::new(42);
+        for z in 0..32 {
+            for x in 0..32 {
+                if w.cell(x, z).feature == driftwillow_world::Feature::Shell {
+                    w.x = x * 1000 + 500;
+                    w.z = z * 1000 + 500;
+                    assert_eq!(w.pickup(), driftwillow_world::Pickup::Collected);
+                }
+            }
+        }
+        w.x = 13500;
+        w.z = 14250;
+        w.facing = (0, -1);
+        assert_eq!(w.sell_bundle(1), 1);
+        assert!(!crate::seat::SeatPanel::can_open(&w));
+        assert!(w.enter_cottage());
+        assert!(!crate::seat::SeatPanel::can_open(&w));
+        assert_eq!(w.adjust_window_seat_pose(1, 0, 0, false), None);
+        assert!(w.leave_cottage());
+        let mut rested =
+            World::load_hex(include_str!("../../../web/tests/fixtures/dw36-cottage.hex").trim())
+                .unwrap();
+        for _ in 0..22 {
+            rested.step(-100, 0, false);
+        }
+        for _ in 0..34 {
+            rested.step(0, -100, false);
+        }
+        assert_eq!(rested.use_furniture(), 1);
+        assert!(!crate::seat::SeatPanel::can_open(&rested));
+        assert_eq!(rested.adjust_window_seat_pose(1, 0, 0, false), None);
+        assert!(ShopPanel::new(&w, 9).lines()[11].contains("WINDOW SEAT"));
+        let balance = w.balance();
+        assert_eq!(ShopPanel::activate(&mut w, 9), 1);
+        assert_eq!(ShopPanel::activate(&mut w, 9), 3);
+        assert_eq!(w.balance(), balance - 160);
+        assert!(w.enter_cottage());
+        assert!(crate::seat::SeatPanel::can_open(&w));
+        assert!(Hud::new(&w, t, crate::View::Island, false, false).lines()[1].contains("Z SEAT"));
+        assert!(w.adjust_window_seat_pose(130, 0, 0, false).is_none());
+        let mut m = Menu::Seat(1, 1);
+        let before = w.clone();
+        assert!(!m.apply(&mut w, t, MenuCommand::PageUp).changed);
+        assert!(!m.apply(&mut w, t, MenuCommand::Left).changed);
+        assert!(!m.apply(&mut w, t, MenuCommand::Tab).changed);
+        assert_eq!(w, before);
+        let h = m.overlay(Hud::new(&w, t, crate::View::Island, false, false), &w, t);
+        let lines = h.seat_panel.unwrap().lines();
+        assert!(lines[1].contains("VERTICAL"));
+        assert!(lines.iter().any(|l| l.contains("S ")));
+        assert!(h.mesh(640, 480).count() > 0);
+        let result = m.apply(&mut w, t, MenuCommand::Activate);
+        assert!(result.changed);
+        assert!(result.rebuild);
+        let current = w.window_seat();
+        assert_eq!(current, 2 + 2 + 8 * 2 + 64);
+        let repeated = m.apply(&mut w, t, MenuCommand::Activate);
+        assert!(!repeated.changed);
+        assert!(!repeated.rebuild);
+        let stale = crate::seat::SeatPanel::new(&w, 1, 1);
+        assert!(stale.lines().iter().any(|l| l == "ARRANGEMENT CHANGED"));
+        let blocked = crate::seat::SeatPanel::new(&w, current, 2);
+        assert!(blocked.lines().iter().any(|l| l == "POSITION BLOCKED"));
+        assert!(!m.apply(&mut w, t, MenuCommand::Mark).changed);
+        assert!(m.apply(&mut w, t, MenuCommand::Activate).changed);
+        assert_eq!(w.window_seat(), 1);
+        let unavailable = crate::seat::SeatPanel::new(&World::new(42), 0, 1);
+        assert!(unavailable.lines().iter().any(|l| l == "UNAVAILABLE"));
+        assert_eq!(w.balance(), balance - 160);
     }
     #[test]
     fn table_panel_reviews_solid_placement_and_uses_shared_catalog() {

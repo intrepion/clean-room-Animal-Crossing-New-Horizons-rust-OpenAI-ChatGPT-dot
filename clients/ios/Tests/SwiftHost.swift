@@ -35,7 +35,7 @@ struct SwiftHost {
         precondition(a.recipePreview(3)==4)
         precondition(a.craftRecipe(3)==4)
         precondition(a.improvementPreview(0)==2 && a.purchaseImprovement(0)==2)
-        precondition(a.improvementCost(3)==300 && a.improvementCost(7)==80 && a.improvementCost(8)==120 && a.improvementCost(9)==nil)
+        precondition(a.improvementCost(3)==300 && a.improvementCost(7)==80 && a.improvementCost(8)==120 && a.improvementCost(9)==160 && a.improvementCost(10)==nil)
         precondition(a.islandStamps()==0 && a.landscapeState()==256)
         precondition(a.toggleLandscape()==0 && a.selectLandscapeMaterial(1)==0)
         let fixture=try! String(contentsOfFile:"web/tests/fixtures/dw34-boardwalk.hex",encoding:.utf8).trimmingCharacters(in:.whitespacesAndNewlines)

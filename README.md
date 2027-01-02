@@ -58,6 +58,7 @@ The native preview uses the same authoritative world, local civil time, seasonal
 | R / V / O / G | Indoors: change furniture arrangement, owned decor, owned outfit, or woven rug pattern |
 | Y | Arrange owned rug indoors: arrows move, Tab rotates, Space stows, Page Up centers, Enter applies, Esc cancels |
 | K | Arrange owned cedar side table indoors: arrows select, Space stows, Page Up centers, Enter applies, Esc cancels |
+| Z | Arrange owned window seat: arrows select, Tab rotates, Space stows, Enter applies, Esc cancels |
 | Escape | Close a menu, pause, or resume |
 | F5 / F12 | Save / export a separate draft |
 

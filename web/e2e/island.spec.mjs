@@ -2013,3 +2013,16 @@ test('walk onto the real Northlight pier, fish into open water, and restore the 
  const restored=await page.evaluate(()=>{const hex=localStorage.getItem('driftwillow:island:v1');return parseInt(hex.slice(30,32)+hex.slice(28,30)+hex.slice(26,28)+hex.slice(24,26),16);});
  expect(restored).toBe(position);
 });
+
+test('Northlight Catch Day records three actual pier fish and one seasonal pennant, with offline reward persistence',async({page,context})=>{
+ const save=await atNorthlightPier();await page.addInitScript(value=>{if(!localStorage.getItem('driftwillow:island:v1'))localStorage.setItem('driftwillow:island:v1',value);},save);
+ await page.clock.setFixedTime(new Date(2027,0,17,8,30));await page.goto(path);await expect(page.locator('#ready')).toHaveText('Island ready');
+ await page.keyboard.down('w');await page.waitForTimeout(500);await page.keyboard.up('w');await page.locator('#rod').click();
+ for(let i=0;i<3;i++){await page.keyboard.press('e');await expect(page.locator('#message')).toHaveText('A bite! Reel in now.');await page.keyboard.press('e');await expect(page.locator('#message')).toHaveText('You caught a coastal silverfin!');}
+ await page.keyboard.press('j');await expect(page.locator('#catch-day-progress')).toHaveText('3 / 3 fish landed');await expect(page.locator('#catch-day-claim')).toBeEnabled();
+ await page.locator('#catch-day-claim').click();await expect(page.locator('#catch-day-feedback')).toContainText('120 island coins');await expect(page.locator('#catch-day-claim')).toBeDisabled();
+ await expect(page.locator('[data-pennant="0"]')).toContainText('Collected');await expect(page.locator('#balance')).toHaveText('460');
+ await page.keyboard.press('Escape');await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);await context.setOffline(true);await page.reload();await expect(page.locator('#ready')).toHaveText('Island ready');
+ await expect(page.locator('#balance')).toHaveText('460');await expect(page.locator('#fish-count')).toHaveText('3');await page.keyboard.press('j');
+ await expect(page.locator('#catch-day-status')).toHaveText('Your reward is claimed.');await expect(page.locator('[data-pennant="0"]')).toContainText('Collected');
+});

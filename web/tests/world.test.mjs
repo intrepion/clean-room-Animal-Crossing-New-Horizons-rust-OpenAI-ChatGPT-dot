@@ -993,3 +993,17 @@ test('Northlight pier uses real earned coins, original planks, reachable ocean f
  assert.equal(Math.floor(w.z()/1000),0);assert.equal(w.toggle_rod(),1);assert.equal(w.fish_action(),2);
  assert.ok(restoreSnapshot(w,encodeSnapshot(w)));assert.equal(w.north_pier(),1);assert.equal(Math.floor(w.z()/1000),0);
 });
+
+test('monthly Northlight Catch Day counts real retained pier fish, preserves distinct reward, and rejects replay',async()=>{
+ const {instance:{exports:w}}=await WebAssembly.instantiate(await readFile(new URL('../../target/wasm32-unknown-unknown/release/driftwillow_wasm.wasm',import.meta.url)));
+ const {atNorthlightPier}=await import('../e2e/fixtures.mjs');const {restoreSnapshot,encodeSnapshot}=await import('../src/save.js');
+ assert.ok(restoreSnapshot(w,await atNorthlightPier()));w.clock_set(2027,1,17,8,0);w.refresh_day();
+ for(let i=0;i<15;i++)w.step(0,-100,1);assert.equal(w.catch_day_review_word(1),1);
+ assert.equal(w.toggle_rod(),1);const cash=w.balance();assert.equal(w.catch_day_claim(20270117),2);
+ for(let i=0;i<3;i++){assert.equal(w.fish_action(),2);for(let n=0;n<300&&w.fishing_status()!==2;n++)w.step(0,0,0);assert.equal(w.fish_action(),4);assert.equal(w.catch_day_review_word(2),i+1);}
+ w.toggle_rod();assert.ok(restoreSnapshot(w,encodeSnapshot(w)));
+ assert.equal(w.catch_day_claim(20270116),4);assert.equal(w.catch_day_claim(20270117),1);assert.equal(w.balance(),cash+120n);
+ assert.equal(w.catch_day_claim(20270117),3);assert.equal(w.catch_day_review_word(4),1);assert.ok(restoreSnapshot(w,encodeSnapshot(w)));
+ assert.equal(w.catch_day_review_word(3),1);assert.equal(w.fish_count(),3);
+ w.clock_set(2027,2,21,8,0);w.refresh_day();assert.equal(w.catch_day_review_word(2),0);assert.equal(w.catch_day_review_word(5),1);
+});

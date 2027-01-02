@@ -1179,6 +1179,29 @@ pub extern "C" fn trail_badge_color(index: u32) -> u32 {
         .unwrap_or(u32::MAX)
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn catch_day_review_word(index: u32) -> u32 {
+    CLOCK.with(|c| {
+        WORLD.with(|w| {
+            let r = w.borrow().catch_day_review(*c.borrow());
+            [
+                r.day,
+                u32::from(r.on_pier),
+                r.catches,
+                u32::from(r.claimed),
+                r.pennants,
+                r.completed,
+            ]
+            .get(index as usize)
+            .copied()
+            .unwrap_or(u32::MAX)
+        })
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn catch_day_claim(day: u32) -> u32 {
+    CLOCK.with(|c| WORLD.with(|w| w.borrow_mut().claim_catch_day(*c.borrow(), day)))
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn trail_review_word(index: u32) -> u32 {
     CLOCK.with(|c| {
         WORLD.with(|w| {
@@ -1421,6 +1444,14 @@ mod tests {
         }
         assert_eq!(wildlife_text_len(6, 0), 0);
         assert_eq!(wildlife_text_byte(0, 2, 0), -1);
+    }
+    #[test]
+    fn catch_day_exports_are_bounded_and_closed_without_pier() {
+        reset(42);
+        assert_eq!(catch_day_review_word(0), 0);
+        assert_eq!(catch_day_review_word(5), 0);
+        assert_eq!(catch_day_review_word(6), u32::MAX);
+        assert_eq!(catch_day_claim(20270117), 0);
     }
     #[test]
     fn northlight_pier_exports_reject_unavailable_and_insufficient_funds() {

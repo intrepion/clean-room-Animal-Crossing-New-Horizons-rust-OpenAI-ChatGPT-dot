@@ -78,7 +78,7 @@ export async function start(root) {
   const weatherLabel=root.querySelector('#island-weather'),weatherOutlook=root.querySelector('#weather-outlook-list');
   let lastWeatherPeriod=-1;
   let gardenRevision=0,sceneRevision=0,landscapeRevision=0;
-  let onCareDayChange=()=>{},onMailDayChange=()=>{},onWildlifeClock=()=>{},onTrailClock=()=>{},onNeighborDayChange=()=>{};
+  let onCareDayChange=()=>{},onMailDayChange=()=>{},onWildlifeClock=()=>{},onTrailClock=()=>{},onNeighborDayChange=()=>{},onCatchClock=()=>{};
   const refreshClock=()=>{
     if(!updateClock(world,islandClock))return;
     const text=WEATHER[world.clock_weather()];if(weatherLabel.textContent!==text)weatherLabel.textContent=text;
@@ -91,7 +91,7 @@ export async function start(root) {
     }
     const previousDay=world.gameplay_day(),spoiled=world.market_spoiled();
     if(world.refresh_day()===1){landscapeRevision++;gardenRevision++;persist();onCareDayChange();onMailDayChange();onNeighborDayChange();if(previousDay!==0)message.textContent='A new island day! Fresh shells have washed ashore.';const lost=world.market_spoiled()-spoiled;if(lost>0)message.textContent=lost+' saltroot basket'+(lost===1?' spoiled.':'s spoiled.')+' A new market week has begun.';}
-    onWildlifeClock();onTrailClock();
+    onWildlifeClock();onTrailClock();onCatchClock();
     const marketCountText=String(world.market_held());if(marketHeld.textContent!==marketCountText)marketHeld.textContent=marketCountText;
     const watered=world.rain_water();if(watered){gardenRevision++;persist();message.textContent='Rain watered '+watered+(watered===1?' garden bed.':' garden beds.');}
   };refreshClock();setInterval(refreshClock,1000);
@@ -522,6 +522,36 @@ export async function start(root) {
     }
   }
   onWildlifeClock=()=>{if(journal.open)drawWildlifeGuide();};
+  const catchShortcut=root.querySelector('#catch-day-shortcut'),catchClaim=root.querySelector('#catch-day-claim'),catchFeedback=root.querySelector('#catch-day-feedback');
+  let catchKey='',catchBadge='',reviewedCatchDay=0;
+  function drawCatchDay(force=false){
+    const [day,onPier,caught,claimed,pennants,completed]=Array.from({length:6},(_,i)=>world.catch_day_review_word(i));
+    const badge=day?'Northlight Catch Day · '+(claimed?'Claimed':caught+'/3'):'Northlight Catch Day · Third Sunday';
+    if(badge!==catchBadge){catchBadge=badge;catchShortcut.textContent=badge;}
+    if(!force&&!journal.open)return;
+    const key=[day,onPier,caught,claimed,pennants,completed].join(':');
+    if(!force&&catchKey===key)return;catchKey=key;reviewedCatchDay=day;
+    root.querySelector('#catch-day-status').textContent=!world.north_pier()?'Build Northlight pier at the cottage counter to participate.':!day?'Closed. Return on the third Sunday.':claimed?'Your reward is claimed.':!onPier?'Walk onto Northlight pier to participate.':'Catch Day is open at the pier!';
+    root.querySelector('#catch-day-progress').textContent=caught+' / 3 fish landed';
+    const list=root.querySelector('#catch-day-pennants');list.replaceChildren();
+    for(const [i,name] of ['Winter pennant','Spring pennant','Summer pennant','Autumn pennant'].entries()){
+      const row=document.createElement('li');row.dataset.pennant=String(i);
+      const title=document.createElement('span');title.textContent=name;
+      const state=document.createElement('strong');state.textContent=pennants&(1<<i)?'Collected':'Not yet earned';
+      row.append(title,state);list.append(row);
+    }
+    root.querySelector('#catch-day-completed').textContent=completed+' completed catch days';
+    catchClaim.disabled=!day||!onPier||caught!==3||!!claimed;
+  }
+  onCatchClock=()=>drawCatchDay();drawCatchDay();
+  catchShortcut.addEventListener('click',()=>{if(!anyModal()&&!paused){showJournal();root.querySelector('#catch-day-title').scrollIntoView({block:'nearest'});}});
+  catchClaim.addEventListener('click',()=>{
+    if(paused||!journal.open||catchClaim.disabled)return;
+    const code=world.catch_day_claim(reviewedCatchDay);
+    if(code===1){persist();balance.textContent=String(world.balance());catchFeedback.textContent='120 island coins and a seasonal pennant earned!';}
+    else catchFeedback.textContent='Review today’s Catch Day requirements again.';
+    drawCatchDay(true);
+  });
   const trailShortcut=root.querySelector('#trail-shortcut'),trailStamp=root.querySelector('#trail-stamp'),trailFeedback=root.querySelector('#trail-feedback');
   const stations=trailStations(world);let trailKey='',trailBadge='',reviewedTrail={day:0,station:0};
   function drawTrail(force=false){
@@ -568,7 +598,7 @@ export async function start(root) {
   function showJournal(){
     if(paused||appearanceDialog.open||mailDialog.open||pockets.open||backup.open||conversation.open||collection.open||saleTray.open||atlas.open||storageDialog.open||photoDialog.open)return;
     if(journal.open){journal.close();return;}
-    clearInput();drawIslandReview();drawTrail(true);trailFeedback.textContent="";drawWildlifeGuide(true);const caught=world.fish_caught(),moon=world.moonstripe_caught(),copper=world.copperwake_caught();
+    clearInput();drawIslandReview();drawCatchDay(true);catchFeedback.textContent="";drawTrail(true);trailFeedback.textContent="";drawWildlifeGuide(true);const caught=world.fish_caught(),moon=world.moonstripe_caught(),copper=world.copperwake_caught();
     root.querySelector('#journal-total').textContent=(Number(!!caught)+Number(!!moon)+Number(!!copper))+' / 3 species discovered';
     root.querySelector('#journal-name').textContent=caught?'Coastal silverfin':'Unidentified coastal fish';
     root.querySelector('#journal-description').textContent=caught?'A small, quick fish with silver-blue scales. Found in the waters around Driftwillow.':'Try a twig rod at the sandy shoreline after you build one.';

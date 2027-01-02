@@ -1776,3 +1776,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.348.0 — original monthly Northlight Catch Day
 
 - Third Sunday 08:00–17:00, three retained pier catches, one reviewed 120-coin reward, four seasonal pennants, and a strict DW70 lifetime ledger. No retroactive or duplicate reward.
+
+## v0.349.0 — browser Northlight Catch Day event
+
+- Nature journal and notes shortcut expose the original schedule, real three-fish progress, seasonal pennants, and checked claim. Actual browser fishing and offline reward reload verified.

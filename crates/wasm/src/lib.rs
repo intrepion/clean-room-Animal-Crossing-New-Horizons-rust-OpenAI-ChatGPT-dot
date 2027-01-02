@@ -1167,7 +1167,7 @@ use driftwillow_world::save::{
     V32_LEN, V33_LEN, V34_LEN, V35_LEN, V36_LEN, V37_LEN, V38_LEN, V39_LEN, V40_LEN, V41_LEN,
     V42_LEN, V43_LEN, V44_LEN, V45_LEN, V46_LEN, V47_LEN, V48_LEN, V49_LEN, V50_LEN, V51_LEN,
     V52_LEN, V53_LEN, V54_LEN, V55_LEN, V56_LEN, V57_LEN, V58_LEN, V59_LEN, V60_LEN, V61_LEN,
-    V62_LEN, V63_LEN, V64_LEN,
+    V62_LEN, V63_LEN, V64_LEN, V65_LEN,
 };
 thread_local! { static SNAPSHOT: RefCell<[u8; SAVE_LEN]> = const { RefCell::new([0; SAVE_LEN]) }; static SNAPSHOT_LEN: std::cell::Cell<usize> = const { std::cell::Cell::new(SAVE_LEN) }; }
 #[unsafe(no_mangle)]
@@ -1192,6 +1192,7 @@ pub extern "C" fn save_byte(index: u32) -> i32 {
 pub extern "C" fn restore_prepare(len: u32) -> u32 {
     let n = len as usize;
     if n != SAVE_LEN
+        && n != V65_LEN
         && n != V64_LEN
         && n != V63_LEN
         && n != V62_LEN
@@ -1575,6 +1576,7 @@ mod tests {
         assert_eq!(restore_prepare(V62_LEN as u32), 1);
         assert_eq!(restore_prepare(V63_LEN as u32), 1);
         assert_eq!(restore_prepare(V64_LEN as u32), 1);
+        assert_eq!(restore_prepare(V65_LEN as u32), 1);
         assert_eq!(restore_prepare(V3_LEN as u32), 1);
         assert_eq!(restore_prepare(V4_LEN as u32), 1);
         assert_eq!(restore_prepare(V5_LEN as u32), 1);

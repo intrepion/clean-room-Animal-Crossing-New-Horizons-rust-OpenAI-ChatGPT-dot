@@ -1623,3 +1623,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.310.0 — original Saturday Tideglass Trail calendar
 
 - Four original shore stations lie on the fixed sand ring. Local Saturday 05:00-22:00, adopted day, and exact standing position are verified.
+
+## v0.311.0 — persistent weekly trail and seasonal keepsakes
+
+- Checked station, once-per-event stamps, four original seasonal keepsakes, and no coin or pocket reward. DW66 migrates existing mail and other progress, with strict invalid-ledger checks.

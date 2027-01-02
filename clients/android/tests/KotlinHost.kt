@@ -197,6 +197,8 @@ fun main() {
             val forecast=IntArray(7){123};check(!b.fillWeatherOutlook(IntArray(5)));check(b.fillWeatherOutlook(forecast))
             check(forecast[0]==20271201&&forecast[1]==0&&forecast[3]==20271201&&forecast[4]==180&&forecast[6]==123)
             val weather=NatureMenu.from(b)!!
+            check(weather.events.size==2&&weather.events[0].label().contains("2027-12-04 05:00–22:00")&&weather.events[1].label().contains("Build Northlight pier first"))
+            check(weather.detail().contains("Upcoming island events"))
             check(weather.outlook.size==2&&weather.outlook.first().label().startsWith("2027-12-01 00:00"))
             check(weather.detail().contains("Island weather outlook")&&weather.detail().contains("2027-12-01 03:00"))
             check(b.restore(guideOriginal))

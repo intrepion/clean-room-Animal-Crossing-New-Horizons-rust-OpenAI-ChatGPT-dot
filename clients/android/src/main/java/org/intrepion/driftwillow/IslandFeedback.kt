@@ -451,15 +451,38 @@ data class WeatherSlot(val day:Int,val minute:Int,val condition:Int){
         }
     }
 }
-data class NatureMenu(val rows:List<NatureRow>,val outlook:List<WeatherSlot>){
-    fun detail()=""+rows.count{it.exhibited}+" / "+rows.size+" exhibits · "+rows.count{it.found>0}+" discovered\n\nIsland weather outlook\n"+outlook.joinToString("\n"){it.label()}+"\n\n"+rows.joinToString("\n\n"){it.label()}+"\n\nWindows describe time and season, not a guaranteed catch. Visit the cottage counter to donate a retained specimen."
+data class IslandEventSlot(val index:Int,val day:Int,val opens:Int,val closes:Int,val active:Boolean,val unlocked:Boolean){
+    fun label():String{
+        val date=day.toString().padStart(8,'0').let{it.substring(0,4)+"-"+it.substring(4,6)+"-"+it.substring(6)}
+        val names=listOf("Tideglass Trail","Northlight Catch Day")
+        fun time(value:Int)=(value/60).toString().padStart(2,'0')+":"+(value%60).toString().padStart(2,'0')
+        val state=if(active)" · Open now" else if(!unlocked)" · Build Northlight pier first" else ""
+        return names[index]+" · "+date+" "+time(opens)+"–"+time(closes)+state
+    }
+    companion object{
+        fun from(session:IslandSession):List<IslandEventSlot>?{
+            val words=IntArray(10)
+            if(!session.fillIslandEvents(words))return null
+            val result=ArrayList<IslandEventSlot>(2)
+            for(index in 0..1){
+                val i=index*5;val day=words[i];val opens=words[i+1];val closes=words[i+2];val active=words[i+3];val unlocked=words[i+4]
+                if((i until i+5).all{words[it]==-1})continue
+                if(day !in 10101..99991231||opens !in 0..1439||closes !in 1..1440||opens>=closes||active !in 0..1||unlocked !in 0..1)return null
+                result.add(IslandEventSlot(index,day,opens,closes,active==1,unlocked==1))
+            }
+            return result
+        }
+    }
+}
+data class NatureMenu(val rows:List<NatureRow>,val outlook:List<WeatherSlot>,val events:List<IslandEventSlot>){
+    fun detail()=""+rows.count{it.exhibited}+" / "+rows.size+" exhibits · "+rows.count{it.found>0}+" discovered\n\nIsland weather outlook\n"+outlook.joinToString("\n"){it.label()}+"\n\nUpcoming island events\n"+events.joinToString("\n"){it.label()}+"\n\n"+rows.joinToString("\n\n"){it.label()}+"\n\nWindows describe time and season, not a guaranteed catch. Visit the cottage counter to donate a retained specimen."
     companion object{
         fun from(session:IslandSession):NatureMenu?{
             val mask=session.wildlifeMask()?:return null
             val f=IntArray(20)
             if(!session.fillCollectionReview(f)||f[0]!=1||f[1] and 63!=f[1])return null
             val ids=intArrayOf(4,5,10,12,13,20)
-            return NatureMenu(ids.indices.map{i->NatureRow(ids[i],Integer.toUnsignedLong(f[2+i]),f[8+i],f[14+i],f[1] and (1 shl i)!=0,session.wildlifeText(i,1)?:return null,mask and (1 shl i)!=0)},WeatherSlot.from(session)?:return null)
+            return NatureMenu(ids.indices.map{i->NatureRow(ids[i],Integer.toUnsignedLong(f[2+i]),f[8+i],f[14+i],f[1] and (1 shl i)!=0,session.wildlifeText(i,1)?:return null,mask and (1 shl i)!=0)},WeatherSlot.from(session)?:return null,IslandEventSlot.from(session)?:return null)
         }
     }
 }

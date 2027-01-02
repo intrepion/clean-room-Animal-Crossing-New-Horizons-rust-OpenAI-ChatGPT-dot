@@ -1820,3 +1820,7 @@ mask checksum 232 p50 1417 ns p99 1667 ns
 ## v0.359.0 — bounded C ABI and native event calendar bridge
 
 - Ten-word native session observation, explicit unavailable slots, capacity and handle checks, untouched sentinel, canonical save preservation, C/JNI/Swift host coverage.
+
+## v0.360.0 — Android nature journal upcoming island events
+
+- Kotlin nature journal displays upcoming island dates, time windows, and pier prerequisite using the authoritative session snapshot.
